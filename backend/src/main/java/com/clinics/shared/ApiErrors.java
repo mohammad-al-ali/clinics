@@ -1,0 +1,40 @@
+package com.clinics.shared;
+
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+@RestControllerAdvice
+public class ApiErrors {
+    @ExceptionHandler(ApiException.class)
+    ProblemDetail domain(ApiException error) {
+        return problem(error.status(), error.code(), error.getMessage());
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class,
+            HandlerMethodValidationException.class, HttpMessageNotReadableException.class,
+            MissingRequestHeaderException.class, MethodArgumentTypeMismatchException.class})
+    ProblemDetail invalid(Exception error) {
+        // Never include rejected values: request bodies can contain credentials or clinical data.
+        return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Check the request fields and formats.");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail conflict(DataIntegrityViolationException error) {
+        return problem(HttpStatus.CONFLICT, "DATA_CONFLICT", "The operation conflicts with an existing record.");
+    }
+
+    private ProblemDetail problem(HttpStatus status, String code, String detail) {
+        var problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setProperty("code", code);
+        return problem;
+    }
+}

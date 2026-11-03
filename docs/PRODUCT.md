@@ -1,0 +1,34 @@
+# Product
+
+Status: confirmed direction; detailed specification in progress. Updated: 2026-11-03.
+
+## Goal and pilot
+Deliver a simple dental clinic management product that doctors use daily and
+eventually pay for. Two dentists in Iraq and Syria have expressed willingness to
+try and promote it. This is interest, not validated adoption or revenue.
+
+## Confirmed first release
+- One clinic per doctor, doctor-only access, online operation.
+- Flutter web experience optimized for iPhone; native iOS distribution is deferred.
+- Arabic-first, RTL, clear labels, few steps, and a calm interface.
+- Quick patient search and reliable records.
+- Book an appointment before requiring a complete patient profile. A new name and phone create a minimal record.
+- Appointments represent arrival times, not fixed-duration treatment slots. Start with the backend before the Flutter prototype.
+- Patient basics, medical alerts, dental visit history, tooth-linked treatment plans, and basic patient balances/payments.
+- Early limited voice assistant experiment for search, booking, and visit drafts.
+- Voice input should support patient details, visit fields, and dictated notes, with review before saving.
+- English project documentation; AWS hosting; zero current out-of-pocket operating budget.
+
+## Deferred
+Multiple clinics per doctor, staff roles, offline writes/synchronization, other
+specialties, inventory, patient reminders, native apps, and continuous voice
+conversation. Preserve extensibility without implementing these now.
+
+## Success and limits
+Measure completed real workflows, doctor corrections, time to find a record/book
+a visit, repeat usage, and willingness to pay. Numeric targets and pilot duration
+must be agreed with the dentists. Real patient data is not yet authorized for a
+particular hosting or AI configuration; use synthetic data for initial prototypes.
+
+Minimum medical fields, supported dentition/tooth notation, treatment states,
+currencies, payment rules, and appointment policies remain to be specified.

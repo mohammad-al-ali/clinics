@@ -1,0 +1,356 @@
+openapi: 3.0.3
+info:
+  title: Clinics API
+  version: 0.1.0
+  description: |
+    Single-doctor/clinic pilot. Session authentication, server-side tenant isolation,
+    and CSRF protection. Appointments are arrival times, not treatment intervals.
+    Fetch /api/auth/csrf before writes and again after login/logout. Send its token
+    in the returned headerName; preserve JSESSIONID cookies. Login uses form data.
+    Errors carry stable code values for client localization. Examples are synthetic.
+    Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
+servers:
+  - url: http://localhost:8080
+security:
+  - session: []
+tags:
+  - name: Identity
+  - name: Patients
+  - name: Appointments
+paths:
+  /api/auth/csrf:
+    get:
+      operationId: getCsrf
+      tags: [Identity]
+      security: []
+      responses:
+        '200':
+          description: Token for the current anonymous or authenticated session. Do not cache.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, headerName]
+                properties:
+                  token: {type: string}
+                  headerName: {type: string, example: X-CSRF-TOKEN}
+  /api/auth/register:
+    post:
+      operationId: registerDoctor
+      tags: [Identity]
+      security: []
+      description: Requires CSRF. Creates one doctor and clinic atomically. Does not log in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, clinicName, timezone]
+              properties:
+                email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase.}
+                password: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes.}
+                clinicName: {type: string, minLength: 1, maxLength: 160}
+                timezone: {type: string, example: Asia/Baghdad, description: IANA timezone identifier.}
+      responses:
+        '201':
+          description: Registered; password hashes are never returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [doctorId, email, clinic]
+                properties:
+                  doctorId: {type: string, format: uuid}
+                  email: {type: string}
+                  clinic: {$ref: '#/components/schemas/Clinic'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [Identity]
+      security: []
+      description: Requires CSRF. Rotates the session ID; fetch a new CSRF token after login.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+      responses:
+        '204': {description: Logged in; retain the session cookie.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags: [Identity]
+      description: Requires CSRF. Invalidates session and expires session cookie.
+      responses:
+        '204': {description: Session invalidated.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/me:
+    get:
+      operationId: getCurrentClinic
+      tags: [Identity]
+      responses:
+        '200':
+          description: The authenticated doctor's clinic.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Clinic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/patients:
+    get:
+      operationId: searchPatients
+      tags: [Patients]
+      description: Own clinic only. Name/phone substring search; wildcard characters are literal. No automatic deduplication.
+      parameters:
+        - {in: query, name: q, schema: {type: string, maxLength: 100, default: ''}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Ordered by creation time then ID; concurrent additions can change page membership.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Patient'}}
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer, format: int64}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: createPatient
+      tags: [Patients]
+      description: Requires CSRF. Name and phone only; duplicates and shared family phone numbers are allowed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PatientInput'}
+      responses:
+        '201':
+          description: Patient created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Patient'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/patients/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getPatient
+      tags: [Patients]
+      responses:
+        '200':
+          description: Patient in the caller's clinic.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Patient'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/appointments:
+    get:
+      operationId: listAppointments
+      tags: [Appointments]
+      description: Clinic-local calendar date, default today in clinic timezone. All statuses. Arrival time then ID order; no wait-time or treatment-duration guarantee.
+      parameters:
+        - {in: query, name: date, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Arrivals on the requested clinic-local day.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Appointment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: bookArrival
+      tags: [Appointments]
+      description: |
+        Requires CSRF and a UUID Idempotency-Key. Supply exactly one of patientId
+        or newPatient. New patient and booking commit together. Arrival requires
+        an explicit UTC offset; no end time or overlap constraint. Equal arrival
+        times are allowed. Same key and normalized request return the existing
+        booking's current state with 201; changed request returns 409. Keys are
+        retained with bookings. Never retry a timed-out booking with a new key.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [arrivalAt]
+              properties:
+                patientId: {type: string, format: uuid}
+                newPatient: {$ref: '#/components/schemas/PatientInput'}
+                arrivalAt: {type: string, format: date-time, example: '2026-11-10T10:00:00+03:00'}
+              oneOf:
+                - required: [patientId]
+                  not: {required: [newPatient]}
+                - required: [newPatient]
+                  not: {required: [patientId]}
+      responses:
+        '201':
+          description: Created or replayed. Return timestamps are UTC. Values are stored at microsecond precision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Appointment'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/appointments/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getAppointment
+      tags: [Appointments]
+      responses:
+        '200':
+          description: Booking in own clinic; includes minimal patient details.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Appointment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/appointments/{id}/schedule:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      operationId: rescheduleArrival
+      tags: [Appointments]
+      description: Requires CSRF and current version. BOOKED arrivals only; stale version or terminal status gives 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [arrivalAt, version]
+              properties:
+                arrivalAt: {type: string, format: date-time}
+                version: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200': {$ref: '#/components/responses/AppointmentUpdated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/appointments/{id}/status:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    patch:
+      operationId: changeArrivalStatus
+      tags: [Appointments]
+      description: Requires CSRF and current version. Only BOOKED to ARRIVED or CANCELLED. No reopening in this slice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, version]
+              properties:
+                status: {type: string, enum: [ARRIVED, CANCELLED]}
+                version: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200': {$ref: '#/components/responses/AppointmentUpdated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: JSESSIONID}
+  parameters:
+    Id: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    Clinic:
+      type: object
+      required: [id, doctorId, name, timezone]
+      properties:
+        id: {type: string, format: uuid}
+        doctorId: {type: string, format: uuid}
+        name: {type: string}
+        timezone: {type: string}
+    PatientInput:
+      type: object
+      additionalProperties: false
+      required: [name, phone]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
+        phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
+    Patient:
+      type: object
+      required: [id, name, phone, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        phone: {type: string}
+        createdAt: {type: string, format: date-time}
+    Appointment:
+      type: object
+      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        patientName: {type: string}
+        patientPhone: {type: string}
+        arrivalAt: {type: string, format: date-time}
+        status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED]}
+        version: {type: integer, format: int64, minimum: 0}
+    Problem:
+      type: object
+      required: [status, code]
+      properties:
+        type: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, STALE_VERSION, or INVALID_STATUS_TRANSITION.
+  responses:
+    BadRequest:
+      description: Invalid fields or format; rejected values are not returned.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Unauthorized:
+      description: Missing session or invalid credentials.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Forbidden:
+      description: Missing/invalid CSRF token or access denied.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    NotFound:
+      description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Conflict:
+      description: Duplicate account, changed idempotency request, stale update, or disallowed status transition.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    AppointmentUpdated:
+      description: Updated booking; use returned version for the next change.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Appointment'}}}

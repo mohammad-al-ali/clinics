@@ -1,0 +1,71 @@
+# Architecture direction
+
+Status: working stack established; detailed implementation and hosting choices pending.
+
+## Confirmed constraints
+AWS hosting, iPhone-oriented web client, online-only pilot, separate doctor data,
+zero current out-of-pocket budget. The backend-first slice is described in
+BACKEND_MILESTONE; mobile will contain
+the Flutter client, initially targeting web.
+
+## Working stack
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| Client | Flutter / Dart, web first | Owner asked to continue after the Flutter comparison; preserve a route to native apps while validating Safari first. |
+| Server | Java / Spring Boot / Spring MVC | Build on the owner's Spring Boot experience. |
+| Data | MySQL / InnoDB | Choose the relational option within the owner's MySQL-or-MongoDB preference for linked patients, visits, bookings, and payments. |
+
+The owner delegated technology selection, then supplied Spring Boot experience
+and a MySQL-or-MongoDB constraint. Flutter and MySQL are engineering selections
+within that direction, not claims that alternatives were benchmarked. PostgreSQL,
+React, and a separate MongoDB store are not part of this working stack.
+
+The first backend uses Spring Boot 3.5.16, Java 21 bytecode, Maven, Spring JDBC,
+Flyway, Spring Security sessions with CSRF, and a checked-in OpenAPI contract.
+Spring JDBC supersedes the earlier JPA proposal for a small explicit SQL slice.
+Deployed same-origin configuration and compatible Flutter dependencies remain
+pending. Do not introduce alternative persistence stacks without a concrete need.
+
+Prefer one Spring Boot application arranged by business capability. Spring
+Modulith can verify module boundaries; no event broker is required initially.
+The Flutter client is a distinct build artifact, not another backend service.
+Keep the UI independent of repositories and wire clients through an application
+interface so synthetic-data adapters can be replaced by HTTP adapters.
+
+Backend services own business rules; avoid sharing database entities as HTTP
+contracts or duplicating business validation in the AI adapter. Client-side
+validation supports usability and does not replace server checks.
+
+## Proposed structure
+Use a modular monolith with clear boundaries for identity/clinic context,
+patients, appointments, dental visits/treatment, patient finances, and the AI
+adapter. Keep one deployment initially where practical. Module boundaries do
+not require a plugin loader or independent services.
+
+Manual UI and AI tools invoke the same application operations. Authentication,
+authorization, validation, transactional writes, and duplicate-request protection
+belong in application/server code, not model prompts. The model receives only
+the tools and minimum data needed for its task.
+
+Keep AI providers behind replaceable adapters; add other extension boundaries
+only where justified. Prefer established libraries over building generic systems.
+
+## Pending technical decisions
+- Flutter runtime/dependencies and detailed client package layout.
+- Deployed identity/session topology, account verification/recovery, and API contract lint/generation tooling.
+- Hosted MySQL version and backup/restore implementation; the first schema/tenant constraints are implemented and tested locally.
+- AWS account plan, services, region, deployment, backups, and recovery approach.
+- Audio capture/transcription, Arabic speech output, AI model/provider, and regional availability.
+- Currencies, tooth notation, and clinical record correction policies. Clinic timezone is required at registration; arrival-only booking and concurrent retries are implemented.
+
+Do not generate a production schema or provision infrastructure from this document
+alone. Resolve the decisions needed for the next roadmap milestone first.
+
+## References
+- [Spring MVC](https://docs.spring.io/spring-boot/reference/web/servlet.html)
+- [Spring Modulith](https://docs.spring.io/spring-modulith/reference/fundamentals.html)
+- [Flutter web](https://docs.flutter.dev/platform-integration/web)
+- [MySQL InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-introduction.html)
+
+Current implementation: [BACKEND_MILESTONE](BACKEND_MILESTONE.md).
+Later client prototype: [FIRST_MILESTONE](FIRST_MILESTONE.md).

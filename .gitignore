@@ -1,0 +1,13 @@
+.tools/
+.local/
+.env
+.env.*
+!.env.example
+**/target/
+**/.dart_tool/
+**/build/
+**/.idea/
+*.iml
+*.log
+**/recordings/
+**/exports/
