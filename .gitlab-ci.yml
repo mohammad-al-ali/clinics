@@ -84,8 +84,9 @@ whisper_my_recording:
     - when: manual
   inputs:
     secure_file_id:
-      type: number
-      default: 0
+      type: string
+      regex: '^[0-9]{1,18}$'
+      default: "0"
     model:
       options: [small, turbo]
       default: small
