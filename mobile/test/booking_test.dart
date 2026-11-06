@@ -1,0 +1,84 @@
+import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final day = DateTime(2026, 11, 6, 9, 30);
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+Future<void> pickArrival(WidgetTester tester) async {
+  await tapText(tester, 'حدد وقت الوصول');
+  final picker = find.byType(TimePickerDialog);
+  final ok = MaterialLocalizations.of(tester.element(picker)).okButtonLabel;
+  await tester.tap(find.descendant(of: picker, matching: find.text(ok)));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('books a new patient at an occupied arrival time and opens their record', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = DemoClinicStore(day);
+    await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(find.byType(TodayPage))), TextDirection.rtl);
+    await tapText(tester, 'موعد جديد');
+    await tester.enterText(find.byType(TextFormField).at(0), 'مريض تجريبي');
+    await tester.enterText(find.byType(TextFormField).at(1), '000-000-0404');
+    await pickArrival(tester);
+    await tapText(tester, 'مراجعة الموعد');
+    await tapText(tester, 'حفظ الموعد');
+    expect(store.today(day).where((arrival) => arrival.at == day), hasLength(2));
+    await tapText(tester, 'مريض تجريبي');
+    expect(find.text('ملف المريض'), findsOneWidget);
+    expect(find.text('000-000-0404'), findsOneWidget);
+  });
+
+  testWidgets('keeps patient input if saving fails', (tester) async {
+    await tester.pumpWidget(ClinicsApp(now: () => day, store: FailingStore(day)));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'موعد جديد');
+    await tester.enterText(find.byType(TextFormField).at(0), 'مريض تجريبي');
+    await tester.enterText(find.byType(TextFormField).at(1), '000-000-0404');
+    await pickArrival(tester);
+    await tapText(tester, 'مراجعة الموعد');
+    await tapText(tester, 'حفظ الموعد');
+    expect(find.text('تعذر حفظ الموعد. حاول مرة أخرى.'), findsOneWidget);
+    expect(find.text('مريض تجريبي'), findsOneWidget);
+    expect(find.text('000-000-0404'), findsOneWidget);
+  });
+
+  testWidgets('selects the intended existing patient when names match', (tester) async {
+    final store = DemoClinicStore(day);
+    await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'موعد جديد');
+    await tapText(tester, 'مريض موجود');
+    await tapText(tester, 'ابحث واختر مريضًا');
+    await tester.enterText(find.byType(TextField), 'نور');
+    await tester.pumpAndSettle();
+    expect(find.text('نور سالم'), findsNWidgets(2));
+    await tapText(tester, '000-000-0202');
+    await pickArrival(tester);
+    await tapText(tester, 'مراجعة الموعد');
+    await tapText(tester, 'حفظ الموعد');
+    expect(store.today(day).where((arrival) => arrival.patient.id == 2), hasLength(1));
+    expect(store.search('٠٢٠٢').single.id, 2);
+    expect(store.search('نور'), hasLength(2));
+  });
+}
+
+class FailingStore extends DemoClinicStore {
+  FailingStore(super.day);
+
+  @override
+  Arrival book(DateTime at, {Patient? patient, String? name, String? phone}) {
+    throw Exception('Simulated save failure');
+  }
+}
