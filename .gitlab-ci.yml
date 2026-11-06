@@ -38,3 +38,40 @@ flutter_web:
     paths:
       - mobile/build/web/
       - mobile/pubspec.lock
+
+whisper_arabic_smoke:
+  stage: verify
+  image: ubuntu:24.04
+  tags:
+    - saas-linux-small-amd64
+  rules:
+    - if: '$CLINICS_RUN_FLUTTER == "true"'
+      when: never
+    - when: manual
+  timeout: 15 minutes
+  variables:
+    WHISPER_VERSION: "1.8.3"
+    WHISPER_MODEL: "ggml-small-q5_1.bin"
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends ca-certificates cmake curl espeak-ng ffmpeg g++ make python3
+    - |
+      curl --fail --location --retry 2 --max-time 120 \
+        "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v$WHISPER_VERSION" \
+        --output /tmp/whisper.tar.gz
+      mkdir /tmp/whisper
+      tar --extract --gzip --file /tmp/whisper.tar.gz --strip-components=1 --directory /tmp/whisper
+      cmake -S /tmp/whisper -B /tmp/whisper/build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF
+      cmake --build /tmp/whisper/build --target whisper-cli --parallel 2
+    - |
+      curl --fail --location --retry 2 --max-time 300 \
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$WHISPER_MODEL" \
+        --output "/tmp/$WHISPER_MODEL"
+      sha256sum "/tmp/$WHISPER_MODEL"
+  script:
+    - python3 scripts/voice/whisper_smoke.py /tmp/whisper/build/bin/whisper-cli "/tmp/$WHISPER_MODEL"
+  artifacts:
+    access: developer
+    expire_in: 7 days
+    paths:
+      - voice-smoke.json
