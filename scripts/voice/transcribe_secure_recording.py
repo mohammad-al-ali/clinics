@@ -12,7 +12,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 
-FILENAMES = {f"clinics-voice-test.{extension}" for extension in ("m4a", "mp3", "wav")}
+EXTENSIONS = {".m4a", ".mp3", ".wav"}
+FILENAMES = {"clinics-voice-test" + extension for extension in EXTENSIONS}
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -36,15 +37,24 @@ def run_quietly(command):
         raise ValueError(f"{Path(command[0]).name} could not process the sample.")
 
 
-def transcribe(cli, model, folder):
+def select_recording(secure_file_id):
     files = json.loads(get_secure_file("?per_page=100"))
+    if secure_file_id:
+        matches = [entry for entry in files if entry["id"] == secure_file_id]
+        if len(matches) != 1 or Path(matches[0]["name"]).suffix.lower() not in EXTENSIONS:
+            raise ValueError("Choose a Secure Files ID for a .m4a, .mp3 or .wav recording.")
+        return matches[0]["id"]
     matches = [entry for entry in files if entry["name"] in FILENAMES]
     if len(matches) != 1:
-        raise ValueError("Upload exactly one clinics-voice-test.m4a, .mp3 or .wav to Secure Files.")
+        raise ValueError("Supply secure_file_id or upload one file named clinics-voice-test.m4a, .mp3 or .wav.")
+    return matches[0]["id"]
 
+
+def transcribe(cli, model, folder, secure_file_id):
+    recording = select_recording(secure_file_id)
     sample = folder / "sample"
     wav = folder / "sample.wav"
-    sample.write_bytes(get_secure_file(f"/{int(matches[0]['id'])}/download"))
+    sample.write_bytes(get_secure_file(f"/{recording}/download"))
     run_quietly([
         "ffmpeg", "-nostdin", "-v", "error", "-i", str(sample), "-map", "0:a:0",
         "-t", "16", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav),
@@ -70,7 +80,7 @@ def transcribe(cli, model, folder):
 if __name__ == "__main__":
     try:
         with tempfile.TemporaryDirectory() as temp:
-            result = transcribe(sys.argv[1], sys.argv[2], Path(temp))
+            result = transcribe(sys.argv[1], sys.argv[2], Path(temp), int(sys.argv[3]))
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         raise SystemExit(f"Voice test failed: {error}") from None
     Path("voice-result.txt").write_text(result, encoding="utf-8")

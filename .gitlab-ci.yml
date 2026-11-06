@@ -82,8 +82,12 @@ whisper_my_recording:
   extends: .whisper_cpu
   rules:
     - when: manual
+  inputs:
+    secure_file_id:
+      type: number
+      default: 0
   script:
-    - python3 scripts/voice/transcribe_secure_recording.py /tmp/whisper/build/bin/whisper-cli "/tmp/$WHISPER_MODEL"
+    - python3 scripts/voice/transcribe_secure_recording.py /tmp/whisper/build/bin/whisper-cli "/tmp/$WHISPER_MODEL" "${{ job.inputs.secure_file_id }}"
   artifacts:
     access: maintainer
     expire_in: 1 day
