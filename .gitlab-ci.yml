@@ -39,15 +39,11 @@ flutter_web:
       - mobile/build/web/
       - mobile/pubspec.lock
 
-whisper_arabic_smoke:
+.whisper_cpu:
   stage: verify
   image: ubuntu:24.04
   tags:
     - saas-linux-small-amd64
-  rules:
-    - if: '$CLINICS_RUN_FLUTTER == "true"'
-      when: never
-    - when: manual
   timeout: 15 minutes
   variables:
     WHISPER_VERSION: "1.8.3"
@@ -68,6 +64,12 @@ whisper_arabic_smoke:
         "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$WHISPER_MODEL" \
         --output "/tmp/$WHISPER_MODEL"
       sha256sum "/tmp/$WHISPER_MODEL"
+whisper_arabic_smoke:
+  extends: .whisper_cpu
+  rules:
+    - if: '$CLINICS_RUN_FLUTTER == "true"'
+      when: never
+    - when: manual
   script:
     - python3 scripts/voice/whisper_smoke.py /tmp/whisper/build/bin/whisper-cli "/tmp/$WHISPER_MODEL"
   artifacts:
@@ -75,3 +77,15 @@ whisper_arabic_smoke:
     expire_in: 7 days
     paths:
       - voice-smoke.json
+
+whisper_my_recording:
+  extends: .whisper_cpu
+  rules:
+    - when: manual
+  script:
+    - python3 scripts/voice/transcribe_secure_recording.py /tmp/whisper/build/bin/whisper-cli "/tmp/$WHISPER_MODEL"
+  artifacts:
+    access: maintainer
+    expire_in: 1 day
+    paths:
+      - voice-result.txt
