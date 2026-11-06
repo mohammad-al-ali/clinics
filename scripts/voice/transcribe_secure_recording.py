@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -29,9 +30,9 @@ def get_secure_file(path):
     return data
 
 
-def run_quietly(command):
+def run_quietly(command, timeout=90):
     result = subprocess.run(
-        command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90
+        command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout
     )
     if result.returncode != 0:
         raise ValueError(f"{Path(command[0]).name} could not process the sample.")
@@ -69,10 +70,13 @@ def transcribe(cli, model, folder, secure_file_id):
         return "لم يُرصد صوت كافٍ. أعد التسجيل بالقرب من الميكروفون.\n"
 
     output = folder / "transcript"
+    started = time.perf_counter()
     run_quietly([
         cli, "-m", model, "-f", str(wav), "-l", "ar", "-t", "2",
         "-ng", "-otxt", "-of", str(output),
-    ])
+    ], timeout=180)
+    elapsed = time.perf_counter() - started
+    print(f"Model: {Path(model).name}, clip: {duration:.2f} s, CLI with model load: {elapsed:.2f} s")
     text = output.with_suffix(".txt").read_text(encoding="utf-8").strip()
     return (text or "لم يظهر نص. جرّب مقطعًا أوضح.") + "\n"
 
