@@ -224,6 +224,7 @@ class _PatientSearchState extends State<PatientSearch> {
       appBar: AppBar(title: Text(widget.pick ? 'اختيار مريض' : 'بحث عن مريض')),
       body: ReadingColumn(children: [
         TextField(
+          maxLength: 100,
           decoration: const InputDecoration(labelText: 'اسم المريض أو رقم الهاتف'),
           onChanged: (value) {
             query = value;
@@ -441,7 +442,7 @@ class _BookingPageState extends State<BookingPage> {
     } on Exception catch (failure) {
       if (mounted) setState(() {
         saving = false;
-        uncertain = failure is ApiFailure && (failure.code == 'NETWORK' || failure.code == 'RESPONSE');
+        uncertain = failure is ApiFailure && failure.uncertain;
         error = failure is ApiFailure ? failure.message : 'تعذر حفظ الموعد. حاول مرة أخرى.';
       });
     }

@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-11-04. Confirmed means chosen by the owner; proposed means an
+Updated: 2026-11-05. Confirmed means chosen by the owner; proposed means an
 engineering recommendation; pending means no choice has been made.
 
 ## Confirmed
@@ -20,6 +20,10 @@ engineering recommendation; pending means no choice has been made.
 | D12 | Owner has Spring Boot experience and prefers MySQL or MongoDB; do not use PostgreSQL. |
 | D13 | Start implementation with the backend before the Flutter prototype. |
 | D14 | Appointments are patient arrival times, with no fixed end/duration or overlap rejection. |
+| D15 | Include children's primary teeth as well as permanent teeth. Owner requested numbering appropriate for Syria. |
+| D16 | Expand the dental backend with patient edits, clinical amendments that preserve the original, audit, backup/restore, revocable sharing, statistics, tooth state and treatment tracking, and document issuance/sharing. See [Backend expansion](BACKEND_EXPANSION.md) for pending details. |
+| D17 | Issue visit summaries, treatment plans, invoices/receipts, and prescriptions as PDFs. Doctors download and share the files manually. No patient login, verification code, or hosted share link is required for document delivery. |
+| D18 | Use an app-wide press-and-hold microphone. Transcribe on the phone and send the final text with relevant form context. The backend returns a draft for the doctor to review and save. Start with a native iPhone feasibility test. The release platform choice is pending. See [Voice drafts](AI_ASSISTANT.md). |
 
 D03 supersedes earlier discussion of staff, offline synchronization, and multiple
 clinics in the first release. D04 supersedes native iOS-first discussion. The
@@ -40,6 +44,18 @@ Spring JDBC supersedes the earlier JPA proposal. The OpenAPI contract defines
 implemented behavior; [BACKEND_MILESTONE](BACKEND_MILESTONE.md) records defaults
 and verification. No AWS service selection or provisioning is implied.
 
+The connected Flutter web increment reuses the session/CSRF API through the same
+origin. For local testing Spring serves an external Flutter build directory;
+only explicit public asset GET paths are unauthenticated. This does not select
+the production AWS routing/services. Demo remains the default build; connected
+mode is selected explicitly with `CLINICS_DEMO=false`. The native session
+transport and production topology remain pending.
+
+Dental numbering: use two-digit FDI as the working engineering choice in response
+to D15. Syrian university teaching material documents FDI for primary/permanent
+teeth alongside other systems; this establishes local teaching evidence, not a
+national mandate or proof of universal clinic use. See [Dental records](DENTAL_RECORDS.md).
+
 ## Proposed defaults
 Modular monolith; shared operations for UI/AI; replaceable voice pipeline;
 synthetic-data prototype before a real-data pilot. These can guide planning but
@@ -55,7 +71,7 @@ See [Hosting](HOSTING.md) for limitations.
 1. AWS account creation date, exact expiration, service-specific credit eligibility, service access, region, and current usage; refresh the supplied balance before deployment.
 2. Flutter runtime/dependencies and deployed identity/session topology; backend versions/contracts are now recorded in BACKEND_MILESTONE.
 3. Extended patient fields/duplicate-resolution workflows; clinic timezone is now required at registration. Arrival-only booking is confirmed; richer status workflows remain deferred.
-4. Tooth notation/dentition, medical alerts, visit and treatment rules.
+4. Medical alerts, visit and treatment rules. Primary/permanent support is confirmed; FDI is the documented working notation.
 5. Currencies, charges, payments, corrections, and balance calculations.
 6. Speech/model providers, regional eligibility, retention, and measured free-tier feasibility.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
@@ -70,3 +86,4 @@ See [Hosting](HOSTING.md) for limitations.
 - [Roadmap](ROADMAP.md): incremental delivery and readiness gates.
 - [First milestone](FIRST_MILESTONE.md): bounded Flutter/Safari feasibility prototype.
 - [Backend milestone](BACKEND_MILESTONE.md): current backend slice and verification.
+- [Dental records](DENTAL_RECORDS.md): dentition/FDI decisions and pending visit design.

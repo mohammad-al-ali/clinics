@@ -1,5 +1,6 @@
 stages:
   - verify
+  - integration
 
 flutter_web:
   stage: verify
@@ -40,6 +41,54 @@ flutter_web:
       - mobile/build/web/
       - mobile/build/web-connected/
       - mobile/pubspec.lock
+
+# Disposable MySQL + the actual browser client. No AWS resources or real records.
+connected_browser:
+  stage: integration
+  image: mcr.microsoft.com/playwright/python:v1.64.1-noble
+  tags: [saas-linux-small-amd64]
+  needs:
+    - job: flutter_web
+      artifacts: true
+  rules:
+    - if: '$CLINICS_RUN_CONNECTED == "true"'
+    - when: manual
+  allow_failure: false
+  timeout: 15 minutes
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: clinics_test_browser
+    MYSQL_USER: clinics_test
+    MYSQL_PASSWORD: disposable-ci-only
+    MYSQL_ROOT_PASSWORD: disposable-root-ci-only
+    DB_URL: "jdbc:mysql://mysql:3306/clinics_test_browser?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false"
+    DB_USERNAME: clinics_test
+    DB_PASSWORD: disposable-ci-only
+    SESSION_COOKIE_SECURE: "false"
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends openjdk-21-jdk-headless maven
+    - pip install --no-cache-dir playwright==1.64.1
+  script:
+    - mvn --batch-mode --no-transfer-progress -f backend/pom.xml verify
+    - |
+      java -jar backend/target/clinics-backend-0.1.0-SNAPSHOT.jar \
+        "--spring.web.resources.static-locations=file:${CI_PROJECT_DIR}/mobile/build/web-connected/" \
+        > backend-ci.log 2>&1 &
+      backend_pid=$!
+      trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+      python scripts/test_connected_browser.py
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    paths:
+      - backend/target/surefire-reports/
+      - browser-checks/
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
 
 .whisper_cpu:
   stage: verify

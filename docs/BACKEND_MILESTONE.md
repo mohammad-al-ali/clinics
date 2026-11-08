@@ -14,7 +14,9 @@ this small slice uses explicit parameterized queries, transactions, and locking
 without exposing persistence objects to clients. It does not introduce a custom
 ORM or require a future JPA migration.
 
-Modules are identity, patients, appointments, and a small shared error layer.
+The initial modules were identity, patients, appointments, and a small shared
+error layer. Follow-up slices added [attachments](ATTACHMENTS.md) and
+[completed dental visits](DENTAL_RECORDS.md).
 Application services can later be called by confirmed AI tools; no model-specific
 code is mixed into the business operations.
 
@@ -43,7 +45,7 @@ See [backend setup](../backend/README.md) and the authoritative
 These defaults can change through deliberate contract/migration changes as the
 dentists validate their workflow.
 
-## Verification record
+## Initial verification record
 Executed on 2026-11-04 with Java 25.0.1, Maven 3.9.11, and an isolated MySQL
 8.0.46 process using a fresh randomly named test database. The installed MySQL
 service/data was not used. The temporary process was shut down after the run.
@@ -74,7 +76,8 @@ process-ownership correction during development; the final successful run used
 the exact executable plus unique data-directory check, not just launcher PID.
 
 ## Deferred scope
-Clinical alerts/visits/teeth/treatment, patient accounts/payments, AI, Flutter,
+Clinical alerts, visit amendments, treatment plans, patient accounts/payments,
+AI, Flutter integration,
 staff, multiple clinics, offline operation, and AWS provisioning. Public signup
 abuse controls, account recovery/verification, audit trails, backup/recovery,
 and clinical deployment readiness are not established by this local slice.

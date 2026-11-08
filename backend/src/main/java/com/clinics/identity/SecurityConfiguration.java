@@ -4,6 +4,7 @@ import java.util.Locale;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
@@ -30,7 +31,15 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers(HttpMethod.GET, "/", "/index.html", "/flutter.js", "/flutter_bootstrap.js",
+                            "/flutter_service_worker.js", "/main.dart.js", "/main.dart.wasm", "/main.dart.mjs",
+                            "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
+                            "/version.json").permitAll()
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/error").permitAll()
+                    .requestMatchers(HttpMethod.PUT, "/api/patients/*").hasRole("DOCTOR")
+                    .requestMatchers("/api/statistics/activity").hasRole("DOCTOR")
+                    .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**",
+                            "/api/patients/*/visits", "/api/patients/*/visits/**").hasRole("DOCTOR")
                     .anyRequest().authenticated())
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
                     .successHandler((req, res, auth) -> res.setStatus(204))

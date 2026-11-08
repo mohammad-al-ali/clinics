@@ -1,89 +1,50 @@
-# First milestone: Flutter web feasibility prototype
+# First Flutter milestone: Today to patient record
 
-Status: implementation brief ready; application not yet built or tested.
-Updated: 2026-11-03.
+The backend-first slice is implemented locally. The client has an in-memory
+demo and an explicit connected mode. Both are restricted to fictional records
+until deployment and clinical readiness work is completed.
 
-2026-11-04 update: backend-first implementation now takes priority; see
-[BACKEND_MILESTONE](BACKEND_MILESTONE.md). This client brief remains for later.
-The owner's arrival-only booking choice supersedes the old exact-time duplicate
-warning below: equal arrival times must be allowed in the implemented UI.
+1. Open Today with the clinic name already visible. Show only today's arrivals.
+2. Book from the same flow: search by name/phone and select an existing patient,
+   or enter a new patient's name and phone. Review and save one arrival time.
+3. Open the patient record from the resulting appointment or from patient search.
 
-## Purpose and boundaries
-Validate a simple Arabic booking experience and microphone access on the two
-dentists' iPhones before investing in the full Flutter application. This is a
-synthetic-data prototype with an in-memory store that resets on reload. It does
-not establish offline operation, server persistence, authentication, clinical
-readiness, or AI accuracy. Do not provision AWS or integrate paid inference here.
+The default demo uses in-memory data and resets on reload. The connected mode
+uses cookie sessions/CSRF and persists bookings/patient edits in MySQL. Its
+login/signup, patient search/read/edit and day-based arrival list reuse the API.
+Keep model and store separate from widgets. Use device-local time for the demo,
+clinic-local time for connected bookings, and allow equal arrival times.
+Microphone, attachments, clinical views, and cloud distribution remain separate
+increments. See [client setup](../mobile/README.md) for the exact build modes.
+The microphone feasibility work remains in [AI_ASSISTANT](AI_ASSISTANT.md).
 
-## Task 1: environment and scaffold
-- Verify Flutter/Dart, browser tooling, and supported SDK requirements. Pin the actual SDK and lock package dependencies in the scaffold.
-- Generate a Flutter web project in mobile; preserve docs and backend. No native platform targets are needed for this milestone.
-- Use Flutter's localization support, Arabic locale, RTL, Material components, and a shared small theme. Avoid a custom widget framework or state-management ecosystem at this stage.
-- Keep fixtures, in-memory repository, application controller, screens, and microphone adapter separated. Use SDK state primitives for this bounded prototype.
-- Add README setup/run/verification commands only after they actually work. Add ignores for generated builds, tools, secrets, and recordings.
+## Interface direction
 
-Environment observed on 2026-11-03: Maven available in PATH; Flutter, Dart, Java,
-and Docker were not found through Get-Command. This does not prove they are not
-installed elsewhere. Locate existing installations before proposing installation.
-The Java/backend environment is not a prerequisite for this client-only spike.
+Design the page as a clinic arrival ledger: a right-aligned clinic header and
+date, one clear booking action, then a simple list with time in a fixed column.
+The order on a phone is header → date → booking action → arrival list. At wider
+widths center the ledger as a single readable column. Bundle Noto Sans Arabic
+and use Flutter's Material localization. Palette: ink #142C33, petrol
+#124A54, light paper #F2F7F8, white #FFFFFF, and rule #D4E2E4.
+The fixed time column carries the visual emphasis because this is an arrival
+list; keep navigation and patient details quiet. No decorative statistics.
 
-Follow-up on 2026-11-04: the owner identified an earlier Flutter project at
-D:/ProjectFifthYear/YOTA. Its android/local.properties, IntelliJ Dart SDK entry,
-and .dart_tool/package_config.json all reference C:/flutter. That directory does
-not currently exist. Searches of common installation/development folders and
-the user profile found no flutter.bat or Dart SDK executable; some protected
-directories were inaccessible. VS Code/Cursor SDK-path settings supplied no
-alternative. No existing SDK was located or executed, and no SDK was installed.
-Do not mistake historical project configuration for a verified installation.
+## Acceptance and evidence
 
-## Task 2: Today and minimal booking
-- Today shows the clinic name, today's synthetic appointments, a clearly labeled add-appointment action, and access to patient search. No clinic switcher.
-- Booking offers existing-patient search or new name/phone entry, plus a date/time picker. Keep medical fields out of this step.
-- Require nonblank name and phone for a new patient; do not assume a single-country phone format or phone uniqueness. Country-specific normalization is deferred.
-- Before saving, show an Arabic summary. Save patient and appointment together in the in-memory adapter; existing-patient bookings reuse the selected patient ID.
-- Disable repeated submission while saving. Keep entered data after errors and open the associated patient record from the appointment.
-- Seed clearly fictional Arabic patients, including two sharing a name. Show distinguishing phone details; never silently pick or merge a match.
-- Use a single arrival time, not a duration/availability engine. Equal arrival times are allowed; never force another time solely because an arrival already exists.
-- Use device-local date/time visibly for the synthetic demo. Clinic timezone and server UTC conversion must be specified before persisted bookings.
+Use analysis, widget tests, and a web build. Cover new patient booking, equal
+arrival times, duplicate names, and opening the correct record. On each pilot
+iPhone, verify RTL, keyboard input, time picking, scrolling, and empty/error
+states. Each dentist should book a new patient and open the record without
+coaching. Record device, browser, and observed issues. Windows browser checks
+do not count as iPhone Safari verification.
 
-## Task 3: patient search and summary
-Search synthetic patients by name or phone, handle no results, and open a minimal
-summary. Do not add treatment plans, financial calculations, or a tooth chart in
-this spike. Those require their own product rules and milestones.
+## Verification record
 
-## Task 4: microphone feasibility
-Provide an explicit Arabic start/stop control. Use a maintained Flutter package
-with documented web recording support; inspect browser support and licensing
-before selecting and pinning it. Ask for permission only on user action.
+| Check | Status |
+| --- | --- |
+| Flutter analysis, widget tests, and web build | Passed on the GitLab Linux runner in 3 minutes 31 seconds, based on the owner's screenshot of [flutter_web job 17815935096](https://gitlab.com/muhbackend/clinics/-/jobs/17815935096) for commit `37f45e92`. The job runs Flutter 3.47.5, analysis, three widget tests, and the release web build. Test output goes to the job log. |
+| iPhone Safari and both dentist sessions | Pending a test origin reachable by the devices and testing on both iPhones. |
 
-Handle allowed, denied, unavailable, recording, stopped, and error states. Keep
-any clip ephemeral; do not upload, log, or persist it. Release tracks and playback
-resources when leaving the screen. Allow replay/discard of the synthetic test
-clip. Require a trusted HTTPS origin for actual iPhone testing; localhost testing
-on the development PC does not establish that the iPhone path works.
-
-Recording alone is not transcription or an AI command. If a simulated command
-is included to test UX, label it as simulation and record its evidence separately.
-Provider evaluation stays in AI_ASSISTANT and follows the recording feasibility
-check. Do not replace the requested assistant with a hardcoded parser and call
-the capability complete.
-
-## Verification and evidence
-1. Run Flutter static analysis and meaningful controller/widget tests for new/existing patient booking, duplicate submission, same-name choice, and retained input after failure.
-2. Build the web artifact. Record actual commands, versions, and outcomes.
-3. On both pilot iPhones, record device/iOS/Safari versions and origin. Check Arabic text/numbers, RTL, keyboard visibility, date/time picking, scrolling, search, and record navigation.
-4. Test microphone grant, denial, stop, replay, cleanup, and retry. Confirm manual booking works without microphone access.
-5. Observe each dentist booking a new and an existing patient. Capture completion, confusion, and correction steps; agree numeric targets after this first observation.
-
-Use an evidence table with scenario, environment, expected result, observed
-result, and status (not run/pass/fail). Browser simulation is not actual iPhone
-evidence. If trusted HTTPS distribution is unavailable, leave those checks not
-run and document the exact blocker; do not claim Safari validation.
-
-## Exit and follow-up
-Output the runnable prototype, setup instructions, automated check results, and
-an honest device-test report. Address usability defects before expanding scope.
-Then specify the first persistent Spring Boot/MySQL slice with an OpenAPI
-contract, authentication/isolation, booking rules, and database integration tests.
-Budget AWS compute using measured app/database memory, not a claim that a small
-free-tier instance will necessarily accommodate the final stack.
+The CI job packages the web build and dependency lockfile. The local Windows SDK
+download is still incomplete. See [client setup](../mobile/README.md) for the
+local commands.

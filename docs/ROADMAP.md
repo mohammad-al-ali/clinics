@@ -1,7 +1,8 @@
 # Incremental roadmap
 
 Status: owner requested backend-first implementation on 2026-11-04. Current
-backend scope is [BACKEND_MILESTONE](BACKEND_MILESTONE.md); Flutter is next.
+backend scope is [BACKEND_MILESTONE](BACKEND_MILESTONE.md). The owner chose to
+continue [backend expansion](BACKEND_EXPANSION.md) while Flutter setup is pending.
 
 ## 0. Make the next milestone executable
 Working stack: Flutter web, Spring Boot, MySQL. Confirm AWS account constraints
@@ -20,10 +21,11 @@ The immediately actionable, synthetic-data client prototype is specified in
 a live AI subscription and does not validate server persistence/security.
 
 ## 2. Explore voice alongside the core
-Using synthetic data, test search, booking preview/confirmation, and visit drafts.
-Acceptance: manually verify intended versus executed actions, ambiguous requests
-ask questions, failed writes never report success, and manual fallback works.
-Record accuracy, latency, and measured resource usage before choosing a provider.
+Start with [voice drafts](AI_ASSISTANT.md) for patient creation from any screen
+and field entry on the patient form. Run a local speech benchmark and build the
+draft API before Flutter is available. Check that only the normal Save action
+writes data. Expand to booking and visit drafts after measuring Arabic field
+accuracy, corrections, and latency with the two dentists.
 
 ## 3. Complete basic clinical and financial workflows
 Implement tooth-linked visits, simple treatment plans, and patient balances and

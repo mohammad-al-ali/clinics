@@ -26,8 +26,11 @@ Spring JDBC supersedes the earlier JPA proposal for a small explicit SQL slice.
 Deployed same-origin configuration and compatible Flutter dependencies remain
 pending. Do not introduce alternative persistence stacks without a concrete need.
 
-Prefer one Spring Boot application arranged by business capability. Spring
-Modulith can verify module boundaries; no event broker is required initially.
+The backend is one Spring Boot application arranged by business capability:
+identity, patients, appointments, attachments, dental visits, audit, and statistics,
+with shared infrastructure.
+These are Java package boundaries; Spring Modulith is not installed and does not
+verify them. No event broker is required initially.
 The Flutter client is a distinct build artifact, not another backend service.
 Keep the UI independent of repositories and wire clients through an application
 interface so synthetic-data adapters can be replaced by HTTP adapters.
@@ -36,7 +39,16 @@ Backend services own business rules; avoid sharing database entities as HTTP
 contracts or duplicating business validation in the AI adapter. Client-side
 validation supports usability and does not replace server checks.
 
-## Proposed structure
+## Authorization today
+
+Spring Security assigns registered doctors the fixed `ROLE_DOCTOR` role and
+explicitly requires it for patient edits, attachments, dental visits, and statistics.
+The other protected routes
+require an authenticated session. Record services enforce clinic ownership on
+the server; the role does not grant access to another clinic. Configurable
+roles and permissions for clinic staff are not implemented.
+
+## Planned modules
 Use a modular monolith with clear boundaries for identity/clinic context,
 patients, appointments, dental visits/treatment, patient finances, and the AI
 adapter. Keep one deployment initially where practical. Module boundaries do
@@ -56,7 +68,7 @@ only where justified. Prefer established libraries over building generic systems
 - Hosted MySQL version and backup/restore implementation; the first schema/tenant constraints are implemented and tested locally.
 - AWS account plan, services, region, deployment, backups, and recovery approach.
 - Audio capture/transcription, Arabic speech output, AI model/provider, and regional availability.
-- Currencies, tooth notation, and clinical record correction policies. Clinic timezone is required at registration; arrival-only booking and concurrent retries are implemented.
+- Currencies and clinical record correction policies. Primary/permanent dentition and working FDI notation are documented in DENTAL_RECORDS. Clinic timezone is required at registration; arrival-only booking and concurrent retries are implemented.
 
 Do not generate a production schema or provision infrastructure from this document
 alone. Resolve the decisions needed for the next roadmap milestone first.

@@ -7,8 +7,11 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -21,7 +24,9 @@ public class ApiErrors {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class,
             HandlerMethodValidationException.class, HttpMessageNotReadableException.class,
-            MissingRequestHeaderException.class, MethodArgumentTypeMismatchException.class})
+            MissingRequestHeaderException.class, MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestPartException.class})
     ProblemDetail invalid(Exception error) {
         // Never include rejected values: request bodies can contain credentials or clinical data.
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Check the request fields and formats.");
@@ -30,6 +35,11 @@ public class ApiErrors {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail conflict(DataIntegrityViolationException error) {
         return problem(HttpStatus.CONFLICT, "DATA_CONFLICT", "The operation conflicts with an existing record.");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ProblemDetail uploadTooLarge(MaxUploadSizeExceededException error) {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "ATTACHMENT_TOO_LARGE", "File exceeds the upload limit.");
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {

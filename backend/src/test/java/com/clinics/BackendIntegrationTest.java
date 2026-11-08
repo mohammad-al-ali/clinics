@@ -2,6 +2,7 @@ package com.clinics;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -21,6 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -54,9 +56,222 @@ class BackendIntegrationTest {
         assertThat(database).as("Tests must never target an application database")
                 .startsWith("clinics_test_");
         jdbc.update("DELETE FROM appointments");
+        jdbc.update("DELETE FROM audit_events");
+        jdbc.update("DELETE FROM patient_attachments");
+        jdbc.update("DELETE FROM dental_visit_procedures");
+        jdbc.update("DELETE FROM dental_visits");
         jdbc.update("DELETE FROM patients");
         jdbc.update("DELETE FROM clinics");
         jdbc.update("DELETE FROM doctors");
+    }
+
+    @Test
+    void publicClientAssetsDoNotExposePatientApis() throws Exception {
+        mvc.perform(get("/assets/nonexistent-test-file")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/patients")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/appointments")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void patientEditPreservesBookingsRejectsStaleWritesAndAuditsOnlySuccessfulChanges() throws Exception {
+        Doctor owner = doctor("edit-owner@example.test");
+        Doctor other = doctor("edit-other@example.test");
+        var original = patient(owner, "Synthetic before", "000");
+        String id = original.path("id").asText();
+        String path = "/api/patients/" + id;
+        String booking = body(book(owner, UUID.randomUUID().toString(),
+                Map.of("patientId", id, "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+        String change = """
+                {"name":" اسم تجريبي جديد ","phone":"001","version":0}
+                """;
+        mvc.perform(put(path).session(owner.session()).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).with(user("edit-owner@example.test").roles("STAFF")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(change)).andExpect(status().isForbidden());
+        mvc.perform(put(path).session(other.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(path).session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.createdAt").value(original.path("createdAt").asText()))
+                .andExpect(jsonPath("$.name").value("اسم تجريبي جديد")).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(put(path).session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(change.replace("001", "002")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        mvc.perform(get("/api/appointments/" + booking).session(owner.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.patientId").value(id))
+                .andExpect(jsonPath("$.patientPhone").value("001"));
+        assertThat(count("audit_events")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM audit_events e JOIN clinics c
+                  ON e.clinic_id = c.id AND e.actor_doctor_id = c.doctor_id
+                WHERE e.clinic_id = ? AND e.target_id = ? AND e.target_version = 1
+                  AND e.action = 'PATIENT_UPDATED'
+                """, Long.class, owner.clinic(), id)).isEqualTo(1);
+    }
+
+    @Test
+    void statisticsUseClinicLocalBoundariesAndNeverIncludeAnotherClinic() throws Exception {
+        Doctor owner = doctor("stats-owner@example.test");
+        Doctor other = doctor("stats-other@example.test");
+        String patient = patient(owner, "Synthetic", "000").path("id").asText();
+        String foreignPatient = patient(other, "Synthetic", "000").path("id").asText();
+        String from = "2025-04-09T21:00:00Z";
+        String until = "2025-04-10T21:00:00Z";
+        String booking = body(book(owner, UUID.randomUUID().toString(), Map.of("patientId", patient, "arrivalAt", from))
+                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+        mvc.perform(patch("/api/appointments/" + booking + "/status").session(owner.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARRIVED\",\"version\":0}"))
+                .andExpect(status().isOk());
+        book(owner, UUID.randomUUID().toString(), Map.of("patientId", patient, "arrivalAt", until))
+                .andExpect(status().isCreated());
+        book(other, UUID.randomUUID().toString(), Map.of("patientId", foreignPatient, "arrivalAt", from))
+                .andExpect(status().isCreated());
+        String visitBody = "{\"occurredAt\":\"" + from + "\",\"notes\":\"Synthetic\"}";
+        mvc.perform(post("/api/patients/" + patient + "/visits").session(owner.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(visitBody)).andExpect(status().isCreated());
+        mvc.perform(post("/api/patients/" + foreignPatient + "/visits").session(other.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(visitBody)).andExpect(status().isCreated());
+        String path = "/api/statistics/activity";
+        mvc.perform(get(path).session(owner.session()).param("from", "2025-04-10").param("to", "2025-04-10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.timezone").value("Asia/Baghdad"))
+                .andExpect(jsonPath("$.appointments.booked").value(0))
+                .andExpect(jsonPath("$.appointments.arrived").value(1))
+                .andExpect(jsonPath("$.appointments.cancelled").value(0))
+                .andExpect(jsonPath("$.completedVisits").value(1));
+        mvc.perform(get(path).session(owner.session()).param("from", "2025-01-01").param("to", "2025-04-10"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void dentalHistoryPreservesMixedDentitionAndOrdersVisitsByOccurrence() throws Exception {
+        Doctor owner = doctor("visits@example.test");
+        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String path = "/api/patients/" + id + "/visits";
+        String mixed = """
+                {"occurredAt":"2025-04-10T10:00:00+03:00","procedures":[
+                  {"description":"حشوة","toothCode":"46"},
+                  {"description":"فحص","toothCode":"84"},
+                  {"description":"استشارة عامة"}
+                ]}
+                """;
+        JsonNode saved = body(mvc.perform(post(path).session(owner.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(mixed))
+                .andExpect(status().isCreated()).andReturn());
+        String notesOnly = """
+                {"occurredAt":"2025-04-09T07:00:00Z","notes":"ملاحظة تجريبية"}
+                """;
+        mvc.perform(post(path).session(owner.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(notesOnly)).andExpect(status().isCreated());
+        JsonNode history = body(mvc.perform(get(path).session(owner.session()).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].occurredAt").value("2025-04-10T07:00:00Z"))
+                .andExpect(jsonPath("$[0].procedures[0].toothCode").value("46"))
+                .andExpect(jsonPath("$[0].procedures[1].toothCode").value("84"))
+                .andExpect(jsonPath("$[0].procedures[2].description").value("استشارة عامة"))
+                .andReturn());
+        assertThat(history.size()).isEqualTo(1);
+        assertThat(history.get(0)).isEqualTo(saved);
+        assertThat(history.get(0).at("/procedures/2/toothCode").isNull()).isTrue();
+        mvc.perform(get(path).session(owner.session()).param("page", "1").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].notes").value("ملاحظة تجريبية"))
+                .andExpect(jsonPath("$[0].procedures").isEmpty());
+    }
+
+    @Test
+    void dentalVisitsRequireDoctorRoleCsrfAndPatientOwnership() throws Exception {
+        Doctor owner = doctor("visit-owner@example.test");
+        Doctor other = doctor("visit-other@example.test");
+        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asText();
+        String path = "/api/patients/" + id + "/visits";
+        String data = """
+                {"occurredAt":"2025-04-09T07:00:00Z","notes":"Synthetic note"}
+                """;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(user("visit-owner@example.test").roles("STAFF")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).session(owner.session()).contentType(MediaType.APPLICATION_JSON).content(data))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).session(other.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isNotFound());
+        mvc.perform(post(path).session(owner.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isCreated());
+        mvc.perform(get(path).session(other.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/patients/" + sibling + "/visits").session(owner.session()))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        assertThat(count("dental_visits")).isEqualTo(1);
+    }
+
+    @Test
+    void dentalVisitsRejectInvalidToothCodesAndEmptyOrUndatedRecords() throws Exception {
+        Doctor owner = doctor("invalid-visit@example.test");
+        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String path = "/api/patients/" + id + "/visits";
+        String prefix = "{\"occurredAt\":\"2025-04-09T07:00:00Z\"";
+        for (String invalid : List.of(prefix + "}",
+                "{\"occurredAt\":\"2025-04-09T07:00:00\",\"notes\":\"Synthetic\"}",
+                "{\"occurredAt\":\"9999-01-01T00:00:00Z\",\"notes\":\"Synthetic\"}",
+                prefix + ",\"procedures\":[{\"description\":\"Synthetic\",\"toothCode\":\"56\"}]}",
+                prefix + ",\"procedures\":[{\"description\":\"Synthetic\",\"toothCode\":46}]}",
+                prefix + ",\"procedures\":[{\"description\":\" \"}]}")) {
+            mvc.perform(post(path).session(owner.session()).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        assertThat(count("dental_visits")).isZero();
+        assertThat(count("dental_visit_procedures")).isZero();
+    }
+
+    @Test
+    void attachmentUploadListAndDownloadAreScopedToDoctorAndPatient() throws Exception {
+        Doctor owner = doctor("owner@example.test");
+        Doctor other = doctor("other@example.test");
+        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asText();
+        String path = "/api/patients/" + id + "/attachments";
+        byte[] bytes = "%PDF-1.7\nSynthetic fixture".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var file = new MockMultipartFile("file", "../تقرير.pdf", "application/octet-stream", bytes);
+        mvc.perform(multipart(path).file(file).session(owner.session())).andExpect(status().isForbidden());
+        mvc.perform(multipart(path).file(file).session(other.session()).with(csrf()))
+                .andExpect(status().isNotFound());
+        var uploaded = body(mvc.perform(multipart(path).file(file).session(owner.session()).with(csrf()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.filename").value("تقرير.pdf"))
+                .andExpect(jsonPath("$.mediaType").value("application/pdf")).andReturn());
+        String attachmentId = uploaded.path("id").asText();
+        String download = path + "/" + attachmentId;
+        mvc.perform(get(path).session(owner.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(attachmentId))
+                .andExpect(jsonPath("$[0].content").doesNotExist());
+        mvc.perform(get(download).session(owner.session())).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment;")))
+                .andExpect(content().bytes(bytes));
+        mvc.perform(get(path).session(other.session())).andExpect(status().isNotFound());
+        mvc.perform(get(download).session(other.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/patients/" + sibling + "/attachments/" + attachmentId).session(owner.session()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(download).with(user("owner@example.test").roles("STAFF")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(download)).andExpect(status().isUnauthorized());
+        assertThat(count("patient_attachments")).isEqualTo(1);
+    }
+
+    @Test
+    void attachmentRejectsEmptySpoofedAndOversizedFiles() throws Exception {
+        Doctor owner = doctor("owner@example.test");
+        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String path = "/api/patients/" + id + "/attachments";
+        mvc.perform(multipart(path).session(owner.session()).with(csrf()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart(path).file(new MockMultipartFile("file", "empty.pdf", "application/pdf", new byte[0]))
+                .session(owner.session()).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(multipart(path).file(new MockMultipartFile("file", "fake.pdf", "application/pdf", "<html>".getBytes()))
+                .session(owner.session()).with(csrf())).andExpect(status().isUnsupportedMediaType());
+        mvc.perform(multipart(path).file(new MockMultipartFile("file", "large.pdf", "application/pdf", new byte[5242881]))
+                .session(owner.session()).with(csrf())).andExpect(status().isPayloadTooLarge());
+        assertThat(count("patient_attachments")).isZero();
     }
 
     @Test

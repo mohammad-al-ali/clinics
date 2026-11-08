@@ -2,14 +2,12 @@
 
 Spring Boot 3.5.16, Java 21 bytecode, Maven, MySQL (8.0.16+ constraints; 8.4 for
 the development Compose service), Flyway, Spring Security sessions, and Spring
-JDBC. Package by business capability: identity, patients, appointments, shared.
+JDBC. Packages follow business capabilities: identity, patients, appointments,
+attachments, and dental visits, with shared infrastructure.
 
-This first slice manages accounts, minimal patient records, and arrival bookings.
-Verification on 2026-11-04: all 14 tests passed on MySQL 8.0.46, including a real
-HTTP cookie/CSRF booking journey; Maven verify produced the executable JAR.
-It does not implement clinical records/treatment, billing, voice, staff, or
-multi-clinic access. It is for local synthetic-data development, not an
-internet-facing clinical release.
+The backend manages accounts, minimal patient records, arrival bookings, patient
+attachments, and completed dental visits. Treatment plans, billing, voice, staff,
+and multi-clinic access are pending. Use this build for local synthetic-data development.
 
 ## Runtime and database
 Use a supported JDK 21 or 25 and Maven 3.6.3+. Set JAVA_HOME if Java is not in PATH.
@@ -50,6 +48,10 @@ it into Postman for exploration. No Postman workspace publication is needed.
 Patient routes support creation, single-record reads, and paged substring search.
 Names/phones are trimmed, and phone is required but not unique. Shared family
 numbers and duplicate names are allowed. No automatic merge/normalization occurs.
+PUT /api/patients/{id} updates the name and phone using the last-read version.
+It requires the doctor role and CSRF. A stale version returns 409; the client
+should reload and review the latest values. The update and its audit event
+commit together; the audit row contains metadata only.
 
 Appointment creation requires a UUID Idempotency-Key and exactly one of patientId
 or newPatient. Reuse the same key/body after a timeout; never create a fresh key
@@ -77,6 +79,18 @@ Only BOOKED records can change in this slice; ARRIVED/CANCELLED are terminal.
 Cancelling never deletes the patient. The per-clinic MySQL row lock coordinates
 booking retries and changes; database foreign keys also prevent cross-clinic
 patient references. Cross-clinic record access returns the same 404 as missing IDs.
+
+POST /api/patients/{id}/visits records a completed visit with an offset timestamp,
+notes and/or performed procedures. Each procedure can optionally reference one
+permanent or primary FDI tooth. GET on the same path lists visits newest first by
+visit time. Both require the doctor role and ownership; POST also requires CSRF.
+There is no automatic POST retry, amendment, or delete in this slice. See
+[dental visit rules](../docs/DENTAL_RECORDS.md) before extending it.
+
+GET /api/statistics/activity?from=2025-04-01&to=2025-04-30 returns the
+authenticated doctor's appointment counts by current status and completed visit
+count. Both dates are inclusive in the clinic timezone. The maximum range is
+93 days. Visit counts and appointment counts are independent.
 
 ## Verification
 `mvn verify` requires an isolated MySQL database whose name starts with

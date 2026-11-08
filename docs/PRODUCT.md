@@ -1,6 +1,6 @@
 # Product
 
-Status: confirmed direction; detailed specification in progress. Updated: 2026-11-03.
+Status: confirmed direction; detailed specification in progress. Updated: 2026-11-05.
 
 ## Goal and pilot
 Deliver a simple dental clinic management product that doctors use daily and
@@ -15,9 +15,15 @@ try and promote it. This is interest, not validated adoption or revenue.
 - Book an appointment before requiring a complete patient profile. A new name and phone create a minimal record.
 - Appointments represent arrival times, not fixed-duration treatment slots. Start with the backend before the Flutter prototype.
 - Patient basics, medical alerts, dental visit history, tooth-linked treatment plans, and basic patient balances/payments.
+- Include primary and permanent teeth, including mixed dentition. Working numbering choice is two-digit FDI; see DENTAL_RECORDS.md for evidence and boundaries.
 - Early limited voice assistant experiment for search, booking, and visit drafts.
 - Voice input should support patient details, visit fields, and dictated notes, with review before saving.
 - English project documentation; AWS hosting; zero current out-of-pocket operating budget.
+
+The owner also selected patient profile edits, clinical amendments, audit,
+backup/restore, revocable sharing, operational statistics, tooth state and
+treatment tracking, and document issuance. See [Backend expansion](BACKEND_EXPANSION.md)
+for implementation order and decisions that are still open.
 
 ## Deferred
 Multiple clinics per doctor, staff roles, offline writes/synchronization, other
@@ -30,5 +36,5 @@ a visit, repeat usage, and willingness to pay. Numeric targets and pilot duratio
 must be agreed with the dentists. Real patient data is not yet authorized for a
 particular hosting or AI configuration; use synthetic data for initial prototypes.
 
-Minimum medical fields, supported dentition/tooth notation, treatment states,
+Minimum medical fields, treatment states,
 currencies, payment rules, and appointment policies remain to be specified.

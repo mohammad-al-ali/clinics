@@ -88,6 +88,20 @@ public class AppointmentService {
                 .param("clinic", clinicId).param("id", id).query(MAPPER).optional().orElseThrow(ApiException::notFound);
     }
 
+    public record Counts(long booked, long arrived, long cancelled) {}
+
+    public Counts countArrivals(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
+        return jdbc.sql("""
+                SELECT COUNT(CASE WHEN status = 'BOOKED' THEN 1 END) AS booked,
+                       COUNT(CASE WHEN status = 'ARRIVED' THEN 1 END) AS arrived,
+                       COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) AS cancelled
+                FROM appointments WHERE clinic_id = :clinic AND arrival_at >= :start AND arrival_at < :end
+                """)
+                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc)
+                .query((rs, row) -> new Counts(rs.getLong("booked"), rs.getLong("arrived"),
+                        rs.getLong("cancelled"))).single();
+    }
+
     public List<Appointment> forDay(ClinicContext.Clinic clinic, LocalDate requestedDate) {
         ZoneId zone = ZoneId.of(clinic.timezone());
         LocalDate date = requestedDate == null ? LocalDate.now(zone) : requestedDate;

@@ -1,0 +1,149 @@
+package com.clinics.dental;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import com.clinics.patients.PatientService;
+import com.clinics.shared.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class DentalVisitService {
+    private static final Instant EARLIEST = Instant.parse("1000-01-01T00:00:00Z");
+    private static final Pattern FDI = Pattern.compile("[1-4][1-8]|[5-8][1-5]");
+
+    private final JdbcClient jdbc;
+    private final PatientService patients;
+
+    public DentalVisitService(JdbcClient jdbc, PatientService patients) {
+        this.jdbc = jdbc;
+        this.patients = patients;
+    }
+
+    public record Input(@NotNull JsonNode occurredAt, JsonNode notes,
+                        @Size(max = 50) List<@NotNull ProcedureInput> procedures) {}
+    public record ProcedureInput(JsonNode description, JsonNode toothCode) {}
+    public record Procedure(String description, String toothCode) {}
+    public record Visit(String id, Instant occurredAt, Instant createdAt, String notes, List<Procedure> procedures) {}
+
+    @Transactional
+    public Visit record(String clinic, UUID patient, Input request) {
+        patients.get(clinic, patient.toString());
+        Instant now = Instant.now();
+        Instant occurred = occurrence(request.occurredAt(), now);
+        Instant created = now.truncatedTo(ChronoUnit.MICROS);
+        String notes = text(request.notes(), 4000, "notes");
+        List<Procedure> procedures = request.procedures() == null ? List.of() : request.procedures()
+                .stream().map(DentalVisitService::procedure).toList();
+        if (notes == null && procedures.isEmpty()) {
+            throw ApiException.invalid("Enter notes or at least one performed procedure.");
+        }
+
+        String id = UUID.randomUUID().toString();
+        jdbc.sql("""
+                INSERT INTO dental_visits (id, clinic_id, patient_id, occurred_at, created_at, notes)
+                VALUES (:id, :clinic, :patient, :occurred, :created, :notes)
+                """)
+                .param("id", id).param("clinic", clinic).param("patient", patient.toString())
+                .param("occurred", LocalDateTime.ofInstant(occurred, ZoneOffset.UTC))
+                .param("created", LocalDateTime.ofInstant(created, ZoneOffset.UTC))
+                .param("notes", notes).update();
+        for (int index = 0; index < procedures.size(); index++) {
+            Procedure procedure = procedures.get(index);
+            jdbc.sql("""
+                    INSERT INTO dental_visit_procedures (visit_id, line_number, description, tooth_code)
+                    VALUES (:visit, :position, :description, :tooth)
+                    """)
+                    .param("visit", id).param("position", index)
+                    .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
+        }
+        return new Visit(id, occurred, created, notes, procedures);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Visit> history(String clinic, UUID patient, int page, int size) {
+        patients.get(clinic, patient.toString());
+        var visits = jdbc.sql("""
+                SELECT id, occurred_at, created_at, notes FROM dental_visits
+                WHERE clinic_id = :clinic AND patient_id = :patient
+                ORDER BY occurred_at DESC, id DESC LIMIT :size OFFSET :offset
+                """)
+                .param("clinic", clinic).param("patient", patient.toString())
+                .param("size", size).param("offset", (long) page * size)
+                .query((rs, row) -> new Visit(rs.getString("id"),
+                        rs.getObject("occurred_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getString("notes"), List.of())).list();
+        if (visits.isEmpty()) return visits;
+
+        var procedures = new HashMap<String, List<Procedure>>();
+        jdbc.sql("""
+                SELECT visit_id, description, tooth_code FROM dental_visit_procedures
+                WHERE visit_id IN (:ids) ORDER BY visit_id, line_number
+                """)
+                .param("ids", visits.stream().map(Visit::id).toList())
+                .query((RowCallbackHandler) rs ->
+                    procedures.computeIfAbsent(rs.getString("visit_id"), ignored -> new ArrayList<>())
+                            .add(new Procedure(rs.getString("description"), rs.getString("tooth_code"))));
+        return visits.stream().map(visit -> new Visit(visit.id(), visit.occurredAt(), visit.createdAt(),
+                visit.notes(), List.copyOf(procedures.getOrDefault(visit.id(), List.of())))).toList();
+    }
+
+    public long countCompleted(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
+        return jdbc.sql("""
+                SELECT COUNT(*) FROM dental_visits
+                WHERE clinic_id = :clinic AND occurred_at >= :start AND occurred_at < :end
+                """)
+                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc)
+                .query(Long.class).single();
+    }
+
+    private static Instant occurrence(JsonNode value, Instant now) {
+        if (value == null || !value.isTextual()) throw ApiException.invalid("Enter visit time with a UTC offset.");
+        try {
+            Instant instant = OffsetDateTime.parse(value.textValue()).toInstant();
+            if (instant.isBefore(EARLIEST) || instant.isAfter(now)) {
+                throw ApiException.invalid("Visit time is outside the supported range.");
+            }
+            return instant.truncatedTo(ChronoUnit.MICROS);
+        } catch (DateTimeParseException error) {
+            throw ApiException.invalid("Enter visit time with a UTC offset.");
+        }
+    }
+
+    private static Procedure procedure(ProcedureInput input) {
+        String description = text(input.description(), 240, "procedure description");
+        if (description == null) throw ApiException.invalid("Enter a description for each procedure.");
+        JsonNode tooth = input.toothCode();
+        if (tooth == null || tooth.isNull()) return new Procedure(description, null);
+        if (!tooth.isTextual() || !FDI.matcher(tooth.textValue()).matches()) {
+            throw ApiException.invalid("Use a valid two-digit FDI tooth code.");
+        }
+        return new Procedure(description, tooth.textValue());
+    }
+
+    private static String text(JsonNode input, int limit, String field) {
+        if (input == null || input.isNull()) return null;
+        if (!input.isTextual()) throw ApiException.invalid("Enter text for " + field + ".");
+        String value = input.textValue();
+        if (value.codePointCount(0, value.length()) > limit) {
+            throw ApiException.invalid("The " + field + " exceeds its length limit.");
+        }
+        return value.isBlank() ? null : value.strip();
+    }
+}

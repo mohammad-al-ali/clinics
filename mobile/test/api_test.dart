@@ -10,7 +10,7 @@ final clinic = {'name': 'عيادة تجريبية', 'timezone': 'Asia/Baghdad'}
 final origin = Uri.parse('https://clinic.example.test/');
 
 http.Response response(Object? value, [int status = 200]) =>
-    http.Response(utf8.encode(jsonEncode(value)), status,
+    http.Response.bytes(utf8.encode(jsonEncode(value)), status,
       headers: {'content-type': 'application/json'});
 
 void main() {

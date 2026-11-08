@@ -17,6 +17,9 @@ tags:
   - name: Identity
   - name: Patients
   - name: Appointments
+  - name: Attachments
+  - name: Dental visits
+  - name: Statistics
 paths:
   /api/auth/csrf:
     get:
@@ -163,6 +166,26 @@ paths:
               schema: {$ref: '#/components/schemas/Patient'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: updatePatient
+      tags: [Patients]
+      description: Requires DOCTOR, patient ownership, and CSRF. Replaces name and phone with an optimistic version check. Keeps the same patient ID and linked records; records an audit event without copying the contact data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PatientUpdate'}
+      responses:
+        '200':
+          description: Updated patient; use the returned version for the next edit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Patient'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/appointments:
     get:
       operationId: listAppointments
@@ -285,12 +308,189 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/attachments:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: uploadPatientAttachment
+      tags: [Attachments]
+      description: Requires DOCTOR, patient ownership, and CSRF. Upload one file up to 5 MiB with a PDF, JPEG, or PNG signature.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Attachment metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Attachment'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {description: Upload exceeds the file or request limit.}
+        '415': {description: Unsupported file signature or request media type.}
+    get:
+      operationId: listPatientAttachments
+      tags: [Attachments]
+      description: Requires DOCTOR and patient ownership. Returns metadata only, newest first.
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Attachment metadata page; an empty array means no entries on the page.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Attachment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/attachments/{attachmentId}:
+    get:
+      operationId: downloadPatientAttachment
+      tags: [Attachments]
+      description: Requires DOCTOR and ownership of the patient and attachment.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {in: path, name: attachmentId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Original bytes, served as a private download.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/visits:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: recordDentalVisit
+      tags: [Dental visits]
+      description: Requires DOCTOR, patient ownership, and CSRF. Atomically records a completed visit and its procedures. No automatic retry; another POST creates another visit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DentalVisitInput'}
+            example:
+              occurredAt: '2026-10-15T10:00:00+03:00'
+              procedures:
+                - {description: 'حشوة', toothCode: '46'}
+                - {description: 'فحص', toothCode: '84'}
+                - {description: 'استشارة عامة'}
+      responses:
+        '201':
+          description: Saved visit with normalized UTC timestamps and procedures in input order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DentalVisit'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    get:
+      operationId: listDentalVisits
+      tags: [Dental visits]
+      description: Requires DOCTOR and patient ownership. Visits ordered by occurrence time descending, then ID descending.
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: History page, or an empty array if the page contains no visits.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DentalVisit'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/statistics/activity:
+    get:
+      operationId: getClinicActivity
+      tags: [Statistics]
+      description: Requires DOCTOR. Counts only the caller's clinic over inclusive clinic-local dates (at most 93 days). Appointment counts use current status and scheduled arrival date. Visit counts use the occurrence date, independently of appointments.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Appointment counts by status and completed visit count, including zero counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicActivity'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
   parameters:
     Id: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
   schemas:
+    ClinicActivity:
+      type: object
+      required: [from, to, timezone, appointments, completedVisits]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        timezone: {type: string}
+        appointments:
+          type: object
+          required: [booked, arrived, cancelled]
+          properties:
+            booked: {type: integer, format: int64, minimum: 0}
+            arrived: {type: integer, format: int64, minimum: 0}
+            cancelled: {type: integer, format: int64, minimum: 0}
+        completedVisits: {type: integer, format: int64, minimum: 0}
+    DentalProcedure:
+      type: object
+      additionalProperties: false
+      required: [description]
+      properties:
+        description: {type: string, minLength: 1, maxLength: 240, description: Nonblank description of work performed.}
+        toothCode: {type: string, nullable: true, pattern: '^([1-4][1-8]|[5-8][1-5])$', example: '84'}
+    DentalVisitInput:
+      type: object
+      additionalProperties: false
+      required: [occurredAt]
+      description: Requires nonblank notes or at least one performed procedure.
+      properties:
+        occurredAt: {type: string, format: date-time, description: Completed visit time with UTC offset. Must not be in the future or before year 1000 UTC.}
+        notes: {type: string, nullable: true, maxLength: 4000}
+        procedures: {type: array, nullable: true, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
+    DentalVisit:
+      type: object
+      required: [id, occurredAt, createdAt, notes, procedures]
+      properties:
+        id: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        notes: {type: string, nullable: true, maxLength: 4000}
+        procedures: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
+    Attachment:
+      type: object
+      required: [id, filename, mediaType, sizeBytes, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        filename: {type: string, maxLength: 160}
+        mediaType: {type: string, enum: [application/pdf, image/jpeg, image/png]}
+        sizeBytes: {type: integer, minimum: 1, maximum: 5242880}
+        createdAt: {type: string, format: date-time}
     Clinic:
       type: object
       required: [id, doctorId, name, timezone]
@@ -306,14 +506,23 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
         phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
+    PatientUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, phone, version]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160}
+        phone: {type: string, minLength: 1, maxLength: 40}
+        version: {type: integer, format: int64, minimum: 0}
     Patient:
       type: object
-      required: [id, name, phone, createdAt]
+      required: [id, name, phone, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         phone: {type: string}
         createdAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 0}
     Appointment:
       type: object
       required: [id, patientId, patientName, patientPhone, arrivalAt, status, version]

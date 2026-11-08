@@ -39,4 +39,10 @@ public class PatientController {
     public PatientService.Patient get(Authentication auth, @PathVariable UUID id) {
         return patients.get(clinics.current(auth).id(), id.toString());
     }
+
+    @PutMapping("/{id}")
+    public PatientService.Patient update(Authentication auth, @PathVariable UUID id,
+            @Valid @RequestBody PatientService.Update input) {
+        return patients.update(clinics.current(auth), id.toString(), input);
+    }
 }

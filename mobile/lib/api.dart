@@ -11,9 +11,10 @@ import 'browser_transport.dart'
 import 'clinic.dart';
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.code, this.message);
+  const ApiFailure(this.code, this.message, {this.uncertain = false});
   final String code;
   final String message;
+  final bool uncertain;
   @override
   String toString() => message;
 }
@@ -83,13 +84,13 @@ class ClinicApi {
           404 => 'السجل غير متاح.',
           _ => 'تعذّر تنفيذ الطلب. حاول مجددًا.',
         },
-      });
+      }, uncertain: response.statusCode >= 500);
     } on TimeoutException {
-      throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.');
+      throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.', uncertain: true);
     } on http.ClientException {
-      throw const ApiFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.');
+      throw const ApiFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.', uncertain: true);
     } on FormatException {
-      throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.');
+      throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
     }
   }
 
@@ -150,7 +151,7 @@ class ApiClinicStore implements ClinicStore {
     // Some timezone transitions repeat the same wall-clock time.
     for (final offset in location.zones.map((zone) => zone.offset).toSet()) {
       final alternative = DateTime.utc(day.year, day.month, day.day, hour, minute)
-          .subtract(Duration(milliseconds: offset));
+          .subtract(offset);
       if (alternative == at.toUtc()) continue;
       final wall = local(alternative);
       if (wall.year == day.year && wall.month == day.month && wall.day == day.day &&
@@ -207,7 +208,7 @@ class ApiClinicStore implements ClinicStore {
       return Arrival(Patient(saved['patientId'] as String, saved['patientName'] as String,
           saved['patientPhone'] as String), local(DateTime.parse(saved['arrivalAt'] as String)));
     } on ApiFailure catch (error) {
-      if (error.code != 'NETWORK' && error.code != 'RESPONSE') _bookingKeys.remove(fingerprint);
+      if (!error.uncertain) _bookingKeys.remove(fingerprint);
       rethrow;
     }
   }
