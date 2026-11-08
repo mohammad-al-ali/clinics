@@ -62,14 +62,15 @@ void main() {
     await tapText(tester, 'مريض موجود');
     await tapText(tester, 'ابحث واختر مريضًا');
     await tester.enterText(find.byType(TextField), 'نور');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('نور سالم'), findsNWidgets(2));
     await tapText(tester, '000-000-0202');
     await pickArrival(tester);
     await tapText(tester, 'مراجعة الموعد');
     await tapText(tester, 'حفظ الموعد');
-    expect(store.today(day).where((arrival) => arrival.patient.id == 2), hasLength(1));
-    expect(store.search('٠٢٠٢').single.id, 2);
+    expect(store.today(day).where((arrival) => arrival.patient.id == '2'), hasLength(1));
+    expect(store.search('٠٢٠٢').single.id, '2');
     expect(store.search('نور'), hasLength(2));
   });
 }

@@ -1,9 +1,16 @@
-class Patient {
-  const Patient(this.id, this.name, this.phone);
+import 'dart:async';
 
-  final int id;
+class Patient {
+  const Patient(this.id, this.name, this.phone, {this.version = 0});
+
+  final String id;
   final String name;
   final String phone;
+  final int version;
+
+  factory Patient.fromJson(Map input) => Patient(
+      input['id'] as String, input['name'] as String, input['phone'] as String,
+      version: input['version'] as int);
 }
 
 class Arrival {
@@ -14,9 +21,11 @@ class Arrival {
 }
 
 abstract interface class ClinicStore {
-  List<Arrival> today(DateTime day);
-  List<Patient> search(String query);
-  Arrival book(DateTime at, {Patient? patient, String? name, String? phone});
+  FutureOr<List<Arrival>> today(DateTime day);
+  FutureOr<List<Patient>> search(String query, {int page = 0});
+  FutureOr<Patient> getPatient(String id);
+  FutureOr<Patient> updatePatient(Patient patient, String name, String phone);
+  FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone});
 }
 
 class DemoClinicStore implements ClinicStore {
@@ -28,9 +37,9 @@ class DemoClinicStore implements ClinicStore {
   }
 
   final _patients = <Patient>[
-    const Patient(1, 'نور سالم', '000-000-0101'),
-    const Patient(2, 'نور سالم', '000-000-0202'),
-    const Patient(3, 'عمر عادل', '000-000-0303'),
+    const Patient('1', 'نور سالم', '000-000-0101'),
+    const Patient('2', 'نور سالم', '000-000-0202'),
+    const Patient('3', 'عمر عادل', '000-000-0303'),
   ];
   final _arrivals = <Arrival>[];
 
@@ -44,7 +53,7 @@ class DemoClinicStore implements ClinicStore {
     ..sort((a, b) => a.at.compareTo(b.at));
 
   @override
-  List<Patient> search(String query) {
+  List<Patient> search(String query, {int page = 0}) {
     final term = query.trim();
     final digits = _digits(term);
     return _patients.where((patient) {
@@ -52,7 +61,22 @@ class DemoClinicStore implements ClinicStore {
           (digits.isNotEmpty &&
               RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) &&
               _digits(patient.phone).contains(digits));
-    }).toList();
+    }).skip(page * 20).take(20).toList();
+  }
+
+  @override
+  Patient getPatient(String id) => _patients.firstWhere((patient) => patient.id == id);
+
+  @override
+  Patient updatePatient(Patient patient, String name, String phone) {
+    final updated = Patient(patient.id, name.trim(), phone.trim(), version: patient.version + 1);
+    _patients[_patients.indexWhere((item) => item.id == patient.id)] = updated;
+    for (int index = 0; index < _arrivals.length; index++) {
+      if (_arrivals[index].patient.id == patient.id) {
+        _arrivals[index] = Arrival(updated, _arrivals[index].at);
+      }
+    }
+    return updated;
   }
 
   String _digits(String text) {
@@ -73,7 +97,7 @@ class DemoClinicStore implements ClinicStore {
       throw ArgumentError('A name and phone are required.');
     }
     final selected = patient ??
-        Patient(_patients.length + 1, cleanName, cleanPhone);
+        Patient('${_patients.length + 1}', cleanName, cleanPhone);
     final arrival = Arrival(selected, at);
     if (patient == null) _patients.add(selected);
     _arrivals.add(arrival);

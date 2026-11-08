@@ -1,0 +1,216 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:timezone/data/latest.dart' as data;
+import 'package:timezone/timezone.dart' as tz;
+import 'package:uuid/uuid.dart';
+
+import 'browser_transport.dart'
+    if (dart.library.js_interop) 'browser_transport_web.dart';
+import 'clinic.dart';
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.code, this.message);
+  final String code;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class ClinicApi {
+  ClinicApi({http.Client? client, Uri? origin})
+      : client = client ?? browserTransport(),
+        origin = origin ?? Uri.base.resolve('/');
+
+  final http.Client client;
+  final Uri origin;
+  String? _csrf;
+  String? _csrfHeader;
+  void Function()? onExpired;
+  int _generation = 0;
+
+  Future<dynamic> request(String method, String path,
+      {Object? body, bool form = false, bool anonymous = false,
+      Map<String, String> headers = const {}}) async {
+    final generation = _generation;
+    try {
+      final requestHeaders = <String, String>{'Accept': 'application/json', ...headers};
+      if (method != 'GET') {
+        if (_csrf == null) await refreshCsrf();
+        if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+        requestHeaders[_csrfHeader!] = _csrf!;
+      }
+      final request = http.Request(method, origin.resolve(path))..headers.addAll(requestHeaders);
+      if (body != null) {
+        if (form) {
+          request.bodyFields = Map<String, String>.from(body as Map);
+        } else {
+          request.headers['Content-Type'] = 'application/json';
+          request.body = jsonEncode(body);
+        }
+      }
+      final response = await client.send(request).then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 20));
+      if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+      }
+      var code = 'HTTP_${response.statusCode}';
+      try {
+        final problem = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
+        code = problem['code'] as String? ?? code;
+      } on FormatException {
+        // A reverse proxy can return HTML. Present a local message.
+      } on TypeError {
+        // An unexpected response shape must not expose its content.
+      }
+      if (response.statusCode == 403) _csrf = null;
+      if (response.statusCode == 401 && !anonymous) {
+        _generation++;
+        _csrf = null;
+        onExpired?.call();
+      }
+      throw ApiFailure(code, switch (code) {
+        'INVALID_CREDENTIALS' => 'البريد أو كلمة المرور غير صحيحة.',
+        'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
+        'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
+        'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
+        'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
+        _ => switch (response.statusCode) {
+          401 => 'انتهت الجلسة. سجّل الدخول مجددًا.',
+          403 => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
+          404 => 'السجل غير متاح.',
+          _ => 'تعذّر تنفيذ الطلب. حاول مجددًا.',
+        },
+      });
+    } on TimeoutException {
+      throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.');
+    } on http.ClientException {
+      throw const ApiFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.');
+    } on FormatException {
+      throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.');
+    }
+  }
+
+  Future<void> refreshCsrf() async {
+    final token = await request('GET', '/api/auth/csrf', anonymous: true) as Map;
+    _csrf = token['token'] as String;
+    _csrfHeader = token['headerName'] as String;
+  }
+
+  Future<Map<String, dynamic>> current() async =>
+      Map<String, dynamic>.from(await request('GET', '/api/auth/me') as Map);
+
+  Future<void> login(String email, String password) async {
+    _csrf = null;
+    await request('POST', '/api/auth/login',
+        body: {'email': email.trim(), 'password': password}, form: true, anonymous: true);
+    _generation++;
+    _csrf = null;
+    await refreshCsrf();
+  }
+
+  Future<void> register(String email, String password, String name, String timezone) async {
+    await request('POST', '/api/auth/register', anonymous: true,
+        body: {'email': email.trim(), 'password': password, 'clinicName': name.trim(), 'timezone': timezone});
+  }
+
+  Future<void> logout() async {
+    await request('POST', '/api/auth/logout');
+    _generation++;
+    _csrf = null;
+  }
+
+  void close() => client.close();
+}
+
+class ApiClinicStore implements ClinicStore {
+  ApiClinicStore(this.api, Map<String, dynamic> clinic)
+      : clinicName = clinic['name'] as String,
+        timezone = clinic['timezone'] as String {
+    data.initializeTimeZones();
+    location = tz.getLocation(timezone);
+  }
+
+  final ClinicApi api;
+  final String clinicName;
+  final String timezone;
+  late final tz.Location location;
+  final Map<String, String> _bookingKeys = {};
+
+  DateTime now() => tz.TZDateTime.now(location);
+  DateTime local(DateTime instant) => tz.TZDateTime.from(instant, location);
+
+  DateTime arrival(DateTime day, int hour, int minute) {
+    final at = tz.TZDateTime(location, day.year, day.month, day.day, hour, minute);
+    if (at.day != day.day || at.hour != hour || at.minute != minute) {
+      throw const ApiFailure('TIME', 'الوقت المحدد غير موجود في توقيت العيادة. اختر وقتًا آخر.');
+    }
+    // Some timezone transitions repeat the same wall-clock time.
+    for (final offset in location.zones.map((zone) => zone.offset).toSet()) {
+      final alternative = DateTime.utc(day.year, day.month, day.day, hour, minute)
+          .subtract(Duration(milliseconds: offset));
+      if (alternative == at.toUtc()) continue;
+      final wall = local(alternative);
+      if (wall.year == day.year && wall.month == day.month && wall.day == day.day &&
+          wall.hour == hour && wall.minute == minute) {
+        throw const ApiFailure('TIME', 'هذا الوقت يتكرر بسبب تغيير الساعة. اختر وقتًا آخر.');
+      }
+    }
+    return at.toUtc();
+  }
+
+  @override
+  Future<List<Arrival>> today(DateTime day) async {
+    final date = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final rows = await api.request('GET', '/api/appointments?date=$date') as List;
+    return rows.map((row) {
+      final item = row as Map;
+      return Arrival(Patient(item['patientId'] as String, item['patientName'] as String,
+          item['patientPhone'] as String), local(DateTime.parse(item['arrivalAt'] as String)));
+    }).toList();
+  }
+
+  @override
+  Future<List<Patient>> search(String query, {int page = 0}) async {
+    final path = Uri(path: '/api/patients', queryParameters: {
+      'q': query.trim(), 'page': '$page', 'size': '20',
+    });
+    final response = await api.request('GET', path.toString()) as Map;
+    return (response['items'] as List).map((row) => Patient.fromJson(row as Map)).toList();
+  }
+
+  @override
+  Future<Patient> getPatient(String id) async =>
+      Patient.fromJson(await api.request('GET', '/api/patients/$id') as Map);
+
+  @override
+  Future<Patient> updatePatient(Patient patient, String name, String phone) async =>
+      Patient.fromJson(await api.request('PUT', '/api/patients/${patient.id}', body: {
+        'name': name.trim(), 'phone': phone.trim(), 'version': patient.version,
+      }) as Map);
+
+  @override
+  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone}) async {
+    final body = {
+      if (patient != null) 'patientId': patient.id
+      else 'newPatient': {'name': name!.trim(), 'phone': phone!.trim()},
+      'arrivalAt': at.toUtc().toIso8601String(),
+    };
+    final fingerprint = jsonEncode(body);
+    final key = _bookingKeys.putIfAbsent(fingerprint, () => const Uuid().v4());
+    try {
+      final saved = await api.request('POST', '/api/appointments', body: body,
+          headers: {'Idempotency-Key': key}) as Map;
+      // Keep the key until the form confirms success or the session ends.
+      return Arrival(Patient(saved['patientId'] as String, saved['patientName'] as String,
+          saved['patientPhone'] as String), local(DateTime.parse(saved['arrivalAt'] as String)));
+    } on ApiFailure catch (error) {
+      if (error.code != 'NETWORK' && error.code != 'RESPONSE') _bookingKeys.remove(fingerprint);
+      rethrow;
+    }
+  }
+
+  void bookingAccepted() => _bookingKeys.clear();
+}

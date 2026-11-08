@@ -32,11 +32,13 @@ flutter_web:
     - flutter analyze
     - flutter test --reporter expanded
     - flutter build web --release
+    - flutter build web --release --dart-define=CLINICS_DEMO=false --output=build/web-connected
   artifacts:
     access: developer
     expire_in: 7 days
     paths:
       - mobile/build/web/
+      - mobile/build/web-connected/
       - mobile/pubspec.lock
 
 .whisper_cpu:

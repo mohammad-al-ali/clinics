@@ -1,21 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'clinic.dart';
+import 'api.dart';
+import 'session_gate.dart';
 
 const ink = Color(0xff142c33);
 const petrol = Color(0xff124a54);
 const paper = Color(0xfff2f7f8);
 const rule = Color(0xffd4e2e4);
 
-void main() => runApp(ClinicsApp(now: DateTime.now));
+void main() => runApp(ClinicsApp(now: DateTime.now,
+    connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true)));
 
 class ClinicsApp extends StatelessWidget {
-  ClinicsApp({super.key, required this.now, ClinicStore? store})
+  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false})
     : store = store ?? DemoClinicStore(now());
 
   final DateTime Function() now;
   final ClinicStore store;
+  final bool connected;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -40,7 +46,11 @@ class ClinicsApp extends StatelessWidget {
         fillColor: Colors.white,
       ),
     ),
-    home: TodayPage(store: store, now: now),
+    home: connected ? SessionGate(
+      builder: (store, signOut) => TodayPage(
+        store: store, now: store.now, signOut: signOut,
+      ),
+    ) : TodayPage(store: store, now: now),
   );
 }
 
@@ -69,35 +79,59 @@ class ReadingColumn extends StatelessWidget {
 }
 
 class TodayPage extends StatefulWidget {
-  const TodayPage({super.key, required this.store, required this.now});
+  const TodayPage({super.key, required this.store, required this.now, this.signOut});
 
   final ClinicStore store;
   final DateTime Function() now;
+  final VoidCallback? signOut;
 
   @override
   State<TodayPage> createState() => _TodayPageState();
 }
 
 class _TodayPageState extends State<TodayPage> {
+  late Future<List<Arrival>> arrivals;
+  late DateTime day;
+
+  @override
+  void initState() {
+    super.initState();
+    day = widget.now();
+    load();
+  }
+
+  void load() => arrivals = Future.sync(() => widget.store.today(day));
+
   @override
   Widget build(BuildContext context) {
-    final day = widget.now();
-    final arrivals = widget.store.today(day);
+    final live = widget.store is ApiClinicStore ? widget.store as ApiClinicStore : null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('عيادة الأسنان التجريبية'),
+        title: Text(live?.clinicName ?? 'عيادة الأسنان التجريبية'),
         actions: [
           IconButton(
             tooltip: 'بحث عن مريض',
             icon: const Icon(Icons.search),
-            onPressed: () => open<void>(context, PatientSearch(store: widget.store)),
+            onPressed: () async {
+              await open<void>(context, PatientSearch(store: widget.store));
+              if (mounted) setState(load);
+            },
+          ),
+          if (widget.signOut != null) IconButton(
+            tooltip: 'تسجيل الخروج', icon: const Icon(Icons.logout), onPressed: widget.signOut,
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: ReadingColumn(children: [
-        const Text('اليوم', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
+        const Text('مواعيد العيادة', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
         Text(MaterialLocalizations.of(context).formatFullDate(day)),
+        if (live != null) Text('توقيت العيادة ${live.timezone}'),
+        TextButton(onPressed: () async {
+          final selected = await showDatePicker(context: context, initialDate: day,
+            firstDate: DateTime(2020), lastDate: DateTime(2100));
+          if (selected != null && mounted) setState(() { day = selected; load(); });
+        }, child: const Text('اختيار يوم')),
         const SizedBox(height: 8),
         const Text('بيانات تجريبية • لا تدخل بيانات مرضى حقيقية'),
         const SizedBox(height: 20),
@@ -109,7 +143,8 @@ class _TodayPageState extends State<TodayPage> {
               context, BookingPage(store: widget.store, day: day),
             );
             if (!mounted || saved == null) return;
-            setState(() {});
+            if (live != null) live.bookingAccepted();
+            setState(load);
             ScaffoldMessenger.of(this.context).showSnackBar(
               const SnackBar(content: Text('تم حجز الموعد')),
             );
@@ -118,12 +153,22 @@ class _TodayPageState extends State<TodayPage> {
         const SizedBox(height: 32),
         const Text('مواعيد الوصول', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const Divider(color: petrol, thickness: 2),
-        if (arrivals.isEmpty)
+        FutureBuilder<List<Arrival>>(future: arrivals, builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) return Column(children: [
+            Text(snapshot.error is ApiFailure ? snapshot.error.toString() : 'تعذّر تحميل المواعيد.'),
+            TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+          ]);
+          final rows = snapshot.data!;
+          if (rows.isEmpty) return
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text('لا توجد مواعيد اليوم. أضف موعدًا للبدء.'),
-          ),
-        for (final arrival in arrivals) ...[
+          );
+          return Column(children: [
+        for (final arrival in rows) ...[
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
             leading: SizedBox(
@@ -134,10 +179,15 @@ class _TodayPageState extends State<TodayPage> {
             title: Text(arrival.patient.name),
             subtitle: const Text('فتح ملف المريض'),
             trailing: const Icon(Icons.chevron_left),
-            onTap: () => open<void>(context, PatientPage(patient: arrival.patient)),
+            onTap: () async {
+              await open<void>(context, PatientPage(patient: arrival.patient, store: widget.store));
+              if (mounted) setState(load);
+            },
           ),
           const Divider(color: rule, height: 1),
         ],
+          ]);
+        }),
       ]),
     );
   }
@@ -155,55 +205,157 @@ class PatientSearch extends StatefulWidget {
 
 class _PatientSearchState extends State<PatientSearch> {
   String query = '';
+  int page = 0;
+  Timer? debounce;
+  bool typing = false;
+  late Future<List<Patient>> results;
+
+  @override
+  void initState() { super.initState(); load(); }
+
+  void load() => results = Future.sync(() => widget.store.search(query, page: page));
+
+  @override
+  void dispose() { debounce?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
-    final results = widget.store.search(query);
     return Scaffold(
       appBar: AppBar(title: Text(widget.pick ? 'اختيار مريض' : 'بحث عن مريض')),
       body: ReadingColumn(children: [
         TextField(
           decoration: const InputDecoration(labelText: 'اسم المريض أو رقم الهاتف'),
-          onChanged: (value) => setState(() => query = value),
+          onChanged: (value) {
+            query = value;
+            debounce?.cancel();
+            setState(() => typing = true);
+            debounce = Timer(const Duration(milliseconds: 250), () {
+              if (mounted) setState(() { typing = false; page = 0; load(); });
+            });
+          },
         ),
         const SizedBox(height: 12),
-        if (results.isEmpty) const Text('لم نجد مريضًا بهذا الاسم أو الرقم.'),
-        for (final patient in results)
+        FutureBuilder<List<Patient>>(future: results, builder: (context, snapshot) {
+          if (typing || snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return Column(children: [
+            const Text('تعذّر البحث عن المرضى.'),
+            TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+          ]);
+          final rows = snapshot.data!;
+          return Column(children: [
+        if (rows.isEmpty) const Text('لم نجد مريضًا بهذا الاسم أو الرقم.'),
+        for (final patient in rows)
           ListTile(
             title: Text(patient.name),
             subtitle: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(patient.phone, textDirection: TextDirection.ltr),
             ),
-            onTap: () {
+            onTap: () async {
               if (widget.pick) {
                 Navigator.pop(context, patient);
               } else {
-                open<void>(context, PatientPage(patient: patient));
+                await open<void>(context, PatientPage(patient: patient, store: widget.store));
+                if (mounted) setState(load);
               }
             },
           ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          TextButton(onPressed: page == 0 ? null : () => setState(() { page--; load(); }),
+            child: const Text('السابق')),
+          TextButton(onPressed: rows.length < 20 ? null : () => setState(() { page++; load(); }),
+            child: const Text('التالي')),
+        ]),
+          ]);
+        }),
       ]),
     );
   }
 }
 
-class PatientPage extends StatelessWidget {
-  const PatientPage({super.key, required this.patient});
+class PatientPage extends StatefulWidget {
+  const PatientPage({super.key, required this.patient, required this.store});
   final Patient patient;
+  final ClinicStore store;
+
+  @override
+  State<PatientPage> createState() => _PatientPageState();
+}
+
+class _PatientPageState extends State<PatientPage> {
+  late Future<Patient> patient;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() => patient = Future.sync(() => widget.store.getPatient(widget.patient.id));
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('ملف المريض')),
-    body: ReadingColumn(children: [
-      Text(patient.name, style: Theme.of(context).textTheme.headlineMedium),
+    body: FutureBuilder<Patient>(future: patient, builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return ReadingColumn(children: [
+        const Text('تعذّر تحميل ملف المريض.'),
+        TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+      ]);
+      final current = snapshot.data!;
+      return ReadingColumn(children: [
+      Text(current.name, style: Theme.of(context).textTheme.headlineMedium),
       const Divider(color: rule),
       const Text('رقم الهاتف'),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Text(patient.phone, textDirection: TextDirection.ltr),
+        child: Text(current.phone, textDirection: TextDirection.ltr),
       ),
-    ]),
+      TextButton(onPressed: () async {
+        await open<void>(context, PatientEdit(store: widget.store, patient: current));
+        if (mounted) setState(load);
+      }, child: const Text('تعديل بيانات المريض')),
+    ]);
+    }),
+  );
+}
+
+class PatientEdit extends StatefulWidget {
+  const PatientEdit({super.key, required this.store, required this.patient});
+  final ClinicStore store;
+  final Patient patient;
+  @override
+  State<PatientEdit> createState() => _PatientEditState();
+}
+
+class _PatientEditState extends State<PatientEdit> {
+  final form = GlobalKey<FormState>();
+  late final name = TextEditingController(text: widget.patient.name);
+  late final phone = TextEditingController(text: widget.patient.phone);
+  bool busy = false;
+  String? error;
+  @override
+  void dispose() { name.dispose(); phone.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('تعديل بيانات المريض')),
+    body: Form(key: form, child: ReadingColumn(children: [
+      TextFormField(controller: name, enabled: !busy, maxLength: 160,
+        decoration: const InputDecoration(labelText: 'اسم المريض'),
+        validator: (value) => value!.trim().isEmpty ? 'أدخل اسم المريض.' : null),
+      const SizedBox(height: 12),
+      TextFormField(controller: phone, enabled: !busy, maxLength: 40,
+        textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
+        decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+        validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
+      if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      FilledButton(onPressed: busy ? null : () async {
+        if (!form.currentState!.validate()) return;
+        setState(() { busy = true; error = null; });
+        try {
+          await widget.store.updatePatient(widget.patient, name.text, phone.text);
+          if (context.mounted) Navigator.pop(context);
+        } on Exception catch (failure) {
+          if (mounted) setState(() { busy = false; error = failure.toString(); });
+        }
+      }, child: const Text('حفظ التعديل')),
+    ])),
   );
 }
 
@@ -223,6 +375,8 @@ class _BookingPageState extends State<BookingPage> {
   final phone = TextEditingController();
   bool isNew = true;
   bool reviewing = false;
+  bool saving = false;
+  bool uncertain = false;
   Patient? selected;
   TimeOfDay? time;
   String? error;
@@ -235,7 +389,7 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   Future<void> review() async {
-    if (reviewing || !form.currentState!.validate()) return;
+    if (reviewing || saving || !form.currentState!.validate()) return;
     final chosen = selected;
     final arrival = time;
     if ((!isNew && chosen == null) || arrival == null) {
@@ -243,12 +397,19 @@ class _BookingPageState extends State<BookingPage> {
         ? 'اختر مريضًا للموعد.' : 'حدد وقت الوصول.');
       return;
     }
-    final at = DateTime(widget.day.year, widget.day.month, widget.day.day,
-      arrival.hour, arrival.minute);
+    DateTime at;
+    try {
+      at = widget.store is ApiClinicStore
+          ? (widget.store as ApiClinicStore).arrival(widget.day, arrival.hour, arrival.minute)
+          : DateTime(widget.day.year, widget.day.month, widget.day.day, arrival.hour, arrival.minute);
+    } on ApiFailure catch (failure) {
+      setState(() => error = failure.message);
+      return;
+    }
     final newPatient = isNew;
     final patientName = newPatient ? name.text.trim() : chosen!.name;
     final patientPhone = newPatient ? phone.text.trim() : chosen!.phone;
-    reviewing = true;
+    setState(() => reviewing = true);
     FocusScope.of(context).unfocus();
     final confirm = await showDialog<bool>(
       context: context,
@@ -260,7 +421,7 @@ class _BookingPageState extends State<BookingPage> {
           children: [
             Text(patientName),
             Text(patientPhone, textDirection: TextDirection.ltr),
-            Text('وقت الوصول: ${displayTime(dialog, at)}'),
+            Text('وقت الوصول: ${MaterialLocalizations.of(dialog).formatTimeOfDay(arrival, alwaysUse24HourFormat: true)}'),
           ],
         ),
         actions: [
@@ -270,14 +431,19 @@ class _BookingPageState extends State<BookingPage> {
       ),
     );
     if (!mounted) return;
-    reviewing = false;
+    setState(() => reviewing = false);
     if (confirm != true) return;
+    setState(() { saving = true; error = null; });
     try {
-      final saved = widget.store.book(at, patient: newPatient ? null : chosen,
+      final saved = await widget.store.book(at, patient: newPatient ? null : chosen,
         name: patientName, phone: patientPhone);
-      Navigator.pop(context, saved);
-    } on Exception {
-      setState(() => error = 'تعذر حفظ الموعد. حاول مرة أخرى.');
+      if (mounted) Navigator.pop(this.context, saved);
+    } on Exception catch (failure) {
+      if (mounted) setState(() {
+        saving = false;
+        uncertain = failure is ApiFailure && (failure.code == 'NETWORK' || failure.code == 'RESPONSE');
+        error = failure is ApiFailure ? failure.message : 'تعذر حفظ الموعد. حاول مرة أخرى.';
+      });
     }
   }
 
@@ -291,18 +457,18 @@ class _BookingPageState extends State<BookingPage> {
         const SizedBox(height: 12),
         Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('مريض جديد'), selected: isNew,
-            onSelected: (_) => setState(() { isNew = true; error = null; })),
+            onSelected: saving || uncertain ? null : (_) => setState(() { isNew = true; error = null; })),
           ChoiceChip(label: const Text('مريض موجود'), selected: !isNew,
-            onSelected: (_) => setState(() { isNew = false; error = null; })),
+            onSelected: saving || uncertain ? null : (_) => setState(() { isNew = false; error = null; })),
         ]),
         const SizedBox(height: 12),
         if (isNew) ...[
-          TextFormField(controller: name,
+          TextFormField(controller: name, enabled: !saving && !uncertain, maxLength: 160,
             decoration: const InputDecoration(labelText: 'اسم المريض'),
             textInputAction: TextInputAction.next,
             validator: (value) => value!.trim().isEmpty ? 'أدخل اسم المريض.' : null),
           const SizedBox(height: 12),
-          TextFormField(controller: phone,
+          TextFormField(controller: phone, enabled: !saving && !uncertain, maxLength: 40,
             decoration: const InputDecoration(labelText: 'رقم الهاتف'),
             textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
             validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
@@ -310,7 +476,7 @@ class _BookingPageState extends State<BookingPage> {
           OutlinedButton.icon(
             icon: const Icon(Icons.search),
             label: Text(selected?.name ?? 'ابحث واختر مريضًا'),
-            onPressed: () async {
+            onPressed: saving || uncertain ? null : () async {
               final patient = await open<Patient>(context, PatientSearch(store: widget.store, pick: true));
               if (mounted && patient != null) setState(() { selected = patient; error = null; });
             },
@@ -327,7 +493,7 @@ class _BookingPageState extends State<BookingPage> {
           icon: const Icon(Icons.schedule),
           label: Text(time == null ? 'حدد وقت الوصول' : MaterialLocalizations.of(context)
             .formatTimeOfDay(time!, alwaysUse24HourFormat: true)),
-          onPressed: () async {
+          onPressed: saving || uncertain ? null : () async {
             final value = await showTimePicker(
               context: context,
               initialTime: time ?? TimeOfDay.fromDateTime(widget.day),
@@ -342,7 +508,8 @@ class _BookingPageState extends State<BookingPage> {
         const SizedBox(height: 18),
         if (error != null) Semantics(liveRegion: true, child: Text(error!,
           style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        FilledButton(onPressed: review, child: const Text('مراجعة الموعد')),
+        FilledButton(onPressed: saving || reviewing ? null : review,
+          child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد')),
       ]),
     ),
   );
