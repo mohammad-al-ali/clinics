@@ -35,6 +35,12 @@ client and API under the same origin or specify and test a deliberate CORS/sessi
 configuration; there is no permissive CORS policy. Sessions currently live in
 one server's memory; restarting logs users out. Database records remain persisted.
 
+For a combined local browser test, serve the connected Flutter build through
+`spring.web.resources.static-locations` as described in [client setup](../mobile/README.md).
+Explicit client asset GET paths are public; `/api` authorization is unchanged.
+The CI `connected_browser` job uses a disposable MySQL 8.4 service and this exact
+same-origin setup. It does not deploy infrastructure or authorize real data.
+
 ## HTTP contract
 [openapi.yaml](openapi.yaml) is the authoritative checked-in API contract. Import
 it into Postman for exploration. No Postman workspace publication is needed.

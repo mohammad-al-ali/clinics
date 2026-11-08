@@ -5,8 +5,7 @@ Status: working stack established; detailed implementation and hosting choices p
 ## Confirmed constraints
 AWS hosting, iPhone-oriented web client, online-only pilot, separate doctor data,
 zero current out-of-pocket budget. The backend-first slice is described in
-BACKEND_MILESTONE; mobile will contain
-the Flutter client, initially targeting web.
+BACKEND_MILESTONE; mobile contains the Flutter client, initially targeting web.
 
 ## Working stack
 | Concern | Choice | Reason |
@@ -23,8 +22,10 @@ React, and a separate MongoDB store are not part of this working stack.
 The first backend uses Spring Boot 3.5.16, Java 21 bytecode, Maven, Spring JDBC,
 Flyway, Spring Security sessions with CSRF, and a checked-in OpenAPI contract.
 Spring JDBC supersedes the earlier JPA proposal for a small explicit SQL slice.
-Deployed same-origin configuration and compatible Flutter dependencies remain
-pending. Do not introduce alternative persistence stacks without a concrete need.
+The connected client uses same-origin session cookies and CSRF with pinned HTTP,
+timezone and UUID libraries. Local combined serving and a disposable CI browser
+scenario are documented in mobile/README.md. Deployed routing remains pending.
+Do not introduce alternative persistence stacks without a concrete need.
 
 The backend is one Spring Boot application arranged by business capability:
 identity, patients, appointments, attachments, dental visits, audit, and statistics,
@@ -63,7 +64,7 @@ Keep AI providers behind replaceable adapters; add other extension boundaries
 only where justified. Prefer established libraries over building generic systems.
 
 ## Pending technical decisions
-- Flutter runtime/dependencies and detailed client package layout.
+- Further client module boundaries as clinical screens are added; native session transport.
 - Deployed identity/session topology, account verification/recovery, and API contract lint/generation tooling.
 - Hosted MySQL version and backup/restore implementation; the first schema/tenant constraints are implemented and tested locally.
 - AWS account plan, services, region, deployment, backups, and recovery approach.

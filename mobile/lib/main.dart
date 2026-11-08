@@ -100,7 +100,7 @@ class _TodayPageState extends State<TodayPage> {
     load();
   }
 
-  void load() => arrivals = Future.sync(() => widget.store.today(day));
+  void load() { arrivals = Future.sync(() => widget.store.today(day)); }
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +213,7 @@ class _PatientSearchState extends State<PatientSearch> {
   @override
   void initState() { super.initState(); load(); }
 
-  void load() => results = Future.sync(() => widget.store.search(query, page: page));
+  void load() { results = Future.sync(() => widget.store.search(query, page: page)); }
 
   @override
   void dispose() { debounce?.cancel(); super.dispose(); }
@@ -287,7 +287,7 @@ class _PatientPageState extends State<PatientPage> {
   late Future<Patient> patient;
   @override
   void initState() { super.initState(); load(); }
-  void load() => patient = Future.sync(() => widget.store.getPatient(widget.patient.id));
+  void load() { patient = Future.sync(() => widget.store.getPatient(widget.patient.id)); }
 
   @override
   Widget build(BuildContext context) => Scaffold(

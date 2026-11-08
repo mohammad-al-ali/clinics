@@ -75,9 +75,15 @@ provider have not been exercised. The test helper needed a Windows MySQL
 process-ownership correction during development; the final successful run used
 the exact executable plus unique data-directory check, not just launcher PID.
 
+## Connected-client verification
+On 2026-11-08, local Maven verify and executable JAR packaging passed again with
+22 tests (21 integration scenarios and the contract check), zero failures/errors/
+skips, on isolated MySQL 8.0.46. The added security check ensures public client
+asset paths do not make patient, appointment or current-clinic APIs public.
+
 ## Deferred scope
 Clinical alerts, visit amendments, treatment plans, patient accounts/payments,
-AI, Flutter integration,
+AI, the remaining Flutter clinical/financial screens,
 staff, multiple clinics, offline operation, and AWS provisioning. Public signup
 abuse controls, account recovery/verification, audit trails, backup/recovery,
 and clinical deployment readiness are not established by this local slice.
