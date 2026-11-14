@@ -164,23 +164,37 @@ class _PatientVoiceButtonState extends State<PatientVoiceButton> with WidgetsBin
       _VoiceState.listening => 'تكلّم الآن ثم ارفع إصبعك',
       _VoiceState.processing => 'جارٍ التعرّف على الكلام',
     };
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final colors = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       GestureDetector(
         excludeFromSemantics: true,
         onLongPressStart: (_) => unawaited(start()),
         onLongPressEnd: (_) => stop(),
-        child: OutlinedButton.icon(
+        child: FilledButton.tonal(
           onPressed: switch (state) {
             _VoiceState.idle => start,
             _VoiceState.listening => stop,
             _VoiceState.processing => null,
           },
-          icon: Icon(state == _VoiceState.listening ? Icons.stop : Icons.mic_none),
-          label: Text(label),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 60),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+            backgroundColor: state == _VoiceState.listening
+                ? colors.errorContainer : colors.primaryContainer,
+            foregroundColor: state == _VoiceState.listening
+                ? colors.onErrorContainer : colors.onPrimaryContainer,
+          ),
+          child: Row(children: [
+            Icon(state == _VoiceState.listening ? Icons.stop_circle_outlined : Icons.mic_none),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+          ]),
         ),
       ),
       if (state == _VoiceState.listening) TextButton(onPressed: cancel, child: const Text('إلغاء الإملاء')),
-      if (message != null) Semantics(liveRegion: true, child: Text(message!)),
+      if (message != null) Padding(padding: const EdgeInsets.only(top: 8),
+        child: Semantics(liveRegion: true, child: Text(message!))),
     ]);
   }
 }

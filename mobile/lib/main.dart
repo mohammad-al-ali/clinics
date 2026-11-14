@@ -10,8 +10,9 @@ import 'patient_voice.dart';
 
 const ink = Color(0xff142c33);
 const petrol = Color(0xff124a54);
-const paper = Color(0xfff2f7f8);
+const paper = Color(0xfff5f8f7);
 const rule = Color(0xffd4e2e4);
+const softTeal = Color(0xffe4f2ee);
 
 void main() => runApp(ClinicsApp(now: DateTime.now,
     connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true)));
@@ -38,11 +39,18 @@ class ClinicsApp extends StatelessWidget {
         primary: petrol, surface: Colors.white, onSurface: ink, outlineVariant: rule,
       ),
       scaffoldBackgroundColor: paper,
+      appBarTheme: const AppBarTheme(backgroundColor: paper, foregroundColor: ink,
+        surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(
+          fontFamily: 'Noto Sans Arabic', color: ink, fontSize: 18, fontWeight: FontWeight.w700,
+        )),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 48),
+        minimumSize: const Size(0, 52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       )),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: rule)),
         filled: true,
         fillColor: Colors.white,
       ),
@@ -125,17 +133,15 @@ class _TodayPageState extends State<TodayPage> {
         ],
       ),
       body: ReadingColumn(children: [
-        const Text('مواعيد العيادة', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
-        Text(MaterialLocalizations.of(context).formatFullDate(day)),
-        if (live != null) Text('توقيت العيادة ${live.timezone}'),
-        TextButton(onPressed: () async {
+        const Text('مواعيد العيادة', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: () async {
           final selected = await showDatePicker(context: context, initialDate: day,
             firstDate: DateTime(2020), lastDate: DateTime(2100));
           if (selected != null && mounted) setState(() { day = selected; load(); });
-        }, child: const Text('اختيار يوم')),
-        const SizedBox(height: 8),
-        const Text('بيانات تجريبية • لا تدخل بيانات مرضى حقيقية'),
-        const SizedBox(height: 20),
+        }, icon: const Icon(Icons.calendar_today_outlined, size: 18),
+          label: Text(MaterialLocalizations.of(context).formatFullDate(day))),
+        const SizedBox(height: 12),
         FilledButton.icon(
           icon: const Icon(Icons.add),
           label: const Text('موعد جديد'),
@@ -151,9 +157,7 @@ class _TodayPageState extends State<TodayPage> {
             );
           },
         ),
-        const SizedBox(height: 32),
-        const Text('مواعيد الوصول', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-        const Divider(color: petrol, thickness: 2),
+        const SizedBox(height: 24),
         FutureBuilder<List<Arrival>>(future: arrivals, builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -166,16 +170,19 @@ class _TodayPageState extends State<TodayPage> {
           if (rows.isEmpty) return
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('لا توجد مواعيد اليوم. أضف موعدًا للبدء.'),
+            child: Text('لا توجد مواعيد في هذا اليوم.'),
           );
-          return Column(children: [
+          return DecoratedBox(decoration: BoxDecoration(color: Colors.white,
+            border: Border.all(color: rule), borderRadius: BorderRadius.circular(16)),
+            child: Column(children: [
         for (final arrival in rows) ...[
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            leading: SizedBox(
-              width: 56,
-              child: Text(displayTime(context, arrival.at),
-                style: const TextStyle(color: petrol, fontWeight: FontWeight.bold, fontSize: 17)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            leading: DecoratedBox(
+              decoration: BoxDecoration(color: softTeal, borderRadius: BorderRadius.circular(9)),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
+                  style: const TextStyle(color: petrol, fontWeight: FontWeight.w800, fontSize: 16))),
             ),
             title: Text(arrival.patient.name),
             subtitle: const Text('فتح ملف المريض'),
@@ -185,10 +192,12 @@ class _TodayPageState extends State<TodayPage> {
               if (mounted) setState(load);
             },
           ),
-          const Divider(color: rule, height: 1),
+          if (arrival != rows.last) const Divider(color: rule, height: 1, indent: 14, endIndent: 14),
         ],
-          ]);
+          ]));
         }),
+        const SizedBox(height: 20),
+        const Text('نسخة اختبار. استخدم بيانات وهمية فقط.', style: TextStyle(color: petrol, fontSize: 12)),
       ]),
     );
   }
@@ -454,10 +463,20 @@ class _BookingPageState extends State<BookingPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('موعد جديد')),
+    bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SafeArea(
+      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Center(heightFactor: 1, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 580),
+        child: SizedBox(width: double.infinity, child: FilledButton(
+          onPressed: saving || reviewing ? null : review,
+          child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد'),
+        )),
+      )),
+    ),
     body: Form(
       key: form,
       child: ReadingColumn(children: [
-        const Text('المريض', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const Text('بيانات المريض', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('مريض جديد'), selected: isNew,
@@ -468,14 +487,17 @@ class _BookingPageState extends State<BookingPage> {
         const SizedBox(height: 12),
         if (isNew) ...[
           if ((widget.enableVoice ?? androidVoiceAvailable) && !saving && !uncertain && !reviewing)
-            PatientVoiceButton(name: name, phone: phone),
+            Padding(padding: const EdgeInsets.only(bottom: 14),
+              child: PatientVoiceButton(name: name, phone: phone)),
           TextFormField(controller: name, enabled: !saving && !uncertain, maxLength: 160,
-            decoration: const InputDecoration(labelText: 'اسم المريض'),
+            decoration: const InputDecoration(labelText: 'اسم المريض', counterText: '',
+              prefixIcon: Icon(Icons.person_outline)),
             textInputAction: TextInputAction.next,
             validator: (value) => value!.trim().isEmpty ? 'أدخل اسم المريض.' : null),
           const SizedBox(height: 12),
           TextFormField(controller: phone, enabled: !saving && !uncertain, maxLength: 40,
-            decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+            decoration: const InputDecoration(labelText: 'رقم الهاتف', counterText: '',
+              prefixIcon: Icon(Icons.phone_outlined)),
             textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
             validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
         ] else
@@ -514,8 +536,6 @@ class _BookingPageState extends State<BookingPage> {
         const SizedBox(height: 18),
         if (error != null) Semantics(liveRegion: true, child: Text(error!,
           style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        FilledButton(onPressed: saving || reviewing ? null : review,
-          child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد')),
       ]),
     ),
   );
