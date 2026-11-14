@@ -71,6 +71,10 @@ def run(browser):
     enter_text(page, "اسم العيادة", "عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
     expect(page.get_by_text("تم إنشاء الحساب. سجّل الدخول للمتابعة.", exact=True)).to_be_visible()
+    # Verify the newly registered account can sign in on a fresh page too.
+    page.reload()
+    semantics(page, "دخول")
+    enter_text(page, "البريد الإلكتروني", email)
     enter_text(page, "كلمة المرور", password)
     page.keyboard.press("Enter")
     expect(page.get_by_role("button", name="موعد جديد", exact=True)).to_be_visible()
