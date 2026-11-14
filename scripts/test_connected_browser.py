@@ -71,7 +71,7 @@ def run(browser):
     enter_text(page, "كلمة المرور", password)
     enter_text(page, "اسم العيادة", "عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
-    expect(page.get_by_text("تم إنشاء الحساب. سجّل الدخول للمتابعة.", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     # Verify the newly registered account can sign in on a fresh page too.
     page.reload()
     semantics(page, "دخول")

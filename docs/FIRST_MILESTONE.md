@@ -58,6 +58,8 @@ error messages were usable. Capture only fictional data when reporting issues.
 | Check | Status |
 | --- | --- |
 | Flutter analysis, tests, and both web builds | Passed in [flutter_web job 17840575132](https://gitlab.com/muhbackend/clinics/-/jobs/17840575132) for commit `2fb360e`. Eight tests passed: five API-client tests and three widget tests. The job built both demo and connected release artifacts. |
+| Backend verification in browser CI | 22 Maven tests passed against disposable MySQL 8.4 in [connected_browser job 18030828406](https://gitlab.com/muhbackend/clinics/-/jobs/18030828406). Its subsequent browser scenario did not pass. |
+| Connected browser journey | Chromium observed registration, sign-in, appointment creation, patient edit, persistence after reload, and a rendered phone search result in [job 18032495405](https://gitlab.com/muhbackend/clinics/-/jobs/18032495405). The generated accessibility locator for the search result failed despite the result appearing in the screenshot. Full automated pass and logout remain to be verified. |
 | iPhone Safari and both dentist sessions | Pending a test origin reachable by the devices and testing on both iPhones. |
 
 The CI job packages the web build and dependency lockfile. The local Windows SDK
