@@ -94,13 +94,15 @@ def run(browser):
     page.reload()
     semantics(page, "موعد جديد")
     expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
-    page.get_by_role("button", name="بحث عن مريض", exact=True).click()
+    # Header tooltips can expose off-screen accessibility proxies; activate
+    # their semantic action rather than clicking the proxy's coordinates.
+    page.get_by_role("button", name="بحث عن مريض", exact=True).evaluate("element => element.click()")
     enter_text(page, "اسم المريض أو رقم الهاتف", "000-000-0909")
     expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
     # A fresh load returns to Today; search itself does not alter persisted data.
     page.reload()
     semantics(page, "موعد جديد")
-    page.get_by_role("button", name="تسجيل الخروج", exact=True).click()
+    page.get_by_role("button", name="تسجيل الخروج", exact=True).evaluate("element => element.click()")
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     page.reload()
     semantics(page, "دخول")
