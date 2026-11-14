@@ -5,6 +5,7 @@ No request bodies, session cookies, or credentials are recorded as artifacts.
 """
 from pathlib import Path
 from time import monotonic, sleep
+from urllib.parse import parse_qs, urlparse
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -101,8 +102,20 @@ def run(browser):
     # Header tooltips can expose off-screen accessibility proxies; activate
     # their semantic action rather than clicking the proxy's coordinates.
     page.get_by_role("button", name="بحث عن مريض", exact=True).evaluate("element => element.click()")
-    enter_text(page, "اسم المريض أو رقم الهاتف", "000-000-0909")
-    expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
+    phone = "000-000-0909"
+
+    def is_phone_search(response):
+        url = urlparse(response.url)
+        return url.path == "/api/patients" and parse_qs(url.query).get("q") == [phone]
+
+    with page.expect_response(is_phone_search) as search:
+        enter_text(page, "اسم المريض أو رقم الهاتف", phone)
+    result = search.value
+    assert result.ok, f"Phone search failed with HTTP {result.status}"
+    assert any(
+        row["name"] == "مريض اختبار معدّل" and row["phone"] == phone
+        for row in result.json()["items"]
+    ), "Phone search did not return the edited patient"
     # A fresh load returns to Today; search itself does not alter persisted data.
     page.reload()
     semantics(page, "موعد جديد")
