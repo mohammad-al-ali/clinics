@@ -47,8 +47,12 @@ def run(browser):
     page.get_by_role("textbox", name="اسم العيادة").fill("عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
     expect(page.get_by_text("تم إنشاء الحساب. سجّل الدخول للمتابعة.", exact=True)).to_be_visible()
-    page.get_by_role("textbox", name="كلمة المرور").fill(password)
-    page.get_by_role("button", name="دخول", exact=True).click()
+    login_password = page.get_by_role("textbox", name="كلمة المرور")
+    login_password.click()
+    page.keyboard.type(password)
+    # Exercise the same edit/submit path a physical keyboard uses. Direct DOM
+    # fill can leave Flutter's reused obscured controller empty after signup.
+    page.keyboard.press("Enter")
     expect(page.get_by_role("button", name="موعد جديد", exact=True)).to_be_visible()
     page.get_by_role("button", name="موعد جديد", exact=True).click()
     page.get_by_role("textbox", name="اسم المريض").fill("مريض اختبار متصفح")

@@ -42,7 +42,7 @@ do not count as iPhone Safari verification.
 
 | Check | Status |
 | --- | --- |
-| Flutter analysis, widget tests, and web build | Passed on the GitLab Linux runner in 3 minutes 31 seconds, based on the owner's screenshot of [flutter_web job 17815935096](https://gitlab.com/muhbackend/clinics/-/jobs/17815935096) for commit `37f45e92`. The job runs Flutter 3.47.5, analysis, three widget tests, and the release web build. Test output goes to the job log. |
+| Flutter analysis, tests, and both web builds | Passed in [flutter_web job 17840575132](https://gitlab.com/muhbackend/clinics/-/jobs/17840575132) for commit `2fb360e`. Eight tests passed: five API-client tests and three widget tests. The job built both demo and connected release artifacts. |
 | iPhone Safari and both dentist sessions | Pending a test origin reachable by the devices and testing on both iPhones. |
 
 The CI job packages the web build and dependency lockfile. The local Windows SDK
