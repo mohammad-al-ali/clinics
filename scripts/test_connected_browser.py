@@ -27,9 +27,21 @@ def ready():
     raise RuntimeError("Disposable backend/client did not become ready")
 
 
-def semantics(page):
-    # Flutter's opt-in screen-reader layer exposes the same UI to locators.
-    page.locator("flt-semantics-placeholder").evaluate("element => element.click()")
+def semantics(page, ready_button):
+    # The engine can replace its placeholder during startup. Ensure the final
+    # page has actually exposed its Flutter accessibility tree after each load.
+    button = page.get_by_role("button", name=ready_button, exact=True)
+    deadline = monotonic() + 30
+    while monotonic() < deadline:
+        if button.is_visible():
+            return
+        page.evaluate("""() => {
+            for (const placeholder of document.querySelectorAll('flt-semantics-placeholder')) {
+                placeholder.click();
+            }
+        }""")
+        sleep(0.25)
+    expect(button).to_be_visible()
 
 
 def enter_text(page, label, value):
@@ -49,7 +61,7 @@ def run(browser):
     page = context.new_page()
     page.set_default_timeout(30000)
     page.goto(ORIGIN)
-    semantics(page)
+    semantics(page, "إنشاء حساب")
     expect(page.get_by_role("button", name="إنشاء حساب", exact=True)).to_be_visible()
     page.get_by_role("button", name="إنشاء حساب", exact=True).click()
     email = f"browser-{uuid4().hex}@example.test"
@@ -80,18 +92,18 @@ def run(browser):
     page.screenshot(path=str(ARTIFACTS / "patient-edited.png"))
     # Reload proves that this is persisted and that the cookie restores the session.
     page.reload()
-    semantics(page)
+    semantics(page, "موعد جديد")
     expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
     page.get_by_role("button", name="بحث عن مريض", exact=True).click()
     enter_text(page, "اسم المريض أو رقم الهاتف", "000-000-0909")
     expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
     # A fresh load returns to Today; search itself does not alter persisted data.
     page.reload()
-    semantics(page)
+    semantics(page, "موعد جديد")
     page.get_by_role("button", name="تسجيل الخروج", exact=True).click()
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     page.reload()
-    semantics(page)
+    semantics(page, "دخول")
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     context.close()
 
