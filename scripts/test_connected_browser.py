@@ -32,6 +32,18 @@ def semantics(page):
     page.locator("flt-semantics-placeholder").evaluate("element => element.click()")
 
 
+def enter_text(page, label, value):
+    # Focus the rendered Flutter field first. The semantics DOM and the active
+    # browser editor can be distinct elements, so do not fill the DOM proxy.
+    page.get_by_role("textbox", name=label, exact=True).click()
+    editor = page.locator("input:focus, textarea:focus")
+    expect(editor).to_be_focused()
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(value)
+    if not editor.evaluate("(element, expected) => element.value === expected", value):
+        raise AssertionError(f"The focused editor did not accept input for {label}")
+
+
 def run(browser):
     context = browser.new_context(viewport={"width": 390, "height": 844}, locale="ar-SY")
     page = context.new_page()
@@ -42,21 +54,17 @@ def run(browser):
     page.get_by_role("button", name="إنشاء حساب", exact=True).click()
     email = f"browser-{uuid4().hex}@example.test"
     password = "Synthetic-browser-only-123!"
-    page.get_by_role("textbox", name="البريد الإلكتروني").fill(email)
-    page.get_by_role("textbox", name="كلمة المرور").fill(password)
-    page.get_by_role("textbox", name="اسم العيادة").fill("عيادة اختبار")
+    enter_text(page, "البريد الإلكتروني", email)
+    enter_text(page, "كلمة المرور", password)
+    enter_text(page, "اسم العيادة", "عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
     expect(page.get_by_text("تم إنشاء الحساب. سجّل الدخول للمتابعة.", exact=True)).to_be_visible()
-    login_password = page.get_by_role("textbox", name="كلمة المرور")
-    login_password.click()
-    page.keyboard.type(password)
-    # Exercise the same edit/submit path a physical keyboard uses. Direct DOM
-    # fill can leave Flutter's reused obscured controller empty after signup.
+    enter_text(page, "كلمة المرور", password)
     page.keyboard.press("Enter")
     expect(page.get_by_role("button", name="موعد جديد", exact=True)).to_be_visible()
     page.get_by_role("button", name="موعد جديد", exact=True).click()
-    page.get_by_role("textbox", name="اسم المريض").fill("مريض اختبار متصفح")
-    page.get_by_role("textbox", name="رقم الهاتف").fill("000-000-0909")
+    enter_text(page, "اسم المريض", "مريض اختبار متصفح")
+    enter_text(page, "رقم الهاتف", "000-000-0909")
     page.get_by_role("button", name="حدد وقت الوصول", exact=True).click()
     # Accept the displayed default arrival; no duration is introduced.
     page.get_by_role("button", name="حسنًا", exact=True).click()
@@ -64,7 +72,7 @@ def run(browser):
     page.get_by_role("button", name="حفظ الموعد", exact=True).click()
     page.get_by_text("مريض اختبار متصفح", exact=True).click()
     page.get_by_role("button", name="تعديل بيانات المريض", exact=True).click()
-    page.get_by_role("textbox", name="اسم المريض").fill("مريض اختبار معدّل")
+    enter_text(page, "اسم المريض", "مريض اختبار معدّل")
     page.get_by_role("button", name="حفظ التعديل", exact=True).click()
     expect(page.get_by_text("مريض اختبار معدّل", exact=True)).to_be_visible()
     page.screenshot(path=str(ARTIFACTS / "patient-edited.png"))
@@ -73,7 +81,7 @@ def run(browser):
     semantics(page)
     expect(page.get_by_text("مريض اختبار معدّل", exact=True)).to_be_visible()
     page.get_by_role("button", name="بحث عن مريض", exact=True).click()
-    page.get_by_role("textbox", name="اسم المريض أو رقم الهاتف").fill("000-000-0909")
+    enter_text(page, "اسم المريض أو رقم الهاتف", "000-000-0909")
     expect(page.get_by_text("مريض اختبار معدّل", exact=True)).to_be_visible()
     # A fresh load returns to Today; search itself does not alter persisted data.
     page.reload()

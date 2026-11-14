@@ -38,6 +38,21 @@ states. Each dentist should book a new patient and open the record without
 coaching. Record device, browser, and observed issues. Windows browser checks
 do not count as iPhone Safari verification.
 
+## iPhone handoff checklist
+
+Use a Safari-reachable HTTPS test URL that serves the connected build and API
+on the same origin. Give each dentist a separate test clinic and use fictional
+details only. Ask each dentist to complete the flow without coaching:
+
+1. Register and sign in with their test account.
+2. Book a new patient from Today, choose one arrival time, then review and save.
+3. Open the record, edit the name, and reload. Confirm the updated name still
+   appears and search finds the same record by phone.
+4. Sign out and reload. Confirm that the clinic data is no longer visible.
+
+Record the iOS version and whether the keyboard, RTL layout, time picker, and
+error messages were usable. Capture only fictional data when reporting issues.
+
 ## Verification record
 
 | Check | Status |
