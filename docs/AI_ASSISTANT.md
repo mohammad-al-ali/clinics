@@ -2,7 +2,9 @@
 
 Status: on-device transcription is the current direction. The [native iOS
 probe](../experiments/voice-ios/README.md) is ready for Xcode and device testing.
-The text draft endpoint and Flutter integration remain proposed.
+The text draft endpoint and app-wide Flutter integration remain proposed. A
+separate Android experiment fills empty name and phone fields in the new-patient
+booking form without a server. See [Android device test](../mobile/README.md#android-voice-test).
 
 ## Doctor experience
 
