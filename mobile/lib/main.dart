@@ -172,8 +172,9 @@ class _TodayPageState extends State<TodayPage> {
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text('لا توجد مواعيد في هذا اليوم.'),
           );
-          return DecoratedBox(decoration: BoxDecoration(color: Colors.white,
-            border: Border.all(color: rule), borderRadius: BorderRadius.circular(16)),
+          return Material(color: Colors.white, clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(side: const BorderSide(color: rule),
+              borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
         for (final arrival in rows) ...[
           ListTile(
@@ -467,10 +468,17 @@ class _BookingPageState extends State<BookingPage> {
       minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Center(heightFactor: 1, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580),
-        child: SizedBox(width: double.infinity, child: FilledButton(
-          onPressed: saving || reviewing ? null : review,
-          child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد'),
-        )),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: Semantics(liveRegion: true, child: Text(error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)))),
+            FilledButton(
+              onPressed: saving || reviewing ? null : review,
+              child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد'),
+            ),
+          ],
+        ),
       )),
     ),
     body: Form(
@@ -534,8 +542,6 @@ class _BookingPageState extends State<BookingPage> {
           },
         ),
         const SizedBox(height: 18),
-        if (error != null) Semantics(liveRegion: true, child: Text(error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]),
     ),
   );
