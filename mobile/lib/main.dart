@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'clinic.dart';
 import 'api.dart';
 import 'session_gate.dart';
+import 'patient_voice.dart';
 
 const ink = Color(0xff142c33);
 const petrol = Color(0xff124a54);
@@ -361,7 +362,9 @@ class _PatientEditState extends State<PatientEdit> {
 }
 
 class BookingPage extends StatefulWidget {
-  const BookingPage({super.key, required this.store, required this.day});
+  const BookingPage({super.key, required this.store, required this.day, this.enableVoice});
+
+  final bool? enableVoice;
 
   final ClinicStore store;
   final DateTime day;
@@ -464,6 +467,8 @@ class _BookingPageState extends State<BookingPage> {
         ]),
         const SizedBox(height: 12),
         if (isNew) ...[
+          if ((widget.enableVoice ?? androidVoiceAvailable) && !saving && !uncertain && !reviewing)
+            PatientVoiceButton(name: name, phone: phone),
           TextFormField(controller: name, enabled: !saving && !uncertain, maxLength: 160,
             decoration: const InputDecoration(labelText: 'اسم المريض'),
             textInputAction: TextInputAction.next,
