@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'theme.dart';
 
 class SessionGate extends StatefulWidget {
   const SessionGate({super.key, required this.builder});
@@ -124,64 +125,110 @@ class _AuthFormState extends State<AuthForm> {
     }
   }
 
+  String get title => registration ? 'إنشاء حساب طبيب' : 'تسجيل الدخول';
+
+  Widget brand({required bool withTitle}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 44, height: 44,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.medical_services_outlined, color: primary)),
+        const SizedBox(width: 12),
+        const Text('دفتر العيادة', style: TextStyle(
+          color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+      ]),
+      const SizedBox(height: 20),
+      Text(withTitle ? title : 'مواعيد العيادة وملفات المرضى في مكان واحد.', style: const TextStyle(
+        color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, height: 1.4)),
+      const SizedBox(height: 4),
+      const Text('نسخة اختبار. استخدم بيانات وهمية.', style: TextStyle(color: onPrimaryMuted)),
+    ],
+  );
+
+  Widget fields({required bool withTitle}) => Form(key: form, child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (withTitle) ...[
+        Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 24),
+      ],
+      TextFormField(controller: email, enabled: !busy, maxLength: 254,
+        decoration: const InputDecoration(labelText: 'البريد الإلكتروني', counterText: '',
+          prefixIcon: Icon(Icons.mail_outline)),
+        keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr,
+        autocorrect: false, textInputAction: TextInputAction.next,
+        validator: (value) => value!.trim().contains('@') ? null : 'أدخل بريدًا إلكترونيًا صحيحًا.'),
+      const SizedBox(height: 12),
+      TextFormField(controller: password, enabled: !busy, obscureText: true,
+        decoration: const InputDecoration(labelText: 'كلمة المرور',
+          prefixIcon: Icon(Icons.lock_outline)),
+        autocorrect: false, enableSuggestions: false,
+        onFieldSubmitted: (_) => submit(),
+        validator: (value) {
+          if (value == null || value.isEmpty) return 'أدخل كلمة المرور.';
+          if (registration && (value.length < 12 || utf8.encode(value).length > 72)) {
+            return 'استخدم 12 حرفًا على الأقل وبحد أقصى 72 بايت.';
+          }
+          return null;
+        }),
+      if (registration) ...[
+        const SizedBox(height: 12),
+        TextFormField(controller: clinic, enabled: !busy, maxLength: 160,
+          decoration: const InputDecoration(labelText: 'اسم العيادة', counterText: '',
+            prefixIcon: Icon(Icons.local_hospital_outlined)),
+          validator: (value) => value!.trim().isEmpty ? 'أدخل اسم العيادة.' : null),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: timezone,
+          decoration: const InputDecoration(labelText: 'توقيت العيادة',
+            prefixIcon: Icon(Icons.public)),
+          items: const [
+            DropdownMenuItem(value: 'Asia/Damascus', child: Text('سوريا')),
+            DropdownMenuItem(value: 'Asia/Baghdad', child: Text('العراق')),
+          ],
+          onChanged: busy ? null : (value) => setState(() => timezone = value!),
+        ),
+      ],
+      const SizedBox(height: 20),
+      if (message != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Notice(message!)),
+      FilledButton(onPressed: busy ? null : submit,
+        child: Text(busy ? 'جارٍ الاتصال' : registration ? 'إنشاء الحساب' : 'دخول')),
+      const SizedBox(height: 4),
+      TextButton(onPressed: busy ? null : () => setState(() {
+        registration = !registration;
+        password.clear();
+        message = null;
+        form.currentState?.reset();
+      }), child: Text(registration ? 'لدي حساب' : 'إنشاء حساب')),
+    ],
+  ));
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('دفتر العيادة')),
-    body: SafeArea(child: Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 480),
-      child: Form(key: form, child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(registration ? 'إنشاء حساب طبيب' : 'تسجيل الدخول',
-            style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 12),
-          const Text('نسخة اختبار. استخدم بيانات وهمية.'),
-          const SizedBox(height: 24),
-          TextFormField(controller: email, enabled: !busy, maxLength: 254,
-            decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
-            keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr,
-            autocorrect: false, textInputAction: TextInputAction.next,
-            validator: (value) => value!.trim().contains('@') ? null : 'أدخل بريدًا إلكترونيًا صحيحًا.'),
-          const SizedBox(height: 12),
-          TextFormField(controller: password, enabled: !busy, obscureText: true,
-            decoration: const InputDecoration(labelText: 'كلمة المرور'),
-            autocorrect: false, enableSuggestions: false,
-            onFieldSubmitted: (_) => submit(),
-            validator: (value) {
-              if (value == null || value.isEmpty) return 'أدخل كلمة المرور.';
-              if (registration && (value.length < 12 || utf8.encode(value).length > 72)) {
-                return 'استخدم 12 حرفًا على الأقل وبحد أقصى 72 بايت.';
-              }
-              return null;
-            }),
-          if (registration) ...[
-            const SizedBox(height: 12),
-            TextFormField(controller: clinic, enabled: !busy, maxLength: 160,
-              decoration: const InputDecoration(labelText: 'اسم العيادة'),
-              validator: (value) => value!.trim().isEmpty ? 'أدخل اسم العيادة.' : null),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: timezone,
-              decoration: const InputDecoration(labelText: 'توقيت العيادة'),
-              items: const [
-                DropdownMenuItem(value: 'Asia/Damascus', child: Text('سوريا')),
-                DropdownMenuItem(value: 'Asia/Baghdad', child: Text('العراق')),
-              ],
-              onChanged: busy ? null : (value) => setState(() => timezone = value!),
-            ),
-          ],
-          const SizedBox(height: 20),
-          if (message != null) Semantics(liveRegion: true, child: Text(message!)),
-          FilledButton(onPressed: busy ? null : submit,
-            child: Text(busy ? 'جارٍ الاتصال' : registration ? 'إنشاء الحساب' : 'دخول')),
-          TextButton(onPressed: busy ? null : () => setState(() {
-            registration = !registration;
-            password.clear();
-            message = null;
-            form.currentState?.reset();
-          }), child: Text(registration ? 'لدي حساب' : 'إنشاء حساب')),
-        ],
-      )),
-    ))),
+    backgroundColor: Colors.white,
+    body: LayoutBuilder(builder: (context, box) {
+      // Wide windows split into a brand panel and the form; narrow ones stack them.
+      if (box.maxWidth >= 840) return Row(children: [
+        Expanded(child: SizedBox.expand(child: CurvedHeader(curve: 0, child: SafeArea(
+          child: Padding(padding: const EdgeInsets.all(48),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: false))),
+        )))),
+        Expanded(child: SafeArea(child: Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
+            child: fields(withTitle: true)),
+        )))),
+      ]);
+      return ListView(padding: EdgeInsets.zero, children: [
+        CurvedHeader(child: SafeArea(bottom: false, child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: true))),
+        )))),
+        SafeArea(top: false, child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(padding: const EdgeInsets.all(24), child: fields(withTitle: false)),
+        ))),
+      ]);
+    }),
   );
 }

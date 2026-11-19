@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'theme.dart';
 import 'package:flutter/services.dart';
 
 const patientSpeech = MethodChannel('clinics/patient_speech');
@@ -179,11 +181,9 @@ class _PatientVoiceButtonState extends State<PatientVoiceButton> with WidgetsBin
           style: FilledButton.styleFrom(
             minimumSize: const Size(0, 60),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            backgroundColor: state == _VoiceState.listening
-                ? colors.errorContainer : colors.primaryContainer,
-            foregroundColor: state == _VoiceState.listening
-                ? colors.onErrorContainer : colors.onPrimaryContainer,
+            shape: const StadiumBorder(),
+            backgroundColor: state == _VoiceState.listening ? colors.errorContainer : primarySoft,
+            foregroundColor: state == _VoiceState.listening ? colors.onErrorContainer : primary,
           ),
           child: Row(children: [
             Icon(state == _VoiceState.listening ? Icons.stop_circle_outlined : Icons.mic_none),

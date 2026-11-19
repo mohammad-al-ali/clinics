@@ -11,9 +11,12 @@ responsive appointments screen (curved header, week strip, arrival cards, side
 rail from 600 px, inline calendar from 1024 px). `accent` is deepened to
 `#F2634E` in code so a white icon on it reaches 3:1; the reference coral
 `#FF7A66` is used for decoration only. Booking opens as a full page under
-600 px and as a 560 px dialog over the list above that. Sign-in, search, and
-patient screens inherit the theme but keep their earlier single-column layout.
-Checked on 2026-11-19 with `flutter analyze`, the 11 Flutter tests, and the demo build
+600 px and as a 560 px dialog over the list above that. Sign-in stacks a curved
+header over the form under 840 px and splits into a brand panel and the form
+above that. Search, patient record, and patient edit use cards, initials
+avatars, and tinted notices in a centered 620 px column at every width; a
+list-plus-detail patient layout for wide screens is not built yet.
+Checked on 2026-11-20 with `flutter analyze`, the 12 Flutter tests, and the demo build
 in a desktop browser at 390, 768, and 1440 px. iPhone Safari, the connected
 build, and the CI browser scenario were not run.
 

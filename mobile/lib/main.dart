@@ -468,7 +468,8 @@ class _PatientSearchState extends State<PatientSearch> {
       body: ReadingColumn(children: [
         TextField(
           maxLength: 100,
-          decoration: const InputDecoration(labelText: 'اسم المريض أو رقم الهاتف'),
+          decoration: const InputDecoration(labelText: 'اسم المريض أو رقم الهاتف', counterText: '',
+            prefixIcon: Icon(Icons.search)),
           onChanged: (value) {
             query = value;
             debounce?.cancel();
@@ -487,23 +488,25 @@ class _PatientSearchState extends State<PatientSearch> {
           ]);
           final rows = snapshot.data!;
           return Column(children: [
-        if (rows.isEmpty) const Text('لم نجد مريضًا بهذا الاسم أو الرقم.'),
-        for (final patient in rows)
-          ListTile(
-            title: Text(patient.name),
-            subtitle: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(patient.phone, textDirection: TextDirection.ltr),
-            ),
-            onTap: () async {
-              if (widget.pick) {
-                Navigator.pop(context, patient);
-              } else {
-                await open<void>(context, PatientPage(patient: patient, store: widget.store));
-                if (mounted) setState(load);
-              }
-            },
-          ),
+        if (rows.isEmpty) const Surface(
+          padding: EdgeInsets.all(24),
+          child: Column(children: [
+            Icon(Icons.person_search_outlined, color: primary, size: 36),
+            SizedBox(height: 8),
+            Text('لم نجد مريضًا بهذا الاسم أو الرقم.'),
+          ]),
+        ),
+        for (final patient in rows) Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: PatientCard(patient: patient, onOpen: () async {
+            if (widget.pick) {
+              Navigator.pop(context, patient);
+            } else {
+              await open<void>(context, PatientPage(patient: patient, store: widget.store));
+              if (mounted) setState(load);
+            }
+          }),
+        ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           TextButton(onPressed: page == 0 ? null : () => setState(() { page--; load(); }),
             child: const Text('السابق')),
@@ -515,6 +518,30 @@ class _PatientSearchState extends State<PatientSearch> {
       ]),
     );
   }
+}
+
+class PatientCard extends StatelessWidget {
+  const PatientCard({super.key, required this.patient, required this.onOpen});
+
+  final Patient patient;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Surface(child: InkWell(
+    onTap: onOpen,
+    borderRadius: BorderRadius.circular(16),
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+      InitialAvatar(name: patient.name),
+      const SizedBox(width: 14),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(patient.phone, textDirection: TextDirection.ltr,
+          style: const TextStyle(color: inkMuted, fontSize: 14)),
+      ])),
+      const Icon(Icons.chevron_left, color: inkMuted),
+    ])),
+  ));
 }
 
 class PatientPage extends StatefulWidget {
@@ -543,17 +570,35 @@ class _PatientPageState extends State<PatientPage> {
       ]);
       final current = snapshot.data!;
       return ReadingColumn(children: [
-      Text(current.name, style: Theme.of(context).textTheme.headlineMedium),
-      const Divider(color: hairline),
-      const Text('رقم الهاتف'),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(current.phone, textDirection: TextDirection.ltr),
+      Surface(padding: const EdgeInsets.all(20), child: Column(children: [
+        InitialAvatar(name: current.name, radius: 36),
+        const SizedBox(height: 12),
+        Text(current.name, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        const Divider(color: hairline, height: 1),
+        const SizedBox(height: 16),
+        Row(children: [
+          Container(width: 40, height: 40,
+            decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.phone_outlined, color: primary, size: 20)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('رقم الهاتف', style: TextStyle(color: inkMuted, fontSize: 13)),
+            Text(current.phone, textDirection: TextDirection.ltr,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ])),
+        ]),
+      ])),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: const Text('تعديل بيانات المريض'),
+        onPressed: () async {
+          await open<void>(context, PatientEdit(store: widget.store, patient: current));
+          if (mounted) setState(load);
+        },
       ),
-      TextButton(onPressed: () async {
-        await open<void>(context, PatientEdit(store: widget.store, patient: current));
-        if (mounted) setState(load);
-      }, child: const Text('تعديل بيانات المريض')),
     ]);
     }),
   );
@@ -581,14 +626,18 @@ class _PatientEditState extends State<PatientEdit> {
     appBar: AppBar(title: const Text('تعديل بيانات المريض')),
     body: Form(key: form, child: ReadingColumn(children: [
       TextFormField(controller: name, enabled: !busy, maxLength: 160,
-        decoration: const InputDecoration(labelText: 'اسم المريض'),
+        decoration: const InputDecoration(labelText: 'اسم المريض', counterText: '',
+          prefixIcon: Icon(Icons.person_outline)),
         validator: (value) => value!.trim().isEmpty ? 'أدخل اسم المريض.' : null),
       const SizedBox(height: 12),
       TextFormField(controller: phone, enabled: !busy, maxLength: 40,
         textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
-        decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+        decoration: const InputDecoration(labelText: 'رقم الهاتف', counterText: '',
+          prefixIcon: Icon(Icons.phone_outlined)),
         validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
-      if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      const SizedBox(height: 20),
+      if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
+        child: Notice(error!, error: true)),
       FilledButton(onPressed: busy ? null : () async {
         if (!form.currentState!.validate()) return;
         setState(() { busy = true; error = null; });
@@ -706,8 +755,7 @@ class _BookingPageState extends State<BookingPage> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
-              child: Semantics(liveRegion: true, child: Text(error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)))),
+              child: Notice(error!, error: true)),
             FilledButton(
               onPressed: saving || reviewing ? null : review,
               child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد'),
@@ -719,7 +767,7 @@ class _BookingPageState extends State<BookingPage> {
     body: Form(
       key: form,
       child: ReadingColumn(children: [
-        const Text('بيانات المريض', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const Text('بيانات المريض', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('مريض جديد'), selected: isNew,
@@ -756,9 +804,10 @@ class _BookingPageState extends State<BookingPage> {
           Align(alignment: AlignmentDirectional.centerStart,
             child: Text(selected!.phone, textDirection: TextDirection.ltr)),
         const SizedBox(height: 24),
-        const Text('وقت الوصول', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const Text('وقت الوصول', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(MaterialLocalizations.of(context).formatFullDate(widget.day)),
+        Text(MaterialLocalizations.of(context).formatFullDate(widget.day),
+          style: const TextStyle(color: inkMuted)),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           icon: const Icon(Icons.schedule),

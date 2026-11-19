@@ -32,7 +32,9 @@ ThemeData clinicsTheme() => ThemeData(
   ),
   scaffoldBackgroundColor: canvas,
   appBarTheme: const AppBarTheme(backgroundColor: primary, foregroundColor: Colors.white,
-    surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(
+    surfaceTintColor: Colors.transparent, centerTitle: true,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+    titleTextStyle: TextStyle(
       fontFamily: 'Noto Sans Arabic', color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700,
     )),
   filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
@@ -58,6 +60,36 @@ ThemeData clinicsTheme() => ThemeData(
     fillColor: Colors.white,
   ),
 );
+
+class InitialAvatar extends StatelessWidget {
+  const InitialAvatar({super.key, required this.name, this.radius = 22});
+
+  final String name;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(child: CircleAvatar(
+    radius: radius, backgroundColor: primarySoft,
+    child: Text(name.trim().isEmpty ? '؟' : name.trim().characters.first,
+      style: TextStyle(color: primary, fontWeight: FontWeight.w800, fontSize: radius * 0.8)),
+  ));
+}
+
+/// A tinted one-line notice; [error] switches it to the danger color.
+class Notice extends StatelessWidget {
+  const Notice(this.text, {super.key, this.error = false});
+
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) => Semantics(liveRegion: true, child: Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: error ? const Color(0xfffdecec) : primarySoft,
+      borderRadius: BorderRadius.circular(12)),
+    child: Text(text, style: TextStyle(color: error ? danger : ink)),
+  ));
+}
 
 /// Blue header with a convex lower edge and two decorative shapes.
 class CurvedHeader extends StatelessWidget {
