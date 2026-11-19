@@ -1,0 +1,61 @@
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PILOT_HOST: ${PILOT_HOST:?Set the public HTTPS hostname}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    networks:
+      - frontend
+  app:
+    image: eclipse-temurin:21-jre
+    restart: unless-stopped
+    command: ['java', '-jar', '/opt/clinics/clinics.jar', '--spring.web.resources.static-locations=file:/opt/clinics/web/']
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SESSION_COOKIE_SECURE: 'true'
+      DB_URL: jdbc:mysql://db:3306/clinics?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED
+      DB_USERNAME: clinics
+      DB_PASSWORD: ${DB_PASSWORD:?Set the database password}
+    volumes:
+      - ./clinics.jar:/opt/clinics/clinics.jar:ro
+      - ./web:/opt/clinics/web:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - database
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: clinics
+      MYSQL_USER: clinics
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set the database password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set the separate root password}
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '--host=127.0.0.1', '--silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - database
+networks:
+  frontend:
+  database:
+    internal: true
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:
