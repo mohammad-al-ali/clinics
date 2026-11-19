@@ -11,6 +11,9 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 Future<void> pickArrival(WidgetTester tester) async {
+  // In a short window the dialog scrolls, so bring the button into view first.
+  await tester.ensureVisible(find.text('حدد وقت الوصول'));
+  await tester.pumpAndSettle();
   await tapText(tester, 'حدد وقت الوصول');
   final picker = find.byType(TimePickerDialog);
   final ok = MaterialLocalizations.of(tester.element(picker)).okButtonLabel;
@@ -38,6 +41,23 @@ void main() {
     await tapText(tester, 'مريض تجريبي');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('000-000-0404'), findsOneWidget);
+  });
+
+  testWidgets('booking is a page on phones and a dialog over the list on wide windows', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final (size, dialogs) in [(const Size(390, 844), 0), (const Size(1280, 800), 1)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(ClinicsApp(key: ValueKey(size), now: () => day, store: DemoClinicStore(day)));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'موعد جديد');
+      expect(find.byType(Dialog), findsNWidgets(dialogs));
+      expect(find.text('مراجعة الموعد'), findsOneWidget);
+      // The arrival list stays on screen only behind the dialog.
+      expect(find.text('عمر عادل'), findsNWidgets(dialogs));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('keeps patient input if saving fails', (tester) async {

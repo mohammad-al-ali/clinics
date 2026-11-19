@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-11-05. Confirmed means chosen by the owner; proposed means an
+Updated: 2026-11-19. Confirmed means chosen by the owner; proposed means an
 engineering recommendation; pending means no choice has been made.
 
 ## Confirmed
@@ -24,6 +24,8 @@ engineering recommendation; pending means no choice has been made.
 | D16 | Expand the dental backend with patient edits, clinical amendments that preserve the original, audit, backup/restore, revocable sharing, statistics, tooth state and treatment tracking, and document issuance/sharing. See [Backend expansion](BACKEND_EXPANSION.md) for pending details. |
 | D17 | Issue visit summaries, treatment plans, invoices/receipts, and prescriptions as PDFs. Doctors download and share the files manually. No patient login, verification code, or hosted share link is required for document delivery. |
 | D18 | Use an app-wide press-and-hold microphone. Transcribe on the phone and send the final text with relevant form context. The backend returns a draft for the doctor to review and save. Start with a native iPhone feasibility test. The release platform choice is pending. See [Voice drafts](AI_ASSISTANT.md). |
+| D19 | Default visual design follows the blue dental reference supplied on 2026-11-19: royal-blue curved header, white body and cards, coral accent. Token values are proposed in [Design system](DESIGN_SYSTEM.md). This supersedes the palettes in FLUTTER_UX_PLAN and the current Flutter theme. |
+| D20 | The client must be responsive across phones, tablets, and desktop web. The owner named this the most important UI requirement. Breakpoints and layouts are proposed in [Design system](DESIGN_SYSTEM.md). |
 
 D03 supersedes earlier discussion of staff, offline synchronization, and multiple
 clinics in the first release. D04 supersedes native iOS-first discussion. The
@@ -87,3 +89,4 @@ See [Hosting](HOSTING.md) for limitations.
 - [First milestone](FIRST_MILESTONE.md): bounded Flutter/Safari feasibility prototype.
 - [Backend milestone](BACKEND_MILESTONE.md): current backend slice and verification.
 - [Dental records](DENTAL_RECORDS.md): dentition/FDI decisions and pending visit design.
+- [Design system](DESIGN_SYSTEM.md): confirmed look, proposed tokens, components, and responsive rules.

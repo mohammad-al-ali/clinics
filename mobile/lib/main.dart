@@ -7,12 +7,7 @@ import 'clinic.dart';
 import 'api.dart';
 import 'session_gate.dart';
 import 'patient_voice.dart';
-
-const ink = Color(0xff142c33);
-const petrol = Color(0xff124a54);
-const paper = Color(0xfff5f8f7);
-const rule = Color(0xffd4e2e4);
-const softTeal = Color(0xffe4f2ee);
+import 'theme.dart';
 
 void main() => runApp(ClinicsApp(now: DateTime.now,
     connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true)));
@@ -32,29 +27,7 @@ class ClinicsApp extends StatelessWidget {
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Noto Sans Arabic',
-      colorScheme: ColorScheme.fromSeed(seedColor: petrol).copyWith(
-        primary: petrol, surface: Colors.white, onSurface: ink, outlineVariant: rule,
-      ),
-      scaffoldBackgroundColor: paper,
-      appBarTheme: const AppBarTheme(backgroundColor: paper, foregroundColor: ink,
-        surfaceTintColor: Colors.transparent, titleTextStyle: TextStyle(
-          fontFamily: 'Noto Sans Arabic', color: ink, fontSize: 18, fontWeight: FontWeight.w700,
-        )),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      )),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: rule)),
-        filled: true,
-        fillColor: Colors.white,
-      ),
-    ),
+    theme: clinicsTheme(),
     home: connected ? SessionGate(
       builder: (store, signOut) => TodayPage(
         store: store, now: store.now, signOut: signOut,
@@ -111,97 +84,356 @@ class _TodayPageState extends State<TodayPage> {
 
   void load() { arrivals = Future.sync(() => widget.store.today(day)); }
 
-  @override
-  Widget build(BuildContext context) {
-    final live = widget.store is ApiClinicStore ? widget.store as ApiClinicStore : null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(live?.clinicName ?? 'عيادة الأسنان التجريبية'),
-        actions: [
-          IconButton(
-            tooltip: 'بحث عن مريض',
-            icon: const Icon(Icons.search),
-            onPressed: () async {
-              await open<void>(context, PatientSearch(store: widget.store));
-              if (mounted) setState(load);
-            },
-          ),
-          if (widget.signOut != null) IconButton(
-            tooltip: 'تسجيل الخروج', icon: const Icon(Icons.logout), onPressed: widget.signOut,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: ReadingColumn(children: [
-        const Text('مواعيد العيادة', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () async {
-          final selected = await showDatePicker(context: context, initialDate: day,
-            firstDate: DateTime(2020), lastDate: DateTime(2100));
-          if (selected != null && mounted) setState(() { day = selected; load(); });
-        }, icon: const Icon(Icons.calendar_today_outlined, size: 18),
-          label: Text(MaterialLocalizations.of(context).formatFullDate(day))),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('موعد جديد'),
-          onPressed: () async {
-            final saved = await open<Arrival>(
-              context, BookingPage(store: widget.store, day: day),
-            );
-            if (!mounted || saved == null) return;
-            if (live != null) live.bookingAccepted();
-            setState(load);
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              const SnackBar(content: Text('تم حجز الموعد')),
-            );
-          },
-        ),
-        const SizedBox(height: 24),
-        FutureBuilder<List<Arrival>>(future: arrivals, builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) return Column(children: [
-            Text(snapshot.error is ApiFailure ? snapshot.error.toString() : 'تعذّر تحميل المواعيد.'),
-            TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
-          ]);
-          final rows = snapshot.data!;
-          if (rows.isEmpty) return
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('لا توجد مواعيد في هذا اليوم.'),
-          );
-          return Material(color: Colors.white, clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(side: const BorderSide(color: rule),
-              borderRadius: BorderRadius.circular(16)),
-            child: Column(children: [
-        for (final arrival in rows) ...[
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            leading: DecoratedBox(
-              decoration: BoxDecoration(color: softTeal, borderRadius: BorderRadius.circular(9)),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
-                  style: const TextStyle(color: petrol, fontWeight: FontWeight.w800, fontSize: 16))),
-            ),
-            title: Text(arrival.patient.name),
-            subtitle: const Text('فتح ملف المريض'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () async {
-              await open<void>(context, PatientPage(patient: arrival.patient, store: widget.store));
-              if (mounted) setState(load);
-            },
-          ),
-          if (arrival != rows.last) const Divider(color: rule, height: 1, indent: 14, endIndent: 14),
-        ],
-          ]));
-        }),
-        const SizedBox(height: 20),
-        const Text('نسخة اختبار. استخدم بيانات وهمية فقط.', style: TextStyle(color: petrol, fontSize: 12)),
+  void show(DateTime date) => setState(() {
+    day = DateTime(date.year, date.month, date.day, day.hour, day.minute);
+    load();
+  });
+
+  Future<void> pickDay() async {
+    final selected = await showDatePicker(context: context, initialDate: day,
+      firstDate: DateTime(2020), lastDate: DateTime(2100));
+    if (selected != null && mounted) show(selected);
+  }
+
+  Future<void> openSearch() async {
+    await open<void>(context, PatientSearch(store: widget.store));
+    if (mounted) setState(load);
+  }
+
+  Future<void> newBooking() async {
+    final store = widget.store;
+    // Phones get a full page; wider windows keep the list visible behind a dialog.
+    final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
+    final saved = wide
+        ? await showDialog<Arrival>(context: context, barrierDismissible: false,
+            builder: (_) => Dialog(
+              clipBehavior: Clip.antiAlias,
+              insetPadding: const EdgeInsets.all(24),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+                child: BookingPage(store: store, day: day, inDialog: true),
+              ),
+            ))
+        : await open<Arrival>(context, BookingPage(store: store, day: day));
+    if (!mounted || saved == null) return;
+    if (store is ApiClinicStore) store.bookingAccepted();
+    setState(load);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حجز الموعد')));
+  }
+
+  Widget arrivalList() => FutureBuilder<List<Arrival>>(future: arrivals, builder: (context, snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+    }
+    if (snapshot.hasError) return Column(children: [
+      Text(snapshot.error is ApiFailure ? snapshot.error.toString() : 'تعذّر تحميل المواعيد.'),
+      TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+    ]);
+    final rows = snapshot.data!;
+    if (rows.isEmpty) return const Surface(
+      padding: EdgeInsets.all(24),
+      child: Column(children: [
+        Icon(Icons.event_available_outlined, color: primary, size: 36),
+        SizedBox(height: 8),
+        Text('لا توجد مواعيد في هذا اليوم.'),
       ]),
     );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('عدد المواعيد: ${rows.length}', style: const TextStyle(color: inkMuted, fontSize: 13)),
+      for (final arrival in rows) Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ArrivalCard(arrival: arrival, onOpen: () async {
+          await open<void>(context, PatientPage(patient: arrival.patient, store: widget.store));
+          if (mounted) setState(load);
+        }),
+      ),
+    ]);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final clinicName = store is ApiClinicStore ? store.clinicName : 'عيادة الأسنان التجريبية';
+    return LayoutBuilder(builder: (context, box) {
+      final window = windowClass(box.maxWidth);
+      final compact = window == WindowClass.compact;
+      final gutter = switch (window) {
+        WindowClass.compact => 16.0, WindowClass.medium => 24.0, WindowClass.expanded => 32.0,
+      };
+      final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(child: Text('قائمة المواعيد',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          if (!compact) FilledButton.icon(
+            onPressed: newBooking, icon: const Icon(Icons.add), label: const Text('موعد جديد'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        arrivalList(),
+        const SizedBox(height: 20),
+        const Text('نسخة اختبار. استخدم بيانات وهمية فقط.',
+          style: TextStyle(color: inkMuted, fontSize: 12)),
+      ]);
+      return Scaffold(
+        floatingActionButton: compact ? FloatingActionButton.extended(
+          onPressed: newBooking, icon: const Icon(Icons.add), label: const Text('موعد جديد'),
+        ) : null,
+        body: Row(children: [
+          if (!compact) SideRail(onSearch: openSearch, signOut: widget.signOut),
+          Expanded(child: ListView(padding: EdgeInsets.zero, children: [
+            CurvedHeader(
+              curve: compact ? 24 : 16,
+              child: SafeArea(bottom: false, child: PageWidth(
+                padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(clinicName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: onPrimaryMuted, fontSize: 13)),
+                      const Text('مواعيد العيادة', style: TextStyle(
+                        color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                    ])),
+                    if (compact) ...[
+                      HeaderAction(tooltip: 'بحث عن مريض', icon: Icons.search, onPressed: openSearch),
+                      if (widget.signOut != null) Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 8),
+                        child: HeaderAction(tooltip: 'تسجيل الخروج', icon: Icons.logout,
+                          onPressed: widget.signOut!),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 4),
+                  WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
+                ]),
+              )),
+            ),
+            SafeArea(top: false, child: PageWidth(
+              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, compact ? 96 : 32),
+              child: switch (window) {
+                WindowClass.compact => list,
+                WindowClass.medium => Align(alignment: Alignment.topCenter,
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)),
+                WindowClass.expanded => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: list),
+                  const SizedBox(width: 24),
+                  SizedBox(width: 340, child: Surface(child: CalendarDatePicker(
+                    key: ValueKey(DateUtils.dateOnly(day)),
+                    initialDate: day, firstDate: DateTime(2020), lastDate: DateTime(2100),
+                    onDateChanged: show,
+                  ))),
+                ]),
+              },
+            )),
+          ])),
+        ]),
+      );
+    });
   }
+}
+
+/// Centers page content and caps it at the widest supported reading width.
+class PageWidth extends StatelessWidget {
+  const PageWidth({super.key, required this.padding, required this.child});
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 1200),
+    child: Padding(padding: padding, child: child),
+  ));
+}
+
+class Surface extends StatelessWidget {
+  const Surface({super.key, required this.child, this.padding = EdgeInsets.zero});
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+      boxShadow: cardShadow),
+    child: Material(type: MaterialType.transparency,
+      child: Padding(padding: padding, child: child)),
+  );
+}
+
+class HeaderAction extends StatelessWidget {
+  const HeaderAction({super.key, required this.tooltip, required this.icon, required this.onPressed});
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip, icon: Icon(icon), onPressed: onPressed,
+    style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: primary,
+      minimumSize: const Size(44, 44)),
+  );
+}
+
+class WeekStrip extends StatelessWidget {
+  const WeekStrip({super.key, required this.day, required this.today, required this.onDay,
+    required this.onPickDay});
+
+  final DateTime day;
+  final DateTime today;
+  final ValueChanged<DateTime> onDay;
+  final VoidCallback onPickDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = MaterialLocalizations.of(context);
+    final offset = (day.weekday % 7 - labels.firstDayOfWeekIndex + 7) % 7;
+    DateTime shifted(int days) => DateTime(day.year, day.month, day.day + days);
+    return Column(children: [
+      Row(children: [
+        IconButton(tooltip: 'الأسبوع السابق', color: Colors.white,
+          icon: const Icon(Icons.chevron_right), onPressed: () => onDay(shifted(-7))),
+        Expanded(child: TextButton.icon(
+          onPressed: onPickDay,
+          style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+          icon: const Icon(Icons.calendar_today_outlined, size: 18),
+          label: Text(labels.formatFullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        )),
+        IconButton(tooltip: 'الأسبوع التالي', color: Colors.white,
+          icon: const Icon(Icons.chevron_left), onPressed: () => onDay(shifted(7))),
+      ]),
+      Row(children: [
+        for (var index = 0; index < 7; index++) Expanded(child: _DayCell(
+          date: shifted(index - offset), selected: index == offset,
+          isToday: DateUtils.isSameDay(shifted(index - offset), today), onDay: onDay,
+        )),
+      ]),
+    ]);
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({required this.date, required this.selected, required this.isToday,
+    required this.onDay});
+
+  final DateTime date;
+  final bool selected;
+  final bool isToday;
+  final ValueChanged<DateTime> onDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = MaterialLocalizations.of(context);
+    return Semantics(
+      button: true, selected: selected, label: labels.formatFullDate(date), excludeSemantics: true,
+      child: InkWell(
+        onTap: () => onDay(date),
+        borderRadius: BorderRadius.circular(22),
+        child: Center(child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 44,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(22)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(labels.narrowWeekdays[date.weekday % 7],
+              style: TextStyle(fontSize: 12, color: selected ? primary : onPrimaryMuted)),
+            Text('${date.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
+              color: selected ? primary : Colors.white)),
+            const SizedBox(height: 2),
+            Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
+              color: !isToday ? Colors.transparent : selected ? accent : Colors.white)),
+          ]),
+        )),
+      ),
+    );
+  }
+}
+
+class ArrivalCard extends StatelessWidget {
+  const ArrivalCard({super.key, required this.arrival, required this.onOpen});
+
+  final Arrival arrival;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Surface(child: InkWell(
+    onTap: onOpen,
+    borderRadius: BorderRadius.circular(16),
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+      DecoratedBox(
+        decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(999)),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
+            style: const TextStyle(color: primary, fontWeight: FontWeight.w800, fontSize: 16,
+              fontFeatures: [FontFeature.tabularFigures()]))),
+      ),
+      const SizedBox(width: 14),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(arrival.patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const Text('فتح ملف المريض', style: TextStyle(color: inkMuted, fontSize: 13)),
+      ])),
+      const SizedBox(width: 8),
+      Container(width: 40, height: 40,
+        decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(12)),
+        child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20)),
+    ])),
+  ));
+}
+
+class SideRail extends StatelessWidget {
+  const SideRail({super.key, required this.onSearch, this.signOut});
+
+  final VoidCallback onSearch;
+  final VoidCallback? signOut;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 88,
+    decoration: const BoxDecoration(color: Colors.white,
+      border: BorderDirectional(end: BorderSide(color: hairline))),
+    child: SafeArea(child: Column(children: [
+      const SizedBox(height: 16),
+      Container(width: 48, height: 48,
+        decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.medical_services_outlined, color: Colors.white)),
+      const SizedBox(height: 20),
+      const _RailItem(icon: Icons.calendar_today_outlined, label: 'المواعيد'),
+      _RailItem(icon: Icons.search, label: 'المرضى', tooltip: 'بحث عن مريض', onPressed: onSearch),
+      const Spacer(),
+      if (signOut != null)
+        _RailItem(icon: Icons.logout, label: 'خروج', tooltip: 'تسجيل الخروج', onPressed: signOut),
+      const SizedBox(height: 8),
+    ])),
+  );
+}
+
+/// A rail entry. Without [onPressed] it marks the current destination.
+class _RailItem extends StatelessWidget {
+  const _RailItem({required this.icon, required this.label, this.tooltip, this.onPressed});
+
+  final IconData icon;
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(children: [
+      if (onPressed == null) Container(width: 56, height: 36,
+        decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(18)),
+        child: Icon(icon, color: primary, size: 22))
+      else IconButton(tooltip: tooltip, icon: Icon(icon), color: inkMuted, onPressed: onPressed,
+        style: IconButton.styleFrom(minimumSize: const Size(56, 44))),
+      Text(label, style: TextStyle(fontSize: 12,
+        color: onPressed == null ? primary : inkMuted,
+        fontWeight: onPressed == null ? FontWeight.w700 : FontWeight.w400)),
+    ]),
+  );
 }
 
 class PatientSearch extends StatefulWidget {
@@ -312,7 +544,7 @@ class _PatientPageState extends State<PatientPage> {
       final current = snapshot.data!;
       return ReadingColumn(children: [
       Text(current.name, style: Theme.of(context).textTheme.headlineMedium),
-      const Divider(color: rule),
+      const Divider(color: hairline),
       const Text('رقم الهاتف'),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -372,9 +604,11 @@ class _PatientEditState extends State<PatientEdit> {
 }
 
 class BookingPage extends StatefulWidget {
-  const BookingPage({super.key, required this.store, required this.day, this.enableVoice});
+  const BookingPage({super.key, required this.store, required this.day, this.enableVoice,
+    this.inDialog = false});
 
   final bool? enableVoice;
+  final bool inDialog;
 
   final ClinicStore store;
   final DateTime day;
@@ -463,7 +697,8 @@ class _BookingPageState extends State<BookingPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('موعد جديد')),
+    appBar: AppBar(title: const Text('موعد جديد'),
+      leading: widget.inDialog ? const CloseButton() : null),
     bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SafeArea(
       minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Center(heightFactor: 1, child: ConstrainedBox(
