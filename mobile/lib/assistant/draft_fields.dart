@@ -1,6 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'assistant_models.dart';
+
+/// The small line under a field the assistant filled, such as «مقترح من المساعد».
+class SuggestionHint extends StatelessWidget {
+  const SuggestionHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
+    child: Text(text, style: const TextStyle(color: primary, fontSize: 12)),
+  );
+}
 
 /// Tracks which form values came from the assistant, so the doctor can see them and so
 /// a later voice request never silently replaces something the doctor typed.

@@ -42,12 +42,12 @@ public class AppointmentController {
     @PutMapping("/{id}/schedule")
     public AppointmentService.Appointment reschedule(Authentication auth, @PathVariable UUID id,
             @Valid @RequestBody AppointmentService.Schedule request) {
-        return appointments.reschedule(clinics.current(auth).id(), id.toString(), request);
+        return appointments.reschedule(clinics.current(auth), id.toString(), request);
     }
 
     @PatchMapping("/{id}/status")
     public AppointmentService.Appointment status(Authentication auth, @PathVariable UUID id,
             @Valid @RequestBody AppointmentService.StatusChange request) {
-        return appointments.changeStatus(clinics.current(auth).id(), id.toString(), request);
+        return appointments.changeStatus(clinics.current(auth), id.toString(), request);
     }
 }

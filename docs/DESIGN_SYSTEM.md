@@ -95,6 +95,16 @@ adopted:
 Check every text/fill pair for WCAG AA before use. The saturated label on a
 pastel fill is the pair most likely to fail at small sizes.
 
+Tag pairs (implemented). The reference `success` and `warning` fail as small
+text, so tags use darker text on a soft fill. Each pair reaches at least 4.5:1.
+
+| Use | Text | Fill |
+| --- | --- | --- |
+| Arrived, visit done | `#1F7A4D` | `#E3F4EA` |
+| No-show, incomplete record, caution | `#B45309` | `#FFF4E5` |
+| Cancelled, neutral | `#4B5563` | `#F1F3F6` |
+| Booked | `primary` | `primary-soft` |
+
 ### Type
 
 Reference fonts are geometric Latin sans faces. The product keeps the bundled
@@ -192,7 +202,10 @@ RTL. A narrow desktop browser does not replace the iPhone Safari check.
 | Search and voice bar | Pill field with leading accent mark, placeholder, trailing black round microphone | A |
 | Assistant window (implemented) | One dialog, at most 520 px wide. It holds the icon and title, «سمعت» or «طلبت» with the request, the text, rows or capability examples as chips, follow-up buttons, and a box for the next request. Buttons: إغلاق; «حاول مجددًا» for a failed typed request; the answer's action as the primary button. Used for answers, choices, and problems, never for a plain task | Owner request |
 | Alert chips (implemented) | Medical alerts (D25): a red chip with a warning icon for a high alert, amber with an info icon for caution, always icon plus word. The compact form on list rows and day cards shows the first alert and «+N». They never pop up on their own | Owner request, research |
-| Assistant note (implemented) | A card above the screen after a task opens: what was heard, what was done, amber for a warning, follow-up buttons, and a close button. Placed above the microphone. On phones it spans the width; on wide windows it is 420 px at the bottom end. Hidden while the keyboard is open | Owner request |
+| Assistant note (implemented) | A card above the screen after a task opens: what was heard, what was done, amber for a warning, follow-up buttons, and a close button. Placed above the microphone. On phones it spans the width; on wide windows it is 420 px at the bottom end. Hidden while the keyboard is open and while a dialog or sheet is open, so it never covers that window's buttons | Owner request |
+| Day counters (implemented) | Equal tiles in one row above the day list, even at 360 px: a large count over a short label (الكل، بالانتظار، وصلوا، لم يحضروا، ملغاة when any). The selected tile is filled `primary`. Tapping filters the list (D27) | A, owner request |
+| Arrival card (implemented) | Time pill at the start; the name with the next step («وصل», a filled button) and a ⋮ menu on the first line; status, reason, alert, and «ناقص» tags below at the card's width; then the note and any cancellation reason. Cancelled and no-show cards use a grey time pill and muted name | C, owner request |
+| Status and reason tags (implemented) | Small pills, always an icon plus a word. Status: «وصل» or «تمت الزيارة» green, «لم يحضر» amber, «ملغى» grey, «محجوز» blue. Reason: white with a hairline edge | Owner request |
 | Assistant button (implemented) | 60 px round button, `primary`, `accent` while listening, with a dark status pill (listening seconds, cancel, or "preparing"). When idle, a 44 px white keyboard button beside it opens the typed request box. Bottom start on phones, raised above a screen's bottom bar; bottom end on wide windows, clear of the side rail. Hidden while the keyboard is open, on dialogs, and when the assistant is off | Owner request |
 | Segmented control | Sunken pill track; the selected segment is a `primary` pill | A, B |
 | Day strip (on body) | Seven tiles with weekday letter above day number. Selected is `primary`; days with bookings carry a dot | A |

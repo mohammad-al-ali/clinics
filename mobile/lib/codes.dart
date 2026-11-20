@@ -123,3 +123,58 @@ enum MedicalCondition {
     ...conditions.where((condition) => condition.level == AlertLevel.caution),
   ];
 }
+
+/// An arrival's status (D27). Changing back to [booked] undoes a change.
+enum ArrivalStatus {
+  booked('BOOKED', 'محجوز'),
+  arrived('ARRIVED', 'وصل'),
+  cancelled('CANCELLED', 'ملغى'),
+  noShow('NO_SHOW', 'لم يحضر');
+
+  const ArrivalStatus(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static ArrivalStatus? parse(Object? value) {
+    for (final status in values) {
+      if (status.wire == value) return status;
+    }
+    return null;
+  }
+
+  /// The changes the server allows (D27). ARRIVED and NO_SHOW need the arrival's clinic-local
+  /// day to have come.
+  bool canBecome(ArrivalStatus target, {required bool dayHasCome}) {
+    final allowed = switch (this) {
+      booked => target != booked,
+      noShow => target == arrived || target == booked,
+      arrived || cancelled => target == booked,
+    };
+    return allowed && (dayHasCome || (target != arrived && target != noShow));
+  }
+}
+
+/// Why the patient is coming (D27). Optional.
+enum AppointmentReason {
+  checkup('CHECKUP', 'فحص'),
+  cleaning('CLEANING', 'تنظيف'),
+  filling('FILLING', 'حشوة'),
+  extraction('EXTRACTION', 'خلع'),
+  rootCanal('ROOT_CANAL', 'علاج عصب'),
+  prosthodontics('PROSTHODONTICS', 'تركيبات'),
+  orthodontics('ORTHODONTICS', 'تقويم'),
+  emergency('EMERGENCY', 'ألم طارئ'),
+  followUp('FOLLOW_UP', 'متابعة'),
+  other('OTHER', 'أخرى');
+
+  const AppointmentReason(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static AppointmentReason? parse(Object? value) {
+    for (final reason in values) {
+      if (reason.wire == value) return reason;
+    }
+    return null;
+  }
+}

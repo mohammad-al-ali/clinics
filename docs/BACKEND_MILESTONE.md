@@ -37,7 +37,7 @@ and is listed against the clinic's IANA timezone.
 - Booking an existing patient or a new minimal patient is a single transaction.
 - Creation requires a UUID retry key. Identical normalized retries return the same record; changed requests conflict.
 - Rescheduling/status changes use a record version to reject stale updates.
-- Statuses: BOOKED -> ARRIVED or CANCELLED. Reopening/changes to terminal records are deferred.
+- Statuses follow D27: BOOKED -> ARRIVED, CANCELLED, or NO_SHOW; NO_SHOW -> ARRIVED; any of them back to BOOKED to undo. ARRIVED and NO_SHOW need the arrival's clinic-local day to have come.
 - Cancellation preserves the patient's record.
 - The database also enforces clinic/patient linkage with a composite foreign key.
 

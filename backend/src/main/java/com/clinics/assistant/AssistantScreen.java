@@ -6,5 +6,9 @@ public enum AssistantScreen {
     /** The المزيد tab: settings, help, and sign-out. Context only; no action targets it yet. */
     MORE,
     /** A patient's medical-history form. */
-    MEDICAL_HISTORY_EDIT
+    MEDICAL_HISTORY_EDIT,
+    /** One arrival with the status change to confirm. */
+    APPOINTMENT_STATUS,
+    /** The new day and time for one arrival. */
+    APPOINTMENT_RESCHEDULE
 }

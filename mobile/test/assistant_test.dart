@@ -409,4 +409,51 @@ void main() {
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('41 سنة تقريبًا · ذكر'), findsOneWidget);
   });
+
+  testWidgets('a spoken status change waits for the doctor to confirm it', (tester) async {
+    final (assistant, client, store) = await pumpApp(tester);
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.appointmentStatus, patientId: '3',
+        patientMatch: 'EXISTING', fields: {AssistantField.status: 'ARRIVED', AssistantField.date: isoDate(day)}),
+        heard: 'عمر عادل وصل'));
+    await speak(tester);
+    expect(find.text('تأكيد حالة الموعد'), findsOneWidget);
+    expect(assistant.note?.message, 'جهّزتُ تغيير حالة الموعد. لن يُحفظ حتى تضغط زر التأكيد.');
+    expect(store.today(day).last.status, ArrivalStatus.booked, reason: 'Nothing is saved before the doctor confirms');
+    await tapText(tester, 'تأكيد: وصل');
+    expect(store.today(day).last.status, ArrivalStatus.arrived);
+    expect(find.text('عمر عادل: سُجّل الوصول.'), findsOneWidget);
+    expect(assistant.note, isNull, reason: 'The note goes with the window it was about');
+
+    // Said again, the window explains instead of offering the same change.
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.appointmentStatus, patientId: '3',
+        patientMatch: 'EXISTING', fields: {AssistantField.status: 'ARRIVED', AssistantField.date: isoDate(day)})));
+    await speak(tester);
+    expect(find.text('مسجّل «وصل» مسبقًا.'), findsOneWidget);
+    expect(find.textContaining('تأكيد:'), findsNothing);
+  });
+
+  testWidgets('a spoken new time opens the reschedule window prefilled, also after a patient choice',
+      (tester) async {
+    final (assistant, client, store) = await pumpApp(tester);
+    client.answers.add(() => draft(const AssistantDraft(target: AssistantScreen.appointmentReschedule,
+        patientId: '3', patientMatch: 'EXISTING', appointmentId: 'a2', fields: {AssistantField.time: '17:00'}),
+        heard: 'أجّل موعد عمر عادل للساعة خمسة'));
+    await speak(tester);
+    expect(find.text('تغيير وقت الموعد'), findsOneWidget);
+    expect(find.text('17:00'), findsOneWidget);
+    expect(find.text('مقترح من المساعد'), findsOneWidget);
+    expect(store.getAppointment('a2').at.hour, 11, reason: 'Nothing is saved before the doctor saves');
+    await tapText(tester, 'حفظ الوقت الجديد');
+    expect(store.getAppointment('a2').at, DateTime(2026, 11, 6, 17));
+    expect(assistant.note, isNull);
+
+    // Without an appointment id the patient's next booked arrival is used, and a day alone keeps the time.
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.appointmentReschedule, patientId: '3',
+        patientMatch: 'EXISTING', fields: {AssistantField.date: isoDate(DateTime(2026, 11, 9))},
+        missing: const {AssistantField.time})));
+    await speak(tester);
+    expect(find.text('لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.'), findsOneWidget);
+    await tapText(tester, 'حفظ الوقت الجديد');
+    expect(store.getAppointment('a2').at, DateTime(2026, 11, 9, 17));
+  });
 }

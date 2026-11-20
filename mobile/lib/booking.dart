@@ -5,6 +5,7 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
+import 'codes.dart';
 import 'main.dart' show clinicDataRevision;
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
@@ -33,17 +34,6 @@ Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime d
   return saved;
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
-    child: Text(text, style: const TextStyle(color: primary, fontSize: 12)),
-  );
-}
-
 String _clock(TimeOfDay time) =>
     '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
@@ -67,7 +57,12 @@ class _BookingPageState extends State<BookingPage> {
   final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
+  final note = TextEditingController();
   final suggestions = SuggestedFields();
+
+  /// Optional, like the note (D27).
+  AppointmentReason? reason;
+  bool reasonEdited = false;
   late DateTime day = widget.day;
   bool dayEdited = false;
   bool timeEdited = false;
@@ -93,6 +88,7 @@ class _BookingPageState extends State<BookingPage> {
   void dispose() {
     name.dispose();
     phone.dispose();
+    note.dispose();
     super.dispose();
   }
 
@@ -102,6 +98,8 @@ class _BookingPageState extends State<BookingPage> {
     if (isNew && name.text.trim().isNotEmpty) AssistantField.name,
     if (isNew && phone.text.trim().isNotEmpty) AssistantField.phone,
     if (!isNew && selected != null) AssistantField.name,
+    if (reason != null) AssistantField.reason,
+    if (note.text.trim().isNotEmpty) AssistantField.note,
   };
 
   /// Fills what the doctor has not set and returns changes to what they did set.
@@ -170,6 +168,22 @@ class _BookingPageState extends State<BookingPage> {
         changes.add(FieldChange('وقت الوصول', _clock(time!), _clock(proposed), set));
       }
     }
+    final spokenReason = AppointmentReason.parse(draft.fields[AssistantField.reason]);
+    if (spokenReason != null && spokenReason != reason) {
+      void choose() {
+        reason = spokenReason;
+        reasonEdited = false;
+        suggestions.filled(AssistantField.reason, spokenReason.wire);
+      }
+      if (reason == null || !reasonEdited) {
+        choose();
+      } else {
+        changes.add(FieldChange('سبب الزيارة', reason!.label, spokenReason.label, choose));
+      }
+    }
+    if (offerText(suggestions, draft, AssistantField.note, 'ملاحظة الموعد', note) case final change?) {
+      changes.add(change);
+    }
     return changes;
   }
 
@@ -226,6 +240,8 @@ class _BookingPageState extends State<BookingPage> {
             Text(patientPhone, textDirection: TextDirection.ltr),
             Text(fullDate(day)),
             Text('وقت الوصول: ${MaterialLocalizations.of(dialog).formatTimeOfDay(arrival, alwaysUse24HourFormat: true)}'),
+            if (reason != null) Text('السبب: ${reason!.label}'),
+            if (note.text.trim().isNotEmpty) Text('ملاحظة: ${note.text.trim()}'),
           ],
         ),
         actions: [
@@ -240,7 +256,7 @@ class _BookingPageState extends State<BookingPage> {
     setState(() { saving = true; error = null; });
     try {
       final saved = await widget.store.book(at, patient: newPatient ? null : chosen,
-        name: patientName, phone: patientPhone);
+        name: patientName, phone: patientPhone, reason: reason, note: note.text);
       if (mounted) Navigator.pop(this.context, saved);
     } on Exception catch (failure) {
       if (mounted) setState(() {
@@ -319,7 +335,7 @@ class _BookingPageState extends State<BookingPage> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Align(alignment: AlignmentDirectional.centerStart, child: AlertChips(selected!.alerts)),
               ),
-              if (suggestions.hint(AssistantField.name) case final hint?) _Hint(hint),
+              if (suggestions.hint(AssistantField.name) case final hint?) SuggestionHint(hint),
             ],
             const SizedBox(height: 24),
             const Text('وقت الوصول', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -335,7 +351,7 @@ class _BookingPageState extends State<BookingPage> {
                 }
               },
             ),
-            if (suggestions.hint(AssistantField.date) case final hint?) _Hint(hint),
+            if (suggestions.hint(AssistantField.date) case final hint?) SuggestionHint(hint),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.schedule),
@@ -354,7 +370,33 @@ class _BookingPageState extends State<BookingPage> {
                 }
               },
             ),
-            if (suggestions.hint(AssistantField.time) case final hint?) _Hint(hint),
+            if (suggestions.hint(AssistantField.time) case final hint?) SuggestionHint(hint),
+            const SizedBox(height: 24),
+            const Text('سبب الزيارة (اختياري)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final value in AppointmentReason.values) ChoiceChip(
+                label: Text(value.label),
+                selected: reason == value,
+                onSelected: locked ? null : (on) => setState(() {
+                  reason = on ? value : null;
+                  reasonEdited = true;
+                  suggestions.edited(AssistantField.reason);
+                }),
+              ),
+            ]),
+            if (suggestions.hint(AssistantField.reason) case final hint?) SuggestionHint(hint),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: note,
+              enabled: !locked,
+              maxLength: 200,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'ملاحظة للموعد (اختياري)'),
+              onChanged: (_) => setState(() => suggestions.edited(AssistantField.note)),
+            ),
+            if (suggestions.hint(AssistantField.note) case final hint?) SuggestionHint(hint),
             const SizedBox(height: 18),
           ]),
         ),

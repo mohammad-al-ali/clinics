@@ -34,7 +34,7 @@ class BookArrivalAction implements AssistantAction {
     @Override
     public String description() {
         return "Prepare an appointment (an arrival time) for an existing or new patient. Examples: "
-                + "«احجز لليلى حسن بكرا الساعة عشرة ونص»، «سجّل موعد لعلي كاظم باچر العصر»، «احجزله الخميس الساعة ٤».";
+                + "«احجز لليلى حسن بكرا الساعة عشرة ونص لتنظيف»، «سجّل موعد لعلي كاظم باچر العصر»، «احجزله الخميس الساعة ٤».";
     }
 
     @Override
@@ -45,7 +45,9 @@ class BookArrivalAction implements AssistantAction {
                   "patient_phone": {"type": "string", "description": "Patient phone number as digits, only if said."},
                   "date": {"type": "string", "description": "Arrival day, YYYY-MM-DD from the calendar. Omit if no day was said."},
                   "time": {"type": "string", "description": "Arrival time, 24-hour HH:mm. Omit if no time was said."},
-                  "time_period_stated": {"type": "boolean", "description": "True only if the part of day (morning, noon, afternoon, evening) or a 24-hour time was said."}
+                  "time_period_stated": {"type": "boolean", "description": "True only if the part of day (morning, noon, afternoon, evening) or a 24-hour time was said."},
+                  "reason": {"type": "string", "enum": ["CHECKUP", "CLEANING", "FILLING", "EXTRACTION", "ROOT_CANAL", "PROSTHODONTICS", "ORTHODONTICS", "EMERGENCY", "FOLLOW_UP", "OTHER"], "description": "Why the patient is coming, only if said: فحص، تنظيف أو تقليح، حشوة، خلع أو قلع، علاج عصب أو سحب عصب، تركيبات أو تلبيسة أو طقم، تقويم، ألم أو وجع طارئ، متابعة أو مراجعة."},
+                  "note": {"type": "string", "description": "A short note for the appointment, as said."}
                 }}
                 """;
     }
@@ -69,7 +71,10 @@ class BookArrivalAction implements AssistantAction {
             time = Slots.assumePeriod(said).toString();
             assumed.add(AssistantField.TIME);
         }
-        Fields fields = Fields.NONE.withDate(day == null ? null : day.toString()).withTime(time);
+        Fields fields = Fields.NONE.withDate(day == null ? null : day.toString()).withTime(time)
+                .with(AssistantField.REASON, Slots.enumValue(arguments, "reason", com.clinics.appointments.AppointmentReason.class)
+                        .map(Enum::name).orElse(null))
+                .with(AssistantField.NOTE, Slots.freeText(arguments, "note", 200).orElse(null));
 
         String name = Slots.text(arguments, "patient_name", 160).orElse(null);
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);

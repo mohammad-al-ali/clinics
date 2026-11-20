@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'appointments.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
@@ -18,6 +19,7 @@ import 'theme.dart';
 import 'ui.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
+export 'appointments.dart';
 export 'booking.dart';
 export 'patients/medical.dart';
 export 'patients/patient_form.dart';
@@ -160,5 +162,21 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final context = assistant.dialogContext;
     if (context == null) return;
     unawaited(open<void>(context, MedicalHistoryPage(store: store, patient: patient, draft: draft)));
+  },
+  // Status changes and new times open over the current screen, so nothing typed there is lost.
+  AssistantScreen.appointmentStatus: (assistant, draft) async {
+    final store = assistant.store;
+    final context = assistant.dialogContext;
+    if (store == null || context == null) return;
+    // Over the day list, that day is shown behind the window.
+    final today = assistant.scopeFor(AssistantScreen.today);
+    if (today != null && today.isCurrentRoute) await today.widget.onDraft?.call(draft);
+    await openStatusDraft(context, store, draft, onClosed: assistant.hideNote);
+  },
+  AssistantScreen.appointmentReschedule: (assistant, draft) async {
+    final store = assistant.store;
+    final context = assistant.dialogContext;
+    if (store == null || context == null) return;
+    await openRescheduleDraft(context, store, draft, onClosed: assistant.hideNote);
   },
 };

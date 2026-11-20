@@ -1,4 +1,5 @@
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,7 +100,8 @@ class FailingStore extends DemoClinicStore {
   FailingStore(super.day);
 
   @override
-  Arrival book(DateTime at, {Patient? patient, String? name, String? phone}) {
+  Arrival book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+      String? note}) {
     throw Exception('Simulated save failure');
   }
 }

@@ -78,13 +78,19 @@ public final class AssistantDtos {
         public Fields withPhone(String value) { return with(AssistantField.PHONE, value); }
     }
 
+    /** {@code appointmentId} names the arrival a reschedule draft is about. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Draft(AssistantScreen target, String patientId, PatientMatch patientMatch, Fields fields,
-                        List<AssistantField> missingFields, List<AssistantField> assumedFields) {
+                        List<AssistantField> missingFields, List<AssistantField> assumedFields, String appointmentId) {
         public Draft {
             fields = fields == null ? Fields.NONE : fields;
             missingFields = missingFields == null ? List.of() : List.copyOf(missingFields);
             assumedFields = assumedFields == null ? List.of() : List.copyOf(assumedFields);
+        }
+
+        public Draft(AssistantScreen target, String patientId, PatientMatch patientMatch, Fields fields,
+                     List<AssistantField> missingFields, List<AssistantField> assumedFields) {
+            this(target, patientId, patientMatch, fields, missingFields, assumedFields, null);
         }
 
         public static Draft of(AssistantScreen target, Fields fields) {

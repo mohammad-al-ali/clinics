@@ -6,7 +6,9 @@ public enum AssistantField {
     SEX("sex"), BIRTH_DATE("birthDate"), AGE("age"), ADDRESS("address"), OCCUPATION("occupation"),
     REFERRAL_SOURCE("referralSource"), NOTES("notes"),
     /** Comma-separated MedicalCondition codes. */
-    CONDITIONS("conditions"), MEDICATIONS("medications"), DETAILS("details");
+    CONDITIONS("conditions"), MEDICATIONS("medications"), DETAILS("details"),
+    /** ARRIVED, NO_SHOW, or CANCELLED for an appointment-status draft. */
+    STATUS("status"), REASON("reason"), NOTE("note");
 
     private final String key;
 

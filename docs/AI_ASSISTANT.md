@@ -67,7 +67,8 @@ Status, 2026-11-20:
    - If the target is the open form, only empty fields are filled, and replacing a value needs confirmation.
    - Picking a choice completes the draft on the device, with no second request.
    - Saving uses the normal manual operation.
-   - A note card above the screen says what was heard and what was done. It warns about a similar patient name or a patient not found, and offers buttons for other requests from the same sentence. It stays until the doctor hides it, leaves the screen, or makes another request, and it hides while the keyboard is open.
+   - A note card above the screen says what was heard and what was done. It warns about a similar patient name or a patient not found, and offers buttons for other requests from the same sentence. It stays until the doctor hides it, leaves the screen, or makes another request. It hides while the keyboard or a dialog or sheet is open.
+   - A status change or a new time opens over the current screen, so nothing typed there is lost. A status change opens a sheet whose confirm button is the proposed status; a new time opens the reschedule window prefilled. Nothing changes until the doctor presses, and the note goes when the window closes.
 8. **Messages.** Answers, choices, and problems appear in one simple window that stays until the doctor closes it. No assistant message uses a SnackBar.
    - The window shows what was heard (or typed), the answer, tappable examples, and a box to type the next request.
    - A failed typed request offers «حاول مجددًا». Speech is never kept, so a spoken one is simply asked again.
@@ -151,8 +152,10 @@ Current actions:
 | `edit_patient` | Patient edit form | Match, or the open record; new name or phone |
 | `book_arrival` | Booking form | Match, or the open record; date (default: the viewed day); time |
 | `fill_medical_history` | Medical-history form | Match, or the open record; conditions stated as present, medicines, details |
+| `change_appointment_status` | Confirm sheet over the current screen | Match, or the open record; ARRIVED, NO_SHOW, or CANCELLED; the day (default: the viewed day). No arrival that day gives an answer instead |
+| `reschedule_appointment` | Reschedule window over the current screen | Match, or the open record; the patient's next booked arrival; new day and time. After a patient choice, the client takes that patient's next booked arrival |
 
-Visits, attachments, statistics, payments, and appointment status join when their screens exist. The catalog refuses to start with more than 20 functions.
+`book_arrival` also takes an optional reason and note. Visits, attachments, statistics, and payments join when their screens exist. The catalog refuses to start with more than 20 functions.
 
 ## API and limits
 

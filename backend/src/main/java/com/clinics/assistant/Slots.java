@@ -41,6 +41,15 @@ public final class Slots {
                 : text.substring(0, text.offsetByCodePoints(0, maxCodePoints));
     }
 
+    /** Free text as said (diacritics kept, spaces collapsed), or empty when blank or longer than the limit. */
+    public static Optional<String> freeText(JsonNode arguments, String name, int maxCodePoints) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || !value.isString()) return Optional.empty();
+        String text = value.stringValue().strip().replaceAll("\\s+", " ");
+        if (text.isEmpty() || text.codePointCount(0, text.length()) > maxCodePoints) return Optional.empty();
+        return Optional.of(text);
+    }
+
     /** Digits only, with a leading + when it was said; 7 to 15 digits. */
     public static Optional<String> phone(JsonNode arguments, String name) {
         return text(arguments, name, 40).flatMap(value -> {

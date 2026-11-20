@@ -333,6 +333,8 @@ class AssistantController extends ChangeNotifier {
         AssistantScreen.patientSearch => 'بحثتُ لك في المرضى.',
         AssistantScreen.patientRecord => 'فتحتُ ملف المريض.',
         AssistantScreen.more => 'فتحتُ قسم المزيد.',
+        AssistantScreen.appointmentStatus => 'جهّزتُ تغيير حالة الموعد. لن يُحفظ حتى تضغط زر التأكيد.',
+        AssistantScreen.appointmentReschedule => 'جهّزتُ الوقت الجديد. راجِعه ثم احفظ بنفسك.',
         _ => 'جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.',
       },
     };
@@ -592,8 +594,11 @@ class AssistantHost extends StatelessWidget {
       ListenableBuilder(listenable: assistant, builder: (context, _) {
         final media = MediaQuery.of(context);
         final note = assistant.note;
-        // Hidden while typing, so it never covers the field being edited.
-        if (note == null || media.viewInsets.bottom > 0) return const SizedBox.shrink();
+        // Hidden while typing, so it never covers the field being edited, and while a dialog or
+        // sheet is over the screen, so it never covers that window's buttons.
+        if (note == null || media.viewInsets.bottom > 0 || assistant.currentScope == null) {
+          return const SizedBox.shrink();
+        }
         final wide = windowClass(media.size.width) != WindowClass.compact;
         final micClear = assistant.visible ? 60 + 12 : 0;
         final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0) + micClear;

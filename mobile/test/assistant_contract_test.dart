@@ -31,6 +31,15 @@ void main() {
     expect([for (final source in ReferralSource.values) source.wire], contractEnum(yaml, 'ReferralSource'));
   });
 
+  test('appointment codes match the contract', () {
+    expect([for (final reason in AppointmentReason.values) reason.wire], contractEnum(yaml, 'AppointmentReason'));
+    final status = RegExp(r'    Appointment:\n(?:      [^\n]*\n|        [^\n]*\n)*?        status: \{type: string, enum: \[([^\]]+)\]\}')
+        .firstMatch(yaml);
+    expect(status, isNotNull);
+    expect([for (final value in ArrivalStatus.values) value.wire],
+        status!.group(1)!.split(',').map((value) => value.trim()).toList());
+  });
+
   test('medical conditions and their alert levels match the contract', () {
     expect([for (final condition in MedicalCondition.values) condition.wire], contractEnum(yaml, 'MedicalCondition'));
     final block = RegExp(r'      x-alert-levels:\n((?:        [A-Z_]+: [A-Z]+\n)+)').firstMatch(yaml);

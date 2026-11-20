@@ -9,7 +9,9 @@ enum AssistantScreen {
   patientEdit('PATIENT_EDIT'),
   bookingCreate('BOOKING_CREATE'),
   more('MORE'),
-  medicalHistoryEdit('MEDICAL_HISTORY_EDIT');
+  medicalHistoryEdit('MEDICAL_HISTORY_EDIT'),
+  appointmentStatus('APPOINTMENT_STATUS'),
+  appointmentReschedule('APPOINTMENT_RESCHEDULE');
 
   const AssistantScreen(this.wire);
   final String wire;
@@ -37,7 +39,10 @@ enum AssistantField {
   notes('NOTES', 'notes'),
   conditions('CONDITIONS', 'conditions'),
   medications('MEDICATIONS', 'medications'),
-  details('DETAILS', 'details');
+  details('DETAILS', 'details'),
+  status('STATUS', 'status'),
+  reason('REASON', 'reason'),
+  note('NOTE', 'note');
 
   const AssistantField(this.wire, this.key);
   final String wire;
@@ -78,7 +83,7 @@ class AssistantContext {
 
 class AssistantDraft {
   const AssistantDraft({required this.target, this.patientId, this.patientMatch, this.fields = const {},
-    this.missing = const {}, this.assumed = const {}});
+    this.missing = const {}, this.assumed = const {}, this.appointmentId});
 
   factory AssistantDraft.fromJson(Map json) {
     final values = json['fields'] is Map ? json['fields'] as Map : const {};
@@ -92,6 +97,7 @@ class AssistantDraft {
       },
       missing: _fieldSet(json['missingFields']),
       assumed: _fieldSet(json['assumedFields']),
+      appointmentId: json['appointmentId'] as String?,
     );
   }
 
@@ -103,6 +109,10 @@ class AssistantDraft {
   final Map<AssistantField, String> fields;
   final Set<AssistantField> missing;
   final Set<AssistantField> assumed;
+
+  /// The arrival a reschedule draft is about. Null after a patient choice: the destination then
+  /// takes that patient's next booked arrival.
+  final String? appointmentId;
 
   bool get newPatient => patientMatch == 'NEW';
 
@@ -123,13 +133,14 @@ class AssistantDraft {
 
   AssistantDraft withExistingPatient(String id) => AssistantDraft(target: target, patientId: id,
     patientMatch: 'EXISTING', missing: missing.difference({AssistantField.name, AssistantField.phone}),
-    assumed: assumed, fields: {
+    assumed: assumed, appointmentId: appointmentId, fields: {
       for (final entry in fields.entries)
         if (entry.key != AssistantField.name && entry.key != AssistantField.phone) entry.key: entry.value,
     });
 
   AssistantDraft asNewPatient() => AssistantDraft(target: target, patientMatch: 'NEW', fields: fields,
-    missing: {...missing, if (fields[AssistantField.phone] == null) AssistantField.phone}, assumed: assumed);
+    missing: {...missing, if (fields[AssistantField.phone] == null) AssistantField.phone}, assumed: assumed,
+    appointmentId: appointmentId);
 
   static Set<AssistantField> _fieldSet(Object? values) => {
     if (values is List)

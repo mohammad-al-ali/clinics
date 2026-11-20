@@ -140,8 +140,8 @@ class AssistantIntegrationTest {
         String everything = sent.system() + json.writeValueAsString(sent.tools());
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
-                "create_patient", "edit_patient", "fill_medical_history", "find_patients", "open_day", "open_patient",
-                "answer_clinic_question", "ask_clarification", "reply");
+                "change_appointment_status", "create_patient", "edit_patient", "fill_medical_history", "find_patients",
+                "open_day", "open_patient", "reschedule_appointment", "answer_clinic_question", "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
 
@@ -265,6 +265,65 @@ class AssistantIntegrationTest {
     }
 
     @Test
+    void appointmentRequestsPrepareTheChangeForTheDoctorToConfirm() throws Exception {
+        Doctor doctor = doctor("appointment-actions@example.test");
+        String leila = patient(doctor, "ليلى حسن", "0944000444");
+        patient(doctor, "سامي يوسف", "0944000445");
+        book(doctor, leila, today() + "T23:30:00+03:00");
+        String next = book(doctor, leila, today().plusDays(2) + "T10:00:00+03:00");
+        Map<String, Object> todayScreen = Map.of("screen", "TODAY", "viewedDate", today().toString());
+
+        modelCalls("book_arrival", """
+                {"heard": "احجز لليلى حسن بكرا الساعة عشرة ونص الصبح لتنظيف", "patient_name": "ليلى حسن",
+                 "time": "10:30", "time_period_stated": true, "reason": "CLEANING", "note": "تفضّل الصباح"}
+                """);
+        ask(doctor, "احجز لليلى حسن بكرا الساعة عشرة ونص الصبح لتنظيف", todayScreen)
+                .andExpect(jsonPath("$.draft.fields.reason").value("CLEANING"))
+                .andExpect(jsonPath("$.draft.fields.note").value("تفضّل الصباح"));
+
+        modelCalls("change_appointment_status", "{\"heard\": \"ليلى حسن وصلت\", \"patient_name\": \"ليلى حسن\", "
+                + "\"status\": \"ARRIVED\"}");
+        ask(doctor, "ليلى حسن وصلت", todayScreen)
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.draft.target").value("APPOINTMENT_STATUS"))
+                .andExpect(jsonPath("$.draft.patientId").value(leila))
+                .andExpect(jsonPath("$.draft.fields.status").value("ARRIVED"))
+                .andExpect(jsonPath("$.draft.fields.date").value(today().toString()));
+
+        modelCalls("change_appointment_status", "{\"heard\": \"سامي يوسف ما إجا\", \"patient_name\": \"سامي يوسف\", "
+                + "\"status\": \"NO_SHOW\"}");
+        ask(doctor, "سامي يوسف ما إجا", todayScreen)
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.text").value("سامي يوسف: لا يوجد موعد اليوم."));
+
+        modelCalls("reschedule_appointment", """
+                {"heard": "أجّل موعد ليلى حسن للساعة خمسة المسا", "patient_name": "ليلى حسن", "time": "17:00",
+                 "time_period_stated": true}
+                """);
+        ask(doctor, "أجّل موعد ليلى حسن للساعة خمسة المسا", todayScreen)
+                .andExpect(jsonPath("$.draft.target").value("APPOINTMENT_RESCHEDULE"))
+                .andExpect(jsonPath("$.draft.patientId").value(leila))
+                .andExpect(jsonPath("$.draft.fields.time").value("17:00"))
+                .andExpect(jsonPath("$.draft.appointmentId").value(org.hamcrest.Matchers.anyOf(
+                        org.hamcrest.Matchers.equalTo(next), org.hamcrest.Matchers.notNullValue())));
+        mvc.perform(get("/api/appointments").session(doctor.session()).param("date", today().toString()))
+                .andExpect(jsonPath("$[0].status").value("BOOKED"));
+
+        // With two patients of that name the doctor chooses, and the said time stays in the draft.
+        patient(doctor, "ليلى حسن", "0944000446");
+        modelCalls("reschedule_appointment", """
+                {"heard": "أجّل موعد ليلى حسن للساعة خمسة المسا", "patient_name": "ليلى حسن", "time": "17:00",
+                 "time_period_stated": true}
+                """);
+        ask(doctor, "أجّل موعد ليلى حسن للساعة خمسة المسا", todayScreen)
+                .andExpect(jsonPath("$.status").value("NEEDS_CLARIFICATION"))
+                .andExpect(jsonPath("$.choices.length()").value(2))
+                .andExpect(jsonPath("$.draft.target").value("APPOINTMENT_RESCHEDULE"))
+                .andExpect(jsonPath("$.draft.fields.time").value("17:00"))
+                .andExpect(jsonPath("$.draft.appointmentId").doesNotExist());
+    }
+
+    @Test
     void theOpenRecordLetsTheDoctorReferToThePatient() throws Exception {
         Doctor doctor = doctor("context@example.test");
         String patient = patient(doctor, "هدى كريم", "0944000004");
@@ -289,7 +348,7 @@ class AssistantIntegrationTest {
         modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
         ask(doctor, "اطبع فاتورة", on("TODAY"))
                 .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.answer.items.length()").value(8));
+                .andExpect(jsonPath("$.answer.items.length()").value(10));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
         ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
@@ -412,9 +471,9 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("help@example.test");
         JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
                 .andExpect(status().isOk()).andReturn()).path("help");
-        assertThat(capabilities).hasSize(8);
+        assertThat(capabilities).hasSize(10);
         assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
-        assertThat(capabilities.get(7).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        assertThat(capabilities.get(9).path("title").asString()).isEqualTo("أسئلة عن العيادة");
         capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
 
         for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
@@ -445,7 +504,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANSWER"))
                 .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
                 .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
-                .andExpect(jsonPath("$.answer.items.length()").value(8))
+                .andExpect(jsonPath("$.answer.items.length()").value(10))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
 
@@ -591,11 +650,11 @@ class AssistantIntegrationTest {
         return new AssistantModel.Call(function, json.readTree(arguments));
     }
 
-    private void book(Doctor doctor, String patientId, String arrivalAt) throws Exception {
-        mvc.perform(post("/api/appointments").session(doctor.session()).with(csrf())
+    private String book(Doctor doctor, String patientId, String arrivalAt) throws Exception {
+        return body(mvc.perform(post("/api/appointments").session(doctor.session()).with(csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("patientId", patientId, "arrivalAt", arrivalAt))))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
     }
 
     private void visit(Doctor doctor, String patientId, String occurredAt, String description, String tooth)

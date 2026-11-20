@@ -162,7 +162,7 @@ class PatientCard extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           if (patient.profileIncomplete) const Padding(
             padding: EdgeInsetsDirectional.only(start: 8),
-            child: _Tag('ناقص'),
+            child: IncompleteTag(),
           ),
         ]),
         if (summary.isNotEmpty) Text(summary, style: const TextStyle(color: inkMuted, fontSize: 13)),
@@ -178,18 +178,4 @@ class PatientCard extends StatelessWidget {
     ])),
   ));
   }
-}
-
-/// A small amber label, such as «ناقص» on an incomplete record.
-class _Tag extends StatelessWidget {
-  const _Tag(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: const Color(0xfffff4e5), borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xfff5c27a))),
-    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(text, style: const TextStyle(color: Color(0xffb45309), fontSize: 12, fontWeight: FontWeight.w700))),
-  );
 }

@@ -62,8 +62,8 @@ class FillMedicalHistoryAction implements AssistantAction {
                 .flatMap(code -> Arrays.stream(MedicalCondition.values()).filter(value -> value.name().equals(code)))
                 .distinct().map(Enum::name).collect(Collectors.joining(","));
         Fields fields = Fields.NONE.with(AssistantField.CONDITIONS, conditions.isEmpty() ? null : conditions)
-                .with(AssistantField.MEDICATIONS, Slots.text(arguments, "medications", 500).orElse(null))
-                .with(AssistantField.DETAILS, Slots.text(arguments, "details", 2000).orElse(null));
+                .with(AssistantField.MEDICATIONS, Slots.freeText(arguments, "medications", 500).orElse(null))
+                .with(AssistantField.DETAILS, Slots.freeText(arguments, "details", 2000).orElse(null));
         String name = Slots.text(arguments, "patient_name", 160).orElse(null);
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);
         if (name == null && phone == null) {

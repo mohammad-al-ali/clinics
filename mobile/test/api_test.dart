@@ -14,6 +14,13 @@ http.Response response(Object? value, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(value)), status,
       headers: {'content-type': 'application/json'});
 
+/// An Appointment as openapi.yaml requires it, with [extra] fields on top.
+Map<String, Object?> appointment([Map<String, Object?> extra = const {}]) => {
+  'id': 'arrival-id', 'patientId': 'synthetic-id', 'patientName': 'مريض تجريبي', 'patientPhone': '001',
+  'arrivalAt': '2026-11-08T07:30:00Z', 'status': 'BOOKED', 'version': 0, 'patientAlerts': <String>[],
+  'patientProfileIncomplete': true, 'visitRecorded': false, ...extra,
+};
+
 void main() {
   test('login uses form data and refreshes CSRF after session rotation', () async {
     int csrfRequests = 0;
@@ -49,10 +56,7 @@ void main() {
       keys.add(request.headers['Idempotency-Key']!);
       bodies.add(request.body);
       if (keys.length == 1) throw http.ClientException('Simulated connection loss');
-      return response({
-        'patientId': 'synthetic-id', 'patientName': 'مريض تجريبي', 'patientPhone': '001',
-        'arrivalAt': '2026-11-08T07:30:00Z',
-      }, 201);
+      return response(appointment(), 201);
     });
     final api = ClinicApi(client: client, origin: origin);
     addTearDown(api.close);
@@ -64,6 +68,43 @@ void main() {
     expect(keys[1], keys[0]);
     expect(bodies[1], bodies[0]);
     expect(saved.at.hour, 10);
+    // Reason and note are left out when not given, so retries of older forms keep their key.
+    expect(jsonDecode(bodies[0]), isNot(contains('reason')));
+  });
+
+  test('the day list reads status, reason, and notes; changes send the version', () async {
+    final requests = <http.Request>[];
+    final api = ClinicApi(origin: origin, client: MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf') {
+        return response({'token': 'test', 'headerName': 'X-CSRF-TOKEN'});
+      }
+      requests.add(request);
+      return switch (request.method) {
+        'GET' => response([appointment({'status': 'CANCELLED', 'version': 2, 'reason': 'FILLING', 'note': 'سن يؤلم',
+            'statusNote': 'سافر', 'patientAlerts': ['ASTHMA', 'ANTICOAGULANT'], 'visitRecorded': true})]),
+        'PATCH' => response(appointment({'status': 'BOOKED', 'version': 3})),
+        _ => response(appointment({'arrivalAt': '2026-11-09T14:00:00Z', 'version': 4})),
+      };
+    }));
+    addTearDown(api.close);
+    final store = ApiClinicStore(api, clinic);
+    final arrival = (await store.today(DateTime(2026, 11, 8))).single;
+    expect(arrival.status, ArrivalStatus.cancelled);
+    expect(arrival.reason, AppointmentReason.filling);
+    expect((arrival.note, arrival.statusNote, arrival.visitRecorded, arrival.version), ('سن يؤلم', 'سافر', true, 2));
+    expect(arrival.alerts, [MedicalCondition.anticoagulant, MedicalCondition.asthma]);
+    expect(arrival.at.hour, 10, reason: 'clinic-local time');
+
+    final restored = await store.changeStatus(arrival, ArrivalStatus.booked);
+    expect(requests.last.url.path, '/api/appointments/arrival-id/status');
+    expect(jsonDecode(requests.last.body), {'status': 'BOOKED', 'version': 2});
+    await store.changeStatus(restored, ArrivalStatus.cancelled, statusNote: '  سافر ');
+    expect(jsonDecode(requests.last.body), {'status': 'CANCELLED', 'version': 3, 'statusNote': 'سافر'});
+
+    final moved = await store.reschedule(restored, store.arrival(DateTime(2026, 11, 9), 17, 0));
+    expect(requests.last.method, 'PUT');
+    expect(jsonDecode(requests.last.body), {'arrivalAt': '2026-11-09T14:00:00.000Z', 'version': 3});
+    expect((moved.at.hour, moved.version), (17, 4));
   });
 
   test('expired sessions notify the UI and clear the write token', () async {

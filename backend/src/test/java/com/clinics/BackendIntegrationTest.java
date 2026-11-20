@@ -591,6 +591,8 @@ class BackendIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"arrivalAt\":\"2026-11-11T10:00:00+03:00\",\"version\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action = 'APPOINTMENT_RESCHEDULED' "
+                + "AND target_id = ? AND target_version = 1", Long.class, id)).isEqualTo(1);
         mvc.perform(patch("/api/appointments/" + id + "/status").session(doctor.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELLED\",\"version\":0}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
@@ -605,17 +607,71 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void arrivalCanBeMarkedArrivedButNotReopened() throws Exception {
+    void statusChangesFollowTheAllowedStepsCanBeUndoneAndAreAudited() throws Exception {
         Doctor doctor = doctor("one@example.test");
+        Doctor other = doctor("two@example.test");
         String patient = patient(doctor, "Synthetic", "000").path("id").asString();
-        String id = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
-                "arrivalAt", "2026-11-10T10:00:00+03:00")).andReturn()).path("id").asString();
-        mvc.perform(patch("/api/appointments/" + id + "/status").session(doctor.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARRIVED\",\"version\":0}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ARRIVED"));
-        mvc.perform(patch("/api/appointments/" + id + "/status").session(doctor.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"BOOKED\",\"version\":1}"))
-                .andExpect(status().isBadRequest());
+        String past = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
+                "arrivalAt", "2026-11-10T10:00:00+03:00", "reason", "FILLING", "note", " سن يؤلم "))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.reason").value("FILLING"))
+                .andExpect(jsonPath("$.note").value("سن يؤلم")).andReturn()).path("id").asString();
+        String future = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
+                "arrivalAt", LocalDate.now().plusDays(3) + "T10:00:00+03:00")).andReturn()).path("id").asString();
+
+        // BOOKED -> NO_SHOW -> ARRIVED (late) -> BOOKED (undo) -> CANCELLED with a reason -> BOOKED.
+        change(doctor, past, "NO_SHOW", 0, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NO_SHOW"));
+        change(doctor, past, "CANCELLED", 1, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+        change(doctor, past, "ARRIVED", 1, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ARRIVED"));
+        change(doctor, past, "NO_SHOW", 2, null).andExpect(status().isConflict());
+        change(doctor, past, "BOOKED", 2, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("BOOKED"));
+        change(doctor, past, "CANCELLED", 3, "سافر").andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusNote").value("سافر"));
+        change(doctor, past, "BOOKED", 4, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusNote").doesNotExist());
+        change(doctor, past, "BOOKED", 5, null).andExpect(status().isConflict());
+        change(doctor, past, "ARRIVED", 4, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        change(other, past, "ARRIVED", 5, null).andExpect(status().isNotFound());
+
+        // A future arrival can be cancelled, but not marked as arrived or missed yet.
+        change(doctor, future, "ARRIVED", 0, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+        change(doctor, future, "NO_SHOW", 0, null).andExpect(status().isConflict());
+        change(doctor, future, "CANCELLED", 0, null).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action = 'APPOINTMENT_STATUS_CHANGED'",
+                Long.class)).isEqualTo(6);
+
+        // The record lists the patient's arrivals, upcoming and past, and only in its own clinic.
+        mvc.perform(get("/api/patients/" + patient + "/appointments").session(doctor.session()).param("when", "PAST"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(past));
+        mvc.perform(get("/api/patients/" + patient + "/appointments").session(doctor.session()))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].status").value("CANCELLED"));
+        mvc.perform(get("/api/patients/" + patient + "/appointments").session(other.session()))
+                .andExpect(status().isNotFound());
+
+        // The day list says when a visit was recorded that day, and statistics count no-shows.
+        mvc.perform(post("/api/patients/" + patient + "/visits").session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"occurredAt\":\"2026-11-10T11:00:00+03:00\",\"notes\":\"فحص\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/appointments").session(doctor.session()).param("date", "2026-11-10"))
+                .andExpect(jsonPath("$[0].visitRecorded").value(true));
+        change(doctor, past, "NO_SHOW", 5, null).andExpect(status().isOk());
+        mvc.perform(get("/api/statistics/activity").session(doctor.session())
+                        .param("from", "2026-11-10").param("to", "2026-11-10"))
+                .andExpect(jsonPath("$.appointments.noShow").value(1));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions change(Doctor doctor, String id, String status, long version,
+            String note) throws Exception {
+        var body = new java.util.LinkedHashMap<String, Object>();
+        body.put("status", status);
+        body.put("version", version);
+        if (note != null) body.put("statusNote", note);
+        return mvc.perform(patch("/api/appointments/" + id + "/status").session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
     }
 
     @Test
@@ -629,7 +685,7 @@ class BackendIntegrationTest {
                 .andExpect(status().isBadRequest());
         assertThat(count("patients")).isZero();
         var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Synthetic", "000"),
-                java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"));
+                java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
         assertThatThrownBy(() -> new TransactionTemplate(transactions).execute(status -> {
             bookings.book(doctor.clinic(), UUID.randomUUID(), request);
             throw new IllegalStateException("Simulated transaction failure");
@@ -643,7 +699,7 @@ class BackendIntegrationTest {
         Doctor doctor = doctor("one@example.test");
         UUID key = UUID.randomUUID();
         var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Concurrent synthetic", "000"),
-                java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"));
+                java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(4)) {
             var futures = java.util.stream.IntStream.range(0, 4).mapToObj(index -> executor.submit(() -> {

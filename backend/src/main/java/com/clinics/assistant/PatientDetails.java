@@ -37,12 +37,11 @@ final class PatientDetails {
                 .with(AssistantField.SEX, Slots.enumValue(arguments, prefix + "sex", Sex.class).map(Enum::name).orElse(null))
                 .with(AssistantField.BIRTH_DATE, birth == null ? null : birth.toString())
                 .with(AssistantField.AGE, age == null ? null : age.toString())
-                .with(AssistantField.ADDRESS, Slots.text(arguments, prefix + "address", 120).orElse(null))
-                .with(AssistantField.OCCUPATION, Slots.text(arguments, prefix + "occupation", 80).orElse(null))
+                .with(AssistantField.ADDRESS, Slots.freeText(arguments, prefix + "address", 120).orElse(null))
+                .with(AssistantField.OCCUPATION, Slots.freeText(arguments, prefix + "occupation", 80).orElse(null))
                 .with(AssistantField.REFERRAL_SOURCE, Slots.enumValue(arguments, prefix + "referral_source",
                         ReferralSource.class).map(Enum::name).orElse(null))
-                .with(AssistantField.NOTES, Slots.display(arguments, prefix + "notes", 1000).isBlank() ? null
-                        : Slots.display(arguments, prefix + "notes", 1000));
+                .with(AssistantField.NOTES, Slots.freeText(arguments, prefix + "notes", 1000).orElse(null));
     }
 
     /** The required record fields still missing from a new patient's draft. */

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'appointments.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
+import 'codes.dart';
 import 'main.dart' show clinicDataRevision;
 import 'patients/medical.dart';
 import 'patients/profile.dart';
@@ -27,6 +29,12 @@ class _TodayPageState extends State<TodayPage> {
   late Future<List<Arrival>> arrivals;
   late DateTime day;
 
+  /// The counter the doctor tapped; null shows every arrival.
+  ArrivalStatus? filter;
+
+  /// Arrivals with a change being saved, so a second tap cannot send it twice.
+  final busy = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -47,8 +55,21 @@ class _TodayPageState extends State<TodayPage> {
 
   void show(DateTime date) => setState(() {
     day = DateTime(date.year, date.month, date.day, day.hour, day.minute);
+    filter = null;
     load();
   });
+
+  Future<void> act(Arrival arrival, ArrivalAction action) async {
+    if (busy.contains(arrival.id)) return;
+    // Cancelling and rescheduling open a window first; the card shows progress only while saving.
+    final saving = action != ArrivalAction.cancel && action != ArrivalAction.reschedule;
+    if (saving) setState(() => busy.add(arrival.id));
+    try {
+      await runArrivalAction(context, widget.store, arrival, action);
+    } finally {
+      if (mounted && saving) setState(() => busy.remove(arrival.id));
+    }
+  }
 
   Future<void> pickDay() async {
     final selected = await showDatePicker(context: context, initialDate: day,
@@ -87,14 +108,22 @@ class _TodayPageState extends State<TodayPage> {
         Text('لا توجد مواعيد في هذا اليوم.'),
       ]),
     );
+    final shown = filter == null ? rows : [for (final arrival in rows) if (arrival.status == filter) arrival];
+    final dayHasCome = arrivalDayHasCome(day, widget.now());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('عدد المواعيد: ${rows.length}', style: const TextStyle(color: inkMuted, fontSize: 13)),
-      for (final arrival in rows) Padding(
+      DayCounters(arrivals: rows, selected: filter, onSelected: (status) => setState(() => filter = status)),
+      if (shown.isEmpty) const Padding(
+        padding: EdgeInsets.only(top: 20),
+        child: Text('لا توجد مواعيد بهذه الحالة.', textAlign: TextAlign.center, style: TextStyle(color: inkMuted)),
+      ),
+      for (final arrival in shown) Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: ArrivalCard(arrival: arrival, onOpen: () async {
-          await open<void>(context, PatientPage(patient: arrival.patient, store: widget.store));
-          if (mounted) setState(load);
-        }),
+        child: ArrivalCard(arrival: arrival, dayHasCome: dayHasCome, busy: busy.contains(arrival.id),
+          onAction: (action) => act(arrival, action),
+          onOpen: () async {
+            await open<void>(context, PatientPage(patient: arrival.patient, store: widget.store));
+            if (mounted) setState(load);
+          }),
       ),
     ]);
   });
@@ -254,39 +283,156 @@ class _DayCell extends StatelessWidget {
   }
 }
 
+/// The day's counters (D27): equal tiles in one row, even on a 360 px phone. Tapping one shows
+/// only that status; «ملغاة» appears when there are any.
+class DayCounters extends StatelessWidget {
+  const DayCounters({super.key, required this.arrivals, required this.selected, required this.onSelected});
+
+  final List<Arrival> arrivals;
+  final ArrivalStatus? selected;
+  final ValueChanged<ArrivalStatus?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    int count(ArrivalStatus status) => arrivals.where((arrival) => arrival.status == status).length;
+    final cancelled = count(ArrivalStatus.cancelled);
+    final counters = <(ArrivalStatus?, String, int)>[
+      (null, 'الكل', arrivals.length),
+      (ArrivalStatus.booked, 'بالانتظار', count(ArrivalStatus.booked)),
+      (ArrivalStatus.arrived, 'وصلوا', count(ArrivalStatus.arrived)),
+      (ArrivalStatus.noShow, 'لم يحضروا', count(ArrivalStatus.noShow)),
+      if (cancelled > 0 || selected == ArrivalStatus.cancelled) (ArrivalStatus.cancelled, 'ملغاة', cancelled),
+    ];
+    return Row(children: [
+      for (final (index, (status, label, value)) in counters.indexed) ...[
+        if (index > 0) const SizedBox(width: 8),
+        Expanded(child: CounterTile(label: label, count: value, selected: selected == status,
+            onTap: () => onSelected(status))),
+      ],
+    ]);
+  }
+}
+
+class CounterTile extends StatelessWidget {
+  const CounterTile({super.key, required this.label, required this.count, required this.selected,
+    required this.onTap});
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: '$label: $count',
+    excludeSemantics: true,
+    child: Material(
+      color: selected ? primary : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? primary : hairline)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('$count', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.1,
+                  color: selected ? Colors.white : ink, fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12,
+                  color: selected ? onPrimaryMuted : inkMuted)),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One arrival in the day list. «وصل» is the visible next step; the rest is in the menu (D27).
+/// The time sits at the start; the name and actions on the first line, then tags and notes below
+/// at the full width of the card.
 class ArrivalCard extends StatelessWidget {
-  const ArrivalCard({super.key, required this.arrival, required this.onOpen});
+  const ArrivalCard({super.key, required this.arrival, required this.onOpen, this.dayHasCome = true,
+    this.busy = false, this.onAction});
 
   final Arrival arrival;
   final VoidCallback onOpen;
 
+  /// The arrival's day is today or earlier, so it can be marked arrived or missed.
+  final bool dayHasCome;
+  final bool busy;
+
+  /// Null shows the card without actions.
+  final ValueChanged<ArrivalAction>? onAction;
+
   @override
-  Widget build(BuildContext context) => Surface(child: InkWell(
-    onTap: onOpen,
-    borderRadius: BorderRadius.circular(16),
-    child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-      DecoratedBox(
-        decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(999)),
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
-            style: const TextStyle(color: primary, fontWeight: FontWeight.w800, fontSize: 16,
-              fontFeatures: [FontFeature.tabularFigures()]))),
+  Widget build(BuildContext context) {
+    final status = arrival.status;
+    final settled = status == ArrivalStatus.cancelled || status == ArrivalStatus.noShow;
+    final act = onAction;
+    final actions = act == null ? const <ArrivalAction>[] : arrivalActions(arrival, dayHasCome: dayHasCome);
+    final tags = [
+      if (status != ArrivalStatus.booked) ArrivalStatusTag(status, visitRecorded: arrival.visitRecorded),
+      if (arrival.reason != null) ReasonTag(arrival.reason!),
+      if (arrival.alerts.isNotEmpty) AlertChips(arrival.alerts, compact: true),
+      if (arrival.profileIncomplete) const IncompleteTag(),
+    ];
+    const muted = TextStyle(color: inkMuted, fontSize: 13);
+    return Surface(child: InkWell(
+      onTap: onOpen,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 6), child: TimePill(arrival.at, muted: settled)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(children: [
+                Expanded(child: Text(arrival.patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: settled ? inkMuted : ink))),
+                if (busy)
+                  const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 20, height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2)))
+                else ...[
+                  if (act != null && status == ArrivalStatus.booked && dayHasCome) Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44),
+                          padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0)),
+                      onPressed: () => act(ArrivalAction.arrived),
+                      icon: const Icon(Icons.how_to_reg_outlined, size: 18),
+                      label: const Text('وصل'),
+                    ),
+                  ),
+                  if (actions.isNotEmpty) ArrivalMenu(actions: actions, onSelected: act!)
+                  else const SizedBox(width: 10),
+                ],
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (tags.isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: tags),
+                if (arrival.note != null) Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(arrival.note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+                ),
+                if (arrival.statusNote != null) Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('سبب الإلغاء: ${arrival.statusNote}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: muted),
+                ),
+              ]),
+            ),
+          ])),
+        ]),
       ),
-      const SizedBox(width: 14),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(arrival.patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        if (arrival.alerts.isNotEmpty) Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: AlertChips(arrival.alerts, compact: true),
-        ),
-        Text(arrival.profileIncomplete ? 'الملف ناقص · فتح ملف المريض' : 'فتح ملف المريض',
-            style: const TextStyle(color: inkMuted, fontSize: 13)),
-      ])),
-      const SizedBox(width: 8),
-      Container(width: 40, height: 40,
-        decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20)),
-    ])),
-  ));
+    ));
+  }
 }

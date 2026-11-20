@@ -143,7 +143,7 @@ class ClinicQuestions {
             String text = list.isEmpty() ? "لا مواعيد " + (isNamedDay(day, today) ? "يوم " : "") + words + "."
                     : words + ": " + ArabicFormat.count(list.size(), ArabicFormat.APPOINTMENTS) + "."
                             + breakdown(count(list, ArrivalStatus.BOOKED), count(list, ArrivalStatus.ARRIVED),
-                                    count(list, ArrivalStatus.CANCELLED));
+                                    count(list, ArrivalStatus.CANCELLED), count(list, ArrivalStatus.NO_SHOW));
             ZoneId zone = zone(resolution);
             var items = new ArrayList<AnswerItem>();
             list.stream().limit(LISTED).forEach(appointment -> items.add(AnswerItem.row(
@@ -156,11 +156,11 @@ class ClinicQuestions {
         }
         var counts = appointments.countArrivals(resolution.clinic().id(), utc(range.from(), resolution),
                 utc(range.to().plusDays(1), resolution));
-        long total = counts.booked() + counts.arrived() + counts.cancelled();
+        long total = counts.booked() + counts.arrived() + counts.cancelled() + counts.noShow();
         String words = question.period().label(today, question.date());
         return AssistantAnswers.data("المواعيد " + words,
                 words + ": " + ArabicFormat.count(total, ArabicFormat.APPOINTMENTS) + "."
-                        + breakdown(counts.booked(), counts.arrived(), counts.cancelled()), List.of(), null);
+                        + breakdown(counts.booked(), counts.arrived(), counts.cancelled(), counts.noShow()), List.of(), null);
     }
 
     private Answer next(Resolution resolution, Patient patient) {
@@ -223,11 +223,12 @@ class ClinicQuestions {
                 List.of(), null);
     }
 
-    private static String breakdown(long booked, long arrived, long cancelled) {
-        if (booked + arrived + cancelled == 0 || (arrived == 0 && cancelled == 0)) return "";
+    private static String breakdown(long booked, long arrived, long cancelled, long noShow) {
+        if (arrived == 0 && cancelled == 0 && noShow == 0) return "";
         var parts = new ArrayList<String>();
         if (booked > 0) parts.add("محجوز " + booked);
         if (arrived > 0) parts.add("وصل " + arrived);
+        if (noShow > 0) parts.add("لم يحضر " + noShow);
         if (cancelled > 0) parts.add("ملغى " + cancelled);
         return "\n" + String.join(" · ", parts);
     }
@@ -241,6 +242,7 @@ class ClinicQuestions {
             case BOOKED -> "محجوز";
             case ARRIVED -> "وصل";
             case CANCELLED -> "ملغى";
+            case NO_SHOW -> "لم يحضر";
         };
     }
 

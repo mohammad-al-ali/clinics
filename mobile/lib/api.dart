@@ -11,6 +11,27 @@ import 'transport_native.dart'
 import 'clinic.dart';
 import 'codes.dart';
 
+/// The doctor-facing message for a server error code, or null for a code without its own.
+/// The demo store uses the same messages.
+String? apiMessage(String code) => switch (code) {
+  'INVALID_CREDENTIALS' => 'البريد أو كلمة المرور غير صحيحة.',
+  'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
+  'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
+  'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
+  'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
+  'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
+  'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
+  'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
+  'ASSISTANT_PROVIDER_ERROR' => 'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.',
+  'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
+  'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
+  'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
+  'HTTP_401' => 'انتهت الجلسة. سجّل الدخول مجددًا.',
+  'HTTP_403' => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
+  'HTTP_404' => 'السجل غير متاح.',
+  _ => null,
+};
+
 class ApiFailure implements Exception {
   const ApiFailure(this.code, this.message, {this.uncertain = false});
   final String code;
@@ -91,25 +112,8 @@ class ClinicApi {
         _csrf = null;
         onExpired?.call();
       }
-      throw ApiFailure(code, switch (code) {
-        'INVALID_CREDENTIALS' => 'البريد أو كلمة المرور غير صحيحة.',
-        'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
-        'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
-        'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
-        'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
-        'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
-        'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
-        'ASSISTANT_PROVIDER_ERROR' => 'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.',
-        'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
-        'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
-        'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
-        _ => switch (response.statusCode) {
-          401 => 'انتهت الجلسة. سجّل الدخول مجددًا.',
-          403 => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
-          404 => 'السجل غير متاح.',
-          _ => 'تعذّر تنفيذ الطلب. حاول مجددًا.',
-        },
-      }, uncertain: response.statusCode >= 500);
+      throw ApiFailure(code, apiMessage(code) ?? apiMessage('HTTP_${response.statusCode}')
+          ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.', uncertain: response.statusCode >= 500);
     } on TimeoutException {
       throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.', uncertain: true);
     } on http.ClientException {
@@ -191,13 +195,33 @@ class ApiClinicStore implements ClinicStore {
   Future<List<Arrival>> today(DateTime day) async {
     final date = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
     final rows = await api.request('GET', '/api/appointments?date=$date') as List;
-    return rows.map((row) {
-      final item = row as Map;
-      return Arrival(Patient(item['patientId'] as String, item['patientName'] as String,
-          item['patientPhone'] as String), local(DateTime.parse(item['arrivalAt'] as String)),
-          alerts: MedicalCondition.alertsOf(MedicalCondition.parseAll(item['patientAlerts'])),
-          profileIncomplete: item['patientProfileIncomplete'] == true);
-    }).toList();
+    return [for (final row in rows) Arrival.fromJson(row as Map, local)];
+  }
+
+  @override
+  Future<Arrival> changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote}) async =>
+      Arrival.fromJson(await api.request('PATCH', '/api/appointments/${arrival.id}/status', body: {
+        'status': status.wire,
+        'version': arrival.version,
+        if (statusNote != null && statusNote.trim().isNotEmpty) 'statusNote': statusNote.trim(),
+      }) as Map, local);
+
+  @override
+  Future<Arrival> reschedule(Arrival arrival, DateTime at) async =>
+      Arrival.fromJson(await api.request('PUT', '/api/appointments/${arrival.id}/schedule', body: {
+        'arrivalAt': at.toUtc().toIso8601String(),
+        'version': arrival.version,
+      }) as Map, local);
+
+  @override
+  Future<Arrival> getAppointment(String id) async =>
+      Arrival.fromJson(await api.request('GET', '/api/appointments/$id') as Map, local);
+
+  @override
+  Future<List<Arrival>> patientAppointments(String patientId, {required bool upcoming}) async {
+    final rows = await api.request('GET',
+        '/api/patients/$patientId/appointments?when=${upcoming ? 'UPCOMING' : 'PAST'}') as List;
+    return [for (final row in rows) Arrival.fromJson(row as Map, local)];
   }
 
   @override
@@ -245,11 +269,14 @@ class ApiClinicStore implements ClinicStore {
   };
 
   @override
-  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone}) async {
+  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+      String? note}) async {
     final body = {
       if (patient != null) 'patientId': patient.id
       else 'newPatient': {'name': name!.trim(), 'phone': phone!.trim()},
       'arrivalAt': at.toUtc().toIso8601String(),
+      if (reason != null) 'reason': reason.wire,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     };
     final fingerprint = jsonEncode(body);
     final key = _bookingKeys.putIfAbsent(fingerprint, () => const Uuid().v4());
@@ -257,8 +284,7 @@ class ApiClinicStore implements ClinicStore {
       final saved = await api.request('POST', '/api/appointments', body: body,
           headers: {'Idempotency-Key': key}) as Map;
       // Keep the key until the form confirms success or the session ends.
-      return Arrival(Patient(saved['patientId'] as String, saved['patientName'] as String,
-          saved['patientPhone'] as String), local(DateTime.parse(saved['arrivalAt'] as String)));
+      return Arrival.fromJson(saved, local);
     } on ApiFailure catch (error) {
       if (!error.uncertain) _bookingKeys.remove(fingerprint);
       rethrow;

@@ -12,6 +12,13 @@ const ink = Color(0xff1b1d28);
 const inkMuted = Color(0xff6b7280);
 const hairline = Color(0xffe6eaf1);
 const danger = Color(0xffd64545);
+// Status colors for tags; each text color reaches 4.5:1 on its soft background.
+const success = Color(0xff1f7a4d);
+const successSoft = Color(0xffe3f4ea);
+const caution = Color(0xffb45309);
+const cautionSoft = Color(0xfffff4e5);
+const neutralText = Color(0xff4b5563);
+const neutralSoft = Color(0xfff1f3f6);
 const onPrimaryMuted = Color(0xd9ffffff);
 
 const cardShadow = [BoxShadow(color: Color(0x142660d9), blurRadius: 24, offset: Offset(0, 8))];

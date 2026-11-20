@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../appointments.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../booking.dart';
@@ -46,6 +47,9 @@ class PatientPage extends StatefulWidget {
 class _PatientPageState extends State<PatientPage> {
   late Future<(Patient, MedicalHistory)> record;
 
+  /// Upcoming, then past. Loaded apart, so a failure here leaves the rest of the record usable.
+  late Future<(List<Arrival>, List<Arrival>)> appointments;
+
   @override
   void initState() {
     super.initState();
@@ -60,8 +64,10 @@ class _PatientPageState extends State<PatientPage> {
   }
 
   void load() {
-    record = Future(() async => (await widget.store.getPatient(widget.patient.id),
-        await widget.store.medicalHistory(widget.patient.id)));
+    final id = widget.patient.id;
+    record = Future(() async => (await widget.store.getPatient(id), await widget.store.medicalHistory(id)));
+    appointments = Future(() async => (await widget.store.patientAppointments(id, upcoming: true),
+        await widget.store.patientAppointments(id, upcoming: false)));
   }
 
   void refresh() { if (mounted) setState(load); }
@@ -155,6 +161,9 @@ class _PatientPageState extends State<PatientPage> {
           ]),
           const SizedBox(height: 16),
           MedicalCard(store: store, patient: current, history: history),
+          const SizedBox(height: 12),
+          PatientAppointments(appointments: appointments, store: store, today: today,
+              onRetry: () => setState(load)),
           const SizedBox(height: 12),
           _Details(patient: current),
         ]);

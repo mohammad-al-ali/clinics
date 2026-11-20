@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 
 class Patient {
@@ -140,17 +141,51 @@ class PatientDetails {
 }
 
 class Arrival {
-  const Arrival(this.patient, this.at, {List<MedicalCondition>? alerts, bool? profileIncomplete})
-      : _alerts = alerts, _incomplete = profileIncomplete;
+  const Arrival(this.patient, this.at, {this.id = '', this.status = ArrivalStatus.booked, this.version = 0,
+    this.reason, this.note, this.statusNote, this.visitRecorded = false, List<MedicalCondition>? alerts,
+    bool? profileIncomplete}) : _alerts = alerts, _incomplete = profileIncomplete;
+
+  /// [local] turns the server's instant into clinic-local time.
+  factory Arrival.fromJson(Map item, DateTime Function(DateTime instant) local) => Arrival(
+    Patient(item['patientId'] as String, item['patientName'] as String, item['patientPhone'] as String),
+    local(DateTime.parse(item['arrivalAt'] as String)),
+    id: item['id'] as String,
+    status: ArrivalStatus.parse(item['status']) ?? ArrivalStatus.booked,
+    version: item['version'] as int,
+    reason: AppointmentReason.parse(item['reason']),
+    note: item['note'] as String?,
+    statusNote: item['statusNote'] as String?,
+    visitRecorded: item['visitRecorded'] == true,
+    alerts: MedicalCondition.alertsOf(MedicalCondition.parseAll(item['patientAlerts'])),
+    profileIncomplete: item['patientProfileIncomplete'] == true,
+  );
 
   final Patient patient;
   final DateTime at;
+  final String id;
+  final ArrivalStatus status;
+  final int version;
+  final AppointmentReason? reason;
+  final String? note;
+
+  /// The optional reason given when the arrival was cancelled.
+  final String? statusNote;
+
+  /// Day list only: the patient already has a visit recorded that day.
+  final bool visitRecorded;
   final List<MedicalCondition>? _alerts;
   final bool? _incomplete;
 
   /// The day list carries these without the full patient record.
   List<MedicalCondition> get alerts => _alerts ?? patient.alerts;
   bool get profileIncomplete => _incomplete ?? patient.profileIncomplete;
+
+  /// The same arrival after a change. A new [status] replaces [statusNote], as on the server.
+  Arrival copyWith({Patient? patient, DateTime? at, ArrivalStatus? status, int? version, String? statusNote}) =>
+      Arrival(patient ?? this.patient, at ?? this.at, id: id, status: status ?? this.status,
+          version: version ?? this.version, reason: reason, note: note,
+          statusNote: status == null ? this.statusNote : statusNote, visitRecorded: visitRecorded,
+          alerts: _alerts, profileIncomplete: _incomplete);
 }
 
 abstract interface class ClinicStore {
@@ -159,7 +194,18 @@ abstract interface class ClinicStore {
   FutureOr<Patient> getPatient(String id);
   FutureOr<Patient> updatePatient(Patient patient, PatientDetails details);
   FutureOr<Patient> createPatient(PatientDetails details);
-  FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone});
+  FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+      String? note});
+
+  /// Changing back to BOOKED undoes a change (D27). [statusNote] is kept only for a cancellation.
+  FutureOr<Arrival> changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote});
+
+  /// Moves a BOOKED arrival to the instant [at].
+  FutureOr<Arrival> reschedule(Arrival arrival, DateTime at);
+  FutureOr<Arrival> getAppointment(String id);
+
+  /// [upcoming]: from now, soonest first. Otherwise earlier ones, latest first. At most 50.
+  FutureOr<List<Arrival>> patientAppointments(String patientId, {required bool upcoming});
   FutureOr<MedicalHistory> medicalHistory(String patientId);
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
@@ -168,12 +214,17 @@ abstract interface class ClinicStore {
 }
 
 class DemoClinicStore implements ClinicStore {
-  DemoClinicStore(DateTime day) {
+  DemoClinicStore(DateTime day) : _now = day {
     _arrivals.addAll([
-      Arrival(_patients[0], DateTime(day.year, day.month, day.day, 9, 30)),
-      Arrival(_patients[2], DateTime(day.year, day.month, day.day, 11)),
+      Arrival(_patients[0], DateTime(day.year, day.month, day.day, 9, 30), id: 'a1',
+          reason: AppointmentReason.cleaning),
+      Arrival(_patients[2], DateTime(day.year, day.month, day.day, 11), id: 'a2'),
     ]);
   }
+
+  /// The demo's clock: arrivals on later days cannot be marked arrived or missed yet.
+  final DateTime _now;
+  int _arrivalIds = 2;
 
   // Fictional. One record is incomplete, as after a quick booking.
   final _patients = <Patient>[
@@ -213,9 +264,63 @@ class DemoClinicStore implements ClinicStore {
           arrival.at.year == day.year &&
           arrival.at.month == day.month &&
           arrival.at.day == day.day)
-      .map((arrival) => Arrival(_withMedical(arrival.patient), arrival.at))
+      .map(_shown)
       .toList()
     ..sort((a, b) => a.at.compareTo(b.at));
+
+  /// As the server returns it: with the patient's current alerts.
+  Arrival _shown(Arrival arrival) => arrival.copyWith(patient: _withMedical(arrival.patient));
+
+  Arrival _current(Arrival arrival) {
+    final index = _arrivals.indexWhere((item) => item.id == arrival.id);
+    if (index < 0) throw ApiFailure('HTTP_404', apiMessage('HTTP_404')!);
+    final current = _arrivals[index];
+    if (current.version != arrival.version) throw ApiFailure('STALE_VERSION', apiMessage('STALE_VERSION')!);
+    return current;
+  }
+
+  Arrival _save(Arrival arrival) {
+    _arrivals[_arrivals.indexWhere((item) => item.id == arrival.id)] = arrival;
+    return _shown(arrival);
+  }
+
+  /// The server's rules (D27), so the demo behaves the same.
+  @override
+  Arrival changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote}) {
+    final current = _current(arrival);
+    final at = current.at;
+    final dayHasCome = !DateTime(at.year, at.month, at.day).isAfter(DateTime(_now.year, _now.month, _now.day));
+    if (!current.status.canBecome(status, dayHasCome: dayHasCome)) {
+      throw ApiFailure('INVALID_STATUS_TRANSITION', apiMessage('INVALID_STATUS_TRANSITION')!);
+    }
+    final note = statusNote?.trim();
+    return _save(current.copyWith(status: status, version: current.version + 1,
+        statusNote: status == ArrivalStatus.cancelled && note != null && note.isNotEmpty ? note : null));
+  }
+
+  @override
+  Arrival reschedule(Arrival arrival, DateTime at) {
+    final current = _current(arrival);
+    if (current.status != ArrivalStatus.booked) {
+      throw ApiFailure('INVALID_STATUS_TRANSITION', apiMessage('INVALID_STATUS_TRANSITION')!);
+    }
+    return _save(current.copyWith(at: at, version: current.version + 1));
+  }
+
+  @override
+  Arrival getAppointment(String id) {
+    final index = _arrivals.indexWhere((item) => item.id == id);
+    if (index < 0) throw ApiFailure('HTTP_404', apiMessage('HTTP_404')!);
+    return _shown(_arrivals[index]);
+  }
+
+  @override
+  List<Arrival> patientAppointments(String patientId, {required bool upcoming}) => (_arrivals
+      .where((arrival) => arrival.patient.id == patientId && arrival.at.isBefore(_now) != upcoming)
+      .map(_shown)
+      .toList()
+    ..sort((a, b) => upcoming ? a.at.compareTo(b.at) : b.at.compareTo(a.at)))
+      .take(50).toList();
 
   /// Newest first, as on the server.
   @override
@@ -240,7 +345,7 @@ class DemoClinicStore implements ClinicStore {
     _patients[_patients.indexWhere((item) => item.id == patient.id)] = updated;
     for (int index = 0; index < _arrivals.length; index++) {
       if (_arrivals[index].patient.id == patient.id) {
-        _arrivals[index] = Arrival(updated, _arrivals[index].at);
+        _arrivals[index] = _arrivals[index].copyWith(patient: updated);
       }
     }
     return updated;
@@ -275,7 +380,8 @@ class DemoClinicStore implements ClinicStore {
   }
 
   @override
-  Arrival book(DateTime at, {Patient? patient, String? name, String? phone}) {
+  Arrival book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+      String? note}) {
     final cleanName = name?.trim() ?? '';
     final cleanPhone = phone?.trim() ?? '';
     if (patient == null && (cleanName.isEmpty || cleanPhone.isEmpty)) {
@@ -283,7 +389,9 @@ class DemoClinicStore implements ClinicStore {
     }
     final selected = patient ??
         Patient('${_patients.length + 1}', cleanName, cleanPhone);
-    final arrival = Arrival(selected, at);
+    final cleanNote = note?.trim();
+    final arrival = Arrival(selected, at, id: 'a${++_arrivalIds}', reason: reason,
+        note: cleanNote == null || cleanNote.isEmpty ? null : cleanNote);
     if (patient == null) _patients.add(selected);
     _arrivals.add(arrival);
     return arrival;

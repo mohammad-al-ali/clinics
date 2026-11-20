@@ -80,3 +80,38 @@ class HeaderAction extends StatelessWidget {
       minimumSize: const Size(44, 44)),
   );
 }
+
+/// A small rounded label, such as a status or a reason. Never color alone: it always has text.
+class Tag extends StatelessWidget {
+  const Tag(this.text, {super.key, this.icon, this.background = neutralSoft, this.foreground = neutralText,
+    this.border});
+
+  final String text;
+  final IconData? icon;
+  final Color background;
+  final Color foreground;
+  final Color? border;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999),
+        border: border == null ? null : Border.all(color: border!)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 14, color: foreground), const SizedBox(width: 4)],
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w700))),
+      ]),
+    ),
+  );
+}
+
+/// «ناقص»: sex or birth date is missing, as after a quick booking (D24).
+class IncompleteTag extends StatelessWidget {
+  const IncompleteTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Tag('ناقص', background: cautionSoft, foreground: caution,
+      border: Color(0xfff5c27a));
+}
