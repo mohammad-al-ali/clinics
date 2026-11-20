@@ -33,14 +33,14 @@ public class AppointmentService implements AppointmentLookup {
         this.json = json;
     }
 
-    public record Booking(UUID patientId, @Valid PatientService.PatientInput newPatient,
+    public record Booking(UUID patientId, @Valid PatientService.NewPatient newPatient,
             @NotNull OffsetDateTime arrivalAt) {}
     public record Schedule(@NotNull OffsetDateTime arrivalAt, @NotNull @Min(0) Long version) {}
     public enum ArrivalStatus { BOOKED, ARRIVED, CANCELLED }
     public record StatusChange(@NotNull ArrivalStatus status, @NotNull @Min(0) Long version) {}
     public record Appointment(String id, String patientId, String patientName, String patientPhone,
             Instant arrivalAt, ArrivalStatus status, long version) {}
-    private record RequestFingerprint(UUID patientId, PatientService.PatientInput newPatient, String arrivalAt) {}
+    private record RequestFingerprint(UUID patientId, PatientService.NewPatient newPatient, String arrivalAt) {}
     private record Retry(String id, String requestHash) {}
 
     private static final String SELECT = "SELECT a.id, a.patient_id, p.name, p.phone, a.arrival_at, a.status, a.version "
@@ -57,7 +57,7 @@ public class AppointmentService implements AppointmentLookup {
         }
         LocalDateTime arrival = arrival(request.arrivalAt());
         var normalized = request.newPatient() == null ? null
-                : new PatientService.PatientInput(request.newPatient().name().strip(), request.newPatient().phone().strip());
+                : new PatientService.NewPatient(request.newPatient().name().strip(), request.newPatient().phone().strip());
         String hash = fingerprint(new RequestFingerprint(request.patientId(), normalized,
                 arrival.toInstant(ZoneOffset.UTC).toString()));
 
@@ -73,7 +73,7 @@ public class AppointmentService implements AppointmentLookup {
             return get(clinicId, retry.get().id());
         }
 
-        String patientId = request.patientId() == null ? patients.create(clinicId, normalized).id()
+        String patientId = request.patientId() == null ? patients.createQuick(clinicId, normalized).id()
                 : patients.get(clinicId, request.patientId().toString()).id();
         String id = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO appointments (id, clinic_id, patient_id, arrival_at, status, idempotency_key, request_hash, created_at) "

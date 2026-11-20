@@ -1,7 +1,6 @@
 package com.clinics.assistant;
 
 import java.util.List;
-import java.util.ArrayList;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
@@ -30,7 +29,8 @@ class CreatePatientAction implements AssistantAction {
     @Override
     public String description() {
         return "Create a new patient record without booking an appointment. Examples: "
-                + "«سجّل مريض جديد اسمه سامر خليل رقمه 0944555666»، «أريد إنشاء سجل لمريضة جديدة اسمها لينا حسن».";
+                + "«سجّل مريض جديد اسمه سامر خليل رقمه 0944555666 عمره 35 سنة»، "
+                + "«أريد إنشاء سجل لمريضة جديدة اسمها لينا حسن مواليد 1990 من المزة، معلمة».";
     }
 
     @Override
@@ -38,19 +38,16 @@ class CreatePatientAction implements AssistantAction {
         return """
                 {"type": "object", "properties": {
                   "name": {"type": "string", "description": "New patient's full name in Arabic script, exactly as said."},
-                  "phone": {"type": "string", "description": "New patient's phone number as digits, only if said."}
-                }}
-                """;
+                  "phone": {"type": "string", "description": "New patient's phone number as digits, only if said."},
+                """ + PatientDetails.parameters("", "The new patient's") + "}}";
     }
 
     @Override
     public Outcome resolve(Resolution resolution, JsonNode arguments) {
         String name = Slots.text(arguments, "name", 160).orElse(null);
         String phone = Slots.phone(arguments, "phone").orElse(null);
-        var missing = new ArrayList<AssistantField>();
-        if (name == null) missing.add(AssistantField.NAME);
-        if (phone == null) missing.add(AssistantField.PHONE);
-        var draft = new Draft(target(), null, PatientMatch.NEW, Fields.NONE.withName(name).withPhone(phone), missing, null);
+        Fields fields = PatientDetails.read(arguments, "", resolution.today(), Fields.NONE.withName(name).withPhone(phone));
+        var draft = new Draft(target(), null, PatientMatch.NEW, fields, PatientDetails.missing(fields), null);
         boolean similar = name != null && matcher.nameExists(resolution.clinic().id(), name);
         return Outcome.ready(draft, similar ? Reason.SIMILAR_PATIENT_EXISTS : null);
     }

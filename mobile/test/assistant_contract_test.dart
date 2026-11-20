@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clinics_mobile/assistant/assistant_models.dart';
+import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,5 +24,10 @@ void main() {
 
   test('assistant fields match the contract', () {
     expect([for (final field in AssistantField.values) field.wire], contractEnum(yaml, 'AssistantField'));
+  });
+
+  test('patient codes match the contract', () {
+    expect([for (final sex in Sex.values) sex.wire], contractEnum(yaml, 'Sex'));
+    expect([for (final source in ReferralSource.values) source.wire], contractEnum(yaml, 'ReferralSource'));
   });
 }

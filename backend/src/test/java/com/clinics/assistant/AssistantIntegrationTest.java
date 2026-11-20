@@ -205,6 +205,36 @@ class AssistantIntegrationTest {
     }
 
     @Test
+    void patientDraftsCarryTheRecordFieldsAndReportWhatIsMissing() throws Exception {
+        Doctor doctor = doctor("record-draft@example.test");
+        modelCalls("create_patient", """
+                {"heard": "سجل مريضة جديدة اسمها لينا حسن عمرها 34 من المزة معلمة عرفتنا من فيسبوك",
+                 "name": "لينا حسن", "sex": "FEMALE", "age_years": 34, "address": "المزة", "occupation": "معلمة",
+                 "referral_source": "SOCIAL_MEDIA", "birth_date": "2999-01-01"}
+                """);
+        ask(doctor, "سجل مريضة جديدة اسمها لينا حسن عمرها 34 من المزة معلمة عرفتنا من فيسبوك", on("TODAY"))
+                .andExpect(jsonPath("$.draft.target").value("PATIENT_CREATE"))
+                .andExpect(jsonPath("$.draft.fields.sex").value("FEMALE"))
+                .andExpect(jsonPath("$.draft.fields.age").value("34"))
+                .andExpect(jsonPath("$.draft.fields.birthDate").doesNotExist())
+                .andExpect(jsonPath("$.draft.fields.address").value("المزة"))
+                .andExpect(jsonPath("$.draft.fields.occupation").value("معلمة"))
+                .andExpect(jsonPath("$.draft.fields.referralSource").value("SOCIAL_MEDIA"))
+                .andExpect(jsonPath("$.draft.missingFields", containsInAnyOrder("PHONE")));
+
+        String patient = patient(doctor, "هدى كريم", "0944000099");
+        modelCalls("edit_patient", """
+                {"heard": "مواليدها 1988 شهر 3 يوم 12 وصارت ساكنة بالمنصور", "new_birth_date": "1988-03-12",
+                 "new_address": "المنصور", "new_sex": "maybe"}
+                """);
+        ask(doctor, "مواليدها 1988 شهر 3 يوم 12 وصارت ساكنة بالمنصور", Map.of("screen", "PATIENT_RECORD", "patientId", patient))
+                .andExpect(jsonPath("$.draft.target").value("PATIENT_EDIT"))
+                .andExpect(jsonPath("$.draft.fields.birthDate").value("1988-03-12"))
+                .andExpect(jsonPath("$.draft.fields.address").value("المنصور"))
+                .andExpect(jsonPath("$.draft.fields.sex").doesNotExist());
+    }
+
+    @Test
     void theOpenRecordLetsTheDoctorReferToThePatient() throws Exception {
         Doctor doctor = doctor("context@example.test");
         String patient = patient(doctor, "هدى كريم", "0944000004");
@@ -306,7 +336,7 @@ class AssistantIntegrationTest {
         ask(doctor, "ا".repeat(501), on("TODAY")).andExpect(status().isBadRequest());
         ask(doctor, "مواعيد", on("NOT_A_SCREEN")).andExpect(status().isBadRequest());
         ask(doctor, "مواعيد", Map.of("screen", "TODAY",
-                "filledFields", List.of("DATE", "TIME", "QUERY", "NAME", "PHONE", "DATE"))).andExpect(status().isBadRequest());
+                "filledFields", java.util.Collections.nCopies(31, "DATE"))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/assistant/drafts").session(doctor.session()).with(csrf()).contentType(APPLICATION_JSON)
                 .content("{\"requestId\": \"" + UUID.randomUUID() + "\", \"transcript\": \"x\", "
                         + "\"context\": {\"screen\": \"TODAY\"}, \"clinicId\": \"x\"}"))
@@ -518,7 +548,8 @@ class AssistantIntegrationTest {
 
     private String patient(Doctor doctor, String name, String phone) throws Exception {
         return body(mvc.perform(post("/api/patients").session(doctor.session()).with(csrf()).contentType(APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("name", name, "phone", phone))))
+                .content(json.writeValueAsBytes(Map.of("name", name, "phone", phone, "sex", "FEMALE",
+                        "birthDate", "1990-01-15"))))
                 .andExpect(status().isCreated()).andReturn()).path("id").asString();
     }
 

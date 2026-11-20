@@ -372,13 +372,21 @@ void main() {
     expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
 
     client.answers.add(() => draft(const AssistantDraft(target: AssistantScreen.patientCreate, patientMatch: 'NEW',
-        fields: {AssistantField.name: 'سامر خليل', AssistantField.phone: '0944111222'}),
+        fields: {AssistantField.name: 'سامر خليل', AssistantField.phone: '0944111222', AssistantField.sex: 'MALE',
+          AssistantField.age: '41', AssistantField.occupation: 'محاسب'}),
         reason: 'SIMILAR_PATIENT_EXISTS'));
     await speak(tester);
     expect(find.text('مريض جديد'), findsWidgets);
+    expect(find.text('يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '41'), findsOneWidget, reason: 'A said age opens the age field');
+    expect(find.widgetWithText(TextFormField, 'محاسب'), findsOneWidget, reason: 'Extra fields unfold when filled');
     expect(store.search('سامر'), isEmpty, reason: 'Nothing is saved before the doctor saves');
     await tapText(tester, 'حفظ المريض');
-    expect(store.search('سامر').single.phone, '0944111222');
+    final saved = store.search('سامر').single;
+    expect(saved.phone, '0944111222');
+    expect(saved.birthDateEstimated, isTrue);
+    expect(saved.ageOn(DateTime.now()), 41, reason: "The demo clinic's today is the device's");
     expect(find.text('ملف المريض'), findsOneWidget);
+    expect(find.text('41 سنة تقريبًا · ذكر'), findsOneWidget);
   });
 }

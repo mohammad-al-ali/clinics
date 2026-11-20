@@ -211,16 +211,21 @@ class ApiClinicStore implements ClinicStore {
       Patient.fromJson(await api.request('GET', '/api/patients/$id') as Map);
 
   @override
-  Future<Patient> updatePatient(Patient patient, String name, String phone) async =>
+  Future<Patient> updatePatient(Patient patient, PatientDetails details) async =>
       Patient.fromJson(await api.request('PUT', '/api/patients/${patient.id}', body: {
-        'name': name.trim(), 'phone': phone.trim(), 'version': patient.version,
+        ...details.toJson(), 'version': patient.version,
       }) as Map);
 
   @override
-  Future<Patient> createPatient(String name, String phone) async =>
-      Patient.fromJson(await api.request('POST', '/api/patients', body: {
-        'name': name.trim(), 'phone': phone.trim(),
-      }) as Map);
+  Future<Patient> createPatient(PatientDetails details) async =>
+      Patient.fromJson(await api.request('POST', '/api/patients', body: details.toJson()) as Map);
+
+  /// Clinic timezones map to a calling code for WhatsApp links. Others need the number in full.
+  String? get countryCode => switch (timezone) {
+    'Asia/Damascus' => '963',
+    'Asia/Baghdad' => '964',
+    _ => null,
+  };
 
   @override
   Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone}) async {

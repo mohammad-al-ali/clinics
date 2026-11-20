@@ -1,10 +1,14 @@
 package com.clinics.assistant;
 
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import com.clinics.patients.PatientService;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,7 +21,7 @@ public final class AssistantDtos {
 
     /** What the doctor is looking at when the request starts. Never contains field values. */
     public record Context(@NotNull AssistantScreen screen,
-                          @Size(max = 5) List<@NotNull AssistantField> filledFields,
+                          @Size(max = 30) List<@NotNull AssistantField> filledFields,
                           UUID patientId,
                           LocalDate viewedDate) {
         public List<AssistantField> filled() {
@@ -50,15 +54,28 @@ public final class AssistantDtos {
 
     public enum ChoiceKind { PATIENT, NEW_PATIENT, ACTION }
 
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Fields(String date, String time, String query, String name, String phone) {
-        public static final Fields NONE = new Fields(null, null, null, null, null);
+    /** Suggested values by field key, such as {@code date} or {@code birthDate}. Absent means not said. */
+    public record Fields(@JsonValue Map<String, String> values) {
+        public static final Fields NONE = new Fields(Map.of());
 
-        public Fields withDate(String value) { return new Fields(value, time, query, name, phone); }
-        public Fields withTime(String value) { return new Fields(date, value, query, name, phone); }
-        public Fields withQuery(String value) { return new Fields(date, time, value, name, phone); }
-        public Fields withName(String value) { return new Fields(date, time, query, value, phone); }
-        public Fields withPhone(String value) { return new Fields(date, time, query, name, value); }
+        public Fields {
+            values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        }
+
+        /** A copy with the value set; a null value leaves the field absent. */
+        public Fields with(AssistantField field, String value) {
+            if (value == null) return this;
+            var copy = new LinkedHashMap<>(values);
+            copy.put(field.key(), value);
+            return new Fields(copy);
+        }
+
+        public String get(AssistantField field) { return values.get(field.key()); }
+        public Fields withDate(String value) { return with(AssistantField.DATE, value); }
+        public Fields withTime(String value) { return with(AssistantField.TIME, value); }
+        public Fields withQuery(String value) { return with(AssistantField.QUERY, value); }
+        public Fields withName(String value) { return with(AssistantField.NAME, value); }
+        public Fields withPhone(String value) { return with(AssistantField.PHONE, value); }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

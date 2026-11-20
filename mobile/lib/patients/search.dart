@@ -92,13 +92,28 @@ class _PatientSearchState extends State<PatientSearch> {
             TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
           ]);
           final rows = snapshot.data!;
+          final typed = query.trim();
+          final looksLikePhone = RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(typed);
           return Column(children: [
-            if (rows.isEmpty) const Surface(
-              padding: EdgeInsets.all(24),
+            if (rows.isEmpty) Surface(
+              padding: const EdgeInsets.all(24),
               child: Column(children: [
-                Icon(Icons.person_search_outlined, color: primary, size: 36),
-                SizedBox(height: 8),
-                Text('لم نجد مريضًا بهذا الاسم أو الرقم.'),
+                const Icon(Icons.person_search_outlined, color: primary, size: 36),
+                const SizedBox(height: 8),
+                Text(typed.isEmpty ? 'لا يوجد مرضى بعد.' : 'لم نجد مريضًا بهذا الاسم أو الرقم.'),
+                // Offer to add whoever the doctor was looking for, with what they typed.
+                if (!widget.pick && typed.isNotEmpty) Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.person_add_alt_1_outlined),
+                    label: Text('إضافة «$typed» كمريض جديد'),
+                    onPressed: () async {
+                      await open<void>(context, PatientCreatePage(store: widget.store,
+                          initialName: looksLikePhone ? '' : typed, initialPhone: looksLikePhone ? typed : ''));
+                      if (mounted) setState(load);
+                    },
+                  ),
+                ),
               ]),
             ),
             for (final patient in rows) Padding(
@@ -132,15 +147,24 @@ class PatientCard extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) => Surface(child: InkWell(
+  Widget build(BuildContext context) {
+    final summary = patient.summary(DateTime.now());
+    return Surface(child: InkWell(
     onTap: onOpen,
     borderRadius: BorderRadius.circular(16),
     child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
       InitialAvatar(name: patient.name),
       const SizedBox(width: 14),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Row(children: [
+          Flexible(child: Text(patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          if (patient.profileIncomplete) const Padding(
+            padding: EdgeInsetsDirectional.only(start: 8),
+            child: _Tag('ناقص'),
+          ),
+        ]),
+        if (summary.isNotEmpty) Text(summary, style: const TextStyle(color: inkMuted, fontSize: 13)),
         Text(patient.phone, textDirection: TextDirection.ltr,
           style: const TextStyle(color: inkMuted, fontSize: 14)),
       ])),
@@ -148,4 +172,19 @@ class PatientCard extends StatelessWidget {
       const Icon(Icons.chevron_right, color: inkMuted),
     ])),
   ));
+  }
+}
+
+/// A small amber label, such as «ناقص» on an incomplete record.
+class _Tag extends StatelessWidget {
+  const _Tag(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: const Color(0xfffff4e5), borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xfff5c27a))),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Text(text, style: const TextStyle(color: Color(0xffb45309), fontSize: 12, fontWeight: FontWeight.w700))),
+  );
 }

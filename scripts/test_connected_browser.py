@@ -91,7 +91,10 @@ def run(browser):
     # Flutter may merge the name, time and subtitle into one accessibility label.
     page.get_by_text("مريض اختبار متصفح").click()
     page.get_by_role("button", name="تعديل بيانات المريض", exact=True).click()
-    enter_text(page, "اسم المريض", "مريض اختبار معدّل")
+    # A quick booking leaves the record incomplete, so the full form also asks for sex and birth date.
+    enter_text(page, "الاسم الكامل *", "مريض اختبار معدّل")
+    page.get_by_role("radio", name="ذكر").or_(page.get_by_role("button", name="ذكر", exact=True)).first.click()
+    enter_text(page, "تاريخ الميلاد *", "1/1/1980")
     page.get_by_role("button", name="حفظ التعديل", exact=True).click()
     expect(page.get_by_text("مريض اختبار معدّل")).to_be_visible()
     page.screenshot(path=str(ARTIFACTS / "patient-edited.png"))

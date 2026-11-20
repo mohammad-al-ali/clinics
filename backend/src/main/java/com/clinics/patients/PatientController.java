@@ -24,7 +24,7 @@ public class PatientController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PatientService.Patient create(Authentication auth, @Valid @RequestBody PatientService.PatientInput input) {
-        return patients.create(clinics.current(auth).id(), input);
+        return patients.create(clinics.current(auth), input);
     }
 
     @GetMapping

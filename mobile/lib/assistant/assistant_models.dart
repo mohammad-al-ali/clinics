@@ -26,7 +26,14 @@ enum AssistantField {
   time('TIME', 'time'),
   query('QUERY', 'query'),
   name('NAME', 'name'),
-  phone('PHONE', 'phone');
+  phone('PHONE', 'phone'),
+  sex('SEX', 'sex'),
+  birthDate('BIRTH_DATE', 'birthDate'),
+  age('AGE', 'age'),
+  address('ADDRESS', 'address'),
+  occupation('OCCUPATION', 'occupation'),
+  referralSource('REFERRAL_SOURCE', 'referralSource'),
+  notes('NOTES', 'notes');
 
   const AssistantField(this.wire, this.key);
   final String wire;

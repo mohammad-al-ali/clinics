@@ -29,8 +29,9 @@ class EditPatientAction implements AssistantAction {
 
     @Override
     public String description() {
-        return "Change an existing patient's name or phone number. Examples: «غيّر رقم ليلى حسن لـ 0933111222»، "
-                + "«صحّح اسم المريض لعلي كاظم» (when a record is open).";
+        return "Change an existing patient's details: name, phone, sex, birth date or age, address, occupation, "
+                + "referral source, or notes. Examples: «غيّر رقم ليلى حسن لـ 0933111222»، "
+                + "«صحّح اسم المريض لعلي كاظم» (when a record is open)، «عمرها 42 وساكنة بالمنصور».";
     }
 
     @Override
@@ -40,15 +41,15 @@ class EditPatientAction implements AssistantAction {
                   "patient_name": {"type": "string", "description": "Current name of the patient to change, as said. Omit when the dentist refers to the open record."},
                   "patient_phone": {"type": "string", "description": "Current phone number used to find the patient, only if said."},
                   "new_name": {"type": "string", "description": "The corrected name, only if a new name was said."},
-                  "new_phone": {"type": "string", "description": "The new phone number as digits, only if a new number was said."}
-                }}
-                """;
+                  "new_phone": {"type": "string", "description": "The new phone number as digits, only if a new number was said."},
+                """ + PatientDetails.parameters("new_", "The patient's new") + "}}";
     }
 
     @Override
     public Outcome resolve(Resolution resolution, JsonNode arguments) {
-        Fields changes = Fields.NONE.withName(Slots.text(arguments, "new_name", 160).orElse(null))
-                .withPhone(Slots.phone(arguments, "new_phone").orElse(null));
+        Fields changes = PatientDetails.read(arguments, "new_", resolution.today(),
+                Fields.NONE.withName(Slots.text(arguments, "new_name", 160).orElse(null))
+                        .withPhone(Slots.phone(arguments, "new_phone").orElse(null)));
         String name = Slots.text(arguments, "patient_name", 160).orElse(null);
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);
         if (name == null && phone == null) {

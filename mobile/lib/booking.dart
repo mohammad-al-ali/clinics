@@ -291,10 +291,15 @@ class _BookingPageState extends State<BookingPage> {
                 onSelected: locked ? null : (_) => setState(() { isNew = false; error = null; })),
             ]),
             const SizedBox(height: 12),
-            if (isNew)
+            if (isNew) ...[
               PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !locked,
-                onEdited: (field) => setState(() => suggestions.edited(field)))
-            else ...[
+                onEdited: (field) => setState(() => suggestions.edited(field))),
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('يكفي الاسم والهاتف للحجز السريع، ويمكن إكمال بقية البيانات لاحقًا من ملف المريض.',
+                    style: TextStyle(color: inkMuted, fontSize: 13)),
+              ),
+            ] else ...[
               OutlinedButton.icon(
                 icon: const Icon(Icons.search),
                 label: Text(selected?.name ?? 'ابحث واختر مريضًا'),

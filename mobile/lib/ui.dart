@@ -15,6 +15,9 @@ const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'ا
 /// as everywhere else in the app. The server's assistant answers use the same names.
 String fullDate(DateTime day) => '${_weekdays[day.weekday - 1]}، ${day.day} ${_months[day.month - 1]} ${day.year}';
 
+/// «12 نيسان 1992», for dates without a weekday, such as a birth date.
+String longDate(DateTime day) => '${day.day} ${_months[day.month - 1]} ${day.year}';
+
 Future<T?> open<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
 

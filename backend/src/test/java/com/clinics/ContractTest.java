@@ -15,6 +15,8 @@ import com.clinics.assistant.AssistantField;
 import com.clinics.assistant.AssistantMetric;
 import com.clinics.assistant.AssistantPeriod;
 import com.clinics.assistant.AssistantScreen;
+import com.clinics.patients.ReferralSource;
+import com.clinics.patients.Sex;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -56,7 +58,9 @@ class ContractTest {
                 "AssistantField", AssistantField.class,
                 "AssistantAnswerKind", AssistantDtos.AnswerKind.class,
                 "AssistantMetric", AssistantMetric.class,
-                "AssistantPeriod", AssistantPeriod.class);
+                "AssistantPeriod", AssistantPeriod.class,
+                "Sex", Sex.class,
+                "ReferralSource", ReferralSource.class);
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
                 .containsExactly(names(type)));
         var result = (Map<String, Map<String, Object>>) schemas.get("AssistantResult").get("properties");

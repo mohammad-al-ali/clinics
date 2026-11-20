@@ -115,14 +115,17 @@ paths:
     get:
       operationId: searchPatients
       tags: [Patients]
-      description: Own clinic only. Name/phone substring search; wildcard characters are literal. No automatic deduplication.
+      description: >-
+        Own clinic only. Newest first. Matches part of a name, tolerating the spelling variants that typing and
+        speech produce (ة/ه and ى/ي at word ends, diacritics), or part of a phone number as written. Wildcard
+        characters are literal. No automatic deduplication.
       parameters:
         - {in: query, name: q, schema: {type: string, maxLength: 100, default: ''}}
         - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
         - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
         '200':
-          description: Ordered by creation time then ID; concurrent additions can change page membership.
+          description: Ordered by creation time then ID, newest first; concurrent additions can change page membership.
           content:
             application/json:
               schema:
@@ -138,7 +141,10 @@ paths:
     post:
       operationId: createPatient
       tags: [Patients]
-      description: Requires CSRF. Name and phone only; duplicates and shared family phone numbers are allowed.
+      description: >-
+        Requires CSRF. The full patient form (D24): name, phone, sex, and birth date are required; the rest is
+        optional. An age entered instead of a date is sent as an estimated birth date. Duplicates and shared
+        family phone numbers are allowed.
       requestBody:
         required: true
         content:
@@ -170,7 +176,10 @@ paths:
     put:
       operationId: updatePatient
       tags: [Patients]
-      description: Requires DOCTOR, patient ownership, and CSRF. Replaces name and phone with an optimistic version check. Keeps the same patient ID and linked records; records an audit event without copying the contact data.
+      description: >-
+        Requires DOCTOR, patient ownership, and CSRF. Replaces the record fields with an optimistic version check,
+        so sex and birth date are required here too. Keeps the same patient ID and linked records; records an
+        audit event without copying the patient's details.
       requestBody:
         required: true
         content:
@@ -227,7 +236,7 @@ paths:
               required: [arrivalAt]
               properties:
                 patientId: {type: string, format: uuid}
-                newPatient: {$ref: '#/components/schemas/PatientInput'}
+                newPatient: {$ref: '#/components/schemas/NewPatientInput'}
                 arrivalAt: {type: string, format: date-time, example: '2026-11-10T10:00:00+03:00'}
               oneOf:
                 - required: [patientId]
@@ -598,28 +607,65 @@ components:
         doctorId: {type: string, format: uuid}
         name: {type: string}
         timezone: {type: string}
+    Sex:
+      type: string
+      enum: [MALE, FEMALE]
+    ReferralSource:
+      type: string
+      description: How the patient heard of the clinic.
+      enum: [FAMILY_FRIEND, EXISTING_PATIENT, DOCTOR, SOCIAL_MEDIA, INTERNET, CLINIC_SIGN, OTHER]
     PatientInput:
       type: object
       additionalProperties: false
+      required: [name, phone, sex, birthDate]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
+        phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
+        sex: {$ref: '#/components/schemas/Sex'}
+        birthDate: {type: string, format: date, description: From 1900 to the clinic's today.}
+        birthDateEstimated: {type: boolean, default: false, description: True when the doctor entered an age, not a date.}
+        address: {type: string, maxLength: 120, description: City or area.}
+        occupation: {type: string, maxLength: 80}
+        referralSource: {$ref: '#/components/schemas/ReferralSource'}
+        notes: {type: string, maxLength: 1000}
+    NewPatientInput:
+      type: object
+      additionalProperties: false
       required: [name, phone]
+      description: Quick booking of a new patient. The record stays incomplete until sex and birth date are entered.
       properties:
         name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
         phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
     PatientUpdate:
       type: object
       additionalProperties: false
-      required: [name, phone, version]
+      required: [name, phone, sex, birthDate, version]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
         phone: {type: string, minLength: 1, maxLength: 40}
+        sex: {$ref: '#/components/schemas/Sex'}
+        birthDate: {type: string, format: date}
+        birthDateEstimated: {type: boolean, default: false}
+        address: {type: string, maxLength: 120}
+        occupation: {type: string, maxLength: 80}
+        referralSource: {$ref: '#/components/schemas/ReferralSource'}
+        notes: {type: string, maxLength: 1000}
         version: {type: integer, format: int64, minimum: 0}
     Patient:
       type: object
-      required: [id, name, phone, createdAt, version]
+      required: [id, name, phone, birthDateEstimated, profileIncomplete, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         phone: {type: string}
+        sex: {$ref: '#/components/schemas/Sex'}
+        birthDate: {type: string, format: date}
+        birthDateEstimated: {type: boolean}
+        address: {type: string}
+        occupation: {type: string}
+        referralSource: {$ref: '#/components/schemas/ReferralSource'}
+        notes: {type: string}
+        profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking.}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64, minimum: 0}
     Appointment:
@@ -639,7 +685,7 @@ components:
       enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE]
     AssistantField:
       type: string
-      enum: [DATE, TIME, QUERY, NAME, PHONE]
+      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES]
     AssistantContext:
       type: object
       additionalProperties: false
@@ -647,7 +693,7 @@ components:
       description: What the doctor is looking at when the request starts. Never contains field values.
       properties:
         screen: {$ref: '#/components/schemas/AssistantScreen'}
-        filledFields: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/AssistantField'}}
+        filledFields: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/AssistantField'}}
         patientId: {type: string, format: uuid, description: The open patient record. It must belong to the caller's clinic.}
         viewedDate: {type: string, format: date, description: The clinic-local day the doctor is looking at.}
     AssistantTextRequest:
@@ -677,6 +723,13 @@ components:
         query: {type: string, maxLength: 100}
         name: {type: string, maxLength: 160}
         phone: {type: string, maxLength: 16, description: Digits with an optional leading plus sign.}
+        sex: {$ref: '#/components/schemas/Sex'}
+        birthDate: {type: string, format: date}
+        age: {type: string, pattern: '^[0-9]{1,3}$', description: Age in years when an age was said instead of a date.}
+        address: {type: string, maxLength: 120}
+        occupation: {type: string, maxLength: 80}
+        referralSource: {$ref: '#/components/schemas/ReferralSource'}
+        notes: {type: string, maxLength: 1000}
     AssistantDraft:
       type: object
       required: [target, fields, missingFields, assumedFields]

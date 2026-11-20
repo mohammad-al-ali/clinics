@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:clinics_mobile/api.dart';
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -81,13 +82,16 @@ void main() {
         return response({'token': 'test', 'headerName': 'X-CSRF-TOKEN'});
       }
       expect(request.method, 'PUT');
-      expect(jsonDecode(request.body), {'name': 'اسم تجريبي', 'phone': '002', 'version': 3});
+      expect(jsonDecode(request.body), {'name': 'اسم تجريبي', 'phone': '002', 'sex': 'FEMALE',
+        'birthDate': '1990-03-04', 'birthDateEstimated': false, 'address': 'المزة', 'version': 3});
       return response({'code': 'STALE_VERSION'}, 409);
     }));
     addTearDown(api.close);
     final store = ApiClinicStore(api, clinic);
     await expectLater(store.updatePatient(const Patient('id', 'old', '001', version: 3),
-        'اسم تجريبي', '002'), throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'STALE_VERSION')));
+        PatientDetails(name: ' اسم تجريبي ', phone: '002', sex: Sex.female, birthDate: DateTime(1990, 3, 4),
+            address: ' المزة ', occupation: '  ')),
+        throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'STALE_VERSION')));
   });
 
   test('rejects nonexistent and repeated clinic wall-clock times', () {

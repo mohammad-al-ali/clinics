@@ -7,15 +7,16 @@ import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
 import '../clinic.dart';
-import '../main.dart' show clinicDataRevision;
+import '../codes.dart';
+import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
 import 'profile.dart';
 
-/// Name and phone fields shared by the patient forms, with assistant suggestions marked.
+/// Name and phone, as booking asks for a new patient. The full form below asks for more.
 class PatientFields extends StatelessWidget {
   const PatientFields({super.key, required this.name, required this.phone, required this.suggestions,
-    required this.enabled, required this.onEdited});
+    required this.enabled, required this.onEdited, this.required = false, this.nameFocus});
 
   final TextEditingController name;
   final TextEditingController phone;
@@ -23,10 +24,16 @@ class PatientFields extends StatelessWidget {
   final bool enabled;
   final ValueChanged<AssistantField> onEdited;
 
+  /// Marks both labels with «*».
+  final bool required;
+
+  /// Lets the form react when the doctor leaves the name field.
+  final FocusNode? nameFocus;
+
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    TextFormField(controller: name, enabled: enabled, maxLength: 160,
-      decoration: InputDecoration(labelText: 'اسم المريض', counterText: '',
+    TextFormField(controller: name, focusNode: nameFocus, enabled: enabled, maxLength: 160,
+      decoration: InputDecoration(labelText: required ? 'الاسم الكامل *' : 'اسم المريض', counterText: '',
         prefixIcon: const Icon(Icons.person_outline), helperText: suggestions.hint(AssistantField.name)),
       textInputAction: TextInputAction.next,
       onChanged: (_) => onEdited(AssistantField.name),
@@ -34,23 +41,132 @@ class PatientFields extends StatelessWidget {
     const SizedBox(height: 12),
     TextFormField(controller: phone, enabled: enabled, maxLength: 40,
       textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
-      decoration: InputDecoration(labelText: 'رقم الهاتف', counterText: '',
+      decoration: InputDecoration(labelText: required ? 'رقم الهاتف *' : 'رقم الهاتف', counterText: '',
         prefixIcon: const Icon(Icons.phone_outlined), helperText: suggestions.hint(AssistantField.phone)),
       onChanged: (_) => onEdited(AssistantField.phone),
       validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
   ]);
 }
 
-/// Shared by the edit and create forms: fills untouched fields and confirms the rest.
-mixin _PatientDraftForm<T extends StatefulWidget> on State<T> {
+/// Day/month/year as typed, with any of / - . or spaces between, in either digit script.
+/// YYYY-MM-DD is accepted too. Returns null for an impossible date such as 31/2.
+DateTime? parseBirthDate(String text) {
+  final western = text.trim().replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+    final code = match[0]!.codeUnitAt(0);
+    return String.fromCharCode(0x30 + (code >= 0x6f0 ? code - 0x6f0 : code - 0x660));
+  });
+  final parts = western.split(RegExp(r'[/\-. ]+')).where((part) => part.isNotEmpty).toList();
+  if (parts.length != 3 || parts.any((part) => int.tryParse(part) == null)) return null;
+  final numbers = parts.map(int.parse).toList();
+  final (day, month, year) = parts[0].length == 4
+      ? (numbers[2], numbers[1], numbers[0]) : (numbers[0], numbers[1], numbers[2]);
+  if (year < 1000) return null;
+  final date = DateTime(year, month, day);
+  return date.year == year && date.month == month && date.day == day ? date : null;
+}
+
+String formatBirthDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
+
+/// The full patient form (D24), shared by creating and editing: name, phone, sex, and birth date
+/// or age are required; the rest is optional and folded away. Assistant suggestions are marked,
+/// and leaving with unsaved changes asks first.
+mixin _PatientForm<T extends StatefulWidget> on State<T> {
+  final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
+  final birth = TextEditingController();
+  final age = TextEditingController();
+  final address = TextEditingController();
+  final occupation = TextEditingController();
+  final notes = TextEditingController();
   final suggestions = SuggestedFields();
+  Sex? sex;
+  ReferralSource? referral;
+  bool ageOnly = false;
+  bool busy = false;
+  bool moreOpen = false;
+  String? error;
+  bool _dirty = false;
 
-  List<FieldChange> fillFrom(AssistantDraft draft) => [
-    offerText(suggestions, draft, AssistantField.name, 'الاسم', name),
-    offerText(suggestions, draft, AssistantField.phone, 'الهاتف', phone),
-  ].whereType<FieldChange>().toList();
+  ClinicStore get store;
+  DateTime get today => clinicNow(store);
+
+  void startWith(Patient? patient, {String name = '', String phone = ''}) {
+    this.name.text = patient?.name ?? name;
+    this.phone.text = patient?.phone ?? phone;
+    sex = patient?.sex;
+    final birthDate = patient?.birthDate;
+    if (birthDate != null && patient!.birthDateEstimated) {
+      ageOnly = true;
+      age.text = '${patient.ageOn(today)}';
+    } else if (birthDate != null) {
+      birth.text = formatBirthDate(birthDate);
+    }
+    address.text = patient?.address ?? '';
+    occupation.text = patient?.occupation ?? '';
+    referral = patient?.referralSource;
+    notes.text = patient?.notes ?? '';
+    moreOpen = [address, occupation, notes].any((field) => field.text.isNotEmpty) || referral != null;
+    for (final (field, controller) in _texts) {
+      suggestions.start(field, controller.text);
+    }
+    suggestions.start(AssistantField.sex, sex?.wire ?? '');
+    suggestions.start(AssistantField.referralSource, referral?.wire ?? '');
+  }
+
+  List<(AssistantField, TextEditingController)> get _texts => [
+    (AssistantField.name, name), (AssistantField.phone, phone), (AssistantField.birthDate, birth),
+    (AssistantField.age, age), (AssistantField.address, address), (AssistantField.occupation, occupation),
+    (AssistantField.notes, notes),
+  ];
+
+  /// Fills untouched fields from the draft and returns changes to confirm for the rest.
+  List<FieldChange> fillFrom(AssistantDraft draft) {
+    final proposedBirth = draft.fields[AssistantField.birthDate];
+    final birthAsTyped = proposedBirth == null ? null : DateTime.tryParse(proposedBirth);
+    final shown = birthAsTyped == null ? draft
+        : _withField(draft, AssistantField.birthDate, formatBirthDate(birthAsTyped));
+    if (birthAsTyped != null) ageOnly = false;
+    if (draft.fields[AssistantField.age] != null && birthAsTyped == null) ageOnly = true;
+    final changes = <FieldChange?>[
+      offerText(suggestions, shown, AssistantField.name, 'الاسم', name),
+      offerText(suggestions, shown, AssistantField.phone, 'الهاتف', phone),
+      offerText(suggestions, shown, AssistantField.birthDate, 'تاريخ الميلاد', birth),
+      offerText(suggestions, shown, AssistantField.age, 'العمر', age),
+      offerText(suggestions, shown, AssistantField.address, 'المنطقة', address),
+      offerText(suggestions, shown, AssistantField.occupation, 'المهنة', occupation),
+      offerText(suggestions, shown, AssistantField.notes, 'الملاحظات', notes),
+      _offerChoice<Sex>(draft, AssistantField.sex, 'الجنس', Sex.parse(draft.fields[AssistantField.sex]), sex,
+          (value) => sex = value, (value) => value.label, (value) => value.wire),
+      _offerChoice<ReferralSource>(draft, AssistantField.referralSource, 'كيف عرف العيادة',
+          ReferralSource.parse(draft.fields[AssistantField.referralSource]), referral,
+          (value) => referral = value, (value) => value.label, (value) => value.wire),
+    ];
+    if ([AssistantField.address, AssistantField.occupation, AssistantField.notes, AssistantField.referralSource]
+        .any((field) => draft.fields[field] != null)) {
+      moreOpen = true;
+    }
+    if (draft.fields.isNotEmpty) _dirty = true;
+    return changes.whereType<FieldChange>().toList();
+  }
+
+  FieldChange? _offerChoice<V>(AssistantDraft draft, AssistantField field, String label, V? proposed, V? current,
+      void Function(V value) set, String Function(V value) show, String Function(V value) wire) {
+    if (proposed == null || proposed == current) return null;
+    void apply() {
+      set(proposed);
+      suggestions.filled(field, wire(proposed), assumed: draft.assumed.contains(field));
+    }
+    if (current == null || suggestions.untouched(field, wire(current))) {
+      apply();
+      return null;
+    }
+    return FieldChange(label, show(current), show(proposed), () => setState(apply));
+  }
+
+  static AssistantDraft _withField(AssistantDraft draft, AssistantField field, String value) => AssistantDraft(
+      target: draft.target, patientId: draft.patientId, patientMatch: draft.patientMatch,
+      fields: {...draft.fields, field: value}, missing: draft.missing, assumed: draft.assumed);
 
   Future<void> applyDraft(AssistantDraft draft) async {
     final changes = fillFrom(draft);
@@ -59,18 +175,224 @@ mixin _PatientDraftForm<T extends StatefulWidget> on State<T> {
   }
 
   Set<AssistantField> filledFields() => {
-    if (name.text.trim().isNotEmpty) AssistantField.name,
-    if (phone.text.trim().isNotEmpty) AssistantField.phone,
+    for (final (field, controller) in _texts)
+      if (controller.text.trim().isNotEmpty) field,
+    if (sex != null) AssistantField.sex,
+    if (referral != null) AssistantField.referralSource,
   };
 
-  void edited(AssistantField field) => setState(() => suggestions.edited(field));
+  void edited(AssistantField field) => setState(() {
+    _dirty = true;
+    suggestions.edited(field);
+  });
+
+  /// The checked values, or null after showing what is missing.
+  PatientDetails? details() {
+    if (!form.currentState!.validate()) return null;
+    final now = today;
+    final DateTime birthDate;
+    if (ageOnly) {
+      final years = int.parse(age.text.trim());
+      birthDate = DateTime(now.year - years, now.month, now.day);
+    } else {
+      birthDate = parseBirthDate(birth.text)!;
+    }
+    return PatientDetails(name: name.text, phone: phone.text, sex: sex!, birthDate: birthDate,
+        birthDateEstimated: ageOnly, address: address.text, occupation: occupation.text,
+        referralSource: referral, notes: notes.text);
+  }
+
+  /// Leaves without the confirmation, after a save.
+  Future<void> leave([Object? result]) async {
+    setState(() => _dirty = false);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.of(context).pop(result);
+  }
+
+  Future<void> _confirmLeave() async {
+    final discard = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('تجاهل التغييرات؟'),
+      content: const Text('لم تُحفظ البيانات التي أدخلتها.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('متابعة التعديل')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('تجاهل')),
+      ],
+    ));
+    if (discard == true && mounted) await leave();
+  }
+
+  String? _ageHint() {
+    final date = parseBirthDate(birth.text);
+    if (date == null || date.isAfter(today)) return null;
+    final years = Patient('', '', '', birthDate: date).ageOn(today);
+    return 'العمر: $years سنة';
+  }
+
+  Widget fields({Widget? afterName, FocusNode? nameFocus}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const _Section('البيانات الأساسية'),
+    PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !busy, onEdited: edited,
+        required: true, nameFocus: nameFocus),
+    ?afterName,
+    const SizedBox(height: 12),
+    FormField<Sex>(
+      validator: (_) => sex == null ? 'اختر الجنس.' : null,
+      builder: (field) => InputDecorator(
+        decoration: InputDecoration(labelText: 'الجنس *', errorText: field.errorText, border: InputBorder.none,
+            filled: false, contentPadding: const EdgeInsets.only(top: 8),
+            helperText: suggestions.hint(AssistantField.sex)),
+        child: SegmentedButton<Sex>(
+          segments: [for (final value in Sex.values) ButtonSegment(value: value, label: Text(value.label))],
+          selected: {?sex},
+          emptySelectionAllowed: true,
+          showSelectedIcon: false,
+          onSelectionChanged: busy ? null : (selection) {
+            setState(() => sex = selection.isEmpty ? null : selection.first);
+            field.didChange(sex);
+            edited(AssistantField.sex);
+          },
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    if (!ageOnly) TextFormField(
+      key: const ValueKey('birth-date'),
+      controller: birth, enabled: !busy, keyboardType: TextInputType.datetime, textDirection: TextDirection.ltr,
+      decoration: InputDecoration(labelText: 'تاريخ الميلاد *', hintText: 'يوم/شهر/سنة',
+          prefixIcon: const Icon(Icons.cake_outlined),
+          helperText: suggestions.hint(AssistantField.birthDate) ?? _ageHint()),
+      onChanged: (_) => edited(AssistantField.birthDate),
+      validator: (value) {
+        if (value == null || value.trim().isEmpty) return 'أدخل تاريخ الميلاد، أو اختر «أعرف العمر فقط».';
+        final date = parseBirthDate(value);
+        if (date == null) return 'اكتب التاريخ هكذا: 15/3/1990';
+        if (date.year < 1900 || date.isAfter(today)) return 'التاريخ بين 1900 واليوم.';
+        return null;
+      },
+    ) else TextFormField(
+      key: const ValueKey('age'),
+      controller: age, enabled: !busy, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
+      decoration: InputDecoration(labelText: 'العمر بالسنوات *', prefixIcon: const Icon(Icons.cake_outlined),
+          helperText: suggestions.hint(AssistantField.age) ?? 'يُحفظ تاريخ ميلاد تقريبي'),
+      onChanged: (_) => edited(AssistantField.age),
+      validator: (value) {
+        final years = int.tryParse(value?.trim() ?? '');
+        return years == null || years < 0 || years > 120 ? 'أدخل العمر بالسنوات، من 0 إلى 120.' : null;
+      },
+    ),
+    Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        onPressed: busy ? null : () => setState(() {
+          ageOnly = !ageOnly;
+          _dirty = true;
+        }),
+        child: Text(ageOnly ? 'أعرف تاريخ الميلاد' : 'أعرف العمر فقط'),
+      ),
+    ),
+    const SizedBox(height: 4),
+    Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: ValueKey('more-$moreOpen'),
+        initiallyExpanded: moreOpen,
+        onExpansionChanged: (open) => moreOpen = open,
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        title: const Text('بيانات إضافية (اختيارية)', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text('المنطقة، المهنة، كيف عرف العيادة، ملاحظات'),
+        children: [
+          TextFormField(controller: address, enabled: !busy, maxLength: 120,
+            decoration: InputDecoration(labelText: 'المدينة أو المنطقة', counterText: '',
+                prefixIcon: const Icon(Icons.place_outlined), helperText: suggestions.hint(AssistantField.address)),
+            onChanged: (_) => edited(AssistantField.address)),
+          const SizedBox(height: 12),
+          TextFormField(controller: occupation, enabled: !busy, maxLength: 80,
+            decoration: InputDecoration(labelText: 'المهنة', counterText: '',
+                prefixIcon: const Icon(Icons.work_outline), helperText: suggestions.hint(AssistantField.occupation)),
+            onChanged: (_) => edited(AssistantField.occupation)),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<ReferralSource?>(
+            initialValue: referral,
+            key: ValueKey(referral),
+            decoration: InputDecoration(labelText: 'كيف عرف العيادة؟', prefixIcon: const Icon(Icons.campaign_outlined),
+                helperText: suggestions.hint(AssistantField.referralSource)),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('—')),
+              for (final value in ReferralSource.values) DropdownMenuItem(value: value, child: Text(value.label)),
+            ],
+            onChanged: busy ? null : (value) {
+              setState(() => referral = value);
+              edited(AssistantField.referralSource);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextFormField(controller: notes, enabled: !busy, maxLength: 1000, minLines: 2, maxLines: 5,
+            decoration: InputDecoration(labelText: 'ملاحظات', prefixIcon: const Icon(Icons.notes_outlined),
+                helperText: suggestions.hint(AssistantField.notes)),
+            onChanged: (_) => edited(AssistantField.notes)),
+        ],
+      ),
+    ),
+  ]);
+
+  Widget page({required String title, required AssistantScreen screen, String? patientId,
+      required String saveLabel, required Future<void> Function() onSave, Widget? afterName, FocusNode? nameFocus}) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return AssistantScope(
+      screen: screen,
+      patientId: patientId,
+      filledFields: filledFields,
+      onDraft: applyDraft,
+      micClearance: keyboard ? 0 : 76,
+      child: PopScope(
+        canPop: !_dirty || busy,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !busy) unawaited(_confirmLeave());
+        },
+        child: Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: Form(
+            key: form,
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            child: ReadingColumn(children: [
+              fields(afterName: afterName, nameFocus: nameFocus),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
+              const SizedBox(height: 24),
+            ]),
+          ),
+          // The save button stays in reach; it steps aside while the keyboard is open.
+          bottomNavigationBar: keyboard ? null : SafeArea(child: DecoratedBox(
+            decoration: const BoxDecoration(color: Colors.white,
+                border: Border(top: BorderSide(color: hairline))),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: FilledButton(onPressed: busy ? null : onSave, child: Text(busy ? 'جارٍ الحفظ' : saveLabel)),
+            ),
+          )),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
-    name.dispose();
-    phone.dispose();
+    for (final (_, controller) in _texts) {
+      controller.dispose();
+    }
     super.dispose();
   }
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink)),
+  );
 }
 
 class PatientEdit extends StatefulWidget {
@@ -85,83 +407,106 @@ class PatientEdit extends StatefulWidget {
   State<PatientEdit> createState() => _PatientEditState();
 }
 
-class _PatientEditState extends State<PatientEdit> with _PatientDraftForm {
-  final form = GlobalKey<FormState>();
-  bool busy = false;
-  String? error;
+class _PatientEditState extends State<PatientEdit> with _PatientForm {
+  @override
+  ClinicStore get store => widget.store;
 
   @override
   void initState() {
     super.initState();
-    name.text = widget.patient.name;
-    phone.text = widget.patient.phone;
-    suggestions.start(AssistantField.name, widget.patient.name);
-    suggestions.start(AssistantField.phone, widget.patient.phone);
-    final draft = widget.draft;
-    if (draft != null) fillFrom(draft);
-  }
-
-  @override
-  Widget build(BuildContext context) => AssistantScope(
-    screen: AssistantScreen.patientEdit,
-    patientId: widget.patient.id,
-    filledFields: filledFields,
-    onDraft: applyDraft,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('تعديل بيانات المريض')),
-      body: Form(key: form, child: ReadingColumn(children: [
-        PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !busy, onEdited: edited),
-        const SizedBox(height: 20),
-        if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
-          child: Notice(error!, error: true)),
-        FilledButton(onPressed: busy ? null : () async {
-          if (!form.currentState!.validate()) return;
-          setState(() { busy = true; error = null; });
-          try {
-            await widget.store.updatePatient(widget.patient, name.text, phone.text);
-            clinicDataRevision.value++;
-            if (context.mounted) Navigator.pop(context);
-          } on Exception catch (failure) {
-            if (mounted) setState(() { busy = false; error = failure.toString(); });
-          }
-        }, child: const Text('حفظ التعديل')),
-      ])),
-    ),
-  );
-}
-
-/// Adds a patient without booking. The manual path for the create_patient action.
-class PatientCreatePage extends StatefulWidget {
-  const PatientCreatePage({super.key, required this.store, this.draft});
-  final ClinicStore store;
-  final AssistantDraft? draft;
-
-  @override
-  State<PatientCreatePage> createState() => _PatientCreatePageState();
-}
-
-class _PatientCreatePageState extends State<PatientCreatePage> with _PatientDraftForm {
-  final form = GlobalKey<FormState>();
-  bool busy = false;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
+    startWith(widget.patient);
     final draft = widget.draft;
     if (draft != null) fillFrom(draft);
   }
 
   Future<void> save() async {
-    if (busy || !form.currentState!.validate()) return;
+    final checked = details();
+    if (checked == null) return;
     setState(() { busy = true; error = null; });
     try {
-      final patient = await widget.store.createPatient(name.text, phone.text);
+      await store.updatePatient(widget.patient, checked);
+      clinicDataRevision.value++;
+      if (mounted) await leave();
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() { busy = false; error = failure.message; });
+    } on Exception catch (failure) {
+      if (mounted) setState(() { busy = false; error = failure.toString(); });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => page(title: 'تعديل بيانات المريض', screen: AssistantScreen.patientEdit,
+      patientId: widget.patient.id, saveLabel: 'حفظ التعديل', onSave: save);
+}
+
+/// Adds a patient without booking. The manual path for the create_patient action.
+class PatientCreatePage extends StatefulWidget {
+  const PatientCreatePage({super.key, required this.store, this.draft, this.initialName = '',
+    this.initialPhone = ''});
+  final ClinicStore store;
+  final AssistantDraft? draft;
+
+  /// What the doctor searched for, when the search found nobody.
+  final String initialName;
+  final String initialPhone;
+
+  @override
+  State<PatientCreatePage> createState() => _PatientCreatePageState();
+}
+
+class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm {
+  final nameFocus = FocusNode();
+  Patient? similar;
+
+  @override
+  ClinicStore get store => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    startWith(null, name: widget.initialName, phone: widget.initialPhone);
+    final draft = widget.draft;
+    if (draft != null) fillFrom(draft);
+    nameFocus.addListener(() {
+      if (!nameFocus.hasFocus) unawaited(checkSimilar());
+    });
+    if (name.text.trim().isNotEmpty) unawaited(checkSimilar());
+  }
+
+  @override
+  void dispose() {
+    nameFocus.dispose();
+    super.dispose();
+  }
+
+  /// Warns, without blocking, when a patient with the same name already exists.
+  Future<void> checkSimilar() async {
+    final typed = foldName(name.text);
+    if (typed.isEmpty) {
+      if (similar != null) setState(() => similar = null);
+      return;
+    }
+    try {
+      final found = await store.search(name.text.trim());
+      if (!mounted) return;
+      setState(() => similar = found.where((patient) => foldName(patient.name) == typed).firstOrNull);
+    } on Exception {
+      // The warning is a convenience; saving still works without it.
+    }
+  }
+
+  Future<void> save() async {
+    final checked = details();
+    if (checked == null) return;
+    setState(() { busy = true; error = null; });
+    try {
+      final patient = await store.createPatient(checked);
       clinicDataRevision.value++;
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: widget.store))));
+          MaterialPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));
       messenger.showSnackBar(const SnackBar(content: Text('تمت إضافة المريض')));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() {
@@ -175,19 +520,20 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientDraf
   }
 
   @override
-  Widget build(BuildContext context) => AssistantScope(
-    screen: AssistantScreen.patientCreate,
-    filledFields: filledFields,
-    onDraft: applyDraft,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('مريض جديد')),
-      body: Form(key: form, child: ReadingColumn(children: [
-        PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !busy, onEdited: edited),
-        const SizedBox(height: 20),
-        if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
-          child: Notice(error!, error: true)),
-        FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'جارٍ الحفظ' : 'حفظ المريض')),
-      ])),
-    ),
-  );
+  Widget build(BuildContext context) => page(title: 'مريض جديد', screen: AssistantScreen.patientCreate,
+      saveLabel: 'حفظ المريض', onSave: save, nameFocus: nameFocus,
+      afterName: similar == null ? null : Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Surface(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, color: Color(0xffb45309)),
+            const SizedBox(width: 8),
+            Expanded(child: Text('يوجد مريض بالاسم نفسه، رقمه ${similar!.phone}. تأكّد أنه شخص آخر.',
+                style: const TextStyle(color: ink))),
+            TextButton(onPressed: () => open<void>(context, PatientPage(patient: similar!, store: store)),
+                child: const Text('فتح ملفه')),
+          ]),
+        ),
+      ));
 }

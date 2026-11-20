@@ -71,6 +71,22 @@ public final class Slots {
         });
     }
 
+    /** A whole number in {@code [min, max]}, given as a number or as digits in either script. */
+    public static Optional<Integer> integer(JsonNode arguments, String name, int min, int max) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || value.isNull()) return Optional.empty();
+        Integer number = null;
+        if (value.isIntegralNumber()) {
+            number = value.intValue();
+        } else if (value.isString()) {
+            String digits = ArabicText.digits(value.stringValue());
+            if (!digits.isEmpty() && digits.length() <= 4 && digits.length() == value.stringValue().strip().length()) {
+                number = Integer.parseInt(digits);
+            }
+        }
+        return number == null || number < min || number > max ? Optional.empty() : Optional.of(number);
+    }
+
     /** An enum constant named exactly, ignoring case and surrounding spaces. */
     public static <E extends Enum<E>> Optional<E> enumValue(JsonNode arguments, String name, Class<E> type) {
         JsonNode value = arguments == null ? null : arguments.get(name);

@@ -1,12 +1,37 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../api.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
+import '../booking.dart';
 import '../clinic.dart';
-import '../main.dart' show clinicDataRevision;
+import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
 import 'patient_form.dart';
+
+/// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
+/// the clinic's country code; numbers with + or 00 keep theirs.
+String? whatsAppLink(String phone, String? countryCode) {
+  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
+      .replaceAll(RegExp(r'[^0-9+]'), '');
+  final String number;
+  if (digits.startsWith('+')) {
+    number = digits.substring(1);
+  } else if (digits.startsWith('00')) {
+    number = digits.substring(2);
+  } else if (digits.startsWith('0')) {
+    // A local number needs the clinic's country code; without it the link would reach someone else.
+    if (countryCode == null) return null;
+    number = countryCode + digits.substring(1);
+  } else {
+    number = digits;
+  }
+  return number.length < 8 || number.contains('+') ? null : 'https://wa.me/$number';
+}
 
 class PatientPage extends StatefulWidget {
   const PatientPage({super.key, required this.patient, required this.store});
@@ -37,6 +62,18 @@ class _PatientPageState extends State<PatientPage> {
 
   void refresh() { if (mounted) setState(load); }
 
+  Future<void> edit(Patient current) async {
+    await open<void>(context, PatientEdit(store: widget.store, patient: current));
+    if (mounted) setState(load);
+  }
+
+  Future<void> launch(String url) async {
+    final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح التطبيق على هذا الجهاز.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AssistantScope(
     screen: AssistantScreen.patientRecord,
@@ -50,15 +87,33 @@ class _PatientPageState extends State<PatientPage> {
           TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
         ]);
         final current = snapshot.data!;
+        final store = widget.store;
+        final today = clinicNow(store);
+        final whatsApp = whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
+        final summary = current.summary(today);
         return ReadingColumn(children: [
           Surface(padding: const EdgeInsets.all(20), child: Column(children: [
             InitialAvatar(name: current.name, radius: 36),
             const SizedBox(height: 12),
             Text(current.name, textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            if (summary.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(summary, style: const TextStyle(color: inkMuted, fontSize: 15)),
+            ),
+            if (current.profileIncomplete) Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: ActionChip(
+                avatar: const Icon(Icons.error_outline_rounded, color: Color(0xffb45309), size: 18),
+                backgroundColor: const Color(0xfffff4e5),
+                side: const BorderSide(color: Color(0xfff5c27a)),
+                label: const Text('ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
+                onPressed: () => edit(current),
+              ),
+            ),
             const SizedBox(height: 16),
             const Divider(color: hairline, height: 1),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Row(children: [
               Container(width: 40, height: 40,
                 decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(12)),
@@ -69,19 +124,71 @@ class _PatientPageState extends State<PatientPage> {
                 Text(current.phone, textDirection: TextDirection.ltr,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ])),
+              IconButton.filledTonal(tooltip: 'اتصال', icon: const Icon(Icons.call_outlined),
+                  onPressed: () => launch('tel:${current.phone.replaceAll(' ', '')}')),
+              const SizedBox(width: 8),
+              if (whatsApp != null) IconButton.filledTonal(tooltip: 'واتساب', icon: const Icon(Icons.chat_outlined),
+                  onPressed: () => launch(whatsApp)),
             ]),
           ])),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('تعديل بيانات المريض'),
+              onPressed: () => edit(current),
+            )),
+            const SizedBox(width: 12),
+            Expanded(child: FilledButton.icon(
+              icon: const Icon(Icons.event_available_outlined, size: 18),
+              label: const Text('حجز موعد'),
+              onPressed: () => openBooking(context, store, today, patient: current),
+            )),
+          ]),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('تعديل بيانات المريض'),
-            onPressed: () async {
-              await open<void>(context, PatientEdit(store: widget.store, patient: current));
-              if (mounted) setState(load);
-            },
-          ),
+          _Details(patient: current),
         ]);
       }),
     ),
   );
+}
+
+class _Details extends StatelessWidget {
+  const _Details({required this.patient});
+  final Patient patient;
+
+  @override
+  Widget build(BuildContext context) {
+    final birth = patient.birthDate;
+    final rows = <(IconData, String, String)>[
+      if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? 'تاريخ الميلاد (تقريبي)' : 'تاريخ الميلاد',
+          longDate(birth)),
+      if (patient.address != null) (Icons.place_outlined, 'المدينة أو المنطقة', patient.address!),
+      if (patient.occupation != null) (Icons.work_outline, 'المهنة', patient.occupation!),
+      if (patient.referralSource != null) (Icons.campaign_outlined, 'كيف عرف العيادة', patient.referralSource!.label),
+      if (patient.notes != null) (Icons.notes_outlined, 'ملاحظات', patient.notes!),
+    ];
+    return Surface(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('البيانات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        if (rows.isEmpty) const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('لا توجد بيانات إضافية بعد.', style: TextStyle(color: inkMuted)),
+        ),
+        for (final (icon, label, value) in rows) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: primary, size: 20),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: inkMuted, fontSize: 13)),
+              Text(value, style: const TextStyle(fontSize: 15, color: ink)),
+            ])),
+          ]),
+        ),
+      ],
+    ));
+  }
 }

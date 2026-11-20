@@ -1,16 +1,102 @@
 import 'dart:async';
 
+import 'codes.dart';
+
 class Patient {
-  const Patient(this.id, this.name, this.phone, {this.version = 0});
+  const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
+    this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes});
 
   final String id;
   final String name;
   final String phone;
   final int version;
+  final Sex? sex;
+  final DateTime? birthDate;
+
+  /// The doctor entered an age, so the date is approximate.
+  final bool birthDateEstimated;
+  final String? address;
+  final String? occupation;
+  final ReferralSource? referralSource;
+  final String? notes;
+
+  /// Sex or birth date is missing, as after a quick booking (D24).
+  bool get profileIncomplete => sex == null || birthDate == null;
+
+  /// Whole years on [today], or null without a birth date.
+  int? ageOn(DateTime today) {
+    final birth = birthDate;
+    if (birth == null) return null;
+    var years = today.year - birth.year;
+    if (today.month < birth.month || (today.month == birth.month && today.day < birth.day)) years--;
+    return years < 0 ? 0 : years;
+  }
+
+  /// «35 سنة · أنثى», or «35 سنة تقريبًا» for an estimated age; empty when both are unknown.
+  String summary(DateTime today) {
+    final age = ageOn(today);
+    return [
+      if (age != null) '$age سنة${birthDateEstimated ? ' تقريبًا' : ''}',
+      if (sex != null) sex!.label,
+    ].join(' · ');
+  }
 
   factory Patient.fromJson(Map input) => Patient(
       input['id'] as String, input['name'] as String, input['phone'] as String,
-      version: input['version'] as int);
+      version: input['version'] as int,
+      sex: Sex.parse(input['sex']),
+      birthDate: input['birthDate'] is String ? DateTime.parse(input['birthDate'] as String) : null,
+      birthDateEstimated: input['birthDateEstimated'] == true,
+      address: input['address'] as String?,
+      occupation: input['occupation'] as String?,
+      referralSource: ReferralSource.parse(input['referralSource']),
+      notes: input['notes'] as String?);
+}
+
+/// Compares names as the server does: hamza forms, ة/ه, ى/ي, diacritics, and spaces are folded.
+String foldName(String value) => value.trim()
+    .replaceAll(RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll(RegExp('[ىئ]'), 'ي')
+    .replaceAll('ؤ', 'و')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .toLowerCase();
+
+/// What the full patient form saves (D24). Name, phone, sex, and birth date are required.
+class PatientDetails {
+  const PatientDetails({required this.name, required this.phone, required this.sex, required this.birthDate,
+    this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes});
+
+  final String name;
+  final String phone;
+  final Sex sex;
+  final DateTime birthDate;
+  final bool birthDateEstimated;
+  final String? address;
+  final String? occupation;
+  final ReferralSource? referralSource;
+  final String? notes;
+
+  static String? _optional(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
+
+  Map<String, Object> toJson() => {
+    'name': name.trim(),
+    'phone': phone.trim(),
+    'sex': sex.wire,
+    'birthDate': '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-'
+        '${birthDate.day.toString().padLeft(2, '0')}',
+    'birthDateEstimated': birthDateEstimated,
+    if (_optional(address) != null) 'address': _optional(address)!,
+    if (_optional(occupation) != null) 'occupation': _optional(occupation)!,
+    if (referralSource != null) 'referralSource': referralSource!.wire,
+    if (_optional(notes) != null) 'notes': _optional(notes)!,
+  };
+
+  Patient applyTo(String id, {int version = 0}) => Patient(id, name.trim(), phone.trim(), version: version,
+      sex: sex, birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+      birthDateEstimated: birthDateEstimated, address: _optional(address), occupation: _optional(occupation),
+      referralSource: referralSource, notes: _optional(notes));
 }
 
 class Arrival {
@@ -24,8 +110,8 @@ abstract interface class ClinicStore {
   FutureOr<List<Arrival>> today(DateTime day);
   FutureOr<List<Patient>> search(String query, {int page = 0});
   FutureOr<Patient> getPatient(String id);
-  FutureOr<Patient> updatePatient(Patient patient, String name, String phone);
-  FutureOr<Patient> createPatient(String name, String phone);
+  FutureOr<Patient> updatePatient(Patient patient, PatientDetails details);
+  FutureOr<Patient> createPatient(PatientDetails details);
   FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone});
 }
 
@@ -37,9 +123,11 @@ class DemoClinicStore implements ClinicStore {
     ]);
   }
 
+  // Fictional. One record is incomplete, as after a quick booking.
   final _patients = <Patient>[
-    const Patient('1', 'نور سالم', '000-000-0101'),
-    const Patient('2', 'نور سالم', '000-000-0202'),
+    Patient('1', 'نور سالم', '000-000-0101', sex: Sex.female, birthDate: DateTime(1992, 4, 12),
+        address: 'المزة', occupation: 'مهندسة', referralSource: ReferralSource.familyFriend),
+    Patient('2', 'نور سالم', '000-000-0202', sex: Sex.male, birthDate: DateTime(1987, 1, 1), birthDateEstimated: true),
     const Patient('3', 'عمر عادل', '000-000-0303'),
   ];
   final _arrivals = <Arrival>[];
@@ -53,11 +141,12 @@ class DemoClinicStore implements ClinicStore {
       .toList()
     ..sort((a, b) => a.at.compareTo(b.at));
 
+  /// Newest first, as on the server.
   @override
   List<Patient> search(String query, {int page = 0}) {
     final term = query.trim();
     final digits = _digits(term);
-    return _patients.where((patient) {
+    return _patients.reversed.where((patient) {
       return patient.name.contains(term) ||
           (digits.isNotEmpty &&
               RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) &&
@@ -69,8 +158,9 @@ class DemoClinicStore implements ClinicStore {
   Patient getPatient(String id) => _patients.firstWhere((patient) => patient.id == id);
 
   @override
-  Patient updatePatient(Patient patient, String name, String phone) {
-    final updated = Patient(patient.id, name.trim(), phone.trim(), version: patient.version + 1);
+  Patient updatePatient(Patient patient, PatientDetails details) {
+    _check(details);
+    final updated = details.applyTo(patient.id, version: patient.version + 1);
     _patients[_patients.indexWhere((item) => item.id == patient.id)] = updated;
     for (int index = 0; index < _arrivals.length; index++) {
       if (_arrivals[index].patient.id == patient.id) {
@@ -81,11 +171,21 @@ class DemoClinicStore implements ClinicStore {
   }
 
   @override
-  Patient createPatient(String name, String phone) {
-    if (name.trim().isEmpty || phone.trim().isEmpty) throw ArgumentError('A name and phone are required.');
-    final patient = Patient('${_patients.length + 1}', name.trim(), phone.trim());
+  Patient createPatient(PatientDetails details) {
+    _check(details);
+    final patient = details.applyTo('${_patients.length + 1}');
     _patients.add(patient);
     return patient;
+  }
+
+  /// The server's rules, so the demo behaves the same.
+  void _check(PatientDetails details) {
+    if (details.name.trim().isEmpty || details.phone.trim().isEmpty) {
+      throw ArgumentError('A name and phone are required.');
+    }
+    if (details.birthDate.year < 1900 || details.birthDate.isAfter(DateTime.now())) {
+      throw ArgumentError('Enter a birth date between 1900 and today.');
+    }
   }
 
   String _digits(String text) {

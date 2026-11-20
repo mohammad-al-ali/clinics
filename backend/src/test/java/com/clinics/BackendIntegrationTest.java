@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -84,7 +85,7 @@ class BackendIntegrationTest {
                 Map.of("patientId", id, "arrivalAt", "2026-11-10T10:00:00+03:00"))
                 .andExpect(status().isCreated()).andReturn()).path("id").asString();
         String change = """
-                {"name":" اسم تجريبي جديد ","phone":"001","version":0}
+                {"name":" اسم تجريبي جديد ","phone":"001","sex":"MALE","birthDate":"1990-05-01","version":0}
                 """;
         mvc.perform(put(path).session(owner.session()).contentType(MediaType.APPLICATION_JSON).content(change))
                 .andExpect(status().isForbidden());
@@ -369,6 +370,66 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void theFullPatientFormNeedsFourFieldsAndQuickBookingLeavesTheRecordIncomplete() throws Exception {
+        Doctor doctor = doctor("record@example.test");
+        createPatient(doctor, Map.of("name", "اسم فقط", "phone", "000")).andExpect(status().isBadRequest());
+        createPatient(doctor, Map.of("name", "جنس خاطئ", "phone", "000", "sex", "OTHER", "birthDate", "1990-01-01"))
+                .andExpect(status().isBadRequest());
+        createPatient(doctor, Map.of("name", "ميلاد مستقبلي", "phone", "000", "sex", "MALE",
+                "birthDate", LocalDate.now().plusDays(2).toString())).andExpect(status().isBadRequest());
+        createPatient(doctor, Map.of("name", "ميلاد قديم", "phone", "000", "sex", "MALE", "birthDate", "1899-12-31"))
+                .andExpect(status().isBadRequest());
+        createPatient(doctor, Map.of("name", "إحالة خاطئة", "phone", "000", "sex", "MALE", "birthDate", "1990-01-01",
+                "referralSource", "RADIO")).andExpect(status().isBadRequest());
+        assertThat(count("patients")).isZero();
+
+        JsonNode full = body(createPatient(doctor, Map.of("name", " لينا حسن ", "phone", "0944000123", "sex", "FEMALE",
+                "birthDate", "1991-03-04", "birthDateEstimated", true, "address", " المزة ", "occupation", "معلمة",
+                "referralSource", "SOCIAL_MEDIA", "notes", "تفضّل المواعيد المسائية"))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(full.path("name").asString()).isEqualTo("لينا حسن");
+        assertThat(full.path("sex").asString()).isEqualTo("FEMALE");
+        assertThat(full.path("birthDate").asString()).isEqualTo("1991-03-04");
+        assertThat(full.path("birthDateEstimated").asBoolean()).isTrue();
+        assertThat(full.path("address").asString()).isEqualTo("المزة");
+        assertThat(full.path("referralSource").asString()).isEqualTo("SOCIAL_MEDIA");
+        assertThat(full.path("profileIncomplete").asBoolean()).isFalse();
+
+        String quick = body(book(doctor, UUID.randomUUID().toString(), Map.of("newPatient",
+                Map.of("name", "حجز سريع", "phone", "0944000456"), "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated()).andReturn()).path("patientId").asString();
+        JsonNode incomplete = body(mvc.perform(get("/api/patients/" + quick).session(doctor.session()))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(incomplete.path("profileIncomplete").asBoolean()).isTrue();
+        assertThat(incomplete.has("sex")).isFalse();
+        mvc.perform(put("/api/patients/" + quick).session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("name", "حجز سريع",
+                        "phone", "0944000456", "version", 0))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/patients/" + quick).session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("name", "حجز سريع",
+                        "phone", "0944000456", "sex", "MALE", "birthDate", "1985-06-07", "version", 0))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.profileIncomplete").value(false))
+                .andExpect(jsonPath("$.birthDateEstimated").value(false));
+
+        // Newest first, and spelling variants of a name still match.
+        mvc.perform(get("/api/patients").session(doctor.session()))
+                .andExpect(jsonPath("$.items[0].name").value("حجز سريع"))
+                .andExpect(jsonPath("$.items[1].name").value("لينا حسن"));
+        patient(doctor, "فاطمة علي", "0944000789");
+        mvc.perform(get("/api/patients").session(doctor.session()).param("q", "فاطمه على"))
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].name").value("فاطمة علي"));
+
+        // The database refuses an estimate without a date, whatever the API does.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO patients (id, clinic_id, name, phone, birth_date_estimated, created_at)
+                VALUES (?, ?, 'مباشر', '000', TRUE, NOW(6))
+                """, UUID.randomUUID().toString(), doctor.clinic()))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class)
+                .hasMessageContaining("ck_patient_birth_estimate");
+    }
+
+    @Test
     void patientSearchIsScopedAndSameNamesAndSharedPhonesAreAllowed() throws Exception {
         Doctor first = doctor("one@example.test");
         Doctor second = doctor("two@example.test");
@@ -507,7 +568,7 @@ class BackendIntegrationTest {
                 "arrivalAt", "2026-11-10T10:00:00"))
                 .andExpect(status().isBadRequest());
         assertThat(count("patients")).isZero();
-        var request = new AppointmentService.Booking(null, new PatientService.PatientInput("Synthetic", "000"),
+        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Synthetic", "000"),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"));
         assertThatThrownBy(() -> new TransactionTemplate(transactions).execute(status -> {
             bookings.book(doctor.clinic(), UUID.randomUUID(), request);
@@ -521,7 +582,7 @@ class BackendIntegrationTest {
     void concurrentRetriesCreateOnlyOnePatientAndBooking() throws Exception {
         Doctor doctor = doctor("one@example.test");
         UUID key = UUID.randomUUID();
-        var request = new AppointmentService.Booking(null, new PatientService.PatientInput("Concurrent synthetic", "000"),
+        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Concurrent synthetic", "000"),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"));
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(4)) {
@@ -559,8 +620,15 @@ class BackendIntegrationTest {
 
     private JsonNode patient(Doctor doctor, String name, String phone) throws Exception {
         return body(mvc.perform(post("/api/patients").session(doctor.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("name", name, "phone", phone))))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("name", name, "phone", phone,
+                        "sex", "FEMALE", "birthDate", "1990-01-15"))))
                 .andExpect(status().isCreated()).andReturn());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions createPatient(Doctor doctor, Map<String, ?> body)
+            throws Exception {
+        return mvc.perform(post("/api/patients").session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
     }
 
     private org.springframework.test.web.servlet.ResultActions book(Doctor doctor, String key, Map<String, ?> request) throws Exception {

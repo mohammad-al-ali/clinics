@@ -2,5 +2,18 @@ package com.clinics.assistant;
 
 /** Form fields a draft can fill or report as missing. Mirrors the enum in openapi.yaml. */
 public enum AssistantField {
-    DATE, TIME, QUERY, NAME, PHONE
+    DATE("date"), TIME("time"), QUERY("query"), NAME("name"), PHONE("phone"),
+    SEX("sex"), BIRTH_DATE("birthDate"), AGE("age"), ADDRESS("address"), OCCUPATION("occupation"),
+    REFERRAL_SOURCE("referralSource"), NOTES("notes");
+
+    private final String key;
+
+    AssistantField(String key) {
+        this.key = key;
+    }
+
+    /** The key of this field in a draft's {@code fields} object. */
+    public String key() {
+        return key;
+    }
 }
