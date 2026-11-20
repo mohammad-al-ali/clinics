@@ -51,7 +51,9 @@ ThemeData clinicsTheme() => ThemeData(
     selectedColor: primary, checkmarkColor: Colors.white, shape: StadiumBorder(),
     secondaryLabelStyle: TextStyle(fontFamily: 'Noto Sans Arabic', color: Colors.white),
   ),
-  snackBarTheme: const SnackBarThemeData(backgroundColor: ink),
+  // Floating, and lifted above the assistant microphone so messages are never covered.
+  snackBarTheme: const SnackBarThemeData(backgroundColor: ink, behavior: SnackBarBehavior.floating,
+    insetPadding: EdgeInsets.fromLTRB(16, 0, 16, 92)),
   inputDecorationTheme: InputDecorationTheme(
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),

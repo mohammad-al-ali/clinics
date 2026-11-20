@@ -24,6 +24,8 @@ class OpenAiCompatibleModelTest {
     private HttpServer server;
     private volatile String requestBody;
     private volatile String authorization;
+    private volatile String contentLength;
+    private volatile String transferEncoding;
     private volatile int status;
     private volatile String responseBody;
     private volatile long delayMillis;
@@ -36,6 +38,8 @@ class OpenAiCompatibleModelTest {
         server.createContext("/v1/chat/completions", exchange -> {
             requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            contentLength = exchange.getRequestHeaders().getFirst("Content-Length");
+            transferEncoding = exchange.getRequestHeaders().getFirst("Transfer-Encoding");
             try {
                 Thread.sleep(delayMillis);
             } catch (InterruptedException interrupted) {
@@ -68,6 +72,9 @@ class OpenAiCompatibleModelTest {
         assertThat(decision.multiple()).isFalse();
         JsonNode sent = json.readTree(requestBody);
         assertThat(authorization).isEqualTo("Bearer test-key");
+        // Some compatible servers reject chunked bodies, so the length must be declared.
+        assertThat(contentLength).isEqualTo(String.valueOf(requestBody.getBytes(StandardCharsets.UTF_8).length));
+        assertThat(transferEncoding).isNull();
         assertThat(sent.path("model").asText()).isEqualTo("test-model");
         assertThat(sent.path("tool_choice").asText()).isEqualTo("required");
         assertThat(sent.path("messages").path(0).path("content").asText()).isEqualTo("system text");

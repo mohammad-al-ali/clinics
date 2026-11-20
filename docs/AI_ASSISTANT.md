@@ -216,7 +216,7 @@ What the integration tests check:
 
 No real provider was called, and no speech was processed.
 
-The same day, the Flutter client passed `flutter analyze` and 27 tests. The tests use a fake assistant client and injected speech. They check:
+The same day, the Flutter client passed `flutter analyze` and 28 tests. The tests use a fake assistant client and injected speech. They check:
 - a voice booking opens a prefilled form, and nothing is saved before Save;
 - typed values are kept unless the doctor confirms;
 - a same-name choice completes the draft without a second request;
@@ -229,6 +229,28 @@ The same day, the Flutter client passed `flutter analyze` and 27 tests. The test
 - the screen enum matches `openapi.yaml`.
 
 Connected web builds compiled. A real microphone, a phone, and a real model were not exercised.
+
+**Local end-to-end check (2026-11-20)**
+
+Setup:
+- the backend JAR on a disposable MySQL;
+- a local stub OpenAI-compatible provider that returns a fixed answer and understands nothing;
+- the connected web build in a desktop browser.
+
+Results:
+- A typed request returned a booking draft for the stored patient over real HTTP.
+- No booking or patient was created.
+- The backend log held only the metadata line.
+
+The check found and fixed two defects:
+1. The adapter streamed its request without `Content-Length`, and some compatible servers reject that. It now sends a fixed-length body, and the adapter test asserts it.
+2. The microphone's accessibility node merged into the screen's root node, so a screen reader would treat the whole screen as one button. It is now its own 60×60 node, and a widget test checks this.
+
+Messages now float above the microphone. At 390 px, 1100 px, and on the booking form, the microphone covers no button or field.
+
+The browser pane blocks microphones, so recording was not exercised. The permission message appeared as designed.
+
+The Android APK was not built locally: the Gradle download ran at about 80 KB/s. The `android_apk` CI job builds it.
 
 ## Earlier experiments
 

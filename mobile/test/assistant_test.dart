@@ -168,6 +168,15 @@ void main() {
     expect(find.text('تغيّرت الشاشة أثناء التحليل. أعد الطلب إن لزم.'), findsOneWidget);
   });
 
+  testWidgets('the microphone is its own accessible button, not the whole screen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester);
+    final node = tester.getSemantics(find.bySemanticsLabel('المساعد الصوتي: اضغط مطوّلًا وتكلّم'));
+    expect(node.rect.size, const Size(60, 60));
+    expect(node.flagsCollection.isButton, isTrue);
+    semantics.dispose();
+  });
+
   testWidgets('a short tap keeps listening and cancelling sends nothing', (tester) async {
     final (assistant, client, _) = await pumpApp(tester);
     await tester.tap(find.byKey(mic));

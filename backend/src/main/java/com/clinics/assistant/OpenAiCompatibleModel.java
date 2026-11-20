@@ -57,12 +57,21 @@ public final class OpenAiCompatibleModel implements AssistantModel {
 
     @Override
     public Decision decide(Request request) {
+        // Serialize first so the request carries a Content-Length. A streamed (chunked) body is
+        // rejected by some OpenAI-compatible servers and proxies.
+        byte[] payload;
+        try {
+            payload = json.writeValueAsBytes(body(request));
+        } catch (JsonProcessingException error) {
+            throw AssistantErrors.provider();
+        }
         JsonNode response;
         try {
             response = http.post().uri(endpoint)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(body(request))
+                    .contentLength(payload.length)
+                    .body(payload)
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException error) {

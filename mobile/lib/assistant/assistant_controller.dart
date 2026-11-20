@@ -506,7 +506,10 @@ class _AssistantButtonState extends State<AssistantButton> {
     final analyzing = assistant.phase == AssistantPhase.analyzing;
     final status = listening ? 'أستمع… ${assistant.seconds} ث' : analyzing ? 'أجهّز الطلب…' : null;
     return Row(mainAxisSize: MainAxisSize.min, children: [
+      // container: its own node. Without it the label merges into the screen's root node,
+      // and screen readers announce the whole screen as this button.
       Semantics(
+        container: true,
         button: true,
         excludeSemantics: true,
         label: listening ? 'إيقاف الاستماع وإرسال الطلب' : 'المساعد الصوتي: اضغط مطوّلًا وتكلّم',
@@ -535,9 +538,9 @@ class _AssistantButtonState extends State<AssistantButton> {
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Semantics(liveRegion: true, child: Text(status, style: const TextStyle(color: Colors.white))),
+              Semantics(container: true, liveRegion: true, child: Text(status, style: const TextStyle(color: Colors.white))),
               // No tooltip: tooltips need an overlay, which this layer above the navigator lacks.
-              if (listening) Semantics(label: 'إلغاء الاستماع', button: true, excludeSemantics: true,
+              if (listening) Semantics(container: true, label: 'إلغاء الاستماع', button: true, excludeSemantics: true,
                 child: IconButton(
                   onPressed: assistant.cancel,
                   icon: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
