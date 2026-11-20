@@ -1,0 +1,183 @@
+package com.clinics.assistant;
+
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import com.clinics.shared.ApiException;
+import com.clinics.shared.ArabicText;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * Measures a real model on fictional requests. Never part of normal or CI runs: it is tagged
+ * model-eval (excluded by default in pom.xml) and needs ASSISTANT_EVAL=true and an API key in
+ * the shell. Run from backend with: mvn -Pmodel-eval test
+ *
+ * <p>Optional ASSISTANT_EVAL_AUDIO_DIR points at a git-ignored folder of recordings named
+ * {@code <case id>.wav} (16-bit mono PCM, fictional details only); they are scored the same way.
+ */
+@Tag("model-eval")
+@EnabledIfEnvironmentVariable(named = "ASSISTANT_EVAL", matches = "true")
+class AssistantModelEvaluationTest {
+    private static final ZoneId ZONE = ZoneId.of("Asia/Damascus");
+    private final ObjectMapper json = new ObjectMapper();
+
+    private record Run(String id, String dialect, String mode, boolean functionOk, boolean argumentsOk, long millis,
+                       String expected, String actual, List<String> mismatches) {}
+
+    @Test
+    void measureTheConfiguredModel() throws Exception {
+        String key = System.getenv("ASSISTANT_API_KEY");
+        assumeTrue(key != null && !key.isBlank(), "Set ASSISTANT_API_KEY in the shell");
+        var properties = new AssistantProperties(true,
+                env("ASSISTANT_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+                env("ASSISTANT_MODEL", "gemini-3.5-flash-lite"), key, true, env("ASSISTANT_TOOL_CHOICE", "required"),
+                Duration.ofSeconds(30), 1, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        var model = new OpenAiCompatibleModel(properties, json);
+        // Only names, descriptions and schemas are used here; resolution is not exercised.
+        var catalog = new AssistantCatalog(List.of(new OpenDayAction(), new FindPatientsAction(),
+                new OpenPatientAction(null), new CreatePatientAction(null), new EditPatientAction(null),
+                new BookArrivalAction(null)), json);
+        long pause = Long.parseLong(env("ASSISTANT_EVAL_DELAY_MS", "4500"));
+        String audioFolder = System.getenv("ASSISTANT_EVAL_AUDIO_DIR");
+        ZonedDateTime now = ZonedDateTime.now(ZONE);
+
+        var runs = new ArrayList<Run>();
+        for (JsonNode test : json.readTree(Path.of("src/test/resources/assistant-eval/cases.json").toFile())) {
+            boolean open = test.path("patientOpen").asBoolean(false);
+            var filled = new ArrayList<AssistantField>();
+            test.path("filled").forEach(field -> filled.add(AssistantField.valueOf(field.asText())));
+            var context = new AssistantDtos.Context(AssistantScreen.valueOf(test.path("screen").asText()), filled,
+                    open ? UUID.randomUUID() : null, null);
+            String system = AssistantPrompt.system(now, context, open);
+            runs.add(score(test, "text", now.toLocalDate(), () -> model.decide(
+                    new AssistantModel.Request(system, catalog.allTools(), test.path("text").asText(), null))));
+            Thread.sleep(pause);
+            Path clip = audioFolder == null ? null : Path.of(audioFolder, test.path("id").asText() + ".wav");
+            if (clip != null && Files.isRegularFile(clip)) {
+                byte[] wav = WavClip.parse(Files.readAllBytes(clip)).bytes();
+                runs.add(score(test, "audio", now.toLocalDate(), () -> model.decide(
+                        new AssistantModel.Request(system, catalog.allTools(), null, wav))));
+                Thread.sleep(pause);
+            }
+        }
+        report(properties, runs);
+    }
+
+    private Run score(JsonNode test, String mode, LocalDate today, java.util.function.Supplier<AssistantModel.Decision> call) {
+        JsonNode expect = test.path("expect");
+        long started = System.nanoTime();
+        AssistantModel.Decision decision;
+        try {
+            decision = call.get();
+        } catch (ApiException error) {
+            decision = new AssistantModel.Decision("error:" + error.code(), json.createObjectNode(), false);
+        }
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        String expected = expect.path("function").asText();
+        boolean functionOk = expected.equals(decision.function()) && !decision.multiple();
+        var mismatches = new ArrayList<String>();
+        JsonNode arguments = decision.arguments() == null ? json.createObjectNode() : decision.arguments();
+        expect.path("args").fields().forEachRemaining(entry -> {
+            if (!matches(entry.getKey(), entry.getValue().asText(), arguments, today)) {
+                mismatches.add(entry.getKey() + " expected " + entry.getValue().asText() + " got "
+                        + arguments.path(entry.getKey()).asText("absent"));
+            }
+        });
+        return new Run(test.path("id").asText(), test.path("dialect").asText(), mode, functionOk,
+                functionOk && mismatches.isEmpty(), millis, expected, decision.function(), mismatches);
+    }
+
+    private static boolean matches(String key, String expected, JsonNode arguments, LocalDate today) {
+        JsonNode value = arguments.get(key);
+        boolean absent = value == null || value.isNull() || value.asText().isBlank();
+        if (expected.equals("absent")) return absent;
+        boolean optional = expected.endsWith("?");
+        if (optional) expected = expected.substring(0, expected.length() - 1);
+        if (absent) return optional;
+        String actual = value.asText();
+        return switch (key) {
+            case "patient_phone", "phone", "new_phone" -> ArabicText.digits(actual).equals(expected);
+            case "query" -> ArabicText.foldName(actual).equals(ArabicText.foldName(expected))
+                    || (!ArabicText.digits(expected).isEmpty() && ArabicText.digits(actual).equals(expected));
+            case "date" -> dateMatches(expected, actual, today);
+            case "time" -> Slots.time(arguments, "time")
+                    .map(time -> Slots.flag(arguments, "time_period_stated") ? time : Slots.assumePeriod(time))
+                    .map(LocalTime::toString).map(expected::equals).orElse(false);
+            case "reason" -> Arrays.asList(expected.split("\\|")).contains(actual);
+            default -> ArabicText.foldName(actual).equals(ArabicText.foldName(expected));
+        };
+    }
+
+    private static boolean dateMatches(String expected, String actual, LocalDate today) {
+        LocalDate date;
+        try {
+            date = LocalDate.parse(actual);
+        } catch (RuntimeException error) {
+            return false;
+        }
+        if (expected.startsWith("today+")) return date.equals(today.plusDays(Long.parseLong(expected.substring(6))));
+        if (expected.startsWith("weekday:")) {
+            long ahead = ChronoUnit.DAYS.between(today, date);
+            return date.getDayOfWeek() == DayOfWeek.valueOf(expected.substring(8)) && ahead >= 0 && ahead <= 7;
+        }
+        return expected.equals(actual);
+    }
+
+    private void report(AssistantProperties properties, List<Run> runs) throws Exception {
+        ObjectNode summary = json.createObjectNode();
+        summary.put("model", properties.model());
+        summary.put("baseUrl", properties.baseUrl());
+        summary.put("date", LocalDate.now(ZONE).toString());
+        for (String mode : List.of("text", "audio")) {
+            var selected = runs.stream().filter(run -> run.mode().equals(mode)).toList();
+            if (selected.isEmpty()) continue;
+            ObjectNode group = summary.putObject(mode);
+            group.put("cases", selected.size());
+            group.put("functionAccuracy", ratio(selected, Run::functionOk));
+            group.put("fullMatch", ratio(selected, Run::argumentsOk));
+            for (String dialect : List.of("SY", "IQ")) {
+                var byDialect = selected.stream().filter(run -> run.dialect().equals(dialect)).toList();
+                if (!byDialect.isEmpty()) group.put("fullMatch" + dialect, ratio(byDialect, Run::argumentsOk));
+            }
+            long[] latency = selected.stream().mapToLong(Run::millis).sorted().toArray();
+            group.put("medianMillis", latency[latency.length / 2]);
+            group.put("p95Millis", latency[Math.min(latency.length - 1, (int) Math.ceil(latency.length * 0.95) - 1)]);
+        }
+        summary.set("runs", json.valueToTree(runs));
+        Path output = Path.of("target", "assistant-eval", "report.json");
+        Files.createDirectories(output.getParent());
+        json.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), summary);
+        System.out.println("Assistant evaluation " + Map.of("text", String.valueOf(summary.path("text")),
+                "audio", String.valueOf(summary.path("audio"))) + "\nDetails: " + output.toAbsolutePath());
+        runs.stream().filter(run -> !run.argumentsOk()).forEach(run -> System.out.println(
+                "  " + run.mode() + " " + run.id() + ": expected " + run.expected() + " got " + run.actual() + " " + run.mismatches()));
+    }
+
+    private static double ratio(List<Run> runs, Function<Run, Boolean> passed) {
+        return Math.round(1000.0 * runs.stream().filter(passed::apply).count() / runs.size()) / 1000.0;
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
+    }
+}

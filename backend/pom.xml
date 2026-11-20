@@ -4,7 +4,11 @@
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.5.16</version><relativePath/></parent>
   <groupId>com.clinics</groupId><artifactId>clinics-backend</artifactId><version>0.1.0-SNAPSHOT</version>
   <name>Clinics backend</name>
-  <properties><java.version>21</java.version></properties>
+  <properties>
+    <java.version>21</java.version>
+    <!-- Real-model evaluation needs an API key; run it only with -Pmodel-eval. -->
+    <surefire.excludedGroups>model-eval</surefire.excludedGroups>
+  </properties>
   <dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
@@ -16,5 +20,18 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
   </dependencies>
-  <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+  <build><plugins>
+    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
+      <configuration><excludedGroups>${surefire.excludedGroups}</excludedGroups></configuration></plugin>
+  </plugins></build>
+  <profiles>
+    <profile>
+      <id>model-eval</id>
+      <properties>
+        <surefire.excludedGroups></surefire.excludedGroups>
+        <groups>model-eval</groups>
+      </properties>
+    </profile>
+  </profiles>
 </project>

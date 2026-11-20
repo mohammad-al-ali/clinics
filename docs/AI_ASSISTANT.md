@@ -1,152 +1,228 @@
-# Voice drafts
+# Voice assistant
 
-Status: on-device transcription is the current direction. The [native iOS
-probe](../experiments/voice-ios/README.md) is ready for Xcode and device testing.
-The text draft endpoint and app-wide Flutter integration remain proposed. A
-separate Android experiment fills empty name and phone fields in the new-patient
-booking form without a server. See [Android device test](../mobile/README.md#android-voice-test).
+Status, 2026-11-20:
+- **Requirements:** confirmed by the owner (D18 amended, D21–D23).
+- **Backend:** implemented and tested with a scripted model.
+- **Android connectivity and the app-wide client:** in progress.
+- **Not yet done:** evaluation with a real model and real speech. Do not call the assistant working until the [evaluation gates](#evaluation-gates) pass.
 
-## Doctor experience
+## Requirements (owner, 2026-11-20)
 
-- A floating microphone button belongs to the authenticated app shell, so it
-  is available from Today or any work screen. Press and hold to record; show
-  recording state. Release to stop and transcribe one short clip on the device.
-  Discard captures interrupted by cancellation, navigation, or permission
-  prompts. Provide an accessible start/stop alternative.
-- Capture the screen/form context when the press starts. Send the final text with
-  the screen key, allowed field keys, and optionally flags indicating fields
-  that are already filled. Do not send every field value or the patient record.
-  Explicit spoken intent can select a different supported screen; context is
-  a hint, never authorization or a substitute for what the doctor said.
-- From Today: “أريد إنشاء سجل لمريض جديد، اسمه لينا حسن” opens New Patient
-  with the name suggested and the phone left blank. From New Patient: “رقم
-  الهاتف هو…” suggests a phone on that form without replacing the name.
-- Show proposed values in editable fields, identify missing/unclear values,
-  and ask for correction when needed. Confirm before replacing an existing
-  value, leaving an unsaved form, or applying a response to a changed form.
-  Discard stale responses after a newer capture. Keep manual entry available.
-- Only the normal Save action invokes the existing write API. No automatic
-  save, remote command execution, or voice confirmation is part of this slice.
+- **Flow:** the doctor presses and holds the assistant button on any screen, speaks, and releases. The assistant opens the right screen with the fields filled. The doctor reviews, edits, and saves with the normal Save button. The assistant never saves.
+- **Coverage:** it knows every feature, and a new feature becomes available as soon as it is registered.
+- **Data:** it searches existing data before preparing a draft, for example finding the patient by name before booking.
+- **Clarification:** it asks when a request is incomplete or could mean more than one thing.
+- **Speech:** recognition runs on the device when an Arabic recognizer is installed. Otherwise the audio goes to the server, where a model that accepts audio directly interprets it.
+- **Model:** isolated from application logic and replaceable. Start with free tiers and move to paid ones later.
+- **Platforms (owner choice):**
+  - The web app on every device, including iPhone, using the server audio path.
+  - An Android app.
+  - Native iOS waits for macOS build access and an Apple Developer Program account.
 
-## Proposed API boundary
+## How a request flows
 
-`POST /api/voice/drafts` accepts JSON with a transcript and screen context.
-It requires a doctor session and CSRF. Proposed request:
+1. **Capture.** The client records the request when the press starts.
+   - On Android with an installed on-device Arabic recognizer, it sends text.
+   - Otherwise, and always on the web, it sends a 16 kHz mono WAV clip of at most 15 seconds.
+2. **Context.** The client posts to `/api/assistant/drafts` (text) or `/api/assistant/drafts/audio` (multipart), with:
+   - the screen key;
+   - the names of fields that are already filled (never their values);
+   - the open patient record, if any;
+   - the day being viewed.
+3. **Model call.** The server makes one model call. The functions offered are:
+   - every registered action;
+   - `ask_clarification`, which offers a choice between actions;
+   - `cannot_prepare`, which carries a reason.
 
-```json
-{"requestId":"0192d1e0-5f22-4d5f-93d7-332128a7d8d4","transcript":"أنشئ سجلًا لمريض اسمه لينا حسن","screen":"TODAY","fieldKeys":[]}
-```
+   The system prompt holds the clinic-local date, a two-week calendar, the screen key, and the field names. No clinic record is sent to the model.
+4. **Validation.** The server checks the chosen function against the registry and reads each argument defensively.
+   - An unknown function, or more than one function call, gives `UNSUPPORTED`.
+   - A malformed value counts as not said.
+5. **Resolution.** The action resolves its draft in a read-only transaction, using read-only ports.
+   - `PatientMatcher` searches the caller's clinic. Names are matched with spelling variants folded (أ/ا, ة/ه, ى/ي, diacritics); phones by digits, in either digit script.
+   - One unique full-name match, or a matching phone, selects the patient.
+   - Several matches give choices, plus a new-patient option when booking.
+   - No match gives a new-patient draft, or the search screen.
+6. **Response.** The result is one of:
+   - `DRAFT`: target screen, patient ID, field values, missing fields, and assumed fields;
+   - `NEEDS_CLARIFICATION`: choices built by the server;
+   - `UNSUPPORTED`: a reason.
 
-Illustrative response for the Today example:
+   It always includes `heard`, the request as understood, which the client shows to the doctor.
+7. **Review.** The client opens the target screen with the suggested fields marked.
+   - If the target is the open form, only empty fields are filled, and replacing a value needs confirmation.
+   - Picking a choice completes the draft on the device, with no second request.
+   - Saving uses the normal manual operation.
 
-```json
-{
-  "requestId": "0192d1e0-5f22-4d5f-93d7-332128a7d8d4",
-  "status": "DRAFT",
-  "intent": "CREATE_PATIENT",
-  "target": "PATIENT_CREATE",
-  "fields": {"name": "لينا حسن"},
-  "missingFields": ["phone"]
-}
-```
+A bare hour without a part of day is read as follows. This is a proposed clinic default for the dentists to confirm.
+- 1 to 6 means afternoon.
+- Other hours are kept.
+- The time is marked as assumed.
 
-The UI maps a typed destination to a local route; the backend never emits an
-arbitrary URL. Use the existing PatientInput constraints and keep the phone a
-string, including leading zeroes. Distinguish absent/uncertain data from a value
-the doctor explicitly stated. Separate DRAFT, NEEDS_CLARIFICATION and
-UNSUPPORTED from request errors and timeouts. Allowlist actions, fields and result schemas independently of model
-output. For supported on-screen forms, apply only to the form instance captured
-by the client, after checking that its fields have not changed.
+## What leaves the device
 
-The client owns audio capture and local transcription. Spring Boot validates
-the transcript and context and converts them to a typed draft. Start with a
-narrow text interpreter for patient creation and same-form field entry.
-The voice module must have no write capability to patient, booking or visit
-records. Derive authorization from the session, not the supplied context.
-Limit capture duration to 15 seconds initially. Bound transcript length,
-processing time, and concurrency.
-Do not log audio, transcripts, names, phone numbers, or request bodies. Use
-synthetic data, discard processing copies on success and failure, and avoid
-recording/transcript storage. Before real data use, agree retention and review
-any remote provider's handling and availability in both pilot countries.
+| Path | Sent to our server | Sent by the server to the provider |
+| --- | --- | --- |
+| On-device recognition | Transcript and screen context | Transcript, screen key, field names, date context |
+| Server audio | WAV clip and screen context | Clip, screen key, field names, date context |
 
-## Delivery and gates
+- **Never sent to the provider:** patient records, IDs, or search results.
+- **Nothing is stored.** Uploads under 2 MB stay in memory.
+- **Logs** hold metadata only: mode, function, status, reason, and latency. They never include the transcript, `heard`, or field values. HTTP client debug logging is pinned off.
+- **The provider still receives what the doctor said**, including spoken names and numbers. On the free tier, Google may use inputs to improve its products, and human reviewers may read them. **Use fictional data only.**
 
-1. Run the SwiftUI probe on a physical iPhone and verify Arabic recognition
-   in airplane mode after any language assets are ready. Record iOS version,
-   device, locale, name/phone accuracy, and release-to-text latency.
-2. Implement the text draft API locally and update the authoritative OpenAPI
-   contract. Test explicit global intent, in-form fill, missing or ambiguous
-   values, zero writes on draft requests, and error handling.
-3. After the probe passes, connect the iOS adapter to Flutter through a
-   platform channel and build app-shell microphone and navigation. Test denied
-   permissions, cancellation, interruption, and late draft responses.
-4. Observe both dentists with synthetic cases. Measure exact match for name
-   and phone, correct action/destination, number of manual corrections, upload
-   and inference latency (median and p95), and time compared with manual entry.
-   Expand to booking drafts, then visit drafts, only after the first flow is
-   useful. Booking uses the existing arrival-only workflow and retry key;
-   ambiguity must be resolved before Save.
+## Adding a feature
 
-## Cost and provider decision
+The registry makes coverage grow without central changes:
 
-The GitLab job `whisper_arabic_smoke` exercises multilingual Whisper Small
-Q5 on CPU with generated Arabic speech and silence. It reports the transcript,
-literal normalized match, clip length, and elapsed time including model load.
-Use human Syrian and Iraqi recordings with fictional details for the dialect
-benchmark. The synthetic smoke output measures the execution path.
+1. Build and test the manual screen first.
+2. Add a value to `AssistantScreen` in Java and in `backend/openapi.yaml`. `ContractTest` fails if they differ.
+3. Implement `AssistantAction` as a Spring bean with:
+   - a name;
+   - an Arabic label;
+   - a description with Arabic examples;
+   - a JSON Schema for the arguments;
+   - the target screen;
+   - a read-only `resolve` that uses read-only ports only, never write services.
+4. Add the client destination. A Flutter test fails if a target in the contract has no destination.
+5. Add evaluation cases for both dialects.
 
-On 2026-11-06, [GitLab job 17816228612](https://gitlab.com/muhbackend/clinics/-/jobs/17816228612)
-completed on commit `b0fd50d` with two CPU threads. The name and phone clips
-were 4.954 and 6.508 seconds. Their CLI times were 19.821 and 20.873 seconds,
-including model load, and neither transcript matched the reference. The
-one-second silence clip produced text. A production candidate needs a
-no-speech gate and warm-model timing on human samples before draft integration.
+Current actions:
 
-## Manual transcription on GitLab
+| Action | Target | Resolution |
+| --- | --- | --- |
+| `open_day` | Today list for a date | Date, default today |
+| `find_patients` | Patient search with a query | None |
+| `open_patient` | Patient record | Match by name or phone; choices; search when not found |
+| `create_patient` | New patient form | Name and phone; notes a similar existing name |
+| `edit_patient` | Patient edit form | Match, or the open record; new name or phone |
+| `book_arrival` | Booking form | Match, or the open record; date (default: the viewed day); time |
 
-1. Record one fictional Arabic command, 15 seconds or less and under 5 MB.
-   Name the file `clinics-voice-test.m4a`, `clinics-voice-test.mp3`, or
-   `clinics-voice-test.wav`, keeping the actual recording extension.
-2. Upload it to **Settings → CI/CD → Secure files**. Keep one matching file in
-   the project at a time.
-3. Create a pipeline for `codex/whisper-smoke` and start the manual job
-   `whisper_my_recording`. Select `small` or `turbo` in the job inputs.
-   Enter `secure_file_id` to use a recording with a different name, or leave
-   it at zero to use the standard filename. Open `voice-result.txt` as a
-   Maintainer or Owner. The recording is temporary on the runner. The
-   artifact has a configured one-day expiry. GitLab can retain recent
-   pipeline artifacts beyond that setting.
-4. Remove the uploaded file from Secure files after the test. Use fictional
-   names and numbers. Developer and higher project roles can access Secure files.
+Visits, attachments, statistics, and appointment status join when their screens exist.
 
-The manual job checks for very quiet clips before invoking Whisper. This level
-check is not full voice activity detection and may accept background noise.
-On 2026-11-06, [job 17817466232](https://gitlab.com/muhbackend/clinics/-/jobs/17817466232)
-downloaded a synthetic silence fixture from Secure Files and returned the Arabic
-quiet-input message as an artifact. The fixture was removed after the run.
+## API and limits
 
-In a single 3.41-second human test clip, [Small Q5](https://gitlab.com/muhbackend/clinics/-/jobs/17821198869)
-misspelled the fictional name and [Turbo Q5](https://gitlab.com/muhbackend/clinics/-/jobs/17821194687)
-matched it. Neither matched the entire reference verbatim. Turbo took 92.19
-seconds on the CPU runner, including model load. Small's timing line could not
-be retrieved. Repeat on more speakers and measure warm latency before setting a
-default for the app.
+The authoritative contract is [openapi.yaml](../backend/openapi.yaml).
 
-Local prototype: no paid API subscription or per-minute inference bill on
-existing hardware. The model/binary download, CPU/RAM, electricity and any
-hosted compute still have costs or constraints. AWS credits do not establish
-that a production voice workload is free.
+- `GET /api/assistant/capabilities` tells the client whether to show the assistant.
+- Both POST endpoints need the DOCTOR role and CSRF.
 
-Managed option: swap the speech adapter first if it measurably improves the
-experience. Keep intent extraction local if it works well. Estimate monthly
-audio minutes as doctors × clips per day × active days × mean clip seconds / 60.
-Example: 2 × 20 × 22 × 8 / 60 ≈ 117 minutes/month. Multiply by the provider's
-actual rate and add any minimums, request rounding, text inference and hosting.
-No rate or provider has been selected. Verify live rates, account and regional
-eligibility, and clinical data terms before moving beyond synthetic clips.
+**Limits**
 
-References checked on 2026-11-06:
-- [whisper.cpp: CPU inference, model sizes and quantization](https://github.com/ggml-org/whisper.cpp)
-- [whisper.cpp model files and download sizes](https://huggingface.co/ggerganov/whisper.cpp/tree/main)
-- [WebKit: MediaRecorder and format detection](https://webkit.org/blog/11353/mediarecorder-api/)
+| Limit | Value |
+| --- | --- |
+| Transcript | 500 characters |
+| Audio clip | 15 seconds, 1.5 MiB, 16-bit mono PCM WAV |
+| Requests per doctor | 10 per minute, 300 per day |
+| Concurrent model calls | 3 |
+| Provider timeout | 15 seconds |
+
+A clip under 0.3 seconds returns `NO_SPEECH` without a model call.
+
+**Errors**
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `ASSISTANT_UNAVAILABLE` | 503 | Disabled, busy, out of quota, or unreachable |
+| `ASSISTANT_TIMEOUT` | 504 | The model did not answer in time |
+| `ASSISTANT_PROVIDER_ERROR` | 502 | The model's answer was unusable |
+| `ASSISTANT_RATE_LIMITED` | 429 | Too many requests from this doctor |
+| `AUDIO_TOO_LARGE` | 413 | Clip too long or too large |
+| `UNSUPPORTED_AUDIO` | 415 | Not 16-bit mono PCM WAV |
+
+Every failure leaves the manual screens usable.
+
+**Configuration.** Environment variables only; never commit a key:
+- `ASSISTANT_ENABLED` (default `false`)
+- `ASSISTANT_API_KEY`
+- `ASSISTANT_BASE_URL` (default: the Gemini OpenAI-compatible endpoint)
+- `ASSISTANT_MODEL` (default `gemini-3.5-flash-lite`)
+- `ASSISTANT_AUDIO_INPUT`
+- `ASSISTANT_TOOL_CHOICE` (default `required`)
+- `ASSISTANT_TIMEOUT`
+
+Without a key, the assistant reports itself unavailable.
+
+## Speech capture
+
+- **Android.** The existing native channel uses `createOnDeviceSpeechRecognizer`, which needs Android 12. The client checks for an installed Arabic recognizer first (Android 13+); after a `language` or `unavailable` error it switches to the server path.
+  - Google publishes no on-device language list. Its ML Kit documentation lists Arabic only for some Pixel and Gemini Nano devices. Expect the server path on most phones (checked 2026-11-20).
+  - The `speech_to_text` plugin is not used on Android, because in on-device mode it can silently fall back to cloud recognition.
+- **Web.** The `record` package captures WAV in Chrome, Firefox, and Safari. Browsers allow the microphone only on HTTPS or localhost, so iPhone Safari needs an HTTPS test origin.
+- **iOS (deferred).** The [native probe](../experiments/voice-ios/README.md) tests `SFSpeechRecognizer` with on-device recognition. Apple's iOS 26 `SpeechTranscriber` does not support Arabic, despite an earlier listing.
+
+## Provider
+
+**Development** uses the Gemini API free tier through its OpenAI-compatible endpoint. Facts checked 2026-11-20:
+- Flash and Flash-Lite models accept audio and support function calling in one request.
+- Free-tier limits are shown only in AI Studio.
+- The model names come from that check; confirm them in AI Studio before use.
+
+**Regions.** Google's available-regions list includes Iraq but not Syria, and its terms limit both using the API and offering it to listed regions. OpenAI's and Mistral's terms also exclude Syria. Sending requests from an AWS server does not change this. The Syrian pilot clinic keeps the manual path until a legal review or another provider resolves it.
+
+**Before real data:**
+- a paid tier that does not train on inputs;
+- reviewed data terms and retention;
+- an availability check for both pilot countries.
+
+**Cost reference.** Audio is counted at 32 tokens per second, so a 15-second clip is about 480 tokens. At the published Flash-Lite paid audio price this is roughly USD 0.00015 per clip (2026-11-20).
+
+**Swapping providers.**
+- Any OpenAI-compatible endpoint works by changing the three environment variables.
+- A provider without audio input needs a transcription step; that is not implemented.
+- Spring AI is not used: its 1.1 line, like Spring Boot 3.5, left free support on 2026-06-30.
+
+## Evaluation gates
+
+Tests with a scripted model prove the plumbing, isolation, and safety rules only. They do not measure understanding.
+
+**Running the evaluation (manual):**
+- Run it from `backend`, with the key set only in your shell:
+
+  ```powershell
+  $env:ASSISTANT_EVAL='true'; $env:ASSISTANT_API_KEY='<set in your shell>'; mvn -Pmodel-eval test
+  ```
+
+- The fictional cases are in `backend/src/test/resources/assistant-eval/cases.json` (Syrian and Iraqi phrasing).
+- Optional recordings go in `.local/assistant-eval/audio/<case id>.wav`; set `ASSISTANT_EVAL_AUDIO_DIR` to that folder. The folder is ignored by Git. Use fictional names and numbers.
+- Requests are paced 4.5 seconds apart for free-tier limits.
+- The report is written to `backend/target/assistant-eval/report.json`. It holds function accuracy, full-match rate by dialect, and median and p95 latency.
+
+**Before describing the assistant as working:**
+1. Record the evaluation result here, with the date and model.
+2. Use human Syrian and Iraqi recordings for the audio path.
+3. Run a phone test on Android and a browser test on an HTTPS origin.
+4. Observe both dentists using fictional cases, counting corrections and comparing time against manual entry.
+
+## Verification record
+
+On 2026-11-20, backend `mvn verify` passed on a disposable MySQL 8.0.46 database. 44 tests ran with no failures or skips:
+
+| Tests | Count |
+| --- | --- |
+| Assistant integration | 12 |
+| Adapter, against a local HTTP stub | 4 |
+| WAV parsing | 3 |
+| Arabic matching | 2 |
+| Contract | 2 |
+| Existing backend | 21 |
+
+What the integration tests check:
+- table checksums are unchanged after every kind of request;
+- matching never crosses clinics;
+- shared names produce choices;
+- spelling-variant and Arabic-digit matching work;
+- limits, error codes, CSRF, and roles are enforced;
+- no names, phones, or transcripts appear in model prompts or logs.
+
+No real provider was called, and no speech was processed.
+
+## Earlier experiments
+
+- **GitLab CPU jobs** (`whisper_arabic_smoke`, `whisper_my_recording`) ran whisper.cpp on CPU in 2026-11:
+  - [Small](https://gitlab.com/muhbackend/clinics/-/jobs/17816228612) took about 20 seconds per clip, including model load, and produced mismatched transcripts.
+  - [Turbo](https://gitlab.com/muhbackend/clinics/-/jobs/17821194687) took 92 seconds.
+  - Silence produced text.
+
+  This is why the server path uses a hosted audio-capable model. The jobs remain available for comparison.
+- **Android demo.** The demo-mode dictation button that filled the name and phone with a local parser is replaced by the app-wide assistant.

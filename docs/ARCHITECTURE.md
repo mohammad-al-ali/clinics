@@ -28,8 +28,8 @@ scenario are documented in mobile/README.md. Deployed routing remains pending.
 Do not introduce alternative persistence stacks without a concrete need.
 
 The backend is one Spring Boot application arranged by business capability:
-identity, patients, appointments, attachments, dental visits, audit, and statistics,
-with shared infrastructure.
+identity, patients, appointments, attachments, dental visits, audit, statistics, and
+the voice assistant, with shared infrastructure.
 These are Java package boundaries; Spring Modulith is not installed and does not
 verify them. No event broker is required initially.
 The Flutter client is a distinct build artifact, not another backend service.
@@ -43,7 +43,8 @@ validation supports usability and does not replace server checks.
 ## Authorization today
 
 Spring Security assigns registered doctors the fixed `ROLE_DOCTOR` role and
-explicitly requires it for patient edits, attachments, dental visits, and statistics.
+explicitly requires it for patient edits, attachments, dental visits, statistics,
+and the assistant.
 The other protected routes
 require an authenticated session. Record services enforce clinic ownership on
 the server; the role does not grant access to another clinic. Configurable
@@ -63,12 +64,25 @@ the tools and minimum data needed for its task.
 Keep AI providers behind replaceable adapters; add other extension boundaries
 only where justified. Prefer established libraries over building generic systems.
 
+## Voice assistant module
+
+`com.clinics.assistant` turns one request into a draft. `AssistantAction` beans are
+the registry: Spring collects them and `AssistantCatalog` offers them to the model
+as functions, so a feature joins by adding one bean (plus its client destination).
+`AssistantModel` is the provider port; `OpenAiCompatibleModel` calls any
+OpenAI-compatible Chat Completions endpoint over `RestClient`, and a disabled model
+is used when no key is configured. The model call runs outside any transaction.
+`DraftResolver` then runs the chosen action in a read-only transaction, and actions
+read patients only through the read-only `PatientLookup` port. The module has no
+write path, sends no clinic records to the model, and logs metadata only. See
+[Voice assistant](AI_ASSISTANT.md).
+
 ## Pending technical decisions
 - Further client module boundaries as clinical screens are added; native session transport.
 - Deployed identity/session topology, account verification/recovery, and API contract lint/generation tooling.
 - Hosted MySQL version and backup/restore implementation; the first schema/tenant constraints are implemented and tested locally.
 - AWS account plan, services, region, deployment, backups, and recovery approach.
-- Audio capture/transcription, Arabic speech output, AI model/provider, and regional availability.
+- Real-data model provider and tier, coverage for the Syrian clinic, Arabic speech output, and iOS on-device recognition.
 - Currencies and clinical record correction policies. Primary/permanent dentition and working FDI notation are documented in DENTAL_RECORDS. Clinic timezone is required at registration; arrival-only booking and concurrent retries are implemented.
 
 Do not generate a production schema or provision infrastructure from this document

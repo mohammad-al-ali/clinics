@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-11-19. Confirmed means chosen by the owner; proposed means an
+Updated: 2026-11-20. Confirmed means chosen by the owner; proposed means an
 engineering recommendation; pending means no choice has been made.
 
 ## Confirmed
@@ -23,14 +23,18 @@ engineering recommendation; pending means no choice has been made.
 | D15 | Include children's primary teeth as well as permanent teeth. Owner requested numbering appropriate for Syria. |
 | D16 | Expand the dental backend with patient edits, clinical amendments that preserve the original, audit, backup/restore, revocable sharing, statistics, tooth state and treatment tracking, and document issuance/sharing. See [Backend expansion](BACKEND_EXPANSION.md) for pending details. |
 | D17 | Issue visit summaries, treatment plans, invoices/receipts, and prescriptions as PDFs. Doctors download and share the files manually. No patient login, verification code, or hosted share link is required for document delivery. |
-| D18 | Use an app-wide press-and-hold microphone. Transcribe on the phone and send the final text with relevant form context. The backend returns a draft for the doctor to review and save. Start with a native iPhone feasibility test. The release platform choice is pending. See [Voice drafts](AI_ASSISTANT.md). |
+| D18 | Use an app-wide press-and-hold microphone. Transcribe on the device when an on-device Arabic recognizer is installed; otherwise upload the short clip to the backend, which sends it to a model that accepts audio (amended 2026-11-20). The backend returns a draft for the doctor to review and save. See [Voice assistant](AI_ASSISTANT.md). |
 | D19 | Default visual design follows the blue dental reference supplied on 2026-11-19: royal-blue curved header, white body and cards, coral accent. Token values are proposed in [Design system](DESIGN_SYSTEM.md). This supersedes the palettes in FLUTTER_UX_PLAN and the current Flutter theme. |
 | D20 | The client must be responsive across phones, tablets, and desktop web. The owner named this the most important UI requirement. Breakpoints and layouts are proposed in [Design system](DESIGN_SYSTEM.md). |
+| D21 | The voice assistant covers every app feature through registration: each feature adds one backend action and one client destination. It searches clinic data before preparing a draft, asks when a request is incomplete or ambiguous, and never saves. The model sits behind a replaceable adapter; development starts on free tiers and paid tiers follow real use. |
+| D22 | First assistant platforms: the web app on all devices (server audio path) and an Android app (on-device recognition when available). Native iOS waits for macOS build access and an Apple Developer Program account. This adds an Android native client to D04; the web experience stays iPhone-oriented. |
+| D23 | Development uses the Gemini API free tier with fictional data only. Google's terms exclude Syria (checked 2026-11-20), so the Syrian pilot clinic keeps the manual path until a legal review or another provider. Real data requires a tier that does not train on inputs and reviewed data terms. |
 
 D03 supersedes earlier discussion of staff, offline synchronization, and multiple
 clinics in the first release. D04 supersedes native iOS-first discussion. The
 earlier clinic dropdown is deferred with multiple clinics. Specific AWS services
-and the AI provider remain undecided.
+remain undecided; D23 selects only the development model provider. D22 changes
+D04 only by adding an Android client for the assistant.
 
 ## Working engineering selections
 The owner delegated stack selection and said to continue after discussing Flutter.
@@ -52,6 +56,12 @@ only explicit public asset GET paths are unauthenticated. This does not select
 the production AWS routing/services. Demo remains the default build; connected
 mode is selected explicitly with `CLINICS_DEMO=false`. The native session
 transport and production topology remain pending.
+
+Voice assistant: one model call chooses a registered action; the backend resolves
+patients through read-only ports in a read-only transaction and returns a draft.
+The model never receives clinic records. A thin OpenAI-compatible `RestClient`
+adapter is used instead of Spring AI, whose 1.1 line left open-source support on
+2026-06-30 together with Spring Boot 3.5. See [Voice assistant](AI_ASSISTANT.md).
 
 Dental numbering: use two-digit FDI as the working engineering choice in response
 to D15. Syrian university teaching material documents FDI for primary/permanent
@@ -75,15 +85,16 @@ See [Hosting](HOSTING.md) for limitations.
 3. Extended patient fields/duplicate-resolution workflows; clinic timezone is now required at registration. Arrival-only booking is confirmed; richer status workflows remain deferred.
 4. Medical alerts, visit and treatment rules. Primary/permanent support is confirmed; FDI is the documented working notation.
 5. Currencies, charges, payments, corrections, and balance calculations.
-6. Speech/model providers, regional eligibility, retention, and measured free-tier feasibility.
+6. Real-data model provider and tier, coverage for the Syrian clinic, retention, and measured accuracy/latency of the development model with human recordings.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
 8. Pilot duration, numeric usability/accuracy targets, and commercial pricing.
+9. Upgrade path from Spring Boot 3.5, whose open-source support ended on 2026-06-30.
 
 ## Documentation map
 - [Product](PRODUCT.md): confirmed scope and intended outcomes.
 - [User flows](USER_FLOWS.md): journeys and UX acceptance scenarios.
 - [Architecture](ARCHITECTURE.md): proposed module boundaries and pending technology.
-- [AI assistant](AI_ASSISTANT.md): voice experiment, tool behavior, availability.
+- [Voice assistant](AI_ASSISTANT.md): requirements, request flow, privacy, provider, evaluation gates.
 - [Hosting](HOSTING.md): AWS constraints and dated official sources.
 - [Roadmap](ROADMAP.md): incremental delivery and readiness gates.
 - [First milestone](FIRST_MILESTONE.md): bounded Flutter/Safari feasibility prototype.

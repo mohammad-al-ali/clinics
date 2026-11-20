@@ -1,0 +1,138 @@
+package com.clinics.assistant;
+
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Base64;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * Calls an OpenAI-compatible Chat Completions endpoint (for example the Gemini API) with the
+ * assistant's functions and requires one function call. Audio is sent inline as WAV.
+ * Provider responses and error bodies are never logged or returned, because they can echo the
+ * doctor's words.
+ */
+public final class OpenAiCompatibleModel implements AssistantModel {
+    private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleModel.class);
+
+    private final AssistantProperties properties;
+    private final ObjectMapper json;
+    private final RestClient http;
+    private final URI endpoint;
+
+    public OpenAiCompatibleModel(AssistantProperties properties, ObjectMapper json) {
+        this.properties = properties;
+        this.json = json;
+        var factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        factory.setReadTimeout(properties.timeout());
+        this.http = RestClient.builder().requestFactory(factory).build();
+        this.endpoint = URI.create(properties.baseUrl().replaceAll("/+$", "") + "/chat/completions");
+    }
+
+    @Override
+    public boolean available() {
+        return true;
+    }
+
+    @Override
+    public boolean acceptsAudio() {
+        return properties.audioInput();
+    }
+
+    @Override
+    public Decision decide(Request request) {
+        JsonNode response;
+        try {
+            response = http.post().uri(endpoint)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body(request))
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (RestClientResponseException error) {
+            int status = error.getStatusCode().value();
+            log.warn("Assistant provider answered HTTP {}", status);
+            // Bad keys, missing access and exhausted quotas are not the doctor's error.
+            if (status == 401 || status == 403 || status == 429) throw AssistantErrors.unavailable();
+            throw AssistantErrors.provider();
+        } catch (ResourceAccessException error) {
+            if (timedOut(error)) {
+                log.warn("Assistant provider timed out");
+                throw AssistantErrors.timeout();
+            }
+            log.warn("Assistant provider is unreachable");
+            throw AssistantErrors.unavailable();
+        } catch (RestClientException error) {
+            log.warn("Assistant provider answer could not be read");
+            throw AssistantErrors.provider();
+        }
+        return decision(response);
+    }
+
+    private ObjectNode body(Request request) {
+        ObjectNode root = json.createObjectNode();
+        root.put("model", properties.model());
+        root.put("temperature", 0);
+        ArrayNode messages = root.putArray("messages");
+        messages.addObject().put("role", "system").put("content", request.system());
+        ArrayNode content = messages.addObject().put("role", "user").putArray("content");
+        if (request.wav() != null) {
+            content.addObject().put("type", "text").put("text", "The dentist's request is in this audio clip.");
+            content.addObject().put("type", "input_audio").putObject("input_audio")
+                    .put("data", Base64.getEncoder().encodeToString(request.wav()))
+                    .put("format", "wav");
+        } else {
+            content.addObject().put("type", "text").put("text", request.transcript());
+        }
+        ArrayNode tools = root.putArray("tools");
+        for (Tool tool : request.tools()) {
+            ObjectNode function = tools.addObject().put("type", "function").putObject("function");
+            function.put("name", tool.name());
+            function.put("description", tool.description());
+            function.set("parameters", tool.parameters());
+        }
+        root.put("tool_choice", properties.toolChoice());
+        return root;
+    }
+
+    private Decision decision(JsonNode response) {
+        if (response == null) throw AssistantErrors.provider();
+        JsonNode calls = response.path("choices").path(0).path("message").path("tool_calls");
+        if (!calls.isArray() || calls.isEmpty()) return Decision.none();
+        JsonNode function = calls.get(0).path("function");
+        String name = function.path("name").asText("");
+        JsonNode arguments = function.path("arguments");
+        if (arguments.isTextual()) {
+            try {
+                arguments = json.readTree(arguments.textValue());
+            } catch (JsonProcessingException error) {
+                throw AssistantErrors.provider();
+            }
+        }
+        if (name.isBlank() || arguments == null || !arguments.isObject()) throw AssistantErrors.provider();
+        return new Decision(name, arguments, calls.size() > 1);
+    }
+
+    private static boolean timedOut(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) return true;
+        }
+        return false;
+    }
+}

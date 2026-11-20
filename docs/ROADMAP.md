@@ -20,12 +20,13 @@ The immediately actionable, synthetic-data client prototype is specified in
 [FIRST_MILESTONE](FIRST_MILESTONE.md). It does not require AWS provisioning or
 a live AI subscription and does not validate server persistence/security.
 
-## 2. Explore voice alongside the core
-Start with [voice drafts](AI_ASSISTANT.md) for patient creation from any screen
-and field entry on the patient form. Run a local speech benchmark and build the
-draft API before Flutter is available. Check that only the normal Save action
-writes data. Expand to booking and visit drafts after measuring Arabic field
-accuracy, corrections, and latency with the two dentists.
+## 2. Voice assistant alongside the core
+Follow [Voice assistant](AI_ASSISTANT.md). Done: the backend draft API with the
+action registry, read-only resolution, and the Gemini adapter. Next: Android
+connectivity, the app-wide client on web and Android, then the evaluation gates
+with human Syrian and Iraqi recordings and both dentists. Every screen added later
+joins the assistant by registering one action and one client destination. Only
+the normal Save action writes data.
 
 ## 3. Complete basic clinical and financial workflows
 Implement tooth-linked visits, simple treatment plans, and patient balances and

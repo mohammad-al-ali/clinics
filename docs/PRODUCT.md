@@ -16,8 +16,12 @@ try and promote it. This is interest, not validated adoption or revenue.
 - Appointments represent arrival times, not fixed-duration treatment slots. Start with the backend before the Flutter prototype.
 - Patient basics, medical alerts, dental visit history, tooth-linked treatment plans, and basic patient balances/payments.
 - Include primary and permanent teeth, including mixed dentition. Working numbering choice is two-digit FDI; see DENTAL_RECORDS.md for evidence and boundaries.
-- Early limited voice assistant experiment for search, booking, and visit drafts.
-- Voice input should support patient details, visit fields, and dictated notes, with review before saving.
+- A voice assistant on every screen: press and hold, speak, and the right screen opens
+  with fields filled for review. It covers every feature through registration,
+  searches clinic data first, asks when unsure, and never saves. On-device speech
+  recognition first, server audio fallback. Web and Android first; see
+  [Voice assistant](AI_ASSISTANT.md).
+- Voice input should later cover visit fields and dictated notes, with review before saving.
 - English project documentation; AWS hosting; zero current out-of-pocket operating budget.
 
 The owner also selected patient profile edits, clinical amendments, audit,

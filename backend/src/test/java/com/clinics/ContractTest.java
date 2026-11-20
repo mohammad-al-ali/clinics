@@ -4,10 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import com.clinics.assistant.AssistantField;
+import com.clinics.assistant.AssistantScreen;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -32,8 +36,22 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(20);
+        assertThat(operationIds).hasSize(23);
         resolveReferences(specification, specification);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assistantEnumsMatchTheJavaTypes() throws Exception {
+        Map<String, Object> specification;
+        try (InputStream input = Files.newInputStream(Path.of("openapi.yaml"))) {
+            specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
+        }
+        var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) specification.get("components")).get("schemas");
+        assertThat((List<String>) schemas.get("AssistantScreen").get("enum"))
+                .containsExactly(Arrays.stream(AssistantScreen.values()).map(Enum::name).toArray(String[]::new));
+        assertThat((List<String>) schemas.get("AssistantField").get("enum"))
+                .containsExactly(Arrays.stream(AssistantField.values()).map(Enum::name).toArray(String[]::new));
     }
 
     private void resolveReferences(Object node, Map<String, Object> root) {

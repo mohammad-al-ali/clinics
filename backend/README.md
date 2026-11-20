@@ -6,7 +6,8 @@ JDBC. Packages follow business capabilities: identity, patients, appointments,
 attachments, and dental visits, with shared infrastructure.
 
 The backend manages accounts, minimal patient records, arrival bookings, patient
-attachments, and completed dental visits. Treatment plans, billing, voice, staff,
+attachments, and completed dental visits. It also interprets voice-assistant
+requests into drafts without writing any data. Treatment plans, billing, staff,
 and multi-clinic access are pending. Use this build for local synthetic-data development.
 
 ## Runtime and database
@@ -98,6 +99,31 @@ authenticated doctor's appointment counts by current status and completed visit
 count. Both dates are inclusive in the clinic timezone. The maximum range is
 93 days. Visit counts and appointment counts are independent.
 
+## Voice assistant
+`/api/assistant/drafts` (text) and `/api/assistant/drafts/audio` (16-bit mono WAV,
+15 seconds at most) return a draft for an existing screen; they never write data,
+store the request, or log its content. `GET /api/assistant/capabilities` reports
+whether the assistant is available. Both POST routes require the doctor role and
+CSRF. Details, privacy, and limits: [Voice assistant](../docs/AI_ASSISTANT.md).
+
+The assistant is off unless the environment enables it. Use fictional data only:
+free provider tiers may use inputs to improve products.
+
+```powershell
+$env:ASSISTANT_ENABLED = 'true'
+# Create a key in Google AI Studio yourself and set it only in this shell.
+$env:ASSISTANT_API_KEY = '<your key>'
+# Optional: ASSISTANT_BASE_URL, ASSISTANT_MODEL (default gemini-3.5-flash-lite),
+# ASSISTANT_AUDIO_INPUT, ASSISTANT_TOOL_CHOICE, ASSISTANT_TIMEOUT.
+```
+
+Measure a real model on the fictional cases (excluded from normal and CI runs):
+
+```powershell
+$env:ASSISTANT_EVAL = 'true'
+mvn -Pmodel-eval test   # report: target/assistant-eval/report.json
+```
+
 ## Verification
 `mvn verify` requires an isolated MySQL database whose name starts with
 clinics_test_. Provide DB_URL/DB_USERNAME/DB_PASSWORD. Tests deliberately fail
@@ -111,6 +137,11 @@ server on loopback port 33079, random credentials, and a fresh test database:
 # If Maven is not in PATH:
 .\scripts\Test-LocalMySql.ps1 -MavenCommand 'D:\Buffer\apache-maven-3.9.11\bin\mvn.cmd'
 ```
+
+With JDK 25, Maven prints a `sun.misc.Unsafe` warning to stderr. When the helper's
+output is captured (for example by an automation tool), Windows PowerShell 5.1
+treats that line as an error and stops. Set
+`$env:MAVEN_OPTS = '--sun-misc-unsafe-memory-access=allow'` before running it.
 
 The helper disables unrelated MySQL option files, stops only the process it
 starts, restores temporary environment variables, and retains ignored diagnostics

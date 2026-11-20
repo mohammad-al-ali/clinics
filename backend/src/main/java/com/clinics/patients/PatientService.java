@@ -3,6 +3,7 @@ package com.clinics.patients;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import jakarta.validation.constraints.Min;
@@ -16,9 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
 import com.clinics.identity.ClinicContext;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.ArabicText;
 
 @Service
-public class PatientService {
+public class PatientService implements PatientLookup {
+    private static final String COLUMNS = "SELECT id, name, phone, created_at, version FROM patients";
+    private static final int CANDIDATES = 50;
     private final JdbcClient jdbc;
     private final AuditService audit;
     public PatientService(JdbcClient jdbc, AuditService audit) {
@@ -76,5 +80,42 @@ public class PatientService {
         long total = jdbc.sql("SELECT COUNT(*) FROM patients" + clause)
                 .param("clinic", clinicId).param("q", "%" + escaped + "%").query(Long.class).single();
         return new Page(items, page, size, total);
+    }
+
+    @Override
+    public List<Patient> matchName(String clinicId, String name, int limit) {
+        String folded = ArabicText.foldName(name);
+        if (folded.isEmpty()) return List.of();
+        // The SQL pattern only narrows candidates; the folded comparison below decides.
+        var candidates = jdbc.sql(COLUMNS + " WHERE clinic_id = :clinic AND name LIKE :q ESCAPE '!'"
+                + " ORDER BY created_at, id LIMIT " + CANDIDATES)
+                .param("clinic", clinicId).param("q", "%" + namePattern(name) + "%").query(MAPPER).list();
+        return candidates.stream()
+                .filter(patient -> ArabicText.foldName(patient.name()).contains(folded))
+                .sorted(Comparator.comparing(patient -> !ArabicText.foldName(patient.name()).equals(folded)))
+                .limit(limit).toList();
+    }
+
+    @Override
+    public List<Patient> matchPhone(String clinicId, String phone, int limit) {
+        String digits = ArabicText.digits(phone);
+        if (digits.length() < 4) return List.of();
+        String tail = digits.substring(digits.length() - 3);
+        var candidates = jdbc.sql(COLUMNS + " WHERE clinic_id = :clinic AND (phone LIKE :ascii OR phone LIKE :arabic)"
+                + " ORDER BY created_at, id LIMIT " + CANDIDATES)
+                .param("clinic", clinicId).param("ascii", "%" + tail + "%")
+                .param("arabic", "%" + ArabicText.arabicIndic(tail) + "%").query(MAPPER).list();
+        return candidates.stream().filter(patient -> ArabicText.samePhone(patient.phone(), digits))
+                .limit(limit).toList();
+    }
+
+    /**
+     * LIKE pattern tolerant of the spelling variants speech recognition produces. Diacritics are
+     * removed, spaces match any run of characters, and word-final taa marbuta/haa and alef
+     * maksura/yaa match either letter. Hamza forms already compare equal under the column collation.
+     */
+    static String namePattern(String name) {
+        String escaped = ArabicText.clean(name).replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return escaped.replaceAll("[ةه](?=\\s|$)", "_").replaceAll("[ىي](?=\\s|$)", "_").replace(' ', '%');
     }
 }

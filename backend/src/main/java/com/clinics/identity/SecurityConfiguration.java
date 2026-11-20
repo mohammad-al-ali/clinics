@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/statistics/activity").hasRole("DOCTOR")
                     .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**",
                             "/api/patients/*/visits", "/api/patients/*/visits/**").hasRole("DOCTOR")
+                    .requestMatchers("/api/assistant/**").hasRole("DOCTOR")
                     .anyRequest().authenticated())
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
                     .successHandler((req, res, auth) -> res.setStatus(204))

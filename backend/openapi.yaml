@@ -20,6 +20,7 @@ tags:
   - name: Attachments
   - name: Dental visits
   - name: Statistics
+  - name: Assistant
 paths:
   /api/auth/csrf:
     get:
@@ -436,6 +437,80 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/assistant/capabilities:
+    get:
+      operationId: getAssistantCapabilities
+      tags: [Assistant]
+      description: Requires DOCTOR. Whether the voice assistant can be used now and its limits. Clients hide or disable the assistant when enabled is false; manual screens always work.
+      responses:
+        '200':
+          description: Current assistant availability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantCapabilities'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/assistant/drafts:
+    post:
+      operationId: createAssistantDraft
+      tags: [Assistant]
+      description: >-
+        Requires DOCTOR and CSRF. Interprets one request that was typed or transcribed on the device and
+        returns a draft for an existing screen. It never writes clinic data, and the request is neither
+        stored nor logged. The doctor reviews the draft and saves with the normal operation. Patients are
+        matched only within the caller's clinic; patient records are never sent to the model. The model
+        receives the transcript, the screen context, and the clinic-local date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantTextRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/AssistantResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+        '504': {$ref: '#/components/responses/GatewayTimeout'}
+  /api/assistant/drafts/audio:
+    post:
+      operationId: createAssistantDraftFromAudio
+      tags: [Assistant]
+      description: >-
+        Requires DOCTOR and CSRF. Fallback when the device cannot transcribe Arabic. The clip goes to the
+        configured model in memory and is discarded after the request; it is never stored or logged.
+        Clips shorter than 0.3 seconds return UNSUPPORTED with reason NO_SPEECH without calling the model.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio, request]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: 16-bit PCM mono WAV, 8 to 48 kHz, at most 15 seconds and 1572864 bytes.
+                request: {$ref: '#/components/schemas/AssistantAudioRequest'}
+            encoding:
+              audio: {contentType: audio/wav}
+              request: {contentType: application/json}
+      responses:
+        '200': {$ref: '#/components/responses/AssistantResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+        '504': {$ref: '#/components/responses/GatewayTimeout'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -534,6 +609,96 @@ components:
         arrivalAt: {type: string, format: date-time}
         status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED]}
         version: {type: integer, format: int64, minimum: 0}
+    AssistantScreen:
+      type: string
+      description: Client screen the assistant can open or fill. Each value has a client destination.
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE]
+    AssistantField:
+      type: string
+      enum: [DATE, TIME, QUERY, NAME, PHONE]
+    AssistantContext:
+      type: object
+      additionalProperties: false
+      required: [screen]
+      description: What the doctor is looking at when the request starts. Never contains field values.
+      properties:
+        screen: {$ref: '#/components/schemas/AssistantScreen'}
+        filledFields: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/AssistantField'}}
+        patientId: {type: string, format: uuid, description: The open patient record. It must belong to the caller's clinic.}
+        viewedDate: {type: string, format: date, description: The clinic-local day the doctor is looking at.}
+    AssistantTextRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, transcript, context]
+      properties:
+        requestId: {type: string, format: uuid, description: Echoed back so the client can discard late answers.}
+        transcript: {type: string, minLength: 1, maxLength: 500}
+        context: {$ref: '#/components/schemas/AssistantContext'}
+        action: {type: string, maxLength: 40, pattern: '^[a-z_]+$', description: An action the doctor chose from an INTENT_AMBIGUOUS answer. Restricts the model to that action.}
+    AssistantAudioRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, context]
+      properties:
+        requestId: {type: string, format: uuid}
+        context: {$ref: '#/components/schemas/AssistantContext'}
+        action: {type: string, maxLength: 40, pattern: '^[a-z_]+$'}
+    AssistantDraftFields:
+      type: object
+      additionalProperties: false
+      description: Suggested values. Absent means not said; the field keeps its current value.
+      properties:
+        date: {type: string, format: date}
+        time: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', description: Clinic-local 24-hour time.}
+        query: {type: string, maxLength: 100}
+        name: {type: string, maxLength: 160}
+        phone: {type: string, maxLength: 16, description: Digits with an optional leading plus sign.}
+    AssistantDraft:
+      type: object
+      required: [target, fields, missingFields, assumedFields]
+      properties:
+        target: {$ref: '#/components/schemas/AssistantScreen'}
+        patientId: {type: string, format: uuid, description: Existing patient in the caller's clinic.}
+        patientMatch: {type: string, enum: [EXISTING, NEW]}
+        fields: {$ref: '#/components/schemas/AssistantDraftFields'}
+        missingFields: {type: array, items: {$ref: '#/components/schemas/AssistantField'}}
+        assumedFields: {type: array, items: {$ref: '#/components/schemas/AssistantField'}, description: Values the server inferred, such as an afternoon hour; the doctor should check them.}
+    AssistantChoice:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [PATIENT, NEW_PATIENT, ACTION]}
+        patientId: {type: string, format: uuid}
+        name: {type: string}
+        phone: {type: string}
+        action: {type: string}
+        label: {type: string, description: Arabic action label written by the server, not the model.}
+    AssistantResult:
+      type: object
+      required: [requestId, status, heard]
+      properties:
+        requestId: {type: string, format: uuid}
+        status: {type: string, enum: [DRAFT, NEEDS_CLARIFICATION, UNSUPPORTED]}
+        heard: {type: string, description: What the assistant understood, shown to the doctor. Empty when nothing was heard.}
+        reason:
+          type: string
+          enum: [NOT_UNDERSTOOD, NOT_SUPPORTED, MULTIPLE_REQUESTS, NO_SPEECH, INTENT_AMBIGUOUS, PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS]
+          description: Why the answer is not a plain draft. PATIENT_NOT_FOUND and SIMILAR_PATIENT_EXISTS accompany a DRAFT as a note.
+        draft: {$ref: '#/components/schemas/AssistantDraft'}
+        choices:
+          type: array
+          maxItems: 6
+          description: With PATIENT_AMBIGUOUS, picking a patient sets the draft's patientId; NEW_PATIENT keeps the spoken name and phone. With INTENT_AMBIGUOUS, send the transcript again with the chosen action.
+          items: {$ref: '#/components/schemas/AssistantChoice'}
+    AssistantCapabilities:
+      type: object
+      required: [enabled, audioInput, maxAudioSeconds, maxAudioBytes, maxTranscriptLength]
+      properties:
+        enabled: {type: boolean}
+        audioInput: {type: boolean, description: Whether the server accepts audio clips.}
+        maxAudioSeconds: {type: integer}
+        maxAudioBytes: {type: integer}
+        maxTranscriptLength: {type: integer}
     Problem:
       type: object
       required: [status, code]
@@ -543,7 +708,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, STALE_VERSION, or INVALID_STATUS_TRANSITION.
+          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
   responses:
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.
@@ -563,3 +728,24 @@ components:
     AppointmentUpdated:
       description: Updated booking; use returned version for the next change.
       content: {application/json: {schema: {$ref: '#/components/schemas/Appointment'}}}
+    AssistantResult:
+      description: A draft, a choice for the doctor, or an explanation. Nothing was saved.
+      content: {application/json: {schema: {$ref: '#/components/schemas/AssistantResult'}}}
+    PayloadTooLarge:
+      description: The recording is longer than 15 seconds or larger than the limit (AUDIO_TOO_LARGE).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    UnsupportedMediaType:
+      description: The recording is not 16-bit PCM mono WAV (UNSUPPORTED_AUDIO).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    TooManyRequests:
+      description: Too many assistant requests from this doctor (ASSISTANT_RATE_LIMITED). Wait and retry, or continue manually.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    BadGateway:
+      description: The model returned an unusable answer (ASSISTANT_PROVIDER_ERROR).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    ServiceUnavailable:
+      description: The assistant is disabled, busy, out of provider quota, or unreachable (ASSISTANT_UNAVAILABLE). Continue manually.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    GatewayTimeout:
+      description: The model did not answer in time (ASSISTANT_TIMEOUT).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}

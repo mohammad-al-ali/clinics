@@ -83,7 +83,12 @@ asset paths do not make patient, appointment or current-clinic APIs public.
 
 ## Deferred scope
 Clinical alerts, visit amendments, treatment plans, patient accounts/payments,
-AI, the remaining Flutter clinical/financial screens,
+the remaining Flutter clinical/financial screens,
 staff, multiple clinics, offline operation, and AWS provisioning. Public signup
 abuse controls, account recovery/verification, audit trails, backup/recovery,
 and clinical deployment readiness are not established by this local slice.
+
+## Voice assistant verification
+On 2026-11-20, `mvn verify` passed with 44 tests on isolated MySQL 8.0.46,
+including the assistant API with a scripted model. No real model or speech was
+used; see [Voice assistant](AI_ASSISTANT.md#verification-record).

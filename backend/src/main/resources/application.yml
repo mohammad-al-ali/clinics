@@ -14,6 +14,8 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
+      # Keep uploads under 2 MB in memory, so voice clips are never written to disk.
+      file-size-threshold: 2MB
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -31,3 +33,20 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+# Voice assistant. Disabled unless ASSISTANT_ENABLED=true and ASSISTANT_API_KEY are set in the
+# environment. Use fictional data only: free provider tiers may use inputs to improve products.
+assistant:
+  enabled: ${ASSISTANT_ENABLED:false}
+  base-url: ${ASSISTANT_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+  model: ${ASSISTANT_MODEL:gemini-3.5-flash-lite}
+  api-key: ${ASSISTANT_API_KEY:}
+  audio-input: ${ASSISTANT_AUDIO_INPUT:true}
+  tool-choice: ${ASSISTANT_TOOL_CHOICE:required}
+  timeout: ${ASSISTANT_TIMEOUT:15s}
+  max-concurrent: 3
+  per-doctor-per-minute: 10
+  per-doctor-per-day: 300
+logging:
+  level:
+    # DEBUG on the HTTP client would log request bodies, which contain the doctor's words.
+    org.springframework.web.client: INFO

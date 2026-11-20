@@ -1,0 +1,98 @@
+package com.clinics.assistant;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import com.clinics.patients.PatientService;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/** HTTP request and response types of the assistant API. See openapi.yaml. */
+public final class AssistantDtos {
+    private AssistantDtos() {}
+
+    /** What the doctor is looking at when the request starts. Never contains field values. */
+    public record Context(@NotNull AssistantScreen screen,
+                          @Size(max = 5) List<@NotNull AssistantField> filledFields,
+                          UUID patientId,
+                          LocalDate viewedDate) {
+        public List<AssistantField> filled() {
+            return filledFields == null ? List.of() : filledFields;
+        }
+    }
+
+    public record TextRequest(@NotNull UUID requestId,
+                              @NotBlank @Size(max = 500) String transcript,
+                              @NotNull @Valid Context context,
+                              @Size(max = 40) @Pattern(regexp = "[a-z_]+") String action) {}
+
+    public record AudioRequest(@NotNull UUID requestId,
+                               @NotNull @Valid Context context,
+                               @Size(max = 40) @Pattern(regexp = "[a-z_]+") String action) {}
+
+    public enum Status { DRAFT, NEEDS_CLARIFICATION, UNSUPPORTED }
+
+    public enum Reason {
+        NOT_UNDERSTOOD, NOT_SUPPORTED, MULTIPLE_REQUESTS, NO_SPEECH, INTENT_AMBIGUOUS,
+        PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS
+    }
+
+    public enum PatientMatch { EXISTING, NEW }
+
+    public enum ChoiceKind { PATIENT, NEW_PATIENT, ACTION }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Fields(String date, String time, String query, String name, String phone) {
+        public static final Fields NONE = new Fields(null, null, null, null, null);
+
+        public Fields withDate(String value) { return new Fields(value, time, query, name, phone); }
+        public Fields withTime(String value) { return new Fields(date, value, query, name, phone); }
+        public Fields withQuery(String value) { return new Fields(date, time, value, name, phone); }
+        public Fields withName(String value) { return new Fields(date, time, query, value, phone); }
+        public Fields withPhone(String value) { return new Fields(date, time, query, name, value); }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Draft(AssistantScreen target, String patientId, PatientMatch patientMatch, Fields fields,
+                        List<AssistantField> missingFields, List<AssistantField> assumedFields) {
+        public Draft {
+            fields = fields == null ? Fields.NONE : fields;
+            missingFields = missingFields == null ? List.of() : List.copyOf(missingFields);
+            assumedFields = assumedFields == null ? List.of() : List.copyOf(assumedFields);
+        }
+
+        public static Draft of(AssistantScreen target, Fields fields) {
+            return new Draft(target, null, null, fields, List.of(), List.of());
+        }
+
+        public static Draft missing(AssistantScreen target, AssistantField field) {
+            return new Draft(target, null, null, Fields.NONE, List.of(field), List.of());
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Choice(ChoiceKind kind, String patientId, String name, String phone, String action, String label) {
+        public static Choice patient(PatientService.Patient patient) {
+            return new Choice(ChoiceKind.PATIENT, patient.id(), patient.name(), patient.phone(), null, null);
+        }
+
+        public static Choice newPatient(String name, String phone) {
+            return new Choice(ChoiceKind.NEW_PATIENT, null, name, phone, null, null);
+        }
+
+        public static Choice action(String action, String label) {
+            return new Choice(ChoiceKind.ACTION, null, null, null, action, label);
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Result(UUID requestId, Status status, String heard, Reason reason, Draft draft,
+                         List<Choice> choices) {}
+
+    public record Capabilities(boolean enabled, boolean audioInput, int maxAudioSeconds, int maxAudioBytes,
+                               int maxTranscriptLength) {}
+}

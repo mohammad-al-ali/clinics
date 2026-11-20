@@ -1,0 +1,86 @@
+package com.clinics.assistant;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import com.clinics.shared.ArabicText;
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * Reads model arguments defensively. A value of the wrong type or format counts as not said,
+ * so the field opens empty for the doctor instead of failing the request.
+ */
+public final class Slots {
+    private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})(?::\\d{2})?");
+
+    private Slots() {}
+
+    public static boolean present(JsonNode arguments, String name) {
+        JsonNode value = arguments.get(name);
+        return value != null && !value.isNull() && !(value.isTextual() && value.textValue().isBlank());
+    }
+
+    public static Optional<String> text(JsonNode arguments, String name, int maxCodePoints) {
+        JsonNode value = arguments.get(name);
+        if (value == null || !value.isTextual()) return Optional.empty();
+        String text = ArabicText.clean(value.textValue());
+        if (text.isEmpty() || text.codePointCount(0, text.length()) > maxCodePoints) return Optional.empty();
+        return Optional.of(text);
+    }
+
+    /** Text for display: whitespace collapsed, diacritics kept, cut to the limit. */
+    public static String display(JsonNode arguments, String name, int maxCodePoints) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || !value.isTextual()) return "";
+        String text = value.textValue().strip().replaceAll("\\s+", " ");
+        return text.codePointCount(0, text.length()) <= maxCodePoints ? text
+                : text.substring(0, text.offsetByCodePoints(0, maxCodePoints));
+    }
+
+    /** Digits only, with a leading + when it was said; 7 to 15 digits. */
+    public static Optional<String> phone(JsonNode arguments, String name) {
+        return text(arguments, name, 40).flatMap(value -> {
+            String digits = ArabicText.digits(value);
+            if (digits.length() < 7 || digits.length() > 15) return Optional.empty();
+            return Optional.of(value.startsWith("+") ? "+" + digits : digits);
+        });
+    }
+
+    public static Optional<LocalDate> date(JsonNode arguments, String name) {
+        return text(arguments, name, 10).flatMap(value -> {
+            try {
+                LocalDate date = LocalDate.parse(value);
+                return date.getYear() < 1001 || date.getYear() > 9998 ? Optional.empty() : Optional.of(date);
+            } catch (DateTimeParseException error) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    public static Optional<LocalTime> time(JsonNode arguments, String name) {
+        return text(arguments, name, 8).flatMap(value -> {
+            Matcher matcher = TIME.matcher(value);
+            if (!matcher.matches()) return Optional.empty();
+            int hour = Integer.parseInt(matcher.group(1));
+            int minute = Integer.parseInt(matcher.group(2));
+            return hour > 23 || minute > 59 ? Optional.empty() : Optional.of(LocalTime.of(hour, minute));
+        });
+    }
+
+    public static boolean flag(JsonNode arguments, String name) {
+        JsonNode value = arguments.get(name);
+        return value != null && value.isBoolean() && value.booleanValue();
+    }
+
+    /**
+     * Proposed clinic default for an hour said without a part of day: 1 to 6 means afternoon,
+     * other hours are kept. The draft marks the time as assumed so the doctor checks it.
+     */
+    public static LocalTime assumePeriod(LocalTime time) {
+        int hour = time.getHour();
+        return hour >= 1 && hour <= 6 ? time.plusHours(12) : time;
+    }
+}

@@ -39,4 +39,6 @@ multi-clinic phase, not the single-clinic pilot.
 - Disambiguate patients sharing a name.
 - Recover from denied microphone permission, network errors, and failed saves.
 - Complete the same core task manually when AI is disabled.
+- Book by voice from any screen; choose between patients who share a name; confirm
+  that nothing is saved until the doctor presses Save.
 - Validate the flow on actual pilot iPhones with Arabic input and RTL.

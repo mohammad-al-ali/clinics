@@ -1,5 +1,6 @@
 package com.clinics.shared;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -38,7 +39,10 @@ public class ApiErrors {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ProblemDetail uploadTooLarge(MaxUploadSizeExceededException error) {
+    ProblemDetail uploadTooLarge(MaxUploadSizeExceededException error, HttpServletRequest request) {
+        if (request.getRequestURI().startsWith("/api/assistant/")) {
+            return problem(HttpStatus.PAYLOAD_TOO_LARGE, "AUDIO_TOO_LARGE", "The recording exceeds the upload limit.");
+        }
         return problem(HttpStatus.PAYLOAD_TOO_LARGE, "ATTACHMENT_TOO_LARGE", "File exceeds the upload limit.");
     }
 
