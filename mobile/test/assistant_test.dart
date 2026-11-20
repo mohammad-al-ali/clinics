@@ -23,7 +23,8 @@ class FakeAssistantClient implements AssistantClient {
   final answers = <FutureOr<AssistantResult> Function()>[];
 
   @override
-  Future<AssistantCapabilities> capabilities() async => AssistantCapabilities(enabled: enabled, audioInput: true);
+  Future<AssistantCapabilities> capabilities() async => AssistantCapabilities(enabled: enabled, audioInput: true,
+      help: const [AssistantAnswerItem(title: 'عرض مواعيد يوم', examples: ['مواعيد بكرا'])]);
 
   @override
   Future<AssistantResult> interpret(String requestId, AssistantContext context,
@@ -270,6 +271,26 @@ void main() {
     await tapText(tester, 'عرض مواعيد الغد');
     expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
     expect(client.sent, hasLength(1), reason: 'Picking the patient does not call the model again');
+  });
+
+  testWidgets('the more tab shows what the assistant can do without a request', (tester) async {
+    final (_, client, _) = await pumpApp(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المزيد')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(mic), findsOneWidget, reason: 'The microphone stays on every tab');
+    await tapText(tester, 'ماذا يستطيع المساعد؟');
+    expect(find.text('عرض مواعيد يوم'), findsOneWidget);
+    expect(client.sent, isEmpty, reason: 'The list comes from the capabilities read at sign-in');
+
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.today,
+        fields: {AssistantField.date: isoDate(day.add(const Duration(days: 1)))})));
+    await tester.tap(find.text('مواعيد بكرا'));
+    await tester.pumpAndSettle();
+    expect(client.sent.single.transcript, 'مواعيد بكرا');
+    expect(client.sent.single.context.screen, AssistantScreen.more);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0,
+        reason: 'A day draft returns to the appointments tab');
+    expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
   });
 
   testWidgets('no microphone when the assistant is off or in the in-memory demo', (tester) async {

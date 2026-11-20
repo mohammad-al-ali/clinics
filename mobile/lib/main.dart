@@ -10,8 +10,8 @@ import 'patients/patient_form.dart';
 import 'patients/profile.dart';
 import 'patients/search.dart';
 import 'session_gate.dart';
+import 'shell.dart';
 import 'theme.dart';
-import 'today.dart';
 import 'ui.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
@@ -19,6 +19,8 @@ export 'booking.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
 export 'patients/search.dart';
+export 'more.dart';
+export 'shell.dart';
 export 'today.dart';
 export 'ui.dart';
 
@@ -69,8 +71,8 @@ class _ClinicsAppState extends State<ClinicsApp> {
     navigatorObservers: [assistant.observer],
     builder: (context, child) => AssistantHost(assistant: assistant, child: child!),
     home: widget.connected ? SessionGate(
-      builder: (store, signOut) => TodayPage(store: store, now: store.now, signOut: signOut),
-    ) : TodayPage(store: widget.store, now: widget.now),
+      builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
+    ) : AppShell(store: widget.store, now: widget.now),
   );
 }
 
@@ -95,13 +97,23 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
       if (leave != true) return;
       navigator.popUntil((route) => route.isFirst);
     }
+    assistant.tabs?.showAppointments();
     await assistant.scopeFor(AssistantScreen.today)?.widget.onDraft?.call(draft);
   },
   AssistantScreen.patientSearch: (assistant, draft) async {
     final store = assistant.store;
+    final navigator = assistant.navigator;
     final context = assistant.dialogContext;
-    if (store == null || context == null) return;
-    await open<void>(context, PatientSearch(store: store, initialQuery: draft.fields[AssistantField.query] ?? ''));
+    final tabs = assistant.tabs;
+    if (store == null || navigator == null || context == null) return;
+    // Over an open screen, search opens on top so nothing typed there is lost.
+    if (tabs == null || navigator.canPop()) {
+      await open<void>(context, PatientSearch(store: store, initialQuery: draft.fields[AssistantField.query] ?? ''));
+      return;
+    }
+    tabs.showPatients();
+    await WidgetsBinding.instance.endOfFrame;
+    await assistant.scopeFor(AssistantScreen.patientSearch)?.widget.onDraft?.call(draft);
   },
   AssistantScreen.patientRecord: (assistant, draft) async {
     final store = assistant.store;
@@ -134,4 +146,5 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     if (context == null) return;
     await openBooking(context, store, draft.date ?? clinicNow(store), draft: draft, patient: patient);
   },
+  AssistantScreen.more: (assistant, draft) async => assistant.tabs?.showMore(),
 };

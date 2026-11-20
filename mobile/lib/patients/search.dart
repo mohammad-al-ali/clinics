@@ -11,11 +11,15 @@ import 'patient_form.dart';
 import 'profile.dart';
 
 class PatientSearch extends StatefulWidget {
-  const PatientSearch({super.key, required this.store, this.pick = false, this.initialQuery = ''});
+  const PatientSearch({super.key, required this.store, this.pick = false, this.initialQuery = '',
+    this.asTab = false});
 
   final ClinicStore store;
   final bool pick;
   final String initialQuery;
+
+  /// Shown as the المرضى tab rather than a pushed page.
+  final bool asTab;
 
   @override
   State<PatientSearch> createState() => _PatientSearchState();
@@ -52,7 +56,8 @@ class _PatientSearchState extends State<PatientSearch> {
       if (value != null) setQuery(value);
     },
     child: Scaffold(
-      appBar: AppBar(title: Text(widget.pick ? 'اختيار مريض' : 'بحث عن مريض')),
+      appBar: AppBar(automaticallyImplyLeading: !widget.asTab,
+          title: Text(widget.pick ? 'اختيار مريض' : widget.asTab ? 'المرضى' : 'بحث عن مريض')),
       body: ReadingColumn(children: [
         TextField(
           controller: queryField,
@@ -139,7 +144,8 @@ class PatientCard extends StatelessWidget {
         Text(patient.phone, textDirection: TextDirection.ltr,
           style: const TextStyle(color: inkMuted, fontSize: 14)),
       ])),
-      const Icon(Icons.chevron_left, color: inkMuted),
+      // Mirrors with the text direction: it points left, forward, in Arabic.
+      const Icon(Icons.chevron_right, color: inkMuted),
     ])),
   ));
 }

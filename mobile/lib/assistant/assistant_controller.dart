@@ -16,6 +16,26 @@ typedef AssistantDestination = Future<void> Function(AssistantController assista
 
 enum AssistantPhase { idle, listening, analyzing }
 
+/// Lets destinations switch the app's main tabs. The navigation shell implements it.
+abstract interface class AssistantTabs {
+  void showAppointments();
+  void showPatients();
+  void showMore();
+}
+
+/// Marks part of the app as shown or hidden, such as a tab. Screens in a hidden part never take
+/// drafts, and the microphone keeps [bottomBar] clear for a bottom navigation bar.
+class AssistantVisibility extends InheritedWidget {
+  const AssistantVisibility({super.key, required this.visible, this.bottomBar = 0, required super.child});
+
+  final bool visible;
+  final double bottomBar;
+
+  @override
+  bool updateShouldNotify(AssistantVisibility oldWidget) =>
+      visible != oldWidget.visible || bottomBar != oldWidget.bottomBar;
+}
+
 /// Runs the app-wide assistant: one press, one request, one draft. It never saves.
 class AssistantController extends ChangeNotifier {
   AssistantController({SpeechInputs? speech, this.destinations = const {}})
@@ -24,6 +44,9 @@ class AssistantController extends ChangeNotifier {
   final SpeechInputs speech;
   Map<AssistantScreen, AssistantDestination> destinations;
   final navigatorKey = GlobalKey<NavigatorState>();
+
+  /// The main tabs, while the signed-in shell is shown.
+  AssistantTabs? tabs;
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
   late final NavigatorObserver observer = _RouteChanges(this);
 
@@ -82,6 +105,9 @@ class AssistantController extends ChangeNotifier {
     _capabilities = AssistantCapabilities.off;
     _changed();
   }
+
+  /// Called when what is shown changes without a route change, such as switching tabs.
+  void screenChanged() => _changedAfterFrame();
 
   void register(AssistantScopeState scope) {
     _scopes.add(scope);
@@ -154,6 +180,18 @@ class AssistantController extends ChangeNotifier {
       return;
     }
     await _interpret(attempt, capture, utterance);
+  }
+
+  /// Shows what the assistant can do, from the list the server sent at sign-in. Sends nothing
+  /// unless the doctor taps an example.
+  Future<void> showHelp() async {
+    final context = dialogContext;
+    if (context == null) return;
+    final pick = await showAssistantAnswer(context, answer: AssistantAnswer(kind: 'HELP',
+        title: 'ماذا أستطيع أن أفعل؟',
+        text: 'اضغط على الميكروفون مطوّلًا وتكلّم. أجهّز لك الشاشة وتراجعها أنت وتحفظ. اضغط مثالًا لتجربته:',
+        items: _capabilities.help));
+    if (pick is RunExample) await ask(pick.text);
   }
 
   /// Sends a typed request, an example phrase, or a follow-up from the current screen.
@@ -448,7 +486,12 @@ class AssistantScope extends StatefulWidget {
 class AssistantScopeState extends State<AssistantScope> {
   AssistantController? _assistant;
 
-  bool get isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
+  bool get isCurrentRoute => (ModalRoute.of(context)?.isCurrent ?? true)
+      && (context.getInheritedWidgetOfExactType<AssistantVisibility>()?.visible ?? true);
+
+  /// Space to keep below the microphone: the screen's own bar plus any bottom navigation bar.
+  double get clearance => widget.micClearance
+      + (context.getInheritedWidgetOfExactType<AssistantVisibility>()?.bottomBar ?? 0);
 
   AssistantContext snapshot() => AssistantContext(widget.screen,
       filledFields: widget.filledFields?.call() ?? const {}, patientId: widget.patientId,
@@ -494,7 +537,7 @@ class AssistantHost extends StatelessWidget {
         // Keep the keyboard and the screen's own bottom bar clear.
         if (!assistant.visible || media.viewInsets.bottom > 0) return const SizedBox.shrink();
         final wide = windowClass(media.size.width) != WindowClass.compact;
-        final bottom = 16 + media.padding.bottom + (assistant.currentScope?.widget.micClearance ?? 0);
+        final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0);
         return PositionedDirectional(
           // The side rail sits at the start edge on wide windows.
           start: wide ? null : 16, end: wide ? 24 : null, bottom: bottom,

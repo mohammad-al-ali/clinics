@@ -636,7 +636,7 @@ components:
     AssistantScreen:
       type: string
       description: Client screen the assistant can open or fill. Each value has a client destination.
-      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE]
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE]
     AssistantField:
       type: string
       enum: [DATE, TIME, QUERY, NAME, PHONE]

@@ -8,15 +8,15 @@ import 'clinic.dart';
 import 'main.dart' show clinicDataRevision;
 import 'patients/profile.dart';
 import 'patients/search.dart';
+import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
 
 class TodayPage extends StatefulWidget {
-  const TodayPage({super.key, required this.store, required this.now, this.signOut});
+  const TodayPage({super.key, required this.store, required this.now});
 
   final ClinicStore store;
   final DateTime Function() now;
-  final VoidCallback? signOut;
 
   @override
   State<TodayPage> createState() => _TodayPageState();
@@ -55,7 +55,13 @@ class _TodayPageState extends State<TodayPage> {
     if (selected != null && mounted) show(selected);
   }
 
+  /// Switches to the المرضى tab, or opens search when shown outside the shell.
   Future<void> openSearch() async {
+    final shell = ShellScope.maybeOf(context);
+    if (shell != null) {
+      shell.go(ShellTab.patients);
+      return;
+    }
     await open<void>(context, PatientSearch(store: widget.store));
     if (mounted) setState(load);
   }
@@ -127,9 +133,7 @@ class _TodayPageState extends State<TodayPage> {
         floatingActionButton: compact ? FloatingActionButton.extended(
           onPressed: newBooking, icon: const Icon(Icons.add), label: const Text('موعد جديد'),
         ) : null,
-        body: Row(children: [
-          if (!compact) SideRail(onSearch: openSearch, signOut: widget.signOut),
-          Expanded(child: ListView(padding: EdgeInsets.zero, children: [
+        body: ListView(padding: EdgeInsets.zero, children: [
             CurvedHeader(
               curve: compact ? 24 : 16,
               child: SafeArea(bottom: false, child: PageWidth(
@@ -142,14 +146,7 @@ class _TodayPageState extends State<TodayPage> {
                       const Text('مواعيد العيادة', style: TextStyle(
                         color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
                     ])),
-                    if (compact) ...[
-                      HeaderAction(tooltip: 'بحث عن مريض', icon: Icons.search, onPressed: openSearch),
-                      if (widget.signOut != null) Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 8),
-                        child: HeaderAction(tooltip: 'تسجيل الخروج', icon: Icons.logout,
-                          onPressed: widget.signOut!),
-                      ),
-                    ],
+                    HeaderAction(tooltip: 'بحث عن مريض', icon: Icons.search, onPressed: openSearch),
                   ]),
                   const SizedBox(height: 4),
                   WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
@@ -173,7 +170,6 @@ class _TodayPageState extends State<TodayPage> {
                 ]),
               },
             )),
-          ])),
         ]),
       ));
     });
@@ -196,17 +192,18 @@ class WeekStrip extends StatelessWidget {
     DateTime shifted(int days) => DateTime(day.year, day.month, day.day + days);
     return Column(children: [
       Row(children: [
+        // Chevrons mirror with the text direction, so «previous» uses chevron_left in RTL too.
         IconButton(tooltip: 'الأسبوع السابق', color: Colors.white,
-          icon: const Icon(Icons.chevron_right), onPressed: () => onDay(shifted(-7))),
+          icon: const Icon(Icons.chevron_left), onPressed: () => onDay(shifted(-7))),
         Expanded(child: TextButton.icon(
           onPressed: onPickDay,
           style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
           icon: const Icon(Icons.calendar_today_outlined, size: 18),
-          label: Text(labels.formatFullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
+          label: Text(fullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontWeight: FontWeight.w700)),
         )),
         IconButton(tooltip: 'الأسبوع التالي', color: Colors.white,
-          icon: const Icon(Icons.chevron_left), onPressed: () => onDay(shifted(7))),
+          icon: const Icon(Icons.chevron_right), onPressed: () => onDay(shifted(7))),
       ]),
       Row(children: [
         for (var index = 0; index < 7; index++) Expanded(child: _DayCell(
@@ -231,7 +228,7 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = MaterialLocalizations.of(context);
     return Semantics(
-      button: true, selected: selected, label: labels.formatFullDate(date), excludeSemantics: true,
+      button: true, selected: selected, label: fullDate(date), excludeSemantics: true,
       child: InkWell(
         onTap: () => onDay(date),
         borderRadius: BorderRadius.circular(22),
@@ -286,56 +283,4 @@ class ArrivalCard extends StatelessWidget {
         child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20)),
     ])),
   ));
-}
-
-class SideRail extends StatelessWidget {
-  const SideRail({super.key, required this.onSearch, this.signOut});
-
-  final VoidCallback onSearch;
-  final VoidCallback? signOut;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 88,
-    decoration: const BoxDecoration(color: Colors.white,
-      border: BorderDirectional(end: BorderSide(color: hairline))),
-    child: SafeArea(child: Column(children: [
-      const SizedBox(height: 16),
-      Container(width: 48, height: 48,
-        decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(14)),
-        child: const Icon(Icons.medical_services_outlined, color: Colors.white)),
-      const SizedBox(height: 20),
-      const _RailItem(icon: Icons.calendar_today_outlined, label: 'المواعيد'),
-      _RailItem(icon: Icons.search, label: 'المرضى', tooltip: 'بحث عن مريض', onPressed: onSearch),
-      const Spacer(),
-      if (signOut != null)
-        _RailItem(icon: Icons.logout, label: 'خروج', tooltip: 'تسجيل الخروج', onPressed: signOut),
-      const SizedBox(height: 8),
-    ])),
-  );
-}
-
-/// A rail entry. Without [onPressed] it marks the current destination.
-class _RailItem extends StatelessWidget {
-  const _RailItem({required this.icon, required this.label, this.tooltip, this.onPressed});
-
-  final IconData icon;
-  final String label;
-  final String? tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Column(children: [
-      if (onPressed == null) Container(width: 56, height: 36,
-        decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(18)),
-        child: Icon(icon, color: primary, size: 22))
-      else IconButton(tooltip: tooltip, icon: Icon(icon), color: inkMuted, onPressed: onPressed,
-        style: IconButton.styleFrom(minimumSize: const Size(56, 44))),
-      Text(label, style: TextStyle(fontSize: 12,
-        color: onPressed == null ? primary : inkMuted,
-        fontWeight: onPressed == null ? FontWeight.w700 : FontWeight.w400)),
-    ]),
-  );
 }

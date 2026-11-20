@@ -119,7 +119,10 @@ def run(browser):
     # A fresh load returns to Today; search itself does not alter persisted data.
     page.reload()
     semantics(page, "موعد جديد")
-    page.get_by_role("button", name="تسجيل الخروج", exact=True).evaluate("element => element.click()")
+    # Sign-out lives in the المزيد tab and asks for confirmation.
+    page.get_by_role("tab", name="المزيد").or_(page.get_by_role("button", name="المزيد")).first.click()
+    page.get_by_role("button", name="تسجيل الخروج").evaluate("element => element.click()")
+    page.get_by_role("button", name="خروج", exact=True).click()
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     page.reload()
     semantics(page, "دخول")

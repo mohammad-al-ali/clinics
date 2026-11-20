@@ -139,6 +139,23 @@ from the device type.
 | Medium (tablet portrait, small window) | 600–1023 | Navigation rail on the leading side | One wide column, or list plus detail at 840 and above; 24 px gutter | Centered dialog, 560 max width |
 | Expanded (tablet landscape, desktop) | 1024 and above | Rail with labels | List pane plus detail pane; content capped at 1200 and centered; 32 px gutter | Detail in the side pane; forms in a dialog |
 
+**Navigation (D26, implemented 2026-11-20).**
+- **Tabs:** three, المواعيد، المرضى، المزيد.
+- **Phones:** a white bottom bar with a hairline top border.
+- **600 px and wider:** a rail on the leading (right) edge, with labels below the icons. From 1024 px the labels sit beside the icons.
+- **State:** each tab is built when first shown and then kept, so the chosen day and the search query survive switching.
+- **Detail screens:** they open above the bar, as in WhatsApp.
+- **Android back:** on another tab, it returns to المواعيد first.
+- **Assistant:** the microphone stays on every tab and keeps clear of the bar.
+- **Search:** the header search button switches to المرضى.
+- **Sign-out:** it moves to المزيد and asks for confirmation.
+
+**Dates.** Dates are written with the month names used in Syria and Iraq («الجمعة، 20 تشرين الثاني 2026») and with Western digits, as in the rest of the app.
+
+**Chevrons.** Material chevrons mirror with the text direction, so the code uses the LTR meaning:
+- `chevron_right` means forward, and points left in Arabic.
+- In the week strip, «previous» uses `chevron_left`.
+
 Rules that hold at every width:
 
 - One set of tokens and components. Only arrangement changes between classes.

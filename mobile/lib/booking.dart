@@ -223,7 +223,7 @@ class _BookingPageState extends State<BookingPage> {
           children: [
             Text(patientName),
             Text(patientPhone, textDirection: TextDirection.ltr),
-            Text(MaterialLocalizations.of(dialog).formatFullDate(day)),
+            Text(fullDate(day)),
             Text('وقت الوصول: ${MaterialLocalizations.of(dialog).formatTimeOfDay(arrival, alwaysUse24HourFormat: true)}'),
           ],
         ),
@@ -315,7 +315,7 @@ class _BookingPageState extends State<BookingPage> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.calendar_today_outlined, size: 18),
-              label: Text(labels.formatFullDate(day)),
+              label: Text(fullDate(day)),
               onPressed: locked ? null : () async {
                 final picked = await showDatePicker(context: context, initialDate: day,
                   firstDate: DateTime(2020), lastDate: DateTime(2100));

@@ -7,7 +7,8 @@ enum AssistantScreen {
   patientRecord('PATIENT_RECORD'),
   patientCreate('PATIENT_CREATE'),
   patientEdit('PATIENT_EDIT'),
-  bookingCreate('BOOKING_CREATE');
+  bookingCreate('BOOKING_CREATE'),
+  more('MORE');
 
   const AssistantScreen(this.wire);
   final String wire;

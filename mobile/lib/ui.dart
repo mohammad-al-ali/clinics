@@ -7,6 +7,14 @@ String displayTime(BuildContext context, DateTime at) =>
       TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: true,
     );
 
+const _months = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول',
+  'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+
+/// «الجمعة، 20 تشرين الثاني 2026»: the month names used in Syria and Iraq, and Western digits
+/// as everywhere else in the app. The server's assistant answers use the same names.
+String fullDate(DateTime day) => '${_weekdays[day.weekday - 1]}، ${day.day} ${_months[day.month - 1]} ${day.year}';
+
 Future<T?> open<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
 

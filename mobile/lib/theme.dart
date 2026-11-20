@@ -51,6 +51,20 @@ ThemeData clinicsTheme() => ThemeData(
     selectedColor: primary, checkmarkColor: Colors.white, shape: StadiumBorder(),
     secondaryLabelStyle: TextStyle(fontFamily: 'Noto Sans Arabic', color: Colors.white),
   ),
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: Colors.white, surfaceTintColor: Colors.transparent, indicatorColor: primarySoft,
+    iconTheme: WidgetStateProperty.resolveWith((states) =>
+        IconThemeData(color: states.contains(WidgetState.selected) ? primary : inkMuted)),
+    labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontFamily: 'Noto Sans Arabic',
+        fontSize: 12, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+        color: states.contains(WidgetState.selected) ? primary : inkMuted)),
+  ),
+  navigationRailTheme: const NavigationRailThemeData(
+    backgroundColor: Colors.white, indicatorColor: primarySoft,
+    selectedIconTheme: IconThemeData(color: primary), unselectedIconTheme: IconThemeData(color: inkMuted),
+    selectedLabelTextStyle: TextStyle(fontFamily: 'Noto Sans Arabic', color: primary, fontWeight: FontWeight.w700),
+    unselectedLabelTextStyle: TextStyle(fontFamily: 'Noto Sans Arabic', color: inkMuted),
+  ),
   // Floating, and lifted above the assistant microphone so messages are never covered.
   snackBarTheme: const SnackBarThemeData(backgroundColor: ink, behavior: SnackBarBehavior.floating,
     insetPadding: EdgeInsets.fromLTRB(16, 0, 16, 92)),
