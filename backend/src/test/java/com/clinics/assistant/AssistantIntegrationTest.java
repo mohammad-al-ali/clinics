@@ -141,7 +141,8 @@ class AssistantIntegrationTest {
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
                 "change_appointment_status", "create_patient", "edit_patient", "fill_medical_history", "find_patients",
-                "open_day", "open_patient", "reschedule_appointment", "answer_clinic_question", "ask_clarification", "reply");
+                "open_day", "open_patient", "record_visit", "reschedule_appointment", "answer_clinic_question",
+                "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
 
@@ -324,6 +325,30 @@ class AssistantIntegrationTest {
     }
 
     @Test
+    void visitsAndRecordSectionsArePreparedWithoutSaving() throws Exception {
+        Doctor doctor = doctor("visit-actions@example.test");
+        String leila = patient(doctor, "ليلى حسن", "0944000444");
+        Map<String, Object> todayScreen = Map.of("screen", "TODAY", "viewedDate", today().toString());
+
+        // A visit: known procedure codes in order, a valid tooth kept, a wrong one and an unknown code dropped.
+        modelCalls("record_visit", """
+                {"heard": "سجّل زيارة لليلى حسن: حشوة على ستة وأربعين وتلبيسة على تسعة تسعة", "patient_name": "ليلى حسن",
+                 "procedures": ["FILLING:46", "CROWN:99", "MASSAGE", "XRAY:٨٥"], "notes": "سنّ حسّاس"}
+                """);
+        ask(doctor, "سجّل زيارة لليلى حسن: حشوة على ستة وأربعين", todayScreen)
+                .andExpect(jsonPath("$.draft.target").value("VISIT_CREATE"))
+                .andExpect(jsonPath("$.draft.patientId").value(leila))
+                .andExpect(jsonPath("$.draft.fields.procedures").value("FILLING:46,CROWN,XRAY:85"))
+                .andExpect(jsonPath("$.draft.fields.notes").value("سنّ حسّاس"));
+        modelCalls("open_patient", "{\"heard\": \"فرجيني زيارات ليلى حسن\", \"patient_name\": \"ليلى حسن\", "
+                + "\"section\": \"VISITS\"}");
+        ask(doctor, "فرجيني زيارات ليلى حسن", todayScreen)
+                .andExpect(jsonPath("$.draft.target").value("PATIENT_RECORD"))
+                .andExpect(jsonPath("$.draft.fields.section").value("VISITS"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dental_visits", Long.class)).isZero();
+    }
+
+    @Test
     void theOpenRecordLetsTheDoctorReferToThePatient() throws Exception {
         Doctor doctor = doctor("context@example.test");
         String patient = patient(doctor, "هدى كريم", "0944000004");
@@ -348,7 +373,7 @@ class AssistantIntegrationTest {
         modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
         ask(doctor, "اطبع فاتورة", on("TODAY"))
                 .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.answer.items.length()").value(10));
+                .andExpect(jsonPath("$.answer.items.length()").value(11));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
         ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
@@ -471,9 +496,9 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("help@example.test");
         JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
                 .andExpect(status().isOk()).andReturn()).path("help");
-        assertThat(capabilities).hasSize(10);
+        assertThat(capabilities).hasSize(11);
         assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
-        assertThat(capabilities.get(9).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        assertThat(capabilities.get(10).path("title").asString()).isEqualTo("أسئلة عن العيادة");
         capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
 
         for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
@@ -504,7 +529,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANSWER"))
                 .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
                 .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
-                .andExpect(jsonPath("$.answer.items.length()").value(10))
+                .andExpect(jsonPath("$.answer.items.length()").value(11))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
 

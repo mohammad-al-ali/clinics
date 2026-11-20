@@ -8,7 +8,11 @@ public enum AssistantField {
     /** Comma-separated MedicalCondition codes. */
     CONDITIONS("conditions"), MEDICATIONS("medications"), DETAILS("details"),
     /** ARRIVED, NO_SHOW, or CANCELLED for an appointment-status draft. */
-    STATUS("status"), REASON("reason"), NOTE("note");
+    STATUS("status"), REASON("reason"), NOTE("note"),
+    /** Comma-separated VisitProcedure codes, each with an optional ":" and FDI tooth number. */
+    PROCEDURES("procedures"),
+    /** The RecordSection a record opens at. */
+    SECTION("section");
 
     private final String key;
 

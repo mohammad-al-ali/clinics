@@ -261,6 +261,21 @@ class ApiClinicStore implements ClinicStore {
         'version': version,
       }) as Map);
 
+  @override
+  Future<List<DentalVisit>> visits(String patientId, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/patients/$patientId/visits?page=$page&size=20') as List;
+    return [for (final row in rows) DentalVisit.fromJson(row as Map, local)];
+  }
+
+  @override
+  Future<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
+      List<VisitItem> procedures = const [], String? notes}) async =>
+      DentalVisit.fromJson(await api.request('POST', '/api/patients/$patientId/visits', body: {
+        'occurredAt': occurredAt.toUtc().toIso8601String(),
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        if (procedures.isNotEmpty) 'procedures': [for (final item in procedures) item.toJson()],
+      }) as Map, local);
+
   /// Clinic timezones map to a calling code for WhatsApp links. Others need the number in full.
   String? get countryCode => switch (timezone) {
     'Asia/Damascus' => '963',

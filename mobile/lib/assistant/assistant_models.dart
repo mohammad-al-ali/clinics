@@ -11,7 +11,8 @@ enum AssistantScreen {
   more('MORE'),
   medicalHistoryEdit('MEDICAL_HISTORY_EDIT'),
   appointmentStatus('APPOINTMENT_STATUS'),
-  appointmentReschedule('APPOINTMENT_RESCHEDULE');
+  appointmentReschedule('APPOINTMENT_RESCHEDULE'),
+  visitCreate('VISIT_CREATE');
 
   const AssistantScreen(this.wire);
   final String wire;
@@ -42,7 +43,9 @@ enum AssistantField {
   details('DETAILS', 'details'),
   status('STATUS', 'status'),
   reason('REASON', 'reason'),
-  note('NOTE', 'note');
+  note('NOTE', 'note'),
+  procedures('PROCEDURES', 'procedures'),
+  section('SECTION', 'section');
 
   const AssistantField(this.wire, this.key);
   final String wire;
@@ -53,6 +56,23 @@ enum AssistantField {
   static AssistantField? parse(Object? value) {
     for (final field in values) {
       if (field.wire == value) return field;
+    }
+    return null;
+  }
+}
+
+/// The part of a patient record an assistant draft can open at (D29).
+enum RecordSection {
+  medical('MEDICAL'),
+  appointments('APPOINTMENTS'),
+  visits('VISITS');
+
+  const RecordSection(this.wire);
+  final String wire;
+
+  static RecordSection? parse(Object? value) {
+    for (final section in values) {
+      if (section.wire == value) return section;
     }
     return null;
   }

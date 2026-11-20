@@ -817,6 +817,10 @@ components:
         note: {type: string}
         statusNote: {type: string, description: Optional reason given when the arrival was cancelled.}
         visitRecorded: {type: boolean, description: 'In the day list only: the patient has a visit recorded that day.'}
+    VisitProcedure:
+      type: string
+      description: Common procedures the visit form offers as one-tap choices (D29). The visit stores the Arabic description; the assistant fills the form with these codes.
+      enum: [CHECKUP, CLEANING, FILLING, ROOT_CANAL, EXTRACTION, CROWN, BRIDGE, DENTURE, ORTHODONTICS, XRAY, CONSULTATION]
     AppointmentReason:
       type: string
       description: Why the patient is coming (D27).
@@ -824,10 +828,10 @@ components:
     AssistantScreen:
       type: string
       description: Client screen the assistant can open or fill. Each value has a client destination.
-      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE]
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE, VISIT_CREATE]
     AssistantField:
       type: string
-      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE]
+      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE, PROCEDURES, SECTION]
     AssistantContext:
       type: object
       additionalProperties: false
@@ -878,6 +882,8 @@ components:
         status: {type: string, enum: [ARRIVED, NO_SHOW, CANCELLED], description: The status change to confirm.}
         reason: {$ref: '#/components/schemas/AppointmentReason'}
         note: {type: string, maxLength: 200}
+        procedures: {type: string, pattern: '^[A-Z_]+(:[1-8][1-8])?(,[A-Z_]+(:[1-8][1-8])?)*$', description: 'Comma-separated VisitProcedure codes, each with an optional FDI tooth after a colon, such as FILLING:46,CLEANING.'}
+        section: {type: string, enum: [MEDICAL, APPOINTMENTS, VISITS], description: The part of the record to open at.}
     AssistantDraft:
       type: object
       required: [target, fields, missingFields, assumedFields]

@@ -82,6 +82,7 @@ void main() {
     expect(saved.address, 'المزة');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('34 سنة تقريبًا · أنثى'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('المزة'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('المزة'), findsOneWidget);
   });
 

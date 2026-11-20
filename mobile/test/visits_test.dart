@@ -1,0 +1,105 @@
+import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/tooth_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final day = DateTime(2026, 11, 6, 9, 30);
+
+Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  final store = DemoClinicStore(day);
+  await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+  await tester.pumpAndSettle();
+  return store;
+}
+
+Future<void> scrollTo(WidgetTester tester, String text) async {
+  await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('FDI helpers follow the dentist\'s view of the patient', () {
+    expect(Fdi.chart(primary: false), [[1, 2], [4, 3]]);
+    expect(Fdi.chart(primary: true), [[5, 6], [8, 7]]);
+    // The patient's right side runs from the back teeth to the midline; the left from the midline out.
+    expect(Fdi.teeth(1), ['18', '17', '16', '15', '14', '13', '12', '11']);
+    expect(Fdi.teeth(2), ['21', '22', '23', '24', '25', '26', '27', '28']);
+    expect(Fdi.teeth(8), ['85', '84', '83', '82', '81']);
+    expect(Fdi.parse('٤٦'), '46');
+    expect(Fdi.parse('49'), isNull);
+    expect(Fdi.parse('56'), isNull);
+    expect(Fdi.parse('85'), '85');
+  });
+
+  testWidgets('the tooth picker puts quadrant 1 at the top left and returns the chosen tooth', (tester) async {
+    await pumpApp(tester);
+    ToothChoice? result;
+    await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Builder(builder: (context) => Scaffold(body: Center(child: ElevatedButton(
+            onPressed: () async => result = await pickTooth(context), child: const Text('فتح')))))));
+    await tester.tap(find.text('فتح'));
+    await tester.pumpAndSettle();
+    final one = tester.getTopLeft(find.text('1'));
+    final two = tester.getTopLeft(find.text('2'));
+    final four = tester.getTopLeft(find.text('4'));
+    expect(one.dx, lessThan(two.dx), reason: 'right of the patient is on the left, even in RTL');
+    expect(four.dy, greaterThan(one.dy));
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('46'));
+    await tester.pumpAndSettle();
+    expect(result?.code, '46');
+  });
+
+  testWidgets('a visit is saved with procedures, teeth and notes, and appears in the record', (tester) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.text('نور سالم'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'تسجيل زيارة');
+    await tapText(tester, 'تسجيل زيارة');
+    await tapText(tester, 'حشوة');
+    await tapText(tester, 'السن');
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    await tapText(tester, '46');
+    await tapText(tester, 'فحص');
+    await tester.enterText(find.widgetWithText(TextField, 'ملاحظات (اختياري)'), 'ألم عند البرودة');
+    await tapText(tester, 'حفظ الزيارة');
+    expect(find.text('حفظ الزيارة؟'), findsOneWidget);
+    expect(store.visits('1'), isEmpty, reason: 'nothing is saved before confirming');
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.pumpAndSettle();
+
+    final saved = store.visits('1').single;
+    expect([for (final item in saved.procedures) item.text], ['حشوة · 46', 'فحص']);
+    expect(saved.notes, 'ألم عند البرودة');
+    await scrollTo(tester, '• حشوة · 46');
+    expect(find.text('• حشوة · 46'), findsOneWidget);
+  });
+
+  testWidgets('an empty visit is refused', (tester) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.text('نور سالم'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'تسجيل زيارة');
+    await tapText(tester, 'تسجيل زيارة');
+    await tapText(tester, 'حفظ الزيارة');
+    expect(find.text('أضف إجراءً واحدًا على الأقل أو اكتب ملاحظات.'), findsOneWidget);
+    expect(store.visits('1'), isEmpty);
+  });
+}

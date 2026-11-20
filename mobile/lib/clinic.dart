@@ -181,11 +181,46 @@ class Arrival {
   bool get profileIncomplete => _incomplete ?? patient.profileIncomplete;
 
   /// The same arrival after a change. A new [status] replaces [statusNote], as on the server.
-  Arrival copyWith({Patient? patient, DateTime? at, ArrivalStatus? status, int? version, String? statusNote}) =>
+  Arrival copyWith({Patient? patient, DateTime? at, ArrivalStatus? status, int? version, String? statusNote,
+      bool? visitRecorded}) =>
       Arrival(patient ?? this.patient, at ?? this.at, id: id, status: status ?? this.status,
           version: version ?? this.version, reason: reason, note: note,
-          statusNote: status == null ? this.statusNote : statusNote, visitRecorded: visitRecorded,
-          alerts: _alerts, profileIncomplete: _incomplete);
+          statusNote: status == null ? this.statusNote : statusNote,
+          visitRecorded: visitRecorded ?? this.visitRecorded, alerts: _alerts, profileIncomplete: _incomplete);
+}
+
+/// One performed procedure: what was done and, optionally, the FDI tooth.
+class VisitItem {
+  const VisitItem(this.description, [this.toothCode]);
+
+  final String description;
+  final String? toothCode;
+
+  /// «حشوة · 46», or the description alone.
+  String get text => toothCode == null ? description : '$description · $toothCode';
+
+  Map<String, Object> toJson() => {'description': description.trim(), if (toothCode != null) 'toothCode': toothCode!};
+}
+
+/// A completed visit (docs/DENTAL_RECORDS.md). Append-only: there is no edit or delete.
+class DentalVisit {
+  const DentalVisit({required this.id, required this.occurredAt, this.notes, this.procedures = const []});
+
+  /// [local] turns the server's instant into clinic-local time.
+  factory DentalVisit.fromJson(Map json, DateTime Function(DateTime instant) local) => DentalVisit(
+    id: json['id'] as String,
+    occurredAt: local(DateTime.parse(json['occurredAt'] as String)),
+    notes: json['notes'] as String?,
+    procedures: [
+      for (final item in json['procedures'] as List? ?? const [])
+        VisitItem((item as Map)['description'] as String, item['toothCode'] as String?),
+    ],
+  );
+
+  final String id;
+  final DateTime occurredAt;
+  final String? notes;
+  final List<VisitItem> procedures;
 }
 
 abstract interface class ClinicStore {
@@ -207,6 +242,13 @@ abstract interface class ClinicStore {
   /// [upcoming]: from now, soonest first. Otherwise earlier ones, latest first. At most 50.
   FutureOr<List<Arrival>> patientAppointments(String patientId, {required bool upcoming});
   FutureOr<MedicalHistory> medicalHistory(String patientId);
+
+  /// Latest first, 20 per [page].
+  FutureOr<List<DentalVisit>> visits(String patientId, {int page = 0});
+
+  /// Saves a completed visit. Never retried automatically: another call records another visit.
+  FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
+      List<VisitItem> procedures = const [], String? notes});
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
@@ -268,8 +310,37 @@ class DemoClinicStore implements ClinicStore {
       .toList()
     ..sort((a, b) => a.at.compareTo(b.at));
 
-  /// As the server returns it: with the patient's current alerts.
-  Arrival _shown(Arrival arrival) => arrival.copyWith(patient: _withMedical(arrival.patient));
+  /// As the server returns it: with the patient's current alerts and whether a visit was recorded
+  /// that day.
+  Arrival _shown(Arrival arrival) => arrival.copyWith(patient: _withMedical(arrival.patient),
+      visitRecorded: (_visits[arrival.patient.id] ?? const []).any((visit) =>
+          visit.occurredAt.year == arrival.at.year && visit.occurredAt.month == arrival.at.month &&
+          visit.occurredAt.day == arrival.at.day));
+
+  final _visits = <String, List<DentalVisit>>{};
+  int _visitIds = 0;
+
+  @override
+  List<DentalVisit> visits(String patientId, {int page = 0}) =>
+      (_visits[patientId] ?? const []).skip(page * 20).take(20).toList();
+
+  /// The server's rules: notes or a procedure, and a time that is not in the future.
+  @override
+  DentalVisit recordVisit(String patientId, {required DateTime occurredAt, List<VisitItem> procedures = const [],
+      String? notes}) {
+    final cleanNotes = notes?.trim();
+    final items = [for (final item in procedures) if (item.description.trim().isNotEmpty) item];
+    if ((cleanNotes == null || cleanNotes.isEmpty) && items.isEmpty) {
+      throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    }
+    if (occurredAt.isAfter(DateTime.now())) throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    final visit = DentalVisit(id: 'v${++_visitIds}', occurredAt: occurredAt,
+        notes: cleanNotes == null || cleanNotes.isEmpty ? null : cleanNotes,
+        procedures: [for (final item in items) VisitItem(item.description.trim(), item.toothCode)]);
+    (_visits[patientId] ??= []).add(visit);
+    _visits[patientId]!.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return visit;
+  }
 
   Arrival _current(Arrival arrival) {
     final index = _arrivals.indexWhere((item) => item.id == arrival.id);

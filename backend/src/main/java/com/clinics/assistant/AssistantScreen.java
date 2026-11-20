@@ -10,5 +10,7 @@ public enum AssistantScreen {
     /** One arrival with the status change to confirm. */
     APPOINTMENT_STATUS,
     /** The new day and time for one arrival. */
-    APPOINTMENT_RESCHEDULE
+    APPOINTMENT_RESCHEDULE,
+    /** A new visit for one patient. */
+    VISIT_CREATE
 }

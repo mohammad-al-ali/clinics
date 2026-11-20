@@ -112,5 +112,13 @@
   {"id": "book-reason-sy-1", "dialect": "SY", "category": "appointment", "screen": "TODAY", "text": "احجز لليلى حسن بكرا الساعة عشرة ونص الصبح لتنظيف",
    "expect": {"function": "book_arrival", "args": {"patient_name": "ليلى حسن", "date": "today+1", "time": "10:30", "reason": "CLEANING"}}},
   {"id": "book-reason-iq-1", "dialect": "IQ", "category": "appointment", "screen": "TODAY", "text": "سويلي موعد لزينب جاسم باچر الساعة أربعة العصر لسحب عصب",
-   "expect": {"function": "book_arrival", "args": {"patient_name": "زينب جاسم", "date": "today+1", "time": "16:00", "reason": "ROOT_CANAL"}}}
+   "expect": {"function": "book_arrival", "args": {"patient_name": "زينب جاسم", "date": "today+1", "time": "16:00", "reason": "ROOT_CANAL"}}},
+  {"id": "visit-sy-1", "dialect": "SY", "category": "visit", "screen": "TODAY", "text": "سجّل زيارة لسامر خليل: حشوة على ستة وأربعين وتنظيف",
+   "expect": {"function": "record_visit", "args": {"patient_name": "سامر خليل"}}},
+  {"id": "visit-sy-2", "dialect": "SY", "category": "visit", "screen": "PATIENT_RECORD", "patientOpen": true, "text": "عملتلها سحب عصب على أربعة ستة",
+   "expect": {"function": "record_visit", "args": {"patient_name": "absent"}}},
+  {"id": "visit-iq-1", "dialect": "IQ", "category": "visit", "screen": "TODAY", "text": "سويت لزينب جاسم قلع ثمانية خمسة",
+   "expect": {"function": "record_visit", "args": {"patient_name": "زينب جاسم"}}},
+  {"id": "open-section-sy-1", "dialect": "SY", "category": "task", "screen": "TODAY", "text": "فرجيني زيارات هدى كريم",
+   "expect": {"function": "open_patient", "args": {"patient_name": "هدى كريم", "section": "VISITS"}}}
 ]

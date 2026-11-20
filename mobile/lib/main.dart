@@ -17,10 +17,12 @@ import 'session_gate.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
 export 'appointments.dart';
 export 'booking.dart';
+export 'visits.dart';
 export 'patients/medical.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
@@ -127,7 +129,9 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final context = assistant.dialogContext;
     final id = draft.patientId;
     if (store == null || context == null || id == null) return;
-    unawaited(open<void>(context, PatientPage(patient: Patient(id, '', ''), store: store)));
+    final section = draft.fields[AssistantField.section];
+    unawaited(open<void>(context, PatientPage(patient: Patient(id, '', ''), store: store,
+        section: section == null ? null : RecordSection.parse(section))));
   },
   AssistantScreen.patientCreate: (assistant, draft) async {
     final store = assistant.store;
@@ -172,6 +176,15 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final today = assistant.scopeFor(AssistantScreen.today);
     if (today != null && today.isCurrentRoute) await today.widget.onDraft?.call(draft);
     await openStatusDraft(context, store, draft, onClosed: assistant.hideNote);
+  },
+  AssistantScreen.visitCreate: (assistant, draft) async {
+    final store = assistant.store;
+    final id = draft.patientId;
+    if (store == null || id == null) return;
+    final patient = await store.getPatient(id);
+    final context = assistant.dialogContext;
+    if (context == null) return;
+    unawaited(openVisitForm(context, store, patient, draft: draft));
   },
   AssistantScreen.appointmentReschedule: (assistant, draft) async {
     final store = assistant.store;

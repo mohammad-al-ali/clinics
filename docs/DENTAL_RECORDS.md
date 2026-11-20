@@ -49,6 +49,13 @@ primary lower-right first molar. They are identifiers, not procedure instruction
 
 See the [HTTP contract](../backend/openapi.yaml) for field and paging limits.
 
+## Visit screen (D29)
+The app records visits from the patient record: procedure chips with a tooth
+picker, notes, and a date and time that default to now. The picker draws the
+quadrants as the dentist faces the patient, so quadrant 1 (or 5) is at the top
+left in RTL too. Visits are append-only; the form confirms before saving and
+locks after an uncertain failure so a retry cannot record a second visit.
+
 ## Verification
 
 On 2026-11-06, Maven verify passed using the backend's isolated MySQL helper.

@@ -12,6 +12,7 @@ import '../clinic.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
+import '../visits.dart';
 import 'medical.dart';
 import 'patient_form.dart';
 
@@ -36,9 +37,12 @@ String? whatsAppLink(String phone, String? countryCode) {
 }
 
 class PatientPage extends StatefulWidget {
-  const PatientPage({super.key, required this.patient, required this.store});
+  const PatientPage({super.key, required this.patient, required this.store, this.section});
   final Patient patient;
   final ClinicStore store;
+
+  /// A part of the record to scroll to when it opens, as the assistant asks (D29).
+  final RecordSection? section;
 
   @override
   State<PatientPage> createState() => _PatientPageState();
@@ -49,6 +53,11 @@ class _PatientPageState extends State<PatientPage> {
 
   /// Upcoming, then past. Loaded apart, so a failure here leaves the rest of the record usable.
   late Future<(List<Arrival>, List<Arrival>)> appointments;
+  late Future<List<DentalVisit>> visits;
+  final medicalKey = GlobalKey();
+  final appointmentsKey = GlobalKey();
+  final visitsKey = GlobalKey();
+  bool scrolled = false;
 
   @override
   void initState() {
@@ -68,6 +77,27 @@ class _PatientPageState extends State<PatientPage> {
     record = Future(() async => (await widget.store.getPatient(id), await widget.store.medicalHistory(id)));
     appointments = Future(() async => (await widget.store.patientAppointments(id, upcoming: true),
         await widget.store.patientAppointments(id, upcoming: false)));
+    visits = Future(() async => await widget.store.visits(id));
+  }
+
+  /// Scrolls to the section the assistant named, once the record has loaded.
+  void showSection() {
+    if (scrolled || widget.section == null) return;
+    scrolled = true;
+    final key = switch (widget.section!) {
+      RecordSection.medical => medicalKey,
+      RecordSection.appointments => appointmentsKey,
+      RecordSection.visits => visitsKey,
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = key.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 300));
+    });
+  }
+
+  Future<void> recordVisit(Patient current) async {
+    await openVisitForm(context, widget.store, current);
+    if (mounted) setState(load);
   }
 
   void refresh() { if (mounted) setState(load); }
@@ -97,6 +127,7 @@ class _PatientPageState extends State<PatientPage> {
           TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
         ]);
         final (current, history) = snapshot.data!;
+        showSection();
         final store = widget.store;
         final today = clinicNow(store);
         final whatsApp = whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
@@ -160,10 +191,13 @@ class _PatientPageState extends State<PatientPage> {
             )),
           ]),
           const SizedBox(height: 16),
-          MedicalCard(store: store, patient: current, history: history),
+          KeyedSubtree(key: medicalKey, child: MedicalCard(store: store, patient: current, history: history)),
           const SizedBox(height: 12),
-          PatientAppointments(appointments: appointments, store: store, today: today,
-              onRetry: () => setState(load)),
+          KeyedSubtree(key: appointmentsKey, child: PatientAppointments(appointments: appointments, store: store,
+              today: today, onRetry: () => setState(load))),
+          const SizedBox(height: 12),
+          KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: () => recordVisit(current),
+              onRetry: () => setState(load))),
           const SizedBox(height: 12),
           _Details(patient: current),
         ]);

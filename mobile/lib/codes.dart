@@ -178,3 +178,66 @@ enum AppointmentReason {
     return null;
   }
 }
+
+/// Common procedures the visit form offers as one-tap choices (D29). The visit stores the Arabic
+/// label as its description; the assistant fills the form with the codes.
+enum VisitProcedure {
+  checkup('CHECKUP', 'فحص'),
+  cleaning('CLEANING', 'تنظيف'),
+  filling('FILLING', 'حشوة'),
+  rootCanal('ROOT_CANAL', 'علاج عصب'),
+  extraction('EXTRACTION', 'خلع'),
+  crown('CROWN', 'تاج'),
+  bridge('BRIDGE', 'جسر'),
+  denture('DENTURE', 'طقم'),
+  orthodontics('ORTHODONTICS', 'تقويم'),
+  xray('XRAY', 'أشعة'),
+  consultation('CONSULTATION', 'استشارة');
+
+  const VisitProcedure(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static VisitProcedure? parse(Object? value) {
+    for (final procedure in values) {
+      if (procedure.wire == value) return procedure;
+    }
+    return null;
+  }
+}
+
+/// Two-digit FDI tooth numbers (docs/DENTAL_RECORDS.md): permanent 11–48, primary 51–85.
+abstract final class Fdi {
+  static final _code = RegExp(r'^([1-4][1-8]|[5-8][1-5])$');
+
+  /// Western or Arabic-Indic digits, as typed or said.
+  static String? parse(String value) {
+    final digits = value.trim().replaceAllMapped(RegExp('[٠-٩]'),
+        (match) => '${match[0]!.codeUnitAt(0) - 0x660}');
+    return _code.hasMatch(digits) ? digits : null;
+  }
+
+  static bool isPrimary(String code) => code.compareTo('5') >= 0;
+
+  /// The quadrants as the dentist faces the patient: the patient's upper right (1, or 5 for
+  /// primary teeth) is at the top left. The chart never mirrors with RTL text.
+  static List<List<int>> chart({required bool primary}) =>
+      primary ? const [[5, 6], [8, 7]] : const [[1, 2], [4, 3]];
+
+  /// The quadrant's teeth from left to right on the chart: the patient's right side (quadrants 1,
+  /// 4, 5, 8) runs from the back teeth to the midline, the left side from the midline outward.
+  static List<String> teeth(int quadrant) {
+    final count = quadrant >= 5 ? 5 : 8;
+    final positions = [for (var position = 1; position <= count; position++) position];
+    final ordered = const {1, 4, 5, 8}.contains(quadrant) ? positions.reversed : positions;
+    return [for (final position in ordered) '$quadrant$position'];
+  }
+
+  /// «أعلى يمين المريض» and the like, for a quadrant number.
+  static String quadrantLabel(int quadrant) => switch (quadrant % 4) {
+    1 => 'أعلى يمين المريض',
+    2 => 'أعلى يسار المريض',
+    3 => 'أسفل يسار المريض',
+    _ => 'أسفل يمين المريض',
+  };
+}

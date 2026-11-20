@@ -65,7 +65,8 @@ class ContractTest {
                 "Sex", Sex.class,
                 "ReferralSource", ReferralSource.class,
                 "MedicalCondition", MedicalCondition.class,
-                "AppointmentReason", AppointmentReason.class);
+                "AppointmentReason", AppointmentReason.class,
+                "VisitProcedure", com.clinics.dental.VisitProcedure.class);
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
                 .containsExactly(names(type)));
         var levels = (Map<String, String>) schemas.get("MedicalCondition").get("x-alert-levels");
@@ -76,6 +77,9 @@ class ContractTest {
         var appointment = (Map<String, Map<String, Object>>) schemas.get("Appointment").get("properties");
         assertThat((List<String>) appointment.get("status").get("enum"))
                 .containsExactly(names(AppointmentService.ArrivalStatus.class));
+        var draftFields = (Map<String, Map<String, Object>>) schemas.get("AssistantDraftFields").get("properties");
+        assertThat((List<String>) draftFields.get("section").get("enum"))
+                .containsExactly(names(com.clinics.assistant.RecordSection.class));
         var result = (Map<String, Map<String, Object>>) schemas.get("AssistantResult").get("properties");
         assertThat((List<String>) result.get("status").get("enum")).containsExactly(names(AssistantDtos.Status.class));
         assertThat((List<String>) result.get("reason").get("enum")).containsExactly(names(AssistantDtos.Reason.class));

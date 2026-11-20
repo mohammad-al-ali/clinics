@@ -148,7 +148,7 @@ class AssistantModelEvaluationTest {
             case "time" -> Slots.time(arguments, "time")
                     .map(time -> Slots.flag(arguments, "time_period_stated") ? time : Slots.assumePeriod(time))
                     .map(LocalTime::toString).map(expected::equals).orElse(false);
-            case "reason", "kind", "metric", "period", "status" -> Arrays.asList(expected.split("\\|")).contains(actual);
+            case "reason", "kind", "metric", "period", "status", "section" -> Arrays.asList(expected.split("\\|")).contains(actual);
             default -> ArabicText.foldName(actual).equals(ArabicText.foldName(expected));
         };
     }

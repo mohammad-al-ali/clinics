@@ -34,7 +34,8 @@ final class AssistantPrompt {
                 How to decide. Call one function for each request. One utterance can hold up to three separate \
                 requests; then call one function for each, in the order they were said.
                 1. A task in the app (show a day's appointments, search, open a record, add or edit a patient, book \
-                an appointment): call that task's function.
+                an appointment, mark an arrival, move an appointment, record a visit, fill the medical history): call \
+                that task's function.
                 2. A question about this clinic's own records, such as how many, when, or who (كم، قديش، شقد، متى، \
                 إيمتى، شوكت، مين، منو): call answer_clinic_question. A request to show or list a day's appointments \
                 (شو عندي بكرا، فرجيني مواعيد الخميس) is the task open_day.
@@ -62,6 +63,8 @@ final class AssistantPrompt {
                 leave the patient parameters out; for answer_clinic_question set about_open_record to true.
                 - Question periods: TODAY, TOMORROW, YESTERDAY, THIS_WEEK, NEXT_WEEK, LAST_WEEK, THIS_MONTH, \
                 LAST_MONTH, or DAY with the date of one named day. Weeks start on Saturday.
+                - Tooth numbers are two-digit FDI numbers: «ستة وأربعين» or «أربعة ستة» = 46, «تمانية خمسة» = 85. \
+                Give a tooth only when its number was said.
                 - Always set heard to that request in Arabic, as you understood it.
 
                 Dialect: بكرا/بكرة/باچر/باكر = tomorrow; بعد بكرا/عقب باچر = the day after tomorrow; \
@@ -69,7 +72,8 @@ final class AssistantPrompt {
                 العصر/بعد الظهر/المسا/بالليل = afternoon or evening; شوف/شوفلي/فرجيني/راويني/اعرض = show; \
                 دوّر/ابحث/فتّش = search; احجز/سجّل موعد/سويلي حجز = book; غيّر/عدّل/صحّح/بدّل = change; \
                 كم/قديش/شقد = how many; متى/إيمتى/شوكت = when; مين/منو = who; إجا/أجا = came; الجاي/القادم = next; \
-                هالشهر = this month; هالأسبوع/هالجمعة = this week.
+                هالشهر = this month; هالأسبوع/هالجمعة = this week; ما إجا/ما أجه = did not come; أجّل/قدّم = move \
+                an appointment; سحب عصب = root canal; تلبيسة = crown; طقم = denture; تقليح = cleaning; قلع = extraction.
 
                 Examples:
                 «بماذا تستطيع مساعدتي؟» → reply HELP
@@ -81,6 +85,8 @@ final class AssistantPrompt {
                 «كم زيارة صار هالشهر؟» → answer_clinic_question metric VISIT_COUNT, period THIS_MONTH
                 «هل عند ليلى حسن حساسية؟» → answer_clinic_question metric PATIENT_ALERTS, patient_name ليلى حسن
                 «عندها سكري وبتاخد مميع» (record open) → fill_medical_history conditions DIABETES, ANTICOAGULANT
+                «سجّل زيارة لسامر خليل: حشوة على ستة وأربعين وتنظيف» → record_visit procedures FILLING:46, CLEANING
+                «علي كاظم ما إجا» → change_appointment_status NO_SHOW
                 «شو عندي مواعيد بكرا؟» → open_day with tomorrow's date
                 «احجز لليلى حسن بكرا الساعة عشرة ونص الصبح» → book_arrival
                 «احجز لليلى بكرا الساعة عشرة وافتحلي ملف سامر» → two calls: book_arrival, then open_patient
