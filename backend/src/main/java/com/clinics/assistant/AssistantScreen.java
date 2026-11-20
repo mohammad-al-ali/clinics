@@ -12,5 +12,7 @@ public enum AssistantScreen {
     /** The new day and time for one arrival. */
     APPOINTMENT_RESCHEDULE,
     /** A new visit for one patient. */
-    VISIT_CREATE
+    VISIT_CREATE,
+    /** A payment for one patient. */
+    PAYMENT_CREATE
 }

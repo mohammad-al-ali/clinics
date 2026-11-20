@@ -17,12 +17,14 @@ import 'session_gate.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'finance.dart';
 import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
 export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
+export 'finance.dart';
 export 'patients/medical.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
@@ -185,6 +187,15 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final context = assistant.dialogContext;
     if (context == null) return;
     unawaited(openVisitForm(context, store, patient, draft: draft));
+  },
+  AssistantScreen.paymentCreate: (assistant, draft) async {
+    final store = assistant.store;
+    final id = draft.patientId;
+    if (store == null || id == null) return;
+    final patient = await store.getPatient(id);
+    final context = assistant.dialogContext;
+    if (context == null) return;
+    unawaited(openPaymentForm(context, store, patient, draft: draft));
   },
   AssistantScreen.appointmentReschedule: (assistant, draft) async {
     final store = assistant.store;

@@ -1,0 +1,221 @@
+package com.clinics.finance;
+
+import java.math.BigDecimal;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import com.clinics.audit.AuditService;
+import com.clinics.identity.ClinicContext;
+import com.clinics.patients.PatientService;
+import com.clinics.shared.ApiException;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * A patient's account in Syrian pounds and dollars (D28). Entries only ever get added: a charge
+ * (what is owed) or a payment (what was paid), and a reversing entry to correct a mistake.
+ */
+@Service
+public class LedgerService implements LedgerLookup {
+    public enum Kind { CHARGE, PAYMENT }
+
+    private static final String AMOUNT = "^\\d{1,12}(\\.\\d{1,2})?$";
+
+    /** Amounts are text so no binary floating-point number can change them on the way. */
+    public record Money(@NotNull @Pattern(regexp = AMOUNT) String amount, @NotNull Currency currency) {}
+    public record PaymentInput(@NotNull @Pattern(regexp = AMOUNT) String amount, @NotNull Currency currency,
+            PaymentMethod method, LocalDate date, @Size(max = 200) String note) {}
+    public record ChargeInput(@NotNull @Pattern(regexp = AMOUNT) String amount, @NotNull Currency currency,
+            LocalDate date, @Size(max = 200) String note) {}
+    public record ReversalInput(@Size(max = 200) String reason) {}
+    public record Entry(String id, Kind kind, String amount, Currency currency, LocalDate date, PaymentMethod method,
+            String visitId, String reversesId, boolean reversed, String note, Instant createdAt) {}
+    public record Balance(Currency currency, String amount) {}
+
+    private record Fingerprint(String patient, String kind, String amount, Currency currency, PaymentMethod method, LocalDate date,
+            String note) {}
+    private record Existing(Entry entry, String hash) {}
+
+    private static final String SELECT = """
+            SELECT e.id, e.kind, e.amount, e.currency, e.entry_date, e.method, e.visit_id, e.reverses_id, e.note,
+                   e.created_at, e.request_hash,
+                   EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_id = e.id) AS reversed
+            FROM ledger_entries e
+            """;
+    private static final RowMapper<Entry> MAPPER = (rs, row) -> new Entry(rs.getString("id"),
+            Kind.valueOf(rs.getString("kind")), rs.getBigDecimal("amount").toPlainString(),
+            Currency.valueOf(rs.getString("currency")), rs.getObject("entry_date", LocalDate.class),
+            rs.getString("method") == null ? null : PaymentMethod.valueOf(rs.getString("method")),
+            rs.getString("visit_id"), rs.getString("reverses_id"), rs.getBoolean("reversed"), rs.getString("note"),
+            rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC));
+
+    private final JdbcClient jdbc;
+    private final PatientService patients;
+    private final AuditService audit;
+    private final ObjectMapper json;
+
+    public LedgerService(JdbcClient jdbc, PatientService patients, AuditService audit, ObjectMapper json) {
+        this.jdbc = jdbc;
+        this.patients = patients;
+        this.audit = audit;
+        this.json = json;
+    }
+
+    @Transactional
+    public Entry recordPayment(ClinicContext.Clinic clinic, UUID patient, UUID key, PaymentInput input) {
+        PaymentMethod method = input.method() == null ? PaymentMethod.CASH : input.method();
+        return add(clinic, patient, key, Kind.PAYMENT, input.amount(), input.currency(), method, input.date(),
+                input.note(), null, AuditService.Action.PAYMENT_RECORDED);
+    }
+
+    @Transactional
+    public Entry addCharge(ClinicContext.Clinic clinic, UUID patient, UUID key, ChargeInput input) {
+        return add(clinic, patient, key, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
+                input.note(), null, AuditService.Action.CHARGE_ADDED);
+    }
+
+    /** The fee of a visit, added in the visit's own transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void chargeVisit(ClinicContext.Clinic clinic, UUID patient, String visitId, Money fee, Instant occurredAt) {
+        LocalDate date = occurredAt.atZone(ZoneId.of(clinic.timezone())).toLocalDate();
+        add(clinic, patient, null, Kind.CHARGE, fee.amount(), fee.currency(), null, date, null, visitId,
+                AuditService.Action.CHARGE_ADDED);
+    }
+
+    private Entry add(ClinicContext.Clinic clinic, UUID patient, UUID key, Kind kind, String amountText,
+            Currency currency, PaymentMethod method, LocalDate date, String note, String visitId,
+            AuditService.Action action) {
+        patients.get(clinic.id(), patient.toString());
+        BigDecimal amount = amount(amountText);
+        LocalDate today = LocalDate.now(ZoneId.of(clinic.timezone()));
+        LocalDate day = date == null ? today : date;
+        if (day.isAfter(today) || day.getYear() < 2000) {
+            throw ApiException.invalid("The date must be between the year 2000 and today.");
+        }
+        String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        String hash = key == null ? null : fingerprint(new Fingerprint(patient.toString(), kind.name(), amount.toPlainString(), currency,
+                method, day, cleanNote));
+        if (key != null) {
+            var existing = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.idempotency_key = :key")
+                    .param("clinic", clinic.id()).param("key", key.toString())
+                    .query((rs, row) -> new Existing(MAPPER.mapRow(rs, row), rs.getString("request_hash"))).optional();
+            if (existing.isPresent()) {
+                // The same key with another request must never return the first entry as if it matched.
+                if (!hash.equals(existing.get().hash())) {
+                    throw ApiException.conflict("IDEMPOTENCY_CONFLICT", "This key was already used for a different entry.");
+                }
+                return existing.get().entry();
+            }
+        }
+        String id = UUID.randomUUID().toString();
+        jdbc.sql("""
+                INSERT INTO ledger_entries (id, clinic_id, patient_id, kind, amount, currency, entry_date, method,
+                    visit_id, note, idempotency_key, request_hash, created_at, created_by)
+                VALUES (:id, :clinic, :patient, :kind, :amount, :currency, :day, :method, :visit, :note, :key, :hash,
+                    :at, :by)
+                """)
+                .param("id", id).param("clinic", clinic.id()).param("patient", patient.toString())
+                .param("kind", kind.name()).param("amount", amount).param("currency", currency.name())
+                .param("day", day).param("method", method == null ? null : method.name()).param("visit", visitId)
+                .param("note", cleanNote).param("key", key == null ? null : key.toString()).param("hash", hash)
+                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", clinic.doctorId()).update();
+        audit.record(clinic, action, id, 0);
+        return get(clinic.id(), patient, id);
+    }
+
+    /** Copies the entry with today's date and a reason; the original stays, and the balance nets to zero. */
+    @Transactional
+    public Entry reverse(ClinicContext.Clinic clinic, UUID patient, UUID entryId, ReversalInput input) {
+        patients.get(clinic.id(), patient.toString());
+        Entry original = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id FOR UPDATE")
+                .param("clinic", clinic.id()).param("patient", patient.toString()).param("id", entryId.toString())
+                .query(MAPPER).optional().orElseThrow(ApiException::notFound);
+        if (original.reversesId() != null) throw ApiException.invalid("A reversal cannot be reversed.");
+        if (original.reversed()) throw ApiException.conflict("ALREADY_REVERSED", "This entry was already reversed.");
+        String reason = input == null || input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
+        String id = UUID.randomUUID().toString();
+        jdbc.sql("""
+                INSERT INTO ledger_entries (id, clinic_id, patient_id, kind, amount, currency, entry_date, method,
+                    reverses_id, note, created_at, created_by)
+                VALUES (:id, :clinic, :patient, :kind, :amount, :currency, :day, :method, :reverses, :note, :at, :by)
+                """)
+                .param("id", id).param("clinic", clinic.id()).param("patient", patient.toString())
+                .param("kind", original.kind().name()).param("amount", new BigDecimal(original.amount()))
+                .param("currency", original.currency().name())
+                .param("day", LocalDate.now(ZoneId.of(clinic.timezone())))
+                .param("method", original.method() == null ? null : original.method().name())
+                .param("reverses", original.id()).param("note", reason)
+                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", clinic.doctorId()).update();
+        audit.record(clinic, AuditService.Action.LEDGER_ENTRY_REVERSED, id, 0);
+        return get(clinic.id(), patient, id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Entry> entries(String clinic, UUID patient, int page, int size) {
+        patients.get(clinic, patient.toString());
+        return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient "
+                        + "ORDER BY e.created_at DESC, e.id DESC LIMIT :size OFFSET :offset")
+                .param("clinic", clinic).param("patient", patient.toString())
+                .param("size", size).param("offset", (long) page * size).query(MAPPER).list();
+    }
+
+    /** Owed minus paid, per currency; a reversal counts against the entry it reverses. Positive means the patient owes. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<Balance> balance(String clinic, UUID patient) {
+        patients.get(clinic, patient.toString());
+        var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
+        for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
+        jdbc.sql("""
+                SELECT currency, SUM(CASE WHEN kind = 'CHARGE' THEN 1 ELSE -1 END
+                                   * CASE WHEN reverses_id IS NULL THEN 1 ELSE -1 END * amount) AS total
+                FROM ledger_entries WHERE clinic_id = :clinic AND patient_id = :patient GROUP BY currency
+                """).param("clinic", clinic).param("patient", patient.toString())
+                .query((rs, row) -> {
+                    totals.put(Currency.valueOf(rs.getString("currency")), rs.getBigDecimal("total").setScale(2));
+                    return null;
+                }).list();
+        var balances = new ArrayList<Balance>();
+        totals.forEach((currency, total) -> balances.add(new Balance(currency, total.toPlainString())));
+        return balances;
+    }
+
+    private Entry get(String clinic, UUID patient, String id) {
+        return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id")
+                .param("clinic", clinic).param("patient", patient.toString()).param("id", id)
+                .query(MAPPER).optional().orElseThrow(ApiException::notFound);
+    }
+
+    /** A positive amount with at most two decimals; the pattern on the input already limits the digits. */
+    static BigDecimal amount(String text) {
+        BigDecimal amount = new BigDecimal(text);
+        amount = amount.scale() < 2 ? amount.setScale(2) : amount;
+        if (amount.signum() <= 0) throw ApiException.invalid("The amount must be more than zero.");
+        return amount;
+    }
+
+    private String fingerprint(Fingerprint value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value)));
+        } catch (NoSuchAlgorithmException | JacksonException failure) {
+            throw new IllegalStateException("Unable to fingerprint the entry.", failure);
+        }
+    }
+}

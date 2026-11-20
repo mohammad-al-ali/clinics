@@ -68,10 +68,12 @@ public class AssistantCatalog {
                 NEXT_APPOINTMENT: when the next appointment is, for a named patient or for the clinic. \
                 LAST_VISIT: when a patient last visited and what was done. VISIT_COUNT: how many visits in a period, \
                 for the clinic or one patient. PATIENT_COUNT: how many patients, and how many are new. \
-                PATIENT_ALERTS: what the record lists for a patient's diseases, allergies and medicines. Examples: \
+                PATIENT_ALERTS: what the record lists for a patient's diseases, allergies and medicines. \
+                PATIENT_BALANCE: what a patient still owes or has paid ahead (كم باقي عليه، شقد ذمته). Examples: \
                 «كم موعد عندي بكرا؟» APPOINTMENTS TOMORROW; «متى موعد ليلى حسن الجاي؟» NEXT_APPOINTMENT; \
                 «إيمتى آخر مرة إجا علي كاظم؟» LAST_VISIT; «كم زيارة صار هالشهر؟» VISIT_COUNT THIS_MONTH; \
-                «قديش مريض عندي؟» PATIENT_COUNT; «هل عند ليلى حسن حساسية؟» PATIENT_ALERTS.""", withHeard(questionSchema()));
+                «قديش مريض عندي؟» PATIENT_COUNT; «هل عند ليلى حسن حساسية؟» PATIENT_ALERTS; \
+                «كم باقي على زينب جاسم؟» PATIENT_BALANCE.""", withHeard(questionSchema()));
         ObjectNode options = json.createObjectNode().put("type", "object");
         ObjectNode list = options.putObject("properties").putObject("options").put("type", "array");
         list.put("description", "The two or three function names the request could mean.");

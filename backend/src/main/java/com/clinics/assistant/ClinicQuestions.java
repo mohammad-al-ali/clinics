@@ -22,6 +22,8 @@ import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.Question;
 import com.clinics.dental.DentalVisitService.Procedure;
 import com.clinics.dental.VisitLookup;
+import com.clinics.finance.Currency;
+import com.clinics.finance.LedgerLookup;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService.Patient;
@@ -43,8 +45,11 @@ class ClinicQuestions {
     private final PatientLookup patients;
     private final AppointmentLookup appointments;
     private final VisitLookup visits;
+    private final LedgerLookup ledger;
 
-    ClinicQuestions(PatientMatcher matcher, PatientLookup patients, AppointmentLookup appointments, VisitLookup visits) {
+    ClinicQuestions(PatientMatcher matcher, PatientLookup patients, AppointmentLookup appointments, VisitLookup visits,
+                    LedgerLookup ledger) {
+        this.ledger = ledger;
         this.matcher = matcher;
         this.patients = patients;
         this.appointments = appointments;
@@ -98,7 +103,7 @@ class ClinicQuestions {
             period = switch (question.metric()) {
                 case APPOINTMENTS -> AssistantPeriod.TODAY;
                 case VISIT_COUNT, PATIENT_COUNT -> AssistantPeriod.THIS_MONTH;
-                case NEXT_APPOINTMENT, LAST_VISIT, PATIENT_ALERTS -> null;
+                case NEXT_APPOINTMENT, LAST_VISIT, PATIENT_ALERTS, PATIENT_BALANCE -> null;
             };
         }
         return new Question(question.metric(), period, date);
@@ -112,7 +117,37 @@ class ClinicQuestions {
             case VISIT_COUNT -> visitCount(resolution, question, patient);
             case PATIENT_COUNT -> patientCount(resolution, question);
             case PATIENT_ALERTS -> alerts(patient);
+            case PATIENT_BALANCE -> balance(resolution, patient);
         };
+    }
+
+    /** What the account says per currency, as computed by the ledger; nothing is converted. */
+    private Answer balance(Resolution resolution, Patient patient) {
+        if (patient == null) {
+            return AssistantAnswers.data("رصيد المريض", "اذكر اسم المريض، مثل: «كم باقي على ليلى حسن؟»", List.of(), null);
+        }
+        var action = new AnswerAction("فتح الملف", Draft.record(patient.id()));
+        var items = new ArrayList<AnswerItem>();
+        for (var balance : ledger.balance(resolution.clinic().id(), java.util.UUID.fromString(patient.id()))) {
+            var amount = new java.math.BigDecimal(balance.amount());
+            if (amount.signum() == 0) continue;
+            Currency currency = balance.currency();
+            items.add(AnswerItem.row(currency == Currency.SYP ? "ليرة سورية" : "دولار",
+                    (amount.signum() > 0 ? "عليه " : "له ") + money(amount.abs(), currency)));
+        }
+        String text = items.isEmpty() ? patient.name() + ": لا رصيد."
+                : patient.name() + ": " + items.stream().map(item -> item.title() + " " + item.detail())
+                        .collect(Collectors.joining(" · ")) + ".";
+        return AssistantAnswers.data("رصيد المريض", text, items, action);
+    }
+
+    /** «50,000 ل.س», «20.5 $»: Western digits, thousands separated, decimals only when needed. */
+    static String money(java.math.BigDecimal amount, Currency currency) {
+        String plain = amount.stripTrailingZeros().scale() < 0 ? amount.setScale(0).toPlainString()
+                : amount.stripTrailingZeros().toPlainString();
+        String[] parts = plain.split("\\.");
+        String whole = parts[0].replaceAll("\\B(?=(\\d{3})+(?!\\d))", ",");
+        return whole + (parts.length > 1 ? "." + parts[1] : "") + " " + (currency == Currency.SYP ? "ل.س" : "$");
     }
 
     /** What is recorded, never advice: the alerts as the record lists them. */

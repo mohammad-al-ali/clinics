@@ -9,6 +9,8 @@ import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../booking.dart';
 import '../clinic.dart';
+import '../codes.dart';
+import '../finance.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
@@ -54,6 +56,8 @@ class _PatientPageState extends State<PatientPage> {
   /// Upcoming, then past. Loaded apart, so a failure here leaves the rest of the record usable.
   late Future<(List<Arrival>, List<Arrival>)> appointments;
   late Future<List<DentalVisit>> visits;
+  late Future<Map<Currency, String>> balances;
+  late Future<List<LedgerEntry>> ledger;
   final medicalKey = GlobalKey();
   final appointmentsKey = GlobalKey();
   final visitsKey = GlobalKey();
@@ -78,6 +82,8 @@ class _PatientPageState extends State<PatientPage> {
     appointments = Future(() async => (await widget.store.patientAppointments(id, upcoming: true),
         await widget.store.patientAppointments(id, upcoming: false)));
     visits = Future(() async => await widget.store.visits(id));
+    balances = Future(() async => await widget.store.balances(id));
+    ledger = Future(() async => await widget.store.ledger(id));
   }
 
   /// Scrolls to the section the assistant named, once the record has loaded.
@@ -198,6 +204,9 @@ class _PatientPageState extends State<PatientPage> {
           const SizedBox(height: 12),
           KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: () => recordVisit(current),
               onRetry: () => setState(load))),
+          const SizedBox(height: 12),
+          AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
+              onRetry: () => setState(load)),
           const SizedBox(height: 12),
           _Details(patient: current),
         ]);

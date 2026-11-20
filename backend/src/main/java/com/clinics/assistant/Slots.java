@@ -50,6 +50,27 @@ public final class Slots {
         return Optional.of(text);
     }
 
+    /**
+     * A positive amount of at most 12 digits and 2 decimals, as text («50000.00»), from a string or a
+     * number the model wrote. Arabic-Indic digits and thousands separators are accepted. Never rounds.
+     */
+    public static Optional<String> amount(JsonNode arguments, String name) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || !(value.isString() || value.isNumber())) return Optional.empty();
+        var text = new StringBuilder();
+        for (char character : value.asString("").strip().toCharArray()) {
+            int digit = Character.digit(character, 10);
+            if (digit >= 0) text.append((char) ('0' + digit));
+            else if (character == '.' || character == '\u066B') text.append('.');
+            else if (character != ',' && character != '\u066C' && character != ' ') return Optional.empty();
+        }
+        var match = java.util.regex.Pattern.compile("^(\\d{1,12})(?:\\.(\\d{1,2}))?$").matcher(text);
+        if (!match.matches()) return Optional.empty();
+        var amount = new java.math.BigDecimal(match.group(1) + (match.group(2) == null ? "" : "." + match.group(2)));
+        if (amount.signum() <= 0) return Optional.empty();
+        return Optional.of(amount.setScale(2).toPlainString());
+    }
+
     /** Digits only, with a leading + when it was said; 7 to 15 digits. */
     public static Optional<String> phone(JsonNode arguments, String name) {
         return text(arguments, name, 40).flatMap(value -> {

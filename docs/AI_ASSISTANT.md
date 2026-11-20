@@ -94,6 +94,7 @@ Every sentence in an answer comes from the server: fixed text in `AssistantAnswe
 | `VISIT_COUNT` | Period, optional patient | «هذا الشهر: 12 زيارة.» |
 | `PATIENT_COUNT` | Period for new patients | «عدد المرضى المسجّلين: 340. المضافون هذا الشهر: 18.» |
 | `PATIENT_ALERTS` | Patient | «ليلى حسن: حساسية البنسلين، سكري.» or «لم يُسجَّل التاريخ الطبي بعد.» |
+| `PATIENT_BALANCE` | Patient | «ليلى حسن: ليرة سورية عليه 250,000 ل.س · دولار عليه 20.5 $.» or «لا رصيد.», per currency, computed from the ledger |
 
 **Periods and dates.**
 - Periods are clinic-local: today, tomorrow, yesterday, this, next, or last week, this or last month, or one named day.
@@ -148,6 +149,7 @@ Current actions:
 | `open_day` | Today list for a date | Date, default today |
 | `find_patients` | Patient search with a query | None |
 | `open_patient` | Patient record | Match by name or phone; choices; search when not found; optional section (MEDICAL, APPOINTMENTS, VISITS) to scroll to |
+| `record_payment` | Payment form | Match, or the open record; amount (read defensively, never rounded), currency (SYP or USD, left empty when not said, never converted), method |
 | `record_visit` | Visit form | Match, or the open record; procedures as `CODE` or `CODE:TOOTH` (11 codes); invalid teeth dropped; notes |
 | `create_patient` | New patient form | Name and phone; notes a similar existing name |
 | `edit_patient` | Patient edit form | Match, or the open record; new name or phone |
@@ -156,7 +158,7 @@ Current actions:
 | `change_appointment_status` | Confirm sheet over the current screen | Match, or the open record; ARRIVED, NO_SHOW, or CANCELLED; the day (default: the viewed day). No arrival that day gives an answer instead |
 | `reschedule_appointment` | Reschedule window over the current screen | Match, or the open record; the patient's next booked arrival; new day and time. After a patient choice, the client takes that patient's next booked arrival |
 
-`book_arrival` also takes an optional reason and note. Attachments, statistics, and payments join when their screens exist. The catalog refuses to start with more than 20 functions.
+`book_arrival` also takes an optional reason and note. Attachments and statistics join when their screens exist. The catalog refuses to start with more than 20 functions.
 
 ## API and limits
 

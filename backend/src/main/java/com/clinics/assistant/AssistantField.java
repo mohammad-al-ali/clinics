@@ -12,7 +12,11 @@ public enum AssistantField {
     /** Comma-separated VisitProcedure codes, each with an optional ":" and FDI tooth number. */
     PROCEDURES("procedures"),
     /** The RecordSection a record opens at. */
-    SECTION("section");
+    SECTION("section"),
+    /** A payment amount as text, such as 50000 or 20.50. */
+    AMOUNT("amount"), CURRENCY("currency"),
+    /** A PaymentMethod. */
+    METHOD("method");
 
     private final String key;
 

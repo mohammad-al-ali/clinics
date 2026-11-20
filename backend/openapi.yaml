@@ -19,6 +19,7 @@ tags:
   - name: Appointments
   - name: Attachments
   - name: Dental visits
+  - name: Finance
   - name: Statistics
   - name: Assistant
 paths:
@@ -456,7 +457,7 @@ paths:
     post:
       operationId: recordDentalVisit
       tags: [Dental visits]
-      description: Requires DOCTOR, patient ownership, and CSRF. Atomically records a completed visit and its procedures. No automatic retry; another POST creates another visit.
+      description: Requires DOCTOR, patient ownership, and CSRF. Atomically records a completed visit, its procedures, and an optional fee charge. No automatic retry; another POST creates another visit.
       requestBody:
         required: true
         content:
@@ -491,6 +492,130 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/DentalVisit'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/payments:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: recordPayment
+      tags: [Finance]
+      description: >-
+        Requires DOCTOR, patient ownership, CSRF, and a UUID Idempotency-Key. Adds a payment to the patient's
+        account (D28). Repeating the same request with the same key returns the same entry; a different request
+        with that key returns 409. Entries are never edited or deleted; correct a mistake with a reversal.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaymentInput'}
+            example: {amount: '50000', currency: SYP, method: CASH}
+      responses:
+        '201':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/charges:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: addCharge
+      tags: [Finance]
+      description: Requires DOCTOR, patient ownership, CSRF, and a UUID Idempotency-Key. Adds an amount the patient owes. Retries behave as for recordPayment.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChargeInput'}
+      responses:
+        '201':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/ledger:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: listLedgerEntries
+      tags: [Finance]
+      description: Requires DOCTOR and patient ownership. Newest first, reversals included.
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: A page of entries, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/LedgerEntry'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/ledger/{entryId}/reversal:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: entryId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: reverseLedgerEntry
+      tags: [Finance]
+      description: >-
+        Requires DOCTOR, patient ownership, and CSRF. Adds an entry that copies the original with today's date and
+        the reason, so the balance returns to what it was. The original is kept. Reversing an entry that was already
+        reversed returns 409 ALREADY_REVERSED; reversing a reversal returns 400.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReversalInput'}
+      responses:
+        '201':
+          description: The reversing entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/balance:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getPatientBalance
+      tags: [Finance]
+      description: Requires DOCTOR and patient ownership. One balance per currency, with no conversion. Positive means the patient owes the clinic; negative means the patient has paid ahead.
+      responses:
+        '200':
+          description: A balance for each currency.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Balance'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -648,6 +773,7 @@ components:
         occurredAt: {type: string, format: date-time, description: Completed visit time with UTC offset. Must not be in the future or before year 1000 UTC.}
         notes: {type: string, nullable: true, maxLength: 4000}
         procedures: {type: array, nullable: true, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
+        fee: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Optional. Adds a charge to the patient account in the same transaction (D28).'}
     DentalVisit:
       type: object
       required: [id, occurredAt, createdAt, notes, procedures]
@@ -817,6 +943,65 @@ components:
         note: {type: string}
         statusNote: {type: string, description: Optional reason given when the arrival was cancelled.}
         visitRecorded: {type: boolean, description: 'In the day list only: the patient has a visit recorded that day.'}
+    Currency:
+      type: string
+      description: Syrian pound or US dollar (D28). Each has its own balance; the app never converts.
+      enum: [SYP, USD]
+    PaymentMethod:
+      type: string
+      enum: [CASH, CARD, TRANSFER, WALLET, OTHER]
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: Text, so no binary floating-point number changes it. More than zero.}
+        currency: {$ref: '#/components/schemas/Currency'}
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        method: {$ref: '#/components/schemas/PaymentMethod'}
+        date: {type: string, format: date, description: 'Clinic-local day, not after today. Defaults to today.'}
+        note: {type: string, maxLength: 200}
+    ChargeInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date}
+        note: {type: string, maxLength: 200}
+    ReversalInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: {type: string, maxLength: 200}
+    LedgerEntry:
+      type: object
+      required: [id, kind, amount, currency, date, reversed, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date}
+        method: {$ref: '#/components/schemas/PaymentMethod'}
+        visitId: {type: string, format: uuid, description: The visit whose fee this charge is.}
+        reversesId: {type: string, format: uuid, description: Present on a reversing entry.}
+        reversed: {type: boolean, description: A later entry reverses this one.}
+        note: {type: string}
+        createdAt: {type: string, format: date-time}
+    Balance:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: string, description: 'Owed minus paid. Positive: the patient owes. Negative: paid ahead.'}
     VisitProcedure:
       type: string
       description: Common procedures the visit form offers as one-tap choices (D29). The visit stores the Arabic description; the assistant fills the form with these codes.
@@ -828,10 +1013,10 @@ components:
     AssistantScreen:
       type: string
       description: Client screen the assistant can open or fill. Each value has a client destination.
-      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE, VISIT_CREATE]
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE, VISIT_CREATE, PAYMENT_CREATE]
     AssistantField:
       type: string
-      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE, PROCEDURES, SECTION]
+      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE, PROCEDURES, SECTION, AMOUNT, CURRENCY, METHOD]
     AssistantContext:
       type: object
       additionalProperties: false
@@ -884,6 +1069,9 @@ components:
         note: {type: string, maxLength: 200}
         procedures: {type: string, pattern: '^[A-Z_]+(:[1-8][1-8])?(,[A-Z_]+(:[1-8][1-8])?)*$', description: 'Comma-separated VisitProcedure codes, each with an optional FDI tooth after a colon, such as FILLING:46,CLEANING.'}
         section: {type: string, enum: [MEDICAL, APPOINTMENTS, VISITS], description: The part of the record to open at.}
+        amount: {type: string, pattern: '^\\d{1,12}\\.\\d{2}$', description: A payment amount, never converted between currencies.}
+        currency: {$ref: '#/components/schemas/Currency'}
+        method: {$ref: '#/components/schemas/PaymentMethod'}
     AssistantDraft:
       type: object
       required: [target, fields, missingFields, assumedFields]
@@ -967,7 +1155,7 @@ components:
     AssistantMetric:
       type: string
       description: Clinic-data questions the assistant answers with read-only queries.
-      enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT, PATIENT_ALERTS]
+      enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT, PATIENT_ALERTS, PATIENT_BALANCE]
     AssistantPeriod:
       type: string
       description: Clinic-local days. Weeks start on Saturday. DAY needs a date.
@@ -1017,7 +1205,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
   responses:
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.

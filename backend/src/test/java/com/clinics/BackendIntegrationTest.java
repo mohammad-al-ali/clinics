@@ -59,6 +59,8 @@ class BackendIntegrationTest {
         jdbc.update("DELETE FROM appointments");
         jdbc.update("DELETE FROM audit_events");
         jdbc.update("DELETE FROM patient_attachments");
+        jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
+        jdbc.update("DELETE FROM ledger_entries");
         jdbc.update("DELETE FROM dental_visit_procedures");
         jdbc.update("DELETE FROM dental_visits");
         jdbc.update("DELETE FROM patient_medical_history_revisions");
@@ -725,6 +727,93 @@ class BackendIntegrationTest {
                 + "VALUES (?, ?, ?, '2026-11-10 10:00:00', ?, ?, NOW())",
                 UUID.randomUUID().toString(), second.clinic(), patient, UUID.randomUUID().toString(), "a".repeat(64)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions ledger(Doctor doctor, String patient, String path,
+            String key, Map<String, ?> request) throws Exception {
+        var builder = post("/api/patients/" + patient + path).session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(request));
+        if (key != null) builder.header("Idempotency-Key", key);
+        return mvc.perform(builder);
+    }
+
+    private void balance(Doctor doctor, String patient, String syp, String usd) throws Exception {
+        mvc.perform(get("/api/patients/" + patient + "/balance").session(doctor.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.currency=='SYP')].amount").value(syp))
+                .andExpect(jsonPath("$[?(@.currency=='USD')].amount").value(usd));
+    }
+
+    @Test
+    void accountsKeepEachCurrencySeparateAndCorrectMistakesByReversal() throws Exception {
+        Doctor doctor = doctor("finance-one@example.test");
+        Doctor other = doctor("finance-two@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        balance(doctor, patient, "0.00", "0.00");
+
+        // A payment is retried with the same key: one entry. Another request under that key conflicts.
+        String key = UUID.randomUUID().toString();
+        Map<String, Object> pay = Map.of("amount", "50000", "currency", "SYP", "method", "CASH");
+        String paid = body(ledger(doctor, patient, "/payments", key, pay).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("50000.00")).andExpect(jsonPath("$.kind").value("PAYMENT"))
+                .andReturn()).path("id").asString();
+        ledger(doctor, patient, "/payments", key, pay).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(paid));
+        ledger(doctor, patient, "/payments", key, Map.of("amount", "60000", "currency", "SYP"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries", Long.class)).isEqualTo(1);
+        ledger(doctor, patient, "/payments", null, pay).andExpect(status().isBadRequest());
+
+        // Charges in both currencies keep separate balances, with no conversion.
+        ledger(doctor, patient, "/charges", UUID.randomUUID().toString(), Map.of("amount", "100000", "currency", "SYP"))
+                .andExpect(status().isCreated());
+        ledger(doctor, patient, "/charges", UUID.randomUUID().toString(), Map.of("amount", "20.50", "currency", "USD",
+                "note", "تقويم")).andExpect(status().isCreated());
+        balance(doctor, patient, "50000.00", "20.50");
+
+        // Invalid amounts, currencies, and dates are refused, and nothing is stored.
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(
+                Map.of("amount", "0", "currency", "SYP"), Map.of("amount", "-5", "currency", "SYP"),
+                Map.of("amount", "1.234", "currency", "SYP"), Map.of("amount", "abc", "currency", "USD"),
+                Map.of("amount", "10", "currency", "IQD"), Map.of("amount", "1e3", "currency", "USD"),
+                Map.of("amount", "10", "currency", "USD", "date", LocalDate.now().plusDays(2).toString()),
+                Map.of("amount", "10", "currency", "USD", "method", "BARTER"))) {
+            ledger(doctor, patient, "/payments", UUID.randomUUID().toString(), bad).andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries", Long.class)).isEqualTo(3);
+
+        // A reversal nets the entry out and keeps the original; it can happen once, and cannot itself be reversed.
+        String reversal = body(ledger(doctor, patient, "/ledger/" + paid + "/reversal", null, Map.of("reason", "خطأ"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.reversesId").value(paid))
+                .andExpect(jsonPath("$.note").value("خطأ")).andReturn()).path("id").asString();
+        balance(doctor, patient, "100000.00", "20.50");
+        ledger(doctor, patient, "/ledger/" + paid + "/reversal", null, Map.of()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_REVERSED"));
+        ledger(doctor, patient, "/ledger/" + reversal + "/reversal", null, Map.of()).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/patients/" + patient + "/ledger").session(doctor.session()))
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[?(@.id=='" + paid + "')].reversed").value(true));
+
+        // A visit's fee is one transaction with the visit: a bad fee saves neither.
+        String visits = "/api/patients/" + patient + "/visits";
+        mvc.perform(post(visits).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"occurredAt\":\"2026-11-10T11:00:00+03:00\",\"notes\":\"فحص\","
+                        + "\"fee\":{\"amount\":\"-1\",\"currency\":\"USD\"}}")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dental_visits", Long.class)).isZero();
+        String visit = body(mvc.perform(post(visits).session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"occurredAt\":\"2026-11-10T11:00:00+03:00\",\"notes\":\"فحص\","
+                        + "\"fee\":{\"amount\":\"75\",\"currency\":\"USD\"}}"))
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
+        balance(doctor, patient, "100000.00", "95.50");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries WHERE visit_id = ?", Long.class, visit))
+                .isEqualTo(1);
+
+        // Another clinic sees nothing of this account.
+        mvc.perform(get("/api/patients/" + patient + "/balance").session(other.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/patients/" + patient + "/ledger").session(other.session())).andExpect(status().isNotFound());
+        ledger(other, patient, "/payments", UUID.randomUUID().toString(), pay).andExpect(status().isNotFound());
+        ledger(other, patient, "/ledger/" + paid + "/reversal", null, Map.of()).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action IN "
+                + "('PAYMENT_RECORDED', 'CHARGE_ADDED', 'LEDGER_ENTRY_REVERSED')", Long.class)).isEqualTo(5);
     }
 
     private Doctor doctor(String email) throws Exception {

@@ -241,3 +241,40 @@ abstract final class Fdi {
     _ => 'أسفل يمين المريض',
   };
 }
+
+/// Syrian pound or US dollar (D28). Each has its own balance; the app never converts.
+enum Currency {
+  syp('SYP', 'ل.س', 'ليرة سورية'),
+  usd('USD', r'$', 'دولار');
+
+  const Currency(this.wire, this.symbol, this.label);
+  final String wire;
+  final String symbol;
+  final String label;
+
+  static Currency? parse(Object? value) {
+    for (final currency in values) {
+      if (currency.wire == value) return currency;
+    }
+    return null;
+  }
+}
+
+enum PaymentMethod {
+  cash('CASH', 'نقدًا'),
+  card('CARD', 'بطاقة'),
+  transfer('TRANSFER', 'حوالة'),
+  wallet('WALLET', 'محفظة إلكترونية'),
+  other('OTHER', 'أخرى');
+
+  const PaymentMethod(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static PaymentMethod? parse(Object? value) {
+    for (final method in values) {
+      if (method.wire == value) return method;
+    }
+    return null;
+  }
+}

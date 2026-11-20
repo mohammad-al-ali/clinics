@@ -44,7 +44,7 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(27);
+        assertThat(operationIds).hasSize(32);
         resolveReferences(specification, specification);
     }
 
@@ -56,17 +56,19 @@ class ContractTest {
             specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
         }
         var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) specification.get("components")).get("schemas");
-        Map<String, Class<? extends Enum<?>>> enums = Map.of(
-                "AssistantScreen", AssistantScreen.class,
-                "AssistantField", AssistantField.class,
-                "AssistantAnswerKind", AssistantDtos.AnswerKind.class,
-                "AssistantMetric", AssistantMetric.class,
-                "AssistantPeriod", AssistantPeriod.class,
-                "Sex", Sex.class,
-                "ReferralSource", ReferralSource.class,
-                "MedicalCondition", MedicalCondition.class,
-                "AppointmentReason", AppointmentReason.class,
-                "VisitProcedure", com.clinics.dental.VisitProcedure.class);
+        Map<String, Class<? extends Enum<?>>> enums = Map.ofEntries(
+                Map.entry("AssistantScreen", AssistantScreen.class),
+                Map.entry("AssistantField", AssistantField.class),
+                Map.entry("AssistantAnswerKind", AssistantDtos.AnswerKind.class),
+                Map.entry("AssistantMetric", AssistantMetric.class),
+                Map.entry("AssistantPeriod", AssistantPeriod.class),
+                Map.entry("Sex", Sex.class),
+                Map.entry("ReferralSource", ReferralSource.class),
+                Map.entry("MedicalCondition", MedicalCondition.class),
+                Map.entry("AppointmentReason", AppointmentReason.class),
+                Map.entry("VisitProcedure", com.clinics.dental.VisitProcedure.class),
+                Map.entry("Currency", com.clinics.finance.Currency.class),
+                Map.entry("PaymentMethod", com.clinics.finance.PaymentMethod.class));
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
                 .containsExactly(names(type)));
         var levels = (Map<String, String>) schemas.get("MedicalCondition").get("x-alert-levels");

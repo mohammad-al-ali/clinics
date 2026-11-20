@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
+import 'money.dart';
 
 class Patient {
   const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
@@ -189,6 +190,59 @@ class Arrival {
           visitRecorded: visitRecorded ?? this.visitRecorded, alerts: _alerts, profileIncomplete: _incomplete);
 }
 
+/// An amount in one currency, as text (D28).
+class Money {
+  const Money(this.amount, this.currency);
+  final String amount;
+  final Currency currency;
+
+  Map<String, Object> toJson() => {'amount': amount, 'currency': currency.wire};
+}
+
+/// One line of a patient's account. Entries are append-only: a mistake is corrected by a reversal.
+class LedgerEntry {
+  const LedgerEntry({required this.id, required this.isPayment, required this.amount, required this.currency,
+    required this.date, this.method, this.visitId, this.reversesId, this.reversed = false, this.note});
+
+  factory LedgerEntry.fromJson(Map json) => LedgerEntry(
+    id: json['id'] as String,
+    isPayment: json['kind'] == 'PAYMENT',
+    amount: json['amount'] as String,
+    currency: Currency.parse(json['currency']) ?? Currency.syp,
+    date: DateTime.parse(json['date'] as String),
+    method: PaymentMethod.parse(json['method']),
+    visitId: json['visitId'] as String?,
+    reversesId: json['reversesId'] as String?,
+    reversed: json['reversed'] == true,
+    note: json['note'] as String?,
+  );
+
+  final String id;
+  final bool isPayment;
+  final String amount;
+  final Currency currency;
+  final DateTime date;
+  final PaymentMethod? method;
+  final String? visitId;
+
+  /// Set on a reversing entry.
+  final String? reversesId;
+
+  /// A later entry reverses this one.
+  final bool reversed;
+  final String? note;
+
+  bool get isReversal => reversesId != null;
+
+  /// What it does to the balance: charges and reversed payments add, payments and reversed charges subtract.
+  int get effectCents => (isPayment ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
+
+  String get title => isReversal ? 'عكس ${isPayment ? 'دفعة' : 'مستحق'}' : isPayment ? 'دفعة' : 'مستحق';
+
+  LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, amount: amount, currency: currency,
+      date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true, note: note);
+}
+
 /// One performed procedure: what was done and, optionally, the FDI tooth.
 class VisitItem {
   const VisitItem(this.description, [this.toothCode]);
@@ -247,8 +301,22 @@ abstract interface class ClinicStore {
   FutureOr<List<DentalVisit>> visits(String patientId, {int page = 0});
 
   /// Saves a completed visit. Never retried automatically: another call records another visit.
+  /// A [fee] adds a charge to the account in the same save.
   FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes});
+      List<VisitItem> procedures = const [], String? notes, Money? fee});
+
+  /// Owed minus paid for each currency, as the server's amount text. Positive: the patient owes.
+  FutureOr<Map<Currency, String>> balances(String patientId);
+
+  /// Newest first, reversals included.
+  FutureOr<List<LedgerEntry>> ledger(String patientId, {int page = 0});
+
+  /// Retrying the same payment returns the same entry; entries are never edited or deleted.
+  FutureOr<LedgerEntry> recordPayment(String patientId, {required String amount, required Currency currency,
+      PaymentMethod method = PaymentMethod.cash, DateTime? date, String? note});
+  FutureOr<LedgerEntry> addCharge(String patientId, {required String amount, required Currency currency,
+      DateTime? date, String? note});
+  FutureOr<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason});
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
@@ -325,9 +393,68 @@ class DemoClinicStore implements ClinicStore {
       (_visits[patientId] ?? const []).skip(page * 20).take(20).toList();
 
   /// The server's rules: notes or a procedure, and a time that is not in the future.
+  final _ledgers = <String, List<LedgerEntry>>{};
+  int _ledgerIds = 0;
+
+  @override
+  Map<Currency, String> balances(String patientId) => {
+    for (final currency in Currency.values) currency: fromCents((_ledgers[patientId] ?? const [])
+        .where((entry) => entry.currency == currency).fold(0, (sum, entry) => sum + entry.effectCents)),
+  };
+
+  @override
+  List<LedgerEntry> ledger(String patientId, {int page = 0}) =>
+      (_ledgers[patientId] ?? const []).reversed.skip(page * 20).take(20).toList();
+
+  LedgerEntry _addEntry(String patientId, LedgerEntry Function(String id) build) {
+    final entry = build('l${++_ledgerIds}');
+    (_ledgers[patientId] ??= []).add(entry);
+    return entry;
+  }
+
+  /// The server's rules: a positive amount with two decimals and a date that is not in the future.
+  String _checkMoney(String amount, DateTime? date) {
+    if (parseAmount(amount) != amount || (date != null && date.isAfter(DateTime.now()))) {
+      throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    }
+    return amount;
+  }
+
+  @override
+  LedgerEntry recordPayment(String patientId, {required String amount, required Currency currency,
+      PaymentMethod method = PaymentMethod.cash, DateTime? date, String? note}) {
+    _checkMoney(amount, date);
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: true, amount: amount, currency: currency,
+        date: date ?? _now, method: method, note: _clean(note)));
+  }
+
+  @override
+  LedgerEntry addCharge(String patientId, {required String amount, required Currency currency, DateTime? date,
+      String? note}) {
+    _checkMoney(amount, date);
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: false, amount: amount, currency: currency,
+        date: date ?? _now, note: _clean(note)));
+  }
+
+  @override
+  LedgerEntry reverseEntry(String patientId, String entryId, {String? reason}) {
+    final entries = _ledgers[patientId] ?? [];
+    final index = entries.indexWhere((entry) => entry.id == entryId);
+    if (index < 0) throw ApiFailure('HTTP_404', apiMessage('HTTP_404')!);
+    final original = entries[index];
+    if (original.isReversal) throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    if (original.reversed) throw ApiFailure('ALREADY_REVERSED', apiMessage('ALREADY_REVERSED')!);
+    entries[index] = original.markReversed();
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: original.isPayment, amount: original.amount,
+        currency: original.currency, date: _now, method: original.method, reversesId: original.id,
+        note: _clean(reason)));
+  }
+
+  static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();
+
   @override
   DentalVisit recordVisit(String patientId, {required DateTime occurredAt, List<VisitItem> procedures = const [],
-      String? notes}) {
+      String? notes, Money? fee}) {
     final cleanNotes = notes?.trim();
     final items = [for (final item in procedures) if (item.description.trim().isNotEmpty) item];
     if ((cleanNotes == null || cleanNotes.isEmpty) && items.isEmpty) {
@@ -337,8 +464,13 @@ class DemoClinicStore implements ClinicStore {
     final visit = DentalVisit(id: 'v${++_visitIds}', occurredAt: occurredAt,
         notes: cleanNotes == null || cleanNotes.isEmpty ? null : cleanNotes,
         procedures: [for (final item in items) VisitItem(item.description.trim(), item.toothCode)]);
+    if (fee != null) _checkMoney(fee.amount, null);
     (_visits[patientId] ??= []).add(visit);
     _visits[patientId]!.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    if (fee != null) {
+      _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: false, amount: fee.amount, currency: fee.currency,
+          date: occurredAt, visitId: visit.id));
+    }
     return visit;
   }
 

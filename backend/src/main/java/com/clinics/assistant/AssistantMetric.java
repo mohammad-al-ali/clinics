@@ -16,5 +16,7 @@ public enum AssistantMetric {
     /** Registered patients, and how many were added in a period. */
     PATIENT_COUNT,
     /** A patient's recorded medical alerts. */
-    PATIENT_ALERTS
+    PATIENT_ALERTS,
+    /** What a patient owes or has paid ahead, in each currency. */
+    PATIENT_BALANCE
 }

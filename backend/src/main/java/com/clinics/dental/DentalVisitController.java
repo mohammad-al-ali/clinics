@@ -26,7 +26,7 @@ public class DentalVisitController {
     @ResponseStatus(HttpStatus.CREATED)
     public DentalVisitService.Visit record(Authentication auth, @PathVariable UUID id,
             @Valid @RequestBody DentalVisitService.Input request) {
-        return visits.record(clinics.current(auth).id(), id, request);
+        return visits.record(clinics.current(auth), id, request);
     }
 
     @GetMapping

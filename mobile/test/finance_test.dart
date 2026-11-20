@@ -1,0 +1,127 @@
+import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/money.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final day = DateTime(2026, 11, 6, 9, 30);
+
+Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  final store = DemoClinicStore(day);
+  await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+  await tester.pumpAndSettle();
+  return store;
+}
+
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openRecord(WidgetTester tester) async {
+  await tester.tap(find.text('نور سالم'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('amounts are text: parsed from any digits, never rounded, and formatted for reading', () {
+    expect(parseAmount('٥٠٫٥'), '50.50');
+    expect(parseAmount('1,234'), '1234.00');
+    expect(parseAmount('12,5'), '12.50');
+    expect(parseAmount(' 75 '), '75.00');
+    expect(parseAmount('0'), isNull);
+    expect(parseAmount('0.00'), isNull);
+    expect(parseAmount('1.234'), isNull);
+    expect(parseAmount('-5'), isNull);
+    expect(parseAmount('abc'), isNull);
+    expect(parseAmount('1234567890123'), isNull);
+    expect(formatMoney('50000.00', Currency.syp), '50,000 ل.س');
+    expect(formatMoney('20.50', Currency.usd), r'20.50 $');
+    expect(balanceText('250000.00', Currency.syp), 'عليه 250,000 ل.س');
+    expect(balanceText('-20.00', Currency.usd), r'له 20 $');
+    expect(balanceText('0.00', Currency.usd), 'لا رصيد');
+    expect(fromCents(toCents('-20.05')), '-20.05');
+  });
+
+  test('each currency keeps its own balance, and a reversal restores it', () {
+    final store = DemoClinicStore(day);
+    store.recordPayment('1', amount: '50000.00', currency: Currency.syp);
+    store.addCharge('1', amount: '20.50', currency: Currency.usd);
+    expect(store.balances('1'), {Currency.syp: '-50000.00', Currency.usd: '20.50'});
+    final payment = store.ledger('1').last;
+    store.reverseEntry('1', payment.id, reason: 'خطأ');
+    expect(store.balances('1')[Currency.syp], '0.00');
+    expect(() => store.reverseEntry('1', payment.id), throwsA(anything), reason: 'only once');
+    expect(() => store.reverseEntry('1', store.ledger('1').first.id), throwsA(anything), reason: 'not a reversal');
+    expect(() => store.recordPayment('1', amount: '1.234', currency: Currency.usd), throwsA(anything));
+  });
+
+  testWidgets('a payment is reviewed, saved, shown on the account, and can be reversed', (tester) async {
+    final store = await pumpApp(tester);
+    await openRecord(tester);
+    await scrollTo(tester, find.text('تسجيل دفعة'));
+    await tester.tap(find.text('تسجيل دفعة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'المبلغ'), '٥٠٠٠٠');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الرصيد بعد الدفعة: له 50,000 ل.س'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'مراجعة وحفظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الدفعة؟'), findsOneWidget);
+    expect(store.ledger('1'), isEmpty, reason: 'nothing is saved before confirming');
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+    await tester.pumpAndSettle();
+
+    expect(store.balances('1')[Currency.syp], '-50000.00');
+    await scrollTo(tester, find.text('له 50,000 ل.س'));
+    expect(find.text('له 50,000 ل.س'), findsWidgets);
+
+    await tester.tap(find.byTooltip('عكس القيد'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لن يُحذف شيء'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'عكس القيد'));
+    await tester.pumpAndSettle();
+    expect(store.balances('1')[Currency.syp], '0.00');
+    expect(store.ledger('1'), hasLength(2), reason: 'the original stays');
+  });
+
+  testWidgets('an invalid amount is refused with a message', (tester) async {
+    final store = await pumpApp(tester);
+    await openRecord(tester);
+    await scrollTo(tester, find.text('إضافة مستحق'));
+    await tester.tap(find.text('إضافة مستحق'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'المبلغ'), '1.234');
+    await tester.tap(find.widgetWithText(FilledButton, 'مراجعة وحفظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'), findsOneWidget);
+    expect(store.ledger('1'), isEmpty);
+  });
+
+  testWidgets('a visit fee becomes a charge on the account', (tester) async {
+    final store = await pumpApp(tester);
+    await openRecord(tester);
+    await scrollTo(tester, find.text('تسجيل زيارة'));
+    await tester.tap(find.text('تسجيل زيارة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فحص'));
+    await tester.pumpAndSettle();
+    final fee = find.widgetWithText(TextField, 'أجر الزيارة (اختياري)');
+    await tester.ensureVisible(fee);
+    await tester.enterText(fee, '75');
+    await tester.tap(find.text('دولار'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'سيُضاف أجر 75 $'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.pumpAndSettle();
+    expect(store.balances('1')[Currency.usd], '75.00');
+    expect(store.ledger('1').single.visitId, store.visits('1').single.id);
+  });
+}

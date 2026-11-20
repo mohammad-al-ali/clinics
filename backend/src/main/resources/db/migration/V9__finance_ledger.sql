@@ -1,0 +1,30 @@
+-- Patient account (D28). Append-only: entries are never updated or deleted; a mistake is corrected
+-- by a reversing entry that copies the original and points at it. Balances are kept per currency.
+CREATE TABLE ledger_entries (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    clinic_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    patient_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    kind VARCHAR(8) CHARACTER SET ascii NOT NULL,
+    amount DECIMAL(14,2) NOT NULL,
+    currency CHAR(3) CHARACTER SET ascii NOT NULL,
+    entry_date DATE NOT NULL,
+    method VARCHAR(12) CHARACTER SET ascii NULL,
+    visit_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    reverses_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    note VARCHAR(200) NULL,
+    idempotency_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    request_hash CHAR(64) CHARACTER SET ascii NULL,
+    created_at DATETIME(6) NOT NULL,
+    created_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    UNIQUE KEY uq_ledger_reverses (reverses_id),
+    UNIQUE KEY uq_ledger_key (clinic_id, idempotency_key),
+    KEY ix_ledger_patient (clinic_id, patient_id, created_at, id),
+    CONSTRAINT ck_ledger_kind CHECK (kind IN ('CHARGE', 'PAYMENT')),
+    CONSTRAINT ck_ledger_currency CHECK (currency IN ('SYP', 'USD')),
+    CONSTRAINT ck_ledger_amount CHECK (amount > 0),
+    CONSTRAINT ck_ledger_method CHECK (method IS NULL OR method IN ('CASH', 'CARD', 'TRANSFER', 'WALLET', 'OTHER')),
+    FOREIGN KEY (clinic_id, patient_id) REFERENCES patients(clinic_id, id),
+    FOREIGN KEY (reverses_id) REFERENCES ledger_entries(id),
+    FOREIGN KEY (visit_id) REFERENCES dental_visits(id),
+    FOREIGN KEY (created_by) REFERENCES doctors(id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;

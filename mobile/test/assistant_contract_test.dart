@@ -40,6 +40,11 @@ void main() {
         status!.group(1)!.split(',').map((value) => value.trim()).toList());
   });
 
+  test('money codes match the contract', () {
+    expect([for (final value in Currency.values) value.wire], contractEnum(yaml, 'Currency'));
+    expect([for (final value in PaymentMethod.values) value.wire], contractEnum(yaml, 'PaymentMethod'));
+  });
+
   test('visit procedures and record sections match the contract', () {
     expect([for (final value in VisitProcedure.values) value.wire], contractEnum(yaml, 'VisitProcedure'));
     final section = RegExp(r'        section: \{type: string, enum: \[([^\]]+)\]').firstMatch(yaml);

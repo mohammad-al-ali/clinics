@@ -42,6 +42,10 @@ or voice, review the draft, then save. Maintain planned versus completed
 treatment and record a payment through distinct explicit actions. Detailed
 financial and treatment behavior must be specified before implementation.
 
+Payments (D28): from the record's «الحساب» card, «تسجيل دفعة» takes an amount,
+a currency, a method, and a date, shows the balance after it, and asks for
+confirmation. A visit can carry a fee. A mistaken entry is reversed, never deleted.
+
 ## Initial navigation
 Today, patient search, and patient record are the initial destinations. Today
 shows appointments and a prominent booking action; appointment selection opens

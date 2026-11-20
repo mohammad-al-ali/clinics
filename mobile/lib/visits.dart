@@ -6,8 +6,10 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'finance.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
+import 'money.dart';
 import 'tooth_picker.dart';
 import 'ui.dart';
 
@@ -53,6 +55,8 @@ class _VisitPageState extends State<VisitPage> {
   final rows = <_Row>[];
   final notes = TextEditingController();
   final custom = TextEditingController();
+  final fee = TextEditingController();
+  Currency feeCurrency = lastCurrency;
   final suggestions = SuggestedFields();
   late DateTime day = DateUtils.dateOnly(clinicNow(widget.store));
   late TimeOfDay time = TimeOfDay.fromDateTime(clinicNow(widget.store));
@@ -71,6 +75,7 @@ class _VisitPageState extends State<VisitPage> {
   void dispose() {
     notes.dispose();
     custom.dispose();
+    fee.dispose();
     super.dispose();
   }
 
@@ -134,6 +139,11 @@ class _VisitPageState extends State<VisitPage> {
       return;
     }
     final store = widget.store;
+    final feeAmount = fee.text.trim().isEmpty ? null : parseAmount(fee.text);
+    if (fee.text.trim().isNotEmpty && feeAmount == null) {
+      setState(() => error = 'الأجر: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.');
+      return;
+    }
     final DateTime at;
     try {
       at = store is ApiClinicStore ? store.arrival(day, time.hour, time.minute)
@@ -144,7 +154,8 @@ class _VisitPageState extends State<VisitPage> {
     }
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('حفظ الزيارة؟'),
-      content: const Text('الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.'),
+      content: Text('الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.'
+          '${feeAmount == null ? '' : '\nسيُضاف أجر ${formatMoney(feeAmount, feeCurrency)} إلى حساب المريض.'}'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('مراجعة')),
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('حفظ الزيارة')),
@@ -154,7 +165,9 @@ class _VisitPageState extends State<VisitPage> {
     setState(() { saving = true; error = null; });
     try {
       final saved = await store.recordVisit(widget.patient.id, occurredAt: at, notes: notes.text,
-          procedures: [for (final row in rows) VisitItem(row.description, row.tooth)]);
+          procedures: [for (final row in rows) VisitItem(row.description, row.tooth)],
+          fee: feeAmount == null ? null : Money(feeAmount, feeCurrency));
+      if (feeAmount != null) lastCurrency = feeCurrency;
       if (mounted) Navigator.pop(context, saved);
     } on Exception catch (failure) {
       if (!mounted) return;
@@ -234,6 +247,12 @@ class _VisitPageState extends State<VisitPage> {
               decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)'),
               onChanged: (_) => setState(() => suggestions.edited(AssistantField.notes))),
           if (suggestions.hint(AssistantField.notes) case final hint?) SuggestionHint(hint),
+          const SizedBox(height: 16),
+          TextField(controller: fee, enabled: !saving, textDirection: TextDirection.ltr,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: 'أجر الزيارة (اختياري)', suffixText: feeCurrency.symbol)),
+          const SizedBox(height: 8),
+          CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() => feeCurrency = value)),
           const SizedBox(height: 12),
         ]),
       ),

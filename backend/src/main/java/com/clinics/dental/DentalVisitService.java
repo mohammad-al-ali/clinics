@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.clinics.finance.LedgerService;
+import com.clinics.identity.ClinicContext;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import jakarta.validation.constraints.NotNull;
@@ -30,20 +32,25 @@ public class DentalVisitService implements VisitLookup {
 
     private final JdbcClient jdbc;
     private final PatientService patients;
+    private final LedgerService ledger;
 
-    public DentalVisitService(JdbcClient jdbc, PatientService patients) {
+    public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger) {
         this.jdbc = jdbc;
         this.patients = patients;
+        this.ledger = ledger;
     }
 
+    /** {@code fee} adds a charge to the patient's account in the same transaction (D28). */
     public record Input(@NotNull JsonNode occurredAt, JsonNode notes,
-                        @Size(max = 50) List<@NotNull ProcedureInput> procedures) {}
+                        @Size(max = 50) List<@NotNull ProcedureInput> procedures,
+                        @jakarta.validation.Valid LedgerService.Money fee) {}
     public record ProcedureInput(JsonNode description, JsonNode toothCode) {}
     public record Procedure(String description, String toothCode) {}
     public record Visit(String id, Instant occurredAt, Instant createdAt, String notes, List<Procedure> procedures) {}
 
     @Transactional
-    public Visit record(String clinic, UUID patient, Input request) {
+    public Visit record(ClinicContext.Clinic clinicContext, UUID patient, Input request) {
+        String clinic = clinicContext.id();
         patients.get(clinic, patient.toString());
         Instant now = Instant.now();
         Instant occurred = occurrence(request.occurredAt(), now);
@@ -73,6 +80,7 @@ public class DentalVisitService implements VisitLookup {
                     .param("visit", id).param("position", index)
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
+        if (request.fee() != null) ledger.chargeVisit(clinicContext, patient, id, request.fee(), occurred);
         return new Visit(id, occurred, created, notes, procedures);
     }
 

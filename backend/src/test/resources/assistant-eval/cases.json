@@ -120,5 +120,15 @@
   {"id": "visit-iq-1", "dialect": "IQ", "category": "visit", "screen": "TODAY", "text": "سويت لزينب جاسم قلع ثمانية خمسة",
    "expect": {"function": "record_visit", "args": {"patient_name": "زينب جاسم"}}},
   {"id": "open-section-sy-1", "dialect": "SY", "category": "task", "screen": "TODAY", "text": "فرجيني زيارات هدى كريم",
-   "expect": {"function": "open_patient", "args": {"patient_name": "هدى كريم", "section": "VISITS"}}}
+   "expect": {"function": "open_patient", "args": {"patient_name": "هدى كريم", "section": "VISITS"}}},
+  {"id": "pay-sy-1", "dialect": "SY", "category": "payment", "screen": "TODAY", "text": "ليلى حسن دفعت خمسين ألف ليرة",
+   "expect": {"function": "record_payment", "args": {"patient_name": "ليلى حسن", "currency": "SYP"}}},
+  {"id": "pay-sy-2", "dialect": "SY", "category": "payment", "screen": "PATIENT_RECORD", "patientOpen": true, "text": "قبضنا منه مية دولار كاش",
+   "expect": {"function": "record_payment", "args": {"patient_name": "absent", "currency": "USD", "method": "CASH"}}},
+  {"id": "pay-iq-1", "dialect": "IQ", "category": "payment", "screen": "TODAY", "text": "زينب جاسم سدّدت خمسة وسبعين دولار",
+   "expect": {"function": "record_payment", "args": {"patient_name": "زينب جاسم", "currency": "USD"}}},
+  {"id": "q-balance-sy-1", "dialect": "SY", "category": "question", "screen": "TODAY", "text": "قديش باقي على علي كاظم؟",
+   "expect": {"function": "answer_clinic_question", "args": {"metric": "PATIENT_BALANCE", "patient_name": "علي كاظم"}}},
+  {"id": "q-balance-iq-1", "dialect": "IQ", "category": "question", "screen": "TODAY", "text": "شكد باقي بذمة هدى كريم؟",
+   "expect": {"function": "answer_clinic_question", "args": {"metric": "PATIENT_BALANCE", "patient_name": "هدى كريم"}}}
 ]

@@ -19,6 +19,7 @@ String? apiMessage(String code) => switch (code) {
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
   'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
   'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
+  'ALREADY_REVERSED' => 'سبق عكس هذا القيد.',
   'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
   'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
   'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
@@ -269,12 +270,74 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   Future<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes}) async =>
+      List<VisitItem> procedures = const [], String? notes, Money? fee}) async =>
       DentalVisit.fromJson(await api.request('POST', '/api/patients/$patientId/visits', body: {
         'occurredAt': occurredAt.toUtc().toIso8601String(),
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         if (procedures.isNotEmpty) 'procedures': [for (final item in procedures) item.toJson()],
+        if (fee != null) 'fee': fee.toJson(),
       }) as Map, local);
+
+  @override
+  Future<Map<Currency, String>> balances(String patientId) async {
+    final rows = await api.request('GET', '/api/patients/$patientId/balance') as List;
+    return {
+      for (final currency in Currency.values) currency: '0.00',
+      for (final row in rows)
+        if (Currency.parse((row as Map)['currency']) case final currency?) currency: row['amount'] as String,
+    };
+  }
+
+  @override
+  Future<List<LedgerEntry>> ledger(String patientId, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/patients/$patientId/ledger?page=$page&size=20') as List;
+    return [for (final row in rows) LedgerEntry.fromJson(row as Map)];
+  }
+
+  /// A retry of the same entry reuses its key, so an unanswered save cannot count twice. The key
+  /// is dropped once the server answers, or when the session ends.
+  final Map<String, String> _entryKeys = {};
+
+  Future<LedgerEntry> _entry(String path, Map<String, Object> body) async {
+    final fingerprint = '$path ${jsonEncode(body)}';
+    final key = _entryKeys.putIfAbsent(fingerprint, () => const Uuid().v4());
+    try {
+      final saved = LedgerEntry.fromJson(await api.request('POST', path, body: body,
+          headers: {'Idempotency-Key': key}) as Map);
+      _entryKeys.remove(fingerprint);
+      return saved;
+    } on ApiFailure catch (error) {
+      if (!error.uncertain) _entryKeys.remove(fingerprint);
+      rethrow;
+    }
+  }
+
+  static String _day(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  @override
+  Future<LedgerEntry> recordPayment(String patientId, {required String amount, required Currency currency,
+      PaymentMethod method = PaymentMethod.cash, DateTime? date, String? note}) =>
+      _entry('/api/patients/$patientId/payments', {
+        'amount': amount, 'currency': currency.wire, 'method': method.wire,
+        if (date != null) 'date': _day(date),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      });
+
+  @override
+  Future<LedgerEntry> addCharge(String patientId, {required String amount, required Currency currency,
+      DateTime? date, String? note}) =>
+      _entry('/api/patients/$patientId/charges', {
+        'amount': amount, 'currency': currency.wire,
+        if (date != null) 'date': _day(date),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      });
+
+  @override
+  Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>
+      LedgerEntry.fromJson(await api.request('POST', '/api/patients/$patientId/ledger/$entryId/reversal', body: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      }) as Map);
 
   /// Clinic timezones map to a calling code for WhatsApp links. Others need the number in full.
   String? get countryCode => switch (timezone) {

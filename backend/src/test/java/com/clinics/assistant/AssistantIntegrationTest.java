@@ -36,6 +36,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -69,7 +70,8 @@ class AssistantIntegrationTest {
     void clearDisposableDatabase() {
         String database = jdbc.queryForObject("SELECT DATABASE()", String.class);
         assertThat(database).as("Tests must never target an application database").startsWith("clinics_test_");
-        for (String table : List.of("appointments", "audit_events", "patient_attachments", "dental_visit_procedures",
+        jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
+        for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments", "dental_visit_procedures",
                 "dental_visits", "patient_medical_history_revisions", "patient_medical_histories", "patients",
                 "clinics", "doctors")) {
             jdbc.update("DELETE FROM " + table);
@@ -141,7 +143,7 @@ class AssistantIntegrationTest {
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
                 "change_appointment_status", "create_patient", "edit_patient", "fill_medical_history", "find_patients",
-                "open_day", "open_patient", "record_visit", "reschedule_appointment", "answer_clinic_question",
+                "open_day", "open_patient", "record_payment", "record_visit", "reschedule_appointment", "answer_clinic_question",
                 "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
@@ -349,6 +351,49 @@ class AssistantIntegrationTest {
     }
 
     @Test
+    void paymentsAreFilledNotSavedAndBalancesAreComputedByTheServer() throws Exception {
+        Doctor doctor = doctor("payment-actions@example.test");
+        String leila = patient(doctor, "ليلى حسن", "0944000444");
+        Map<String, Object> todayScreen = Map.of("screen", "TODAY", "viewedDate", today().toString());
+
+        // Amounts are read defensively: Arabic digits and separators are fine, a negative or odd one is not.
+        modelCalls("record_payment", """
+                {"heard": "ليلى حسن دفعت خمسين ألف ليرة", "patient_name": "ليلى حسن", "amount": "٥٠,٠٠٠",
+                 "currency": "SYP", "method": "CASH"}
+                """);
+        ask(doctor, "ليلى حسن دفعت خمسين ألف ليرة", todayScreen)
+                .andExpect(jsonPath("$.draft.target").value("PAYMENT_CREATE"))
+                .andExpect(jsonPath("$.draft.patientId").value(leila))
+                .andExpect(jsonPath("$.draft.fields.amount").value("50000.00"))
+                .andExpect(jsonPath("$.draft.fields.currency").value("SYP"))
+                .andExpect(jsonPath("$.draft.fields.method").value("CASH"));
+        modelCalls("record_payment", "{\"heard\": \"سجّل دفعة لليلى حسن\", \"patient_name\": \"ليلى حسن\", "
+                + "\"amount\": \"-5\", \"currency\": \"IQD\"}");
+        ask(doctor, "سجّل دفعة لليلى حسن", todayScreen)
+                .andExpect(jsonPath("$.draft.fields.amount").doesNotExist())
+                .andExpect(jsonPath("$.draft.fields.currency").doesNotExist())
+                .andExpect(jsonPath("$.draft.missingFields[0]").value("AMOUNT"))
+                .andExpect(jsonPath("$.draft.missingFields[1]").value("CURRENCY"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries", Long.class)).isZero();
+
+        // The balance question is answered from the ledger, per currency, without conversion.
+        ledgerCharge(doctor, leila, "250000", "SYP");
+        ledgerCharge(doctor, leila, "20.5", "USD");
+        modelCalls("answer_clinic_question", "{\"heard\": \"كم باقي على ليلى حسن\", \"metric\": \"PATIENT_BALANCE\", "
+                + "\"patient_name\": \"ليلى حسن\"}");
+        ask(doctor, "كم باقي على ليلى حسن", todayScreen)
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: ليرة سورية عليه 250,000 ل.س · دولار عليه 20.5 $."));
+    }
+
+    private void ledgerCharge(Doctor doctor, String patient, String amount, String currency) throws Exception {
+        mvc.perform(post("/api/patients/" + patient + "/charges").session(doctor.session()).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\":\"" + amount + "\",\"currency\":\"" + currency + "\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void theOpenRecordLetsTheDoctorReferToThePatient() throws Exception {
         Doctor doctor = doctor("context@example.test");
         String patient = patient(doctor, "هدى كريم", "0944000004");
@@ -373,7 +418,7 @@ class AssistantIntegrationTest {
         modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
         ask(doctor, "اطبع فاتورة", on("TODAY"))
                 .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.answer.items.length()").value(11));
+                .andExpect(jsonPath("$.answer.items.length()").value(12));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
         ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
@@ -496,9 +541,9 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("help@example.test");
         JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
                 .andExpect(status().isOk()).andReturn()).path("help");
-        assertThat(capabilities).hasSize(11);
+        assertThat(capabilities).hasSize(12);
         assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
-        assertThat(capabilities.get(10).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        assertThat(capabilities.get(11).path("title").asString()).isEqualTo("أسئلة عن العيادة");
         capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
 
         for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
@@ -529,7 +574,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANSWER"))
                 .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
                 .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
-                .andExpect(jsonPath("$.answer.items.length()").value(11))
+                .andExpect(jsonPath("$.answer.items.length()").value(12))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
 
