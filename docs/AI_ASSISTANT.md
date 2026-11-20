@@ -250,7 +250,7 @@ Messages now float above the microphone. At 390 px, 1100 px, and on the booking 
 
 The browser pane blocks microphones, so recording was not exercised. The permission message appeared as designed.
 
-The Android APK was not built locally: the Gradle download ran at about 80 KB/s. The `android_apk` CI job builds it.
+The Android APK was not built locally: the Gradle download ran at about 80 KB/s. On 2026-11-20 the `android_apk` CI job ([18216437745](https://gitlab.com/muhbackend/clinics/-/jobs/18216437745)) passed `flutter analyze`, the Flutter tests, and a debug APK build, so the new Kotlin channel code and the recording plugin compile. The jobs API ignored the `api_base` input, so that APK is the in-memory demo and has no assistant. A connected APK needs the input entered in the GitLab UI.
 
 ## Earlier experiments
 

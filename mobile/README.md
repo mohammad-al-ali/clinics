@@ -85,7 +85,9 @@ LAN address in `CLINICS_API_BASE`, and allow the port in the firewall only on a
 trusted network. The Android emulator reaches the computer at `http://10.0.2.2:8080`.
 A build without `CLINICS_API_BASE` shows a missing-server message instead of
 signing in. The `android_apk` GitLab job builds the same APK when its `api_base`
-input is set, and the in-memory demo when it is empty.
+input is set, and the in-memory demo when it is empty. Enter the input in the
+GitLab UI when running the manual job: on 2026-11-20 the jobs API ignored an
+`inputs` value and the job built the demo.
 
 ## CI verification
 
