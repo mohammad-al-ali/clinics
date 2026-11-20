@@ -117,6 +117,20 @@ $env:ASSISTANT_API_KEY = '<your key>'
 # ASSISTANT_AUDIO_INPUT, ASSISTANT_TOOL_CHOICE, ASSISTANT_TIMEOUT.
 ```
 
+To try the assistant in a browser on this Windows computer, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backend\scripts\Start-LocalAssistant.ps1
+```
+
+The script:
+- asks for the Gemini key without showing or saving it, and checks it with one call;
+- starts a private MySQL with its data in `.local\assistant-try`, without touching the installed service;
+- builds what is missing;
+- serves the app at `http://127.0.0.1:8080` and opens the browser.
+
+Ctrl+C stops everything.
+
 Measure a real model on the fictional cases (excluded from normal and CI runs):
 
 ```powershell
