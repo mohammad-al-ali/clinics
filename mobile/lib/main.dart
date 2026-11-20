@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -78,7 +80,8 @@ class _ClinicsAppState extends State<ClinicsApp> {
 
 DateTime clinicNow(ClinicStore store) => store is ApiClinicStore ? store.now() : DateTime.now();
 
-/// Where each assistant draft opens when the current screen cannot take it.
+/// Where each assistant draft opens when the current screen cannot take it. A destination
+/// returns once the screen is shown, without waiting for it to close.
 /// assistant_contract_test.dart checks that every screen in openapi.yaml has an entry.
 final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
   AssistantScreen.today: (assistant, draft) async {
@@ -108,7 +111,7 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     if (store == null || navigator == null || context == null) return;
     // Over an open screen, search opens on top so nothing typed there is lost.
     if (tabs == null || navigator.canPop()) {
-      await open<void>(context, PatientSearch(store: store, initialQuery: draft.fields[AssistantField.query] ?? ''));
+      unawaited(open<void>(context, PatientSearch(store: store, initialQuery: draft.fields[AssistantField.query] ?? '')));
       return;
     }
     tabs.showPatients();
@@ -120,13 +123,13 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final context = assistant.dialogContext;
     final id = draft.patientId;
     if (store == null || context == null || id == null) return;
-    await open<void>(context, PatientPage(patient: Patient(id, '', ''), store: store));
+    unawaited(open<void>(context, PatientPage(patient: Patient(id, '', ''), store: store)));
   },
   AssistantScreen.patientCreate: (assistant, draft) async {
     final store = assistant.store;
     final context = assistant.dialogContext;
     if (store == null || context == null) return;
-    await open<void>(context, PatientCreatePage(store: store, draft: draft));
+    unawaited(open<void>(context, PatientCreatePage(store: store, draft: draft)));
   },
   AssistantScreen.patientEdit: (assistant, draft) async {
     final store = assistant.store;
@@ -135,7 +138,7 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final patient = await store.getPatient(id);
     final context = assistant.dialogContext;
     if (context == null) return;
-    await open<void>(context, PatientEdit(store: store, patient: patient, draft: draft));
+    unawaited(open<void>(context, PatientEdit(store: store, patient: patient, draft: draft)));
   },
   AssistantScreen.bookingCreate: (assistant, draft) async {
     final store = assistant.store;
@@ -144,7 +147,7 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final patient = id == null ? null : await store.getPatient(id);
     final context = assistant.dialogContext;
     if (context == null) return;
-    await openBooking(context, store, draft.date ?? clinicNow(store), draft: draft, patient: patient);
+    unawaited(openBooking(context, store, draft.date ?? clinicNow(store), draft: draft, patient: patient));
   },
   AssistantScreen.more: (assistant, draft) async => assistant.tabs?.showMore(),
 };

@@ -107,7 +107,10 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Called when what is shown changes without a route change, such as switching tabs.
-  void screenChanged() => _changedAfterFrame();
+  void screenChanged() {
+    hideNote();
+    _changedAfterFrame();
+  }
 
   void register(AssistantScopeState scope) {
     _scopes.add(scope);
@@ -123,6 +126,7 @@ class AssistantController extends ChangeNotifier {
     final scope = currentScope;
     if (_phase != AssistantPhase.idle || _client == null || scope == null) return;
     final attempt = ++_generation;
+    hideNote();
     _capture = _Capture(scope, scope.snapshot());
     _phase = AssistantPhase.listening;
     seconds = 0;
@@ -191,7 +195,19 @@ class AssistantController extends ChangeNotifier {
         title: 'ماذا أستطيع أن أفعل؟',
         text: 'اضغط على الميكروفون مطوّلًا وتكلّم. أجهّز لك الشاشة وتراجعها أنت وتحفظ. اضغط مثالًا لتجربته:',
         items: _capabilities.help));
-    if (pick is RunExample) await ask(pick.text);
+    if (pick is SendRequest) await ask(pick.text);
+  }
+
+  /// Opens a box to type a request, for a noisy room or a device without a microphone.
+  Future<void> openInput() async {
+    final context = dialogContext;
+    if (context == null || _phase != AssistantPhase.idle) return;
+    final examples = [
+      for (final item in _capabilities.help)
+        if (item.examples.isNotEmpty) item.examples.first,
+    ].take(4).toList();
+    final text = await showAssistantInput(context, examples: examples);
+    if (text != null) await ask(text);
   }
 
   /// Sends a typed request, an example phrase, or a follow-up from the current screen.
@@ -200,7 +216,8 @@ class AssistantController extends ChangeNotifier {
     final request = text.trim();
     if (_phase != AssistantPhase.idle || _client == null || scope == null || request.isEmpty) return;
     final attempt = ++_generation;
-    final capture = _Capture(scope, scope.snapshot(), typed: true);
+    hideNote();
+    final capture = _Capture(scope, scope.snapshot(), typed: true, text: request);
     _capture = capture;
     _phase = AssistantPhase.analyzing;
     _changed();
@@ -228,7 +245,7 @@ class AssistantController extends ChangeNotifier {
           transcript: utterance is SpokenText ? utterance.text : null,
           wav: utterance is SpokenAudio ? utterance.wav : null, action: action);
     } on ApiFailure catch (failure) {
-      _finish(attempt, failure.message);
+      _finish(attempt, failure.message, retry: capture.text);
       return;
     }
     if (attempt != _generation) return;
@@ -236,7 +253,8 @@ class AssistantController extends ChangeNotifier {
     _phase = AssistantPhase.idle;
     _changed();
     if (!capture.scope.mounted || !capture.scope.isCurrentRoute) {
-      say('تغيّرت الشاشة أثناء التحليل. أعد الطلب إن لزم.');
+      await _tell('تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.', title: 'لم أكمل الطلب',
+          retry: capture.text);
       return;
     }
     await _handle(attempt, capture, result);
@@ -250,7 +268,7 @@ class AssistantController extends ChangeNotifier {
       case AssistantStatus.needsClarification:
         if (result.question != null) {
           // A question about a patient whose name several records share.
-          final choice = await _choose('أي مريض تقصد؟', heard, result.choices);
+          final choice = await _choose('أي مريض تقصد؟', heard, result.choices, capture.typed);
           final patientId = choice?.patientId;
           final client = _client;
           if (patientId == null || client == null) return;
@@ -260,7 +278,7 @@ class AssistantController extends ChangeNotifier {
           try {
             answered = await client.answer(const Uuid().v4(), result.question!, patientId);
           } on ApiFailure catch (failure) {
-            _finish(attempt, failure.message);
+            _finish(attempt, failure.message, retry: capture.text);
             return;
           }
           if (attempt != _generation) return;
@@ -270,10 +288,10 @@ class AssistantController extends ChangeNotifier {
           return;
         }
         if (result.reason == 'INTENT_AMBIGUOUS') {
-          final choice = await _choose('ماذا تقصد؟', heard, result.choices);
+          final choice = await _choose('ماذا تقصد؟', heard, result.choices, capture.typed);
           if (choice?.action == null) return;
           if (heard.isEmpty) {
-            say('أعد الطلب بصوتك من فضلك.');
+            await _tell('أعد الطلب بصوتك أو اكتبه من فضلك.', title: 'لم أسمع الطلب كاملًا');
             return;
           }
           _phase = AssistantPhase.analyzing;
@@ -283,23 +301,78 @@ class AssistantController extends ChangeNotifier {
         }
         final draft = result.draft;
         if (draft == null) return;
-        final choice = await _choose('يوجد أكثر من مريض بهذا الاسم. اختر المقصود:', heard, result.choices);
+        final choice = await _choose('يوجد أكثر من مريض بهذا الاسم. اختر المقصود:', heard, result.choices,
+            capture.typed);
         if (choice == null) return;
-        await _open(capture, choice.kind == 'PATIENT' && choice.patientId != null
-            ? draft.withExistingPatient(choice.patientId!) : draft.asNewPatient());
-        _offerFollowUps(result.followUps);
+        final picked = choice.kind == 'PATIENT' && choice.patientId != null
+            ? draft.withExistingPatient(choice.patientId!) : draft.asNewPatient();
+        if (await _open(capture, picked)) {
+          await _pageSettled();
+          _showNote(capture, heard, picked, null, result.followUps);
+        }
       case AssistantStatus.draft:
         final draft = result.draft;
         if (draft == null) return;
-        final note = switch (result.reason) {
-          'PATIENT_NOT_FOUND' => 'لم أجد مريضًا بهذا الاسم، ففتحت البحث.',
-          'SIMILAR_PATIENT_EXISTS' => 'يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.',
-          _ => 'راجع الحقول المقترحة ثم احفظ بنفسك.',
-        };
-        say(_withHeard(heard, note));
-        await _open(capture, draft);
-        _offerFollowUps(result.followUps);
+        if (await _open(capture, draft)) {
+          await _pageSettled();
+          _showNote(capture, heard, draft, result.reason, result.followUps);
+        }
     }
+  }
+
+  /// What the assistant did, shown on a card above the opened screen until the doctor hides it,
+  /// leaves that screen, or makes another request. Tasks open directly, so this is not a popup.
+  void _showNote(_Capture capture, String heard, AssistantDraft draft, String? reason,
+      List<AssistantFollowUp> followUps) {
+    final warning = reason == 'PATIENT_NOT_FOUND' || reason == 'SIMILAR_PATIENT_EXISTS';
+    final message = switch (reason) {
+      'PATIENT_NOT_FOUND' => 'لم أجد مريضًا بهذا الاسم، ففتحت البحث.',
+      'SIMILAR_PATIENT_EXISTS' => 'يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.',
+      _ => switch (draft.target) {
+        AssistantScreen.today => 'عرضتُ مواعيد اليوم المطلوب.',
+        AssistantScreen.patientSearch => 'بحثتُ لك في المرضى.',
+        AssistantScreen.patientRecord => 'فتحتُ ملف المريض.',
+        AssistantScreen.more => 'فتحتُ قسم المزيد.',
+        _ => 'جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.',
+      },
+    };
+    _note = AssistantNote(heard: heard, typed: capture.typed, message: message, warning: warning,
+        followUps: followUps);
+    _changed();
+  }
+
+  AssistantNote? _note;
+  PageRoute<dynamic>? _lastPage;
+
+  /// The card about the last draft, or null.
+  AssistantNote? get note => _note;
+
+  /// Runs a request offered on the note.
+  Future<void> runFollowUp(AssistantFollowUp followUp) async {
+    hideNote();
+    await ask(followUp.heard, action: followUp.action);
+  }
+
+  /// Waits until a page the draft pushed has finished sliding in, so the note appears on it.
+  Future<void> _pageSettled() async {
+    final animation = _lastPage?.animation;
+    if (animation == null || animation.isCompleted || animation.isDismissed) return;
+    final done = Completer<void>();
+    void listen(AnimationStatus status) {
+      if (status.isCompleted || status.isDismissed) {
+        animation.removeStatusListener(listen);
+        if (!done.isCompleted) done.complete();
+      }
+    }
+    animation.addStatusListener(listen);
+    await done.future;
+  }
+
+  /// Removes the note above the screen, if any.
+  void hideNote() {
+    if (_note == null) return;
+    _note = null;
+    _changed();
   }
 
   Future<void> _showAnswer(_Capture capture, String heard, AssistantAnswer answer,
@@ -309,7 +382,7 @@ class AssistantController extends ChangeNotifier {
     final pick = await showAssistantAnswer(context, answer: answer, heard: heard, typed: capture.typed,
         followUps: followUps);
     switch (pick) {
-      case RunExample(:final text):
+      case SendRequest(:final text):
         await ask(text);
       case RunFollowUp(:final followUp):
         await ask(followUp.heard, action: followUp.action);
@@ -320,15 +393,8 @@ class AssistantController extends ChangeNotifier {
     }
   }
 
-  /// Other requests from the same utterance, offered after the first one opened its screen.
-  void _offerFollowUps(List<AssistantFollowUp> followUps) {
-    if (followUps.isEmpty) return;
-    final next = followUps.first;
-    say('طلبتَ أيضًا: ${next.label}.', actionLabel: 'تنفيذ',
-        onAction: () => unawaited(ask(next.heard, action: next.action)));
-  }
-
-  Future<void> _open(_Capture capture, AssistantDraft draft) async {
+  /// Opens or fills the draft's screen. Returns false when it could not.
+  Future<bool> _open(_Capture capture, AssistantDraft draft) async {
     final scope = capture.scope;
     final sameRecord = draft.patientId == null || scope.widget.patientId == null
         || scope.widget.patientId == draft.patientId;
@@ -336,79 +402,44 @@ class AssistantController extends ChangeNotifier {
     if (scope.mounted && scope.isCurrentRoute && scope.widget.screen == draft.target && sameRecord) {
       // Already on this screen: fill it, or stay when there is nothing to fill.
       if (onDraft != null) await onDraft(draft);
-      return;
+      return true;
     }
     final destination = destinations[draft.target];
     if (destination == null) {
-      say('لا توجد شاشة لهذا الطلب بعد.');
-      return;
+      await _tell('لا توجد شاشة لهذا الطلب بعد. أكمل يدويًا.');
+      return false;
     }
     try {
       await destination(this, draft);
+      return true;
     } on ApiFailure catch (failure) {
-      say(failure.message);
+      await _tell(failure.message);
+      return false;
     }
   }
 
-  Future<AssistantChoice?> _choose(String title, String heard, List<AssistantChoice> choices) async {
+  Future<AssistantChoice?> _choose(String title, String heard, List<AssistantChoice> choices, bool typed) async {
     final context = dialogContext;
     if (context == null || choices.isEmpty) return null;
-    return showModalBottomSheet<AssistantChoice>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          if (heard.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
-            child: Text('سمعت: «$heard»', style: const TextStyle(color: inkMuted))),
-          const SizedBox(height: 8),
-          for (final choice in choices) ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: switch (choice.kind) {
-              'PATIENT' => InitialAvatar(name: choice.name ?? ''),
-              'NEW_PATIENT' => const CircleAvatar(backgroundColor: primarySoft,
-                  child: Icon(Icons.person_add_alt_1_outlined, color: primary)),
-              _ => const CircleAvatar(backgroundColor: primarySoft, child: Icon(Icons.bolt_outlined, color: primary)),
-            },
-            title: Text(switch (choice.kind) {
-              'PATIENT' => choice.name ?? '',
-              'NEW_PATIENT' => 'مريض جديد',
-              _ => choice.label ?? choice.action ?? '',
-            }),
-            subtitle: switch (choice.kind) {
-              'PATIENT' when choice.phone != null =>
-                  Text(choice.phone!, textDirection: TextDirection.ltr, textAlign: TextAlign.end),
-              'NEW_PATIENT' => Text([choice.name, choice.phone].whereType<String>().join(' · ')),
-              _ => null,
-            },
-            onTap: () => Navigator.pop(sheet, choice),
-          ),
-          TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('إلغاء')),
-        ],
-      )),
-    );
+    return showAssistantChoices(context, title: title, heard: heard, typed: typed, choices: choices);
   }
 
-  void say(String message, {String? actionLabel, VoidCallback? onAction}) {
-    final messenger = messengerKey.currentState;
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(message),
-        action: actionLabel == null || onAction == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction)));
+  /// A problem or a notice, in a window the doctor closes. A typed request can be sent again.
+  Future<void> _tell(String message, {String title = 'تعذّر تنفيذ الطلب', String? retry}) async {
+    final context = dialogContext;
+    if (context == null) return;
+    final pick = await showAssistantAnswer(context, retry: retry,
+        answer: AssistantAnswer(kind: 'ERROR', title: title, text: message));
+    if (pick is SendRequest) await ask(pick.text);
   }
 
-  static String _withHeard(String heard, String message) =>
-      heard.isEmpty ? message : 'سمعت: «$heard». $message';
-
-  void _finish(int attempt, String? message) {
+  void _finish(int attempt, String? message, {String? retry}) {
     if (attempt != _generation) return;
     _stopTimers();
     _input = null;
     _phase = AssistantPhase.idle;
     _changed();
-    if (message != null) say(message);
+    if (message != null) unawaited(_tell(message, retry: retry));
   }
 
   void _stopTimers() {
@@ -434,12 +465,15 @@ class AssistantController extends ChangeNotifier {
 }
 
 class _Capture {
-  const _Capture(this.scope, this.context, {this.typed = false});
+  const _Capture(this.scope, this.context, {this.typed = false, this.text});
   final AssistantScopeState scope;
   final AssistantContext context;
 
   /// Typed, an example, or a follow-up, rather than spoken.
   final bool typed;
+
+  /// The typed text, so it can be sent again after a failure. Speech is never kept.
+  final String? text;
 }
 
 class _RouteChanges extends NavigatorObserver {
@@ -447,9 +481,20 @@ class _RouteChanges extends NavigatorObserver {
   final AssistantController assistant;
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => assistant._changedAfterFrame();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // A new page ends the note: it was about the screen below.
+    if (route is PageRoute) {
+      assistant.hideNote();
+      assistant._lastPage = route;
+    }
+    assistant._changedAfterFrame();
+  }
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => assistant._changedAfterFrame();
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // Leaving a screen ends its note; closing a dialog or sheet does not.
+    if (route is PageRoute) assistant.hideNote();
+    assistant._changedAfterFrame();
+  }
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => assistant._changedAfterFrame();
   @override
@@ -544,8 +589,91 @@ class AssistantHost extends StatelessWidget {
           child: AssistantButton(assistant: assistant),
         );
       }),
+      ListenableBuilder(listenable: assistant, builder: (context, _) {
+        final media = MediaQuery.of(context);
+        final note = assistant.note;
+        // Hidden while typing, so it never covers the field being edited.
+        if (note == null || media.viewInsets.bottom > 0) return const SizedBox.shrink();
+        final wide = windowClass(media.size.width) != WindowClass.compact;
+        final micClear = assistant.visible ? 60 + 12 : 0;
+        final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0) + micClear;
+        final card = _NoteCard(assistant: assistant, note: note);
+        return wide
+            ? PositionedDirectional(end: 24, bottom: bottom, width: 420, child: card)
+            : Positioned(left: 16, right: 16, bottom: bottom, child: card);
+      }),
     ]),
   );
+}
+
+/// What the assistant did with the last request, with what it heard and any other requests
+/// from the same sentence.
+class AssistantNote {
+  const AssistantNote({required this.heard, required this.typed, required this.message, this.warning = false,
+    this.followUps = const []});
+
+  final String heard;
+  final bool typed;
+  final String message;
+
+  /// The draft needs a closer look, such as a similar patient name.
+  final bool warning;
+  final List<AssistantFollowUp> followUps;
+}
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.assistant, required this.note});
+
+  final AssistantController assistant;
+  final AssistantNote note;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = note.warning ? const Color(0xffb45309) : primary;
+    return Material(
+      key: const ValueKey('assistant-note'),
+      color: note.warning ? const Color(0xfffff4e5) : Colors.white,
+      elevation: 6,
+      shadowColor: const Color(0x332660d9),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: note.warning ? const Color(0xfff5c27a) : hairline)),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(note.warning ? Icons.warning_amber_rounded : Icons.auto_awesome_outlined, color: tone),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (note.heard.isNotEmpty) Text('${note.typed ? 'طلبت' : 'سمعت'}: «${note.heard}»',
+                    style: const TextStyle(color: inkMuted, fontSize: 13)),
+                Text(note.message, style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
+              ]),
+            )),
+            IconButton(
+              tooltip: null,
+              onPressed: assistant.hideNote,
+              icon: const Icon(Icons.close_rounded, color: inkMuted, size: 20,
+                  semanticLabel: 'إخفاء الملاحظة'),
+              visualDensity: VisualDensity.compact,
+            ),
+          ]),
+          if (note.followUps.isNotEmpty) Wrap(spacing: 8, children: [
+            for (final followUp in note.followUps) TextButton.icon(
+              onPressed: () => unawaited(assistant.runFollowUp(followUp)),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(followUp.label),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 class _AssistantInherited extends InheritedWidget {
@@ -633,6 +761,29 @@ class _AssistantButtonState extends State<AssistantButton> {
                 ? const SizedBox(width: 26, height: 26,
                     child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
                 : Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 30))),
+          ),
+        ),
+      ),
+      if (status == null) Padding(
+        padding: const EdgeInsetsDirectional.only(start: 10),
+        // Typing, for a noisy room or a device without a microphone.
+        child: Semantics(
+          container: true,
+          button: true,
+          excludeSemantics: true,
+          label: 'كتابة طلب للمساعد',
+          onTap: assistant.openInput,
+          child: Material(
+            key: const ValueKey('assistant-keyboard'),
+            color: Colors.white,
+            shape: const CircleBorder(side: BorderSide(color: hairline)),
+            elevation: 4,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: assistant.openInput,
+              child: const SizedBox(width: 44, height: 44,
+                  child: Icon(Icons.keyboard_alt_outlined, color: primary, size: 22)),
+            ),
           ),
         ),
       ),

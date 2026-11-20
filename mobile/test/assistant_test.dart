@@ -177,7 +177,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مراجعة الموعد'), findsNothing);
-    expect(find.text('تغيّرت الشاشة أثناء التحليل. أعد الطلب إن لزم.'), findsOneWidget);
+    expect(find.text('تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing, reason: 'Assistant messages appear in a window');
   });
 
   testWidgets('the microphone is its own accessible button, not the whole screen', (tester) async {
@@ -200,14 +201,76 @@ void main() {
     expect(client.sent, isEmpty);
   });
 
-  testWidgets('errors are explained and the manual path stays available', (tester) async {
+  testWidgets('errors are explained in a window and the manual path stays available', (tester) async {
     final (assistant, client, _) = await pumpApp(tester);
     client.answers.add(() => throw const ApiFailure('ASSISTANT_UNAVAILABLE', 'المساعد غير متاح الآن. أكمل يدويًا.'));
     await speak(tester);
     expect(find.text('المساعد غير متاح الآن. أكمل يدويًا.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('حاول مجددًا'), findsNothing, reason: 'Speech is not kept, so there is nothing to resend');
     expect(assistant.phase, AssistantPhase.idle);
+    await tapText(tester, 'إغلاق');
     await tapText(tester, 'موعد جديد');
     expect(find.text('مراجعة الموعد'), findsOneWidget);
+  });
+
+  testWidgets('a typed request is sent as text, and the opened form notes what was asked', (tester) async {
+    final (_, client, store) = await pumpApp(tester);
+    final before = store.today(day).length;
+    await tester.tap(find.byKey(const ValueKey('assistant-keyboard')));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب طلبك'), findsOneWidget);
+    expect(find.text('مواعيد بكرا'), findsOneWidget, reason: 'Examples come from the capability list');
+
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.bookingCreate, patientMatch: 'NEW',
+        fields: {AssistantField.name: 'لينا حسن', AssistantField.date: isoDate(day), AssistantField.time: '10:30'}),
+        heard: 'احجز للينا حسن الساعة عشرة ونص'));
+    await tester.enterText(find.byType(TextField).last, 'احجز للينا حسن الساعة عشرة ونص');
+    await tapText(tester, 'إرسال');
+
+    expect(client.sent.single.transcript, 'احجز للينا حسن الساعة عشرة ونص');
+    expect(client.sent.single.wav, isNull);
+    expect(find.widgetWithText(TextFormField, 'لينا حسن'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-note')), findsOneWidget);
+    expect(find.text('طلبت: «احجز للينا حسن الساعة عشرة ونص»'), findsOneWidget);
+    expect(find.text('جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.'), findsOneWidget);
+    expect(store.today(day), hasLength(before), reason: 'Typing saves nothing either');
+
+    await tester.tap(find.bySemanticsLabel('إخفاء الملاحظة'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assistant-note')), findsNothing);
+  });
+
+  testWidgets('the note offers the other request from the same sentence', (tester) async {
+    final (_, client, _) = await pumpApp(tester);
+    client.answers.add(() => AssistantResult(requestId: 'r', status: AssistantStatus.draft,
+        heard: 'مواعيد بكرا وافتح ملف سامر',
+        draft: AssistantDraft(target: AssistantScreen.today,
+            fields: {AssistantField.date: isoDate(day.add(const Duration(days: 1)))}),
+        followUps: const [AssistantFollowUp(action: 'open_patient', label: 'فتح ملف مريض', heard: 'افتح ملف سامر')]));
+    await speak(tester);
+    expect(find.text('عرضتُ مواعيد اليوم المطلوب.'), findsOneWidget);
+
+    client.answers.add(() => answer(const AssistantAnswer(kind: 'PATIENT_NOT_FOUND', title: 'لم أجد المريض',
+        text: 'لم أجد مريضًا باسم أو رقم «سامر».')));
+    await tapText(tester, 'فتح ملف مريض');
+    expect(client.sent.last.transcript, 'افتح ملف سامر');
+    expect(client.sent.last.action, 'open_patient');
+    expect(find.byKey(const ValueKey('assistant-note')), findsNothing, reason: 'A new request clears the old note');
+    expect(find.text('لم أجد المريض'), findsOneWidget);
+  });
+
+  testWidgets('a failed typed request can be sent again from the window', (tester) async {
+    final (assistant, client, _) = await pumpApp(tester);
+    client.answers.add(() => throw const ApiFailure('ASSISTANT_TIMEOUT', 'لم يرد المساعد في الوقت المحدد.'));
+    await assistant.ask('كم موعد عندي بكرا؟');
+    await tester.pumpAndSettle();
+    expect(find.text('لم يرد المساعد في الوقت المحدد.'), findsOneWidget);
+
+    client.answers.add(() => answer(const AssistantAnswer(kind: 'DATA', title: 'مواعيد الغد', text: 'غدًا: لا مواعيد.')));
+    await tapText(tester, 'حاول مجددًا');
+    expect(client.sent.map((request) => request.transcript), ['كم موعد عندي بكرا؟', 'كم موعد عندي بكرا؟']);
+    expect(find.text('غدًا: لا مواعيد.'), findsOneWidget);
   });
 
   testWidgets('asking what the assistant can do lists its capabilities, and an example runs when tapped',

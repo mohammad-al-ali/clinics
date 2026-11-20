@@ -3,7 +3,12 @@
 Status, 2026-11-20:
 - **Requirements:** confirmed by the owner (D18 amended, D21–D23, D30).
 - **Backend, Android connectivity, and the app-wide client on web and Android:** implemented and tested with a scripted model and fake speech.
-- **Answers (D30):** help, clinic-data questions, and fixed replies are implemented in the backend and shown in a window on the client. The popup for every message, typed input, and follow-up buttons come with the client phase of the improvement plan.
+- **Answers (D30):** implemented on both sides:
+  - help, clinic-data questions, and fixed replies;
+  - one window for every message;
+  - typed requests;
+  - follow-up buttons;
+  - a note card after a task.
 - **Not yet done:** evaluation with a real model and real speech. Do not call the assistant working until the [evaluation gates](#evaluation-gates) pass.
 
 ## Requirements (owner, 2026-11-20)
@@ -58,10 +63,14 @@ Status, 2026-11-20:
    - `ANSWER`: a kind, a title, text, items, and an optional button that opens a screen. The server writes all of it.
 
    It always includes `heard`, the request as understood, which the client shows to the doctor. It may include `followUps`, other requests from the same utterance.
-7. **Review.** The client opens the target screen with the suggested fields marked.
+7. **Review.** The client opens the target screen directly, with the suggested fields marked.
    - If the target is the open form, only empty fields are filled, and replacing a value needs confirmation.
    - Picking a choice completes the draft on the device, with no second request.
    - Saving uses the normal manual operation.
+   - A note card above the screen says what was heard and what was done. It warns about a similar patient name or a patient not found, and offers buttons for other requests from the same sentence. It stays until the doctor hides it, leaves the screen, or makes another request, and it hides while the keyboard is open.
+8. **Messages.** Answers, choices, and problems appear in one simple window that stays until the doctor closes it. No assistant message uses a SnackBar.
+   - The window shows what was heard (or typed), the answer, tappable examples, and a box to type the next request.
+   - A failed typed request offers «حاول مجددًا». Speech is never kept, so a spoken one is simply asked again.
 
 A bare hour without a part of day is read as follows. This is a proposed clinic default for the dentists to confirm.
 - 1 to 6 means afternoon.
@@ -184,6 +193,10 @@ Every failure leaves the manual screens usable.
 - `ASSISTANT_TIMEOUT`
 
 Without a key, the assistant reports itself unavailable.
+
+## Typing
+
+A keyboard button beside the microphone opens a box for a typed request, with examples from the capability list. A typed request uses the same endpoint as on-device speech, with the text as the transcript. Typed help phrases are answered without a model call.
 
 ## Speech capture
 
