@@ -5,9 +5,10 @@ Search patients by name or phone; booking can create a new patient or use the
 selected record. Use fictional data only. There are two explicit build modes:
 
 - Default demo: in-memory records, no API requests, resets on reload.
-- Connected web: register/login, restore cookie session, list arrivals for a
-  selected clinic-local day, book a new/existing patient, search paged records,
-  read and edit name/phone with version conflict protection, and logout.
+- Connected (web and Android): register/login, restore cookie session, list
+  arrivals for a selected clinic-local day, book a new/existing patient, add a
+  patient, search paged records, read and edit name/phone with version conflict
+  protection, the voice assistant, and logout.
 
 The connected mode uses the existing [HTTP contract](../backend/openapi.yaml).
 It keeps the session in the browser's HttpOnly cookie and the CSRF token in
@@ -105,26 +106,38 @@ See [first milestone](../docs/FIRST_MILESTONE.md) for scope and the device test.
 The bundled [Noto Sans Arabic](https://github.com/google/fonts/tree/main/ofl/notosansarabic)
 font is distributed under its [SIL Open Font License](assets/fonts/OFL.txt).
 
-## Android voice test
+## Voice assistant
 
-Use the native Android debug APK from the `android_apk` GitLab job. This
-build uses fictional, in-memory records. The microphone requires Android 12+
-and the installed Android on-device recognition service to accept `ar-SA`.
-The app uses the [on-device SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context))
-and parses explicitly labeled fields locally. The recognizer can end a phrase
-after silence. Each capture is limited to 15 seconds.
+Connected builds show a round microphone on every screen once the doctor signs in
+and `GET /api/assistant/capabilities` reports the assistant as enabled. The
+in-memory demo has no assistant. Press and hold, speak one request, and release; a
+short tap starts listening until the next tap, for doctors who cannot hold. The
+assistant opens the right screen with suggested fields marked, asks the doctor to
+pick when two patients share a name, and never saves. On an open form it fills
+only empty or untouched fields and asks before replacing anything the doctor
+typed. See [Voice assistant](../docs/AI_ASSISTANT.md) for the server side.
 
-1. Install the APK, open **موعد جديد**, and keep **مريض جديد** selected.
-2. Hold **اضغط مطوّلًا للإملاء**. Allow the microphone on first use, then hold
-   again. Say **الاسم لينا حسن، رقم الهاتف صفر تسعة أربعة أربعة واحد اثنين ثلاثة أربعة خمسة ستة**
-   and release. Verify that the two editable fields show `لينا حسن` and `0944123456`.
-3. Enter a different name manually and dictate both fields again. Verify that
-   the manual name stays intact. Check that cancel, microphone denial, and
-   unavailable recognition leave manual entry usable.
-4. Repeat in airplane mode. Record the Samsung model, Android version, language
-   availability, and the exact fictional fields recognized. Verify the form
-   changes only after release and that saving still requires the booking action.
+Speech capture:
+- Android: the app's own channel (`clinics/speech`, `MainActivity.kt`) uses the
+  on-device recognizer when an Arabic model is installed (Android 12+; the
+  installed-language check needs Android 13+). Otherwise, and after a `language`
+  error, the app records 16 kHz mono PCM with the `record` package, wraps it as WAV
+  in memory, and sends it to the server. Nothing is written to disk.
+- Web: always records and sends audio. Browsers allow the microphone only on
+  HTTPS or `localhost`, so test on `http://127.0.0.1:8080` locally and on an HTTPS
+  origin from a phone.
 
-With USB debugging enabled and the phone authorized, install with
-`adb install -r app-debug.apk`. Automated tests use an injected transcript to
-verify form behavior. Microphone and language availability require the phone.
+Phone check with fictional data, after starting the backend with the assistant
+enabled (see [backend setup](../backend/README.md#voice-assistant)):
+1. From the appointment list, hold the microphone and say
+   **احجز لمريض جديد اسمه رامي فارس رقمه صفر تسعة أربعة أربعة واحد اتنين تلاتة أربعة خمسة ستة بكرا الساعة عشرة الصبح**.
+   The booking form opens with the name, number, tomorrow and 10:00 marked as
+   suggested. Nothing appears in the list until you review and save.
+2. Book two fictional patients with the same name, then ask to book one of them.
+   A list with both phone numbers appears; the choice fills the form.
+3. Type a name in the booking form, then dictate a different one. The app asks
+   before replacing what you typed.
+4. Deny the microphone, switch the backend assistant off, and go offline in turn.
+   Each case shows a message and manual entry keeps working.
+5. Record the phone model, Android version, whether the on-device path was used,
+   and what was heard, for the evaluation notes.

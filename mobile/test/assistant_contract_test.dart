@@ -1,0 +1,27 @@
+import 'dart:io';
+
+import 'package:clinics_mobile/assistant/assistant_models.dart';
+import 'package:clinics_mobile/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Reads an enum from the authoritative contract, so adding a screen on the server without a
+/// client destination (or the reverse) fails here.
+List<String> contractEnum(String yaml, String schema) {
+  final match = RegExp('    $schema:\\n(?:      [^\\n]*\\n)*?      enum: \\[([^\\]]+)\\]').firstMatch(yaml);
+  expect(match, isNotNull, reason: '$schema not found in openapi.yaml');
+  return match!.group(1)!.split(',').map((value) => value.trim()).toList();
+}
+
+void main() {
+  final yaml = File('../backend/openapi.yaml').readAsStringSync().replaceAll('\r\n', '\n');
+
+  test('every assistant screen in the contract has a client destination', () {
+    final screens = contractEnum(yaml, 'AssistantScreen');
+    expect([for (final screen in AssistantScreen.values) screen.wire], screens);
+    expect(assistantDestinations.keys.toSet(), AssistantScreen.values.toSet());
+  });
+
+  test('assistant fields match the contract', () {
+    expect([for (final field in AssistantField.values) field.wire], contractEnum(yaml, 'AssistantField'));
+  });
+}

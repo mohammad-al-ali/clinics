@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'assistant/assistant_client.dart';
+import 'assistant/assistant_controller.dart';
 import 'theme.dart';
 
 class SessionGate extends StatefulWidget {
@@ -27,6 +30,7 @@ class _SessionGateState extends State<SessionGate> {
 
   void expire() {
     if (!mounted) return;
+    AssistantHost.maybeOf(context)?.detach();
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() { store = null; loading = false; });
   }
@@ -35,7 +39,11 @@ class _SessionGateState extends State<SessionGate> {
     setState(() { loading = true; error = null; });
     try {
       final clinic = await api.current();
-      if (mounted) setState(() { store = ApiClinicStore(api, clinic); loading = false; });
+      if (!mounted) return;
+      final signedIn = ApiClinicStore(api, clinic);
+      setState(() { store = signedIn; loading = false; });
+      // The microphone appears only if the server reports the assistant as enabled.
+      unawaited(AssistantHost.maybeOf(context)?.attach(ApiAssistantClient(api), signedIn));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() {
         loading = false;

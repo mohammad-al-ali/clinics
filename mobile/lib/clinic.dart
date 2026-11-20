@@ -25,6 +25,7 @@ abstract interface class ClinicStore {
   FutureOr<List<Patient>> search(String query, {int page = 0});
   FutureOr<Patient> getPatient(String id);
   FutureOr<Patient> updatePatient(Patient patient, String name, String phone);
+  FutureOr<Patient> createPatient(String name, String phone);
   FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone});
 }
 
@@ -77,6 +78,14 @@ class DemoClinicStore implements ClinicStore {
       }
     }
     return updated;
+  }
+
+  @override
+  Patient createPatient(String name, String phone) {
+    if (name.trim().isEmpty || phone.trim().isEmpty) throw ArgumentError('A name and phone are required.');
+    final patient = Patient('${_patients.length + 1}', name.trim(), phone.trim());
+    _patients.add(patient);
+    return patient;
   }
 
   String _digits(String text) {

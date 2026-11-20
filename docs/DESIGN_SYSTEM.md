@@ -173,6 +173,7 @@ RTL. A narrow desktop browser does not replace the iPhone Safari check.
 | Page dots | Three dots, the current one solid white, for onboarding only | C |
 | Top bar | Wordmark, then round 40 px icon buttons (menu, notifications with dot, avatar) | A |
 | Search and voice bar | Pill field with leading accent mark, placeholder, trailing black round microphone | A |
+| Assistant button (implemented) | 60 px round button, `primary`, `accent` while listening, with a dark status pill (listening seconds, cancel, or "preparing"). Bottom start on phones, raised above a screen's bottom bar; bottom end on wide windows, clear of the side rail. Hidden while the keyboard is open, on dialogs, and when the assistant is off | Owner request |
 | Segmented control | Sunken pill track; the selected segment is a `primary` pill | A, B |
 | Day strip (on body) | Seven tiles with weekday letter above day number. Selected is `primary`; days with bookings carry a dot | A |
 | Counter tiles | Three equal tiles: large number and a caption. Number color carries status | A |

@@ -35,30 +35,42 @@ class ClinicApi {
 
   Future<dynamic> request(String method, String path,
       {Object? body, bool form = false, bool anonymous = false,
-      Map<String, String> headers = const {}}) async {
+      Map<String, String> headers = const {}, Duration timeout = const Duration(seconds: 20)}) =>
+      _send(method, path, anonymous: anonymous, timeout: timeout, build: (url) {
+        final request = http.Request(method, url)..headers.addAll(headers);
+        if (body != null) {
+          if (form) {
+            request.bodyFields = Map<String, String>.from(body as Map);
+          } else {
+            request.headers['Content-Type'] = 'application/json';
+            request.body = jsonEncode(body);
+          }
+        }
+        return request;
+      });
+
+  /// POSTs multipart parts with the session's CSRF token.
+  Future<dynamic> multipart(String path, List<http.MultipartFile> parts,
+      {Duration timeout = const Duration(seconds: 20)}) =>
+      _send('POST', path, timeout: timeout, build: (url) => http.MultipartRequest('POST', url)..files.addAll(parts));
+
+  Future<dynamic> _send(String method, String path,
+      {required http.BaseRequest Function(Uri url) build, bool anonymous = false,
+      required Duration timeout}) async {
     final generation = _generation;
     final base = origin;
     if (base == null) {
       throw const ApiFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
     }
     try {
-      final requestHeaders = <String, String>{'Accept': 'application/json', ...headers};
+      final requestHeaders = <String, String>{'Accept': 'application/json'};
       if (method != 'GET') {
         if (_csrf == null) await refreshCsrf();
         if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
         requestHeaders[_csrfHeader!] = _csrf!;
       }
-      final request = http.Request(method, base.resolve(path))..headers.addAll(requestHeaders);
-      if (body != null) {
-        if (form) {
-          request.bodyFields = Map<String, String>.from(body as Map);
-        } else {
-          request.headers['Content-Type'] = 'application/json';
-          request.body = jsonEncode(body);
-        }
-      }
-      final response = await client.send(request).then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 20));
+      final request = build(base.resolve(path))..headers.addAll(requestHeaders);
+      final response = await client.send(request).then(http.Response.fromStream).timeout(timeout);
       if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
@@ -84,6 +96,12 @@ class ClinicApi {
         'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
         'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
         'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
+        'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
+        'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
+        'ASSISTANT_PROVIDER_ERROR' => 'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.',
+        'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
+        'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
+        'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
         _ => switch (response.statusCode) {
           401 => 'انتهت الجلسة. سجّل الدخول مجددًا.',
           403 => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
@@ -196,6 +214,12 @@ class ApiClinicStore implements ClinicStore {
   Future<Patient> updatePatient(Patient patient, String name, String phone) async =>
       Patient.fromJson(await api.request('PUT', '/api/patients/${patient.id}', body: {
         'name': name.trim(), 'phone': phone.trim(), 'version': patient.version,
+      }) as Map);
+
+  @override
+  Future<Patient> createPatient(String name, String phone) async =>
+      Patient.fromJson(await api.request('POST', '/api/patients', body: {
+        'name': name.trim(), 'phone': phone.trim(),
       }) as Map);
 
   @override

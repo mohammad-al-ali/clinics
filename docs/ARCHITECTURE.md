@@ -77,6 +77,15 @@ read patients only through the read-only `PatientLookup` port. The module has no
 write path, sends no clinic records to the model, and logs metadata only. See
 [Voice assistant](AI_ASSISTANT.md).
 
+In Flutter, `mobile/lib/assistant` holds the client side. `AssistantController`
+sits above the navigator (via `MaterialApp.builder`) and draws the microphone.
+Each screen wraps itself in an `AssistantScope` that names the screen, reports
+which fields are filled, and can apply a draft to the open form.
+`assistantDestinations` in `main.dart` opens a screen for every
+`AssistantScreen`; a test fails if the contract and this map differ.
+`SpeechInputs` chooses the Android on-device recognizer or an in-memory WAV
+recording for the server.
+
 ## Pending technical decisions
 - Further client module boundaries as clinical screens are added. The Android client keeps
   the session cookie in memory (`SessionCookieClient`); iOS transport is not set up.

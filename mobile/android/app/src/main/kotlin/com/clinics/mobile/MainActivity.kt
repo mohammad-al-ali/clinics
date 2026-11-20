@@ -8,17 +8,24 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
+/**
+ * On-device Arabic speech recognition for the assistant. Audio stays on the phone and this
+ * never falls back to a cloud recognizer; the Flutter side sends audio to the server instead.
+ */
 class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var active: Capture? = null
     private var permissionPending = false
+    private var language = "ar-SA"
     private val timeout = Runnable { cancel("no_speech") }
 
     private class Capture(val reply: MethodChannel.Result) {
@@ -29,14 +36,60 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clinics/patient_speech")
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clinics/speech")
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "availability" -> availability(result)
                 "recognize" -> recognize(result)
                 "stop" -> { stopCapture(); result.success(null) }
                 "cancel" -> { cancel("cancelled"); result.success(null) }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * "ready" when an Arabic on-device model is installed (Android 13+), "unknown" on
+     * Android 12 where installed languages cannot be listed, otherwise "unavailable".
+     */
+    private fun availability(reply: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            reply.success(mapOf("status" to "unavailable"))
+            return
+        }
+        if (Build.VERSION.SDK_INT < 33) {
+            reply.success(mapOf("status" to "unknown"))
+            return
+        }
+        val recognizer = try {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } catch (_: RuntimeException) {
+            reply.success(mapOf("status" to "unavailable"))
+            return
+        }
+        var answered = false
+        fun answer(status: String, installed: String? = null) {
+            if (answered) return
+            answered = true
+            recognizer.destroy()
+            if (installed != null) language = installed
+            reply.success(mapOf("status" to status, "language" to (installed ?: language)))
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        }
+        try {
+            recognizer.checkRecognitionSupport(intent, mainExecutor, object : RecognitionSupportCallback {
+                override fun onSupportResult(support: RecognitionSupport) {
+                    val arabic = support.installedOnDeviceLanguages.firstOrNull { it.startsWith("ar") }
+                    if (arabic != null) answer("ready", arabic) else answer("unavailable")
+                }
+
+                override fun onError(error: Int) = answer("unknown")
+            })
+            handler.postDelayed({ answer("unknown") }, 3000)
+        } catch (_: RuntimeException) {
+            answer("unknown")
         }
     }
 
@@ -63,7 +116,7 @@ class MainActivity : FlutterActivity() {
                 override fun onResults(results: Bundle) {
                     if (active !== capture) return
                     capture.transcript = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull()?.take(1000).orEmpty()
+                        ?.firstOrNull()?.take(500).orEmpty()
                     if (capture.released) finish(capture)
                 }
 
@@ -87,7 +140,7 @@ class MainActivity : FlutterActivity() {
             })
             recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             })

@@ -2,8 +2,7 @@
 
 Status, 2026-11-20:
 - **Requirements:** confirmed by the owner (D18 amended, D21–D23).
-- **Backend:** implemented and tested with a scripted model.
-- **Android connectivity and the app-wide client:** in progress.
+- **Backend, Android connectivity, and the app-wide client on web and Android:** implemented and tested with a scripted model and fake speech.
 - **Not yet done:** evaluation with a real model and real speech. Do not call the assistant working until the [evaluation gates](#evaluation-gates) pass.
 
 ## Requirements (owner, 2026-11-20)
@@ -216,6 +215,20 @@ What the integration tests check:
 - no names, phones, or transcripts appear in model prompts or logs.
 
 No real provider was called, and no speech was processed.
+
+The same day, the Flutter client passed `flutter analyze` and 27 tests. The tests use a fake assistant client and injected speech. They check:
+- a voice booking opens a prefilled form, and nothing is saved before Save;
+- typed values are kept unless the doctor confirms;
+- a same-name choice completes the draft without a second request;
+- a late answer after navigation is dropped;
+- a short tap toggles listening and cancel sends nothing;
+- errors leave the manual path;
+- no microphone appears when the assistant is off or in the demo;
+- speech-path selection and the on-device channel;
+- WAV wrapping;
+- the screen enum matches `openapi.yaml`.
+
+Connected web builds compiled. A real microphone, a phone, and a real model were not exercised.
 
 ## Earlier experiments
 

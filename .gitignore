@@ -12,3 +12,7 @@
 *.log
 **/recordings/
 **/exports/
+
+# Flutter tool output
+**/.flutter-plugins
+**/.flutter-plugins-dependencies

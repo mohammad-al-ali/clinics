@@ -3,3 +3,4 @@
 /key.properties
 *.jks
 *.keystore
+**/GeneratedPluginRegistrant.*
