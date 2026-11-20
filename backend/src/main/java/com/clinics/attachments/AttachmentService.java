@@ -44,7 +44,7 @@ public class AttachmentService {
         byte[] content = stream.readNBytes(MAX_BYTES + 1);
         if (content.length == 0) throw ApiException.invalid("Choose a non-empty file.");
         if (content.length > MAX_BYTES) {
-            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "ATTACHMENT_TOO_LARGE", "File exceeds 5 MiB.");
+            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "ATTACHMENT_TOO_LARGE", "File exceeds 5 MiB.");
         }
         String type = mediaType(content);
         String id = UUID.randomUUID().toString();

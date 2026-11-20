@@ -19,8 +19,9 @@ and a MySQL-or-MongoDB constraint. Flutter and MySQL are engineering selections
 within that direction, not claims that alternatives were benchmarked. PostgreSQL,
 React, and a separate MongoDB store are not part of this working stack.
 
-The first backend uses Spring Boot 3.5.16, Java 21 bytecode, Maven, Spring JDBC,
-Flyway, Spring Security sessions with CSRF, and a checked-in OpenAPI contract.
+The first backend uses Spring Boot 4.2.0 (upgraded from 3.5.16 on 2026-11-20),
+Java 21 bytecode, Maven, Spring JDBC, Flyway, Spring Security sessions with CSRF,
+Jackson 3 for JSON, and a checked-in OpenAPI contract.
 Spring JDBC supersedes the earlier JPA proposal for a small explicit SQL slice.
 The connected client uses same-origin session cookies and CSRF with pinned HTTP,
 timezone and UUID libraries. Local combined serving and a disposable CI browser

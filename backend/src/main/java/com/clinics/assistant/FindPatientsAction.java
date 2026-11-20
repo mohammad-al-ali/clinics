@@ -3,7 +3,7 @@ package com.clinics.assistant;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 @Component
 class FindPatientsAction implements AssistantAction {

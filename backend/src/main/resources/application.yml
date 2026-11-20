@@ -19,6 +19,11 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  web:
+    # Spring Boot 4 moved these from server.error.*; the old keys are silently ignored.
+    error:
+      include-message: never
+      include-stacktrace: never
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${PORT:8080}
@@ -30,9 +35,6 @@ server:
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:true}
         same-site: lax
-  error:
-    include-message: never
-    include-stacktrace: never
 # Voice assistant. Disabled unless ASSISTANT_ENABLED=true and ASSISTANT_API_KEY are set in the
 # environment. Use fictional data only: free provider tiers may use inputs to improve products.
 assistant:

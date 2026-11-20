@@ -14,13 +14,13 @@ import java.util.regex.Pattern;
 
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class DentalVisitService {
@@ -114,9 +114,9 @@ public class DentalVisitService {
     }
 
     private static Instant occurrence(JsonNode value, Instant now) {
-        if (value == null || !value.isTextual()) throw ApiException.invalid("Enter visit time with a UTC offset.");
+        if (value == null || !value.isString()) throw ApiException.invalid("Enter visit time with a UTC offset.");
         try {
-            Instant instant = OffsetDateTime.parse(value.textValue()).toInstant();
+            Instant instant = OffsetDateTime.parse(value.stringValue()).toInstant();
             if (instant.isBefore(EARLIEST) || instant.isAfter(now)) {
                 throw ApiException.invalid("Visit time is outside the supported range.");
             }
@@ -131,16 +131,16 @@ public class DentalVisitService {
         if (description == null) throw ApiException.invalid("Enter a description for each procedure.");
         JsonNode tooth = input.toothCode();
         if (tooth == null || tooth.isNull()) return new Procedure(description, null);
-        if (!tooth.isTextual() || !FDI.matcher(tooth.textValue()).matches()) {
+        if (!tooth.isString() || !FDI.matcher(tooth.stringValue()).matches()) {
             throw ApiException.invalid("Use a valid two-digit FDI tooth code.");
         }
-        return new Procedure(description, tooth.textValue());
+        return new Procedure(description, tooth.stringValue());
     }
 
     private static String text(JsonNode input, int limit, String field) {
         if (input == null || input.isNull()) return null;
-        if (!input.isTextual()) throw ApiException.invalid("Enter text for " + field + ".");
-        String value = input.textValue();
+        if (!input.isString()) throw ApiException.invalid("Enter text for " + field + ".");
+        String value = input.stringValue();
         if (value.codePointCount(0, value.length()) > limit) {
             throw ApiException.invalid("The " + field + " exceeds its length limit.");
         }

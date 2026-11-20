@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.clinics.shared.ArabicText;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Reads model arguments defensively. A value of the wrong type or format counts as not said,
@@ -20,13 +20,13 @@ public final class Slots {
 
     public static boolean present(JsonNode arguments, String name) {
         JsonNode value = arguments.get(name);
-        return value != null && !value.isNull() && !(value.isTextual() && value.textValue().isBlank());
+        return value != null && !value.isNull() && !(value.isString() && value.stringValue().isBlank());
     }
 
     public static Optional<String> text(JsonNode arguments, String name, int maxCodePoints) {
         JsonNode value = arguments.get(name);
-        if (value == null || !value.isTextual()) return Optional.empty();
-        String text = ArabicText.clean(value.textValue());
+        if (value == null || !value.isString()) return Optional.empty();
+        String text = ArabicText.clean(value.stringValue());
         if (text.isEmpty() || text.codePointCount(0, text.length()) > maxCodePoints) return Optional.empty();
         return Optional.of(text);
     }
@@ -34,8 +34,8 @@ public final class Slots {
     /** Text for display: whitespace collapsed, diacritics kept, cut to the limit. */
     public static String display(JsonNode arguments, String name, int maxCodePoints) {
         JsonNode value = arguments == null ? null : arguments.get(name);
-        if (value == null || !value.isTextual()) return "";
-        String text = value.textValue().strip().replaceAll("\\s+", " ");
+        if (value == null || !value.isString()) return "";
+        String text = value.stringValue().strip().replaceAll("\\s+", " ");
         return text.codePointCount(0, text.length()) <= maxCodePoints ? text
                 : text.substring(0, text.offsetByCodePoints(0, maxCodePoints));
     }

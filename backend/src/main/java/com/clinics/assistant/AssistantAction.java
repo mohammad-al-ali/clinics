@@ -1,6 +1,6 @@
 package com.clinics.assistant;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * One feature the assistant can prepare. Every Spring bean implementing this interface is

@@ -19,7 +19,7 @@ import com.clinics.identity.ClinicContext;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Interprets one request: one model call that picks a registered action, then read-only
@@ -100,13 +100,13 @@ public class AssistantService {
         if (decision.multiple()) return new Outcome.Refused(Reason.MULTIPLE_REQUESTS);
         JsonNode arguments = decision.arguments();
         if (AssistantCatalog.CANNOT_PREPARE.equals(decision.function())) {
-            String reason = arguments.path("reason").asText("");
+            String reason = arguments.path("reason").asString("");
             return new Outcome.Refused(AssistantCatalog.REFUSALS.stream().filter(value -> value.name().equals(reason))
                     .findFirst().orElse(Reason.NOT_UNDERSTOOD));
         }
         if (AssistantCatalog.ASK_CLARIFICATION.equals(decision.function())) {
             List<Choice> choices = StreamSupport.stream(arguments.path("options").spliterator(), false)
-                    .map(option -> catalog.action(option.asText(null))).flatMap(Optional::stream).distinct()
+                    .map(option -> catalog.action(option.asString(null))).flatMap(Optional::stream).distinct()
                     .limit(3).map(action -> Choice.action(action.name(), action.label())).toList();
             return choices.size() < 2 ? new Outcome.Refused(Reason.NOT_UNDERSTOOD)
                     : Outcome.choose(Reason.INTENT_AMBIGUOUS, null, choices);

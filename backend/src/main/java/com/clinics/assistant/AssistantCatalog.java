@@ -10,11 +10,11 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Reason;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Turns the registered actions into the functions offered to the model. */
 @Component
@@ -89,11 +89,11 @@ public class AssistantCatalog {
     private ObjectNode parse(String schema) {
         try {
             JsonNode node = json.readTree(schema);
-            if (!(node instanceof ObjectNode object) || !"object".equals(object.path("type").asText())) {
+            if (!(node instanceof ObjectNode object) || !"object".equals(object.path("type").asString())) {
                 throw new IllegalStateException("Assistant parameters must be a JSON Schema object.");
             }
             return object;
-        } catch (JsonProcessingException error) {
+        } catch (JacksonException error) {
             throw new IllegalStateException("Invalid assistant parameter schema.", error);
         }
     }

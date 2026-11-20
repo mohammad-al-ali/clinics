@@ -29,10 +29,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.mock.web.MockHttpSession;
@@ -42,8 +42,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import com.clinics.identity.RegistrationService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The assistant API on real MySQL with a scripted model. These tests prove the plumbing,
@@ -268,11 +268,11 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UNSUPPORTED"))
                 .andExpect(jsonPath("$.reason").value("NO_SPEECH"));
         audio(doctor, WavClipTest.wav(16_000, 1, 16, 16.0, false))
-                .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("AUDIO_TOO_LARGE"));
+                .andExpect(status().isContentTooLarge()).andExpect(jsonPath("$.code").value("AUDIO_TOO_LARGE"));
         audio(doctor, "RIFF....not a wave file at all, only padding text".getBytes())
                 .andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.code").value("UNSUPPORTED_AUDIO"));
         audio(doctor, new byte[WavClip.MAX_BYTES + 10])
-                .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("AUDIO_TOO_LARGE"));
+                .andExpect(status().isContentTooLarge()).andExpect(jsonPath("$.code").value("AUDIO_TOO_LARGE"));
         verify(model, times(1)).decide(any());
 
         when(model.acceptsAudio()).thenReturn(false);
@@ -344,7 +344,7 @@ class AssistantIntegrationTest {
     private String patient(Doctor doctor, String name, String phone) throws Exception {
         return body(mvc.perform(post("/api/patients").session(doctor.session()).with(csrf()).contentType(APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("name", name, "phone", phone))))
-                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
     }
 
     private void modelCalls(String function, String arguments) throws Exception {
