@@ -11,7 +11,7 @@ import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 @Component
 class BookArrivalAction implements AssistantAction {

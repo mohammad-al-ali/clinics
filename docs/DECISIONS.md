@@ -44,8 +44,11 @@ engineering selections based on that direction, not individually benchmarked or
 separately approved framework decisions. Native app delivery remains deferred.
 See [Architecture](ARCHITECTURE.md) and [First milestone](FIRST_MILESTONE.md).
 
-For the backend-first slice, engineering selections are Spring Boot 3.5.16, Java
+For the backend-first slice, engineering selections are Spring Boot 4.2.0, Java
 21 bytecode, Maven, Spring JDBC, Flyway, and Spring Security sessions with CSRF.
+The backend moved from 3.5.16 to 4.2.0 on 2026-11-20 because 3.5 open-source
+support ended on 2026-06-30. On 2026-11-20 spring.io listed 4.2.0 as the current
+release and open-source support for 4.2.x until 2027-12-31; upgrade before then.
 Spring JDBC supersedes the earlier JPA proposal. The OpenAPI contract defines
 implemented behavior; [BACKEND_MILESTONE](BACKEND_MILESTONE.md) records defaults
 and verification. No AWS service selection or provisioning is implied.
@@ -89,7 +92,6 @@ See [Hosting](HOSTING.md) for limitations.
 6. Real-data model provider and tier, coverage for the Syrian clinic, retention, and measured accuracy/latency of the development model with human recordings.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
 8. Pilot duration, numeric usability/accuracy targets, and commercial pricing.
-9. Upgrade path from Spring Boot 3.5, whose open-source support ended on 2026-06-30.
 
 ## Documentation map
 - [Product](PRODUCT.md): confirmed scope and intended outcomes.

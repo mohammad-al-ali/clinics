@@ -22,9 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Measures a real model on fictional requests. Never part of normal or CI runs: it is tagged
@@ -38,7 +39,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 @EnabledIfEnvironmentVariable(named = "ASSISTANT_EVAL", matches = "true")
 class AssistantModelEvaluationTest {
     private static final ZoneId ZONE = ZoneId.of("Asia/Damascus");
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapper();
 
     private record Run(String id, String dialect, String mode, boolean functionOk, boolean argumentsOk, long millis,
                        String expected, String actual, List<String> mismatches) {}
@@ -64,14 +65,14 @@ class AssistantModelEvaluationTest {
         for (JsonNode test : json.readTree(Path.of("src/test/resources/assistant-eval/cases.json").toFile())) {
             boolean open = test.path("patientOpen").asBoolean(false);
             var filled = new ArrayList<AssistantField>();
-            test.path("filled").forEach(field -> filled.add(AssistantField.valueOf(field.asText())));
-            var context = new AssistantDtos.Context(AssistantScreen.valueOf(test.path("screen").asText()), filled,
+            test.path("filled").forEach(field -> filled.add(AssistantField.valueOf(field.asString())));
+            var context = new AssistantDtos.Context(AssistantScreen.valueOf(test.path("screen").asString()), filled,
                     open ? UUID.randomUUID() : null, null);
             String system = AssistantPrompt.system(now, context, open);
             runs.add(score(test, "text", now.toLocalDate(), () -> model.decide(
-                    new AssistantModel.Request(system, catalog.allTools(), test.path("text").asText(), null))));
+                    new AssistantModel.Request(system, catalog.allTools(), test.path("text").asString(), null))));
             Thread.sleep(pause);
-            Path clip = audioFolder == null ? null : Path.of(audioFolder, test.path("id").asText() + ".wav");
+            Path clip = audioFolder == null ? null : Path.of(audioFolder, test.path("id").asString() + ".wav");
             if (clip != null && Files.isRegularFile(clip)) {
                 byte[] wav = WavClip.parse(Files.readAllBytes(clip)).bytes();
                 runs.add(score(test, "audio", now.toLocalDate(), () -> model.decide(
@@ -92,28 +93,29 @@ class AssistantModelEvaluationTest {
             decision = new AssistantModel.Decision("error:" + error.code(), json.createObjectNode(), false);
         }
         long millis = (System.nanoTime() - started) / 1_000_000;
-        String expected = expect.path("function").asText();
+        String expected = expect.path("function").asString();
         boolean functionOk = expected.equals(decision.function()) && !decision.multiple();
         var mismatches = new ArrayList<String>();
         JsonNode arguments = decision.arguments() == null ? json.createObjectNode() : decision.arguments();
-        expect.path("args").fields().forEachRemaining(entry -> {
-            if (!matches(entry.getKey(), entry.getValue().asText(), arguments, today)) {
-                mismatches.add(entry.getKey() + " expected " + entry.getValue().asText() + " got "
-                        + arguments.path(entry.getKey()).asText("absent"));
+        expect.path("args").properties().forEach(entry -> {
+            if (!matches(entry.getKey(), entry.getValue().asString(), arguments, today)) {
+                mismatches.add(entry.getKey() + " expected " + entry.getValue().asString() + " got "
+                        + arguments.path(entry.getKey()).asString("absent"));
             }
         });
-        return new Run(test.path("id").asText(), test.path("dialect").asText(), mode, functionOk,
+        return new Run(test.path("id").asString(), test.path("dialect").asString(), mode, functionOk,
                 functionOk && mismatches.isEmpty(), millis, expected, decision.function(), mismatches);
     }
 
     private static boolean matches(String key, String expected, JsonNode arguments, LocalDate today) {
         JsonNode value = arguments.get(key);
-        boolean absent = value == null || value.isNull() || value.asText().isBlank();
+        // asString("") keeps Jackson 2's lenient result for an array or object instead of throwing.
+        boolean absent = value == null || value.isNull() || value.asString("").isBlank();
         if (expected.equals("absent")) return absent;
         boolean optional = expected.endsWith("?");
         if (optional) expected = expected.substring(0, expected.length() - 1);
         if (absent) return optional;
-        String actual = value.asText();
+        String actual = value.asString("");
         return switch (key) {
             case "patient_phone", "phone", "new_phone" -> ArabicText.digits(actual).equals(expected);
             case "query" -> ArabicText.foldName(actual).equals(ArabicText.foldName(expected))

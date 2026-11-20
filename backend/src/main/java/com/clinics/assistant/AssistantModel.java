@@ -1,7 +1,7 @@
 package com.clinics.assistant;
 
 import java.util.List;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Port to a language model. An implementation chooses one function for one request. It never

@@ -27,7 +27,7 @@ final class AssistantErrors {
     }
 
     static ApiException audioTooLarge() {
-        return new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "AUDIO_TOO_LARGE",
+        return new ApiException(HttpStatus.CONTENT_TOO_LARGE, "AUDIO_TOO_LARGE",
                 "The recording exceeds 15 seconds or the size limit.");
     }
 

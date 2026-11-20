@@ -1,10 +1,11 @@
 # Backend first milestone
 
-Updated: 2026-11-04. Owner requested backend-first implementation; this supersedes
+Updated: 2026-11-20. Owner requested backend-first implementation; this supersedes
 the earlier Flutter-first execution order, not the planned client stack.
 
 ## Implemented scope
-Spring Boot 3.5.16 with Java 21 bytecode, Maven, MySQL/InnoDB, Flyway, Spring
+Spring Boot 4.2.0 (3.5.16 until 2026-11-20; see [the upgrade record](#spring-boot-42-upgrade))
+with Java 21 bytecode, Maven, MySQL/InnoDB, Flyway, Spring
 Security session/CSRF support, and Spring JDBC. Java 25.0.1 and Maven 3.9.11 were
 located on the development machine. MySQL 8.0.46 binaries are available; the
 optional development Compose service targets MySQL 8.4.
@@ -92,3 +93,52 @@ and clinical deployment readiness are not established by this local slice.
 On 2026-11-20, `mvn verify` passed with 44 tests on isolated MySQL 8.0.46,
 including the assistant API with a scripted model. No real model or speech was
 used; see [Voice assistant](AI_ASSISTANT.md#verification-record).
+
+## Spring Boot 4.2 upgrade
+Spring Boot 3.5 open-source support ended on 2026-06-30. On 2026-11-20 the
+spring.io project API listed 4.2.0 as the current release (on Maven Central since
+2026-11-19), with open-source support until 2026-12-31 for 4.0.x, 2027-07-31 for
+4.1.x and 2027-12-31 for 4.2.x. Sources read before the change: the Spring Boot
+4.0 migration guide, the 4.0-4.2 release notes and configuration changelogs, the
+Spring Framework 7.0/7.1 release notes, and the Spring Security 7.0 migration guide.
+
+Boot 4.2.0 manages Spring Framework 7.1.0, Spring Security 7.2.0, Jackson 3.1.8,
+Flyway 12.11.0, Tomcat 11.0.27, Hibernate Validator 9.1.6, MySQL Connector/J
+26.10.0, JUnit 6.1.3 and Mockito 5.24.0. Changes made:
+- Starters: `spring-boot-starter-webmvc` replaces the deprecated `-web`. Flyway
+  needs `spring-boot-starter-flyway`; with `flyway-core` alone, migrations would
+  not run. Tests use the `webmvc-test` and `security-test` starters.
+- JSON uses Jackson 3 (`tools.jackson`). JsonNode accessors became `asString`,
+  `stringValue` and `isString`; `JacksonException` is unchecked.
+- `server.error.include-message`/`-stacktrace` became `spring.web.error.*`; Boot 4
+  ignores the old keys. With `spring-boot-properties-migrator` set to fail on
+  warnings, startup reported nothing after the change and failed on the old key
+  in a control run. The migrator is not kept as a dependency.
+- `HttpStatus.CONTENT_TOO_LARGE` replaces the deprecated `PAYLOAD_TOO_LARGE`; still 413.
+- Spring Framework 7.0.10 aligned the mock request with the Servlet spec
+  ([spring-framework#36631](https://github.com/spring-projects/spring-framework/issues/36631)):
+  without a requested session id, Spring Security does not rotate the session in
+  MockMvc. The MockMvc login now sends the id as a browser cookie would, and the
+  real-HTTP journey asserts that login changes `JSESSIONID` on embedded Tomcat.
+- A new test pins the stored booking retry hash. It passed on 3.5.16 before the
+  upgrade, so retries of keys stored earlier still replay instead of conflicting.
+
+Verification: `.\scripts\Test-LocalMySql.ps1 -MavenGoal verify` passed on
+2026-11-20 with 45 tests (zero failures, errors or skips) and executable JAR
+packaging, using Java 25.0.1, Maven 3.9.11 and an isolated MySQL 8.0.46 process.
+Flyway 12.11 applied V1-V5. The same command passed 44 tests on 3.5.16 just before
+the change. The installed MySQL service was not used.
+
+`backend/openapi.yaml` is unchanged. Differences outside the contract:
+- Problem responses no longer include `instance`; Spring MVC 6.2 filled it with
+  the request path and 7.1 does not. The Problem schema omits it and the client
+  reads only `code`.
+- The `title` of 413 problems reads "Content Too Large" instead of "Payload Too Large".
+- A JSON body with content after the top-level value is rejected with 400; Jackson 2
+  ignored it. This was checked against Jackson directly, not over HTTP.
+- Jackson 3 sorts properties of plain classes alphabetically. Records keep their
+  declaration order, so DTO and fingerprint JSON are unchanged.
+
+Not exercised: the model-eval profile with a real provider (it compiles), MySQL 8.4
+and Docker Compose, the GitLab CI jobs, the Flutter and Android clients against
+this build, and any deployment.

@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.clinics.identity.ClinicContext;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AppointmentService {
@@ -163,7 +163,7 @@ public class AppointmentService {
     private String fingerprint(RequestFingerprint request) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(request)));
-        } catch (NoSuchAlgorithmException | JsonProcessingException failure) {
+        } catch (NoSuchAlgorithmException | JacksonException failure) {
             throw new IllegalStateException("Unable to fingerprint booking request.", failure);
         }
     }

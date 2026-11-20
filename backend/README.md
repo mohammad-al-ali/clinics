@@ -1,9 +1,11 @@
 # Clinics backend
 
-Spring Boot 3.5.16, Java 21 bytecode, Maven, MySQL (8.0.16+ constraints; 8.4 for
-the development Compose service), Flyway, Spring Security sessions, and Spring
-JDBC. Packages follow business capabilities: identity, patients, appointments,
-attachments, and dental visits, with shared infrastructure.
+Spring Boot 4.2.0 (Spring Framework 7.1, Spring Security 7.2), Java 21 bytecode,
+Maven, MySQL (8.0.16+ constraints; 8.4 for the development Compose service),
+Flyway, Spring Security sessions, and Spring JDBC. JSON uses Jackson 3
+(`tools.jackson`); Jackson 2 is not on the classpath. Packages follow business
+capabilities: identity, patients, appointments, attachments, and dental visits,
+with shared infrastructure. Upgrade details: [Spring Boot 4.2 upgrade](../docs/BACKEND_MILESTONE.md#spring-boot-42-upgrade).
 
 The backend manages accounts, minimal patient records, arrival bookings, patient
 attachments, and completed dental visits. It also interprets voice-assistant
@@ -156,6 +158,10 @@ With JDK 25, Maven prints a `sun.misc.Unsafe` warning to stderr. When the helper
 output is captured (for example by an automation tool), Windows PowerShell 5.1
 treats that line as an error and stops. Set
 `$env:MAVEN_OPTS = '--sun-misc-unsafe-memory-access=allow'` before running it.
+The test JVM also writes Mockito and Java agent warnings to stderr, so capturing
+with `*>` in the same PowerShell session still stops the helper. Keep MAVEN_OPTS
+set and redirect at the process level instead, for example from Git Bash in backend:
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-LocalMySql.ps1 > verify.log 2>&1`.
 
 The helper disables unrelated MySQL option files, stops only the process it
 starts, restores temporary environment variables, and retains ignored diagnostics

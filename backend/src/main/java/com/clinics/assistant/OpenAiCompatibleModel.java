@@ -15,11 +15,11 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Calls an OpenAI-compatible Chat Completions endpoint (for example the Gemini API) with the
@@ -62,7 +62,7 @@ public final class OpenAiCompatibleModel implements AssistantModel {
         byte[] payload;
         try {
             payload = json.writeValueAsBytes(body(request));
-        } catch (JsonProcessingException error) {
+        } catch (JacksonException error) {
             throw AssistantErrors.provider();
         }
         JsonNode response;
@@ -125,12 +125,12 @@ public final class OpenAiCompatibleModel implements AssistantModel {
         JsonNode calls = response.path("choices").path(0).path("message").path("tool_calls");
         if (!calls.isArray() || calls.isEmpty()) return Decision.none();
         JsonNode function = calls.get(0).path("function");
-        String name = function.path("name").asText("");
+        String name = function.path("name").asString("");
         JsonNode arguments = function.path("arguments");
-        if (arguments.isTextual()) {
+        if (arguments.isString()) {
             try {
-                arguments = json.readTree(arguments.textValue());
-            } catch (JsonProcessingException error) {
+                arguments = json.readTree(arguments.stringValue());
+            } catch (JacksonException error) {
                 throw AssistantErrors.provider();
             }
         }

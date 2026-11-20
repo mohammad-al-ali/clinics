@@ -15,9 +15,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,8 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.clinics.appointments.AppointmentService;
 import com.clinics.identity.RegistrationService;
 import com.clinics.patients.PatientService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties={"server.servlet.session.cookie.secure=false"})
@@ -78,11 +78,11 @@ class BackendIntegrationTest {
         Doctor owner = doctor("edit-owner@example.test");
         Doctor other = doctor("edit-other@example.test");
         var original = patient(owner, "Synthetic before", "000");
-        String id = original.path("id").asText();
+        String id = original.path("id").asString();
         String path = "/api/patients/" + id;
         String booking = body(book(owner, UUID.randomUUID().toString(),
                 Map.of("patientId", id, "arrivalAt", "2026-11-10T10:00:00+03:00"))
-                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
         String change = """
                 {"name":" اسم تجريبي جديد ","phone":"001","version":0}
                 """;
@@ -94,7 +94,7 @@ class BackendIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(put(path).session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.createdAt").value(original.path("createdAt").asText()))
+                .andExpect(jsonPath("$.createdAt").value(original.path("createdAt").asString()))
                 .andExpect(jsonPath("$.name").value("اسم تجريبي جديد")).andExpect(jsonPath("$.version").value(1));
         mvc.perform(put(path).session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(change.replace("001", "002")))
@@ -115,12 +115,12 @@ class BackendIntegrationTest {
     void statisticsUseClinicLocalBoundariesAndNeverIncludeAnotherClinic() throws Exception {
         Doctor owner = doctor("stats-owner@example.test");
         Doctor other = doctor("stats-other@example.test");
-        String patient = patient(owner, "Synthetic", "000").path("id").asText();
-        String foreignPatient = patient(other, "Synthetic", "000").path("id").asText();
+        String patient = patient(owner, "Synthetic", "000").path("id").asString();
+        String foreignPatient = patient(other, "Synthetic", "000").path("id").asString();
         String from = "2025-04-09T21:00:00Z";
         String until = "2025-04-10T21:00:00Z";
         String booking = body(book(owner, UUID.randomUUID().toString(), Map.of("patientId", patient, "arrivalAt", from))
-                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
         mvc.perform(patch("/api/appointments/" + booking + "/status").session(owner.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARRIVED\",\"version\":0}"))
                 .andExpect(status().isOk());
@@ -147,7 +147,7 @@ class BackendIntegrationTest {
     @Test
     void dentalHistoryPreservesMixedDentitionAndOrdersVisitsByOccurrence() throws Exception {
         Doctor owner = doctor("visits@example.test");
-        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String id = patient(owner, "Synthetic", "000").path("id").asString();
         String path = "/api/patients/" + id + "/visits";
         String mixed = """
                 {"occurredAt":"2025-04-10T10:00:00+03:00","procedures":[
@@ -182,8 +182,8 @@ class BackendIntegrationTest {
     void dentalVisitsRequireDoctorRoleCsrfAndPatientOwnership() throws Exception {
         Doctor owner = doctor("visit-owner@example.test");
         Doctor other = doctor("visit-other@example.test");
-        String id = patient(owner, "Synthetic", "000").path("id").asText();
-        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asText();
+        String id = patient(owner, "Synthetic", "000").path("id").asString();
+        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asString();
         String path = "/api/patients/" + id + "/visits";
         String data = """
                 {"occurredAt":"2025-04-09T07:00:00Z","notes":"Synthetic note"}
@@ -206,7 +206,7 @@ class BackendIntegrationTest {
     @Test
     void dentalVisitsRejectInvalidToothCodesAndEmptyOrUndatedRecords() throws Exception {
         Doctor owner = doctor("invalid-visit@example.test");
-        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String id = patient(owner, "Synthetic", "000").path("id").asString();
         String path = "/api/patients/" + id + "/visits";
         String prefix = "{\"occurredAt\":\"2025-04-09T07:00:00Z\"";
         for (String invalid : List.of(prefix + "}",
@@ -227,8 +227,8 @@ class BackendIntegrationTest {
     void attachmentUploadListAndDownloadAreScopedToDoctorAndPatient() throws Exception {
         Doctor owner = doctor("owner@example.test");
         Doctor other = doctor("other@example.test");
-        String id = patient(owner, "Synthetic", "000").path("id").asText();
-        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asText();
+        String id = patient(owner, "Synthetic", "000").path("id").asString();
+        String sibling = patient(owner, "Synthetic sibling", "000").path("id").asString();
         String path = "/api/patients/" + id + "/attachments";
         byte[] bytes = "%PDF-1.7\nSynthetic fixture".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         var file = new MockMultipartFile("file", "../تقرير.pdf", "application/octet-stream", bytes);
@@ -238,7 +238,7 @@ class BackendIntegrationTest {
         var uploaded = body(mvc.perform(multipart(path).file(file).session(owner.session()).with(csrf()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.filename").value("تقرير.pdf"))
                 .andExpect(jsonPath("$.mediaType").value("application/pdf")).andReturn());
-        String attachmentId = uploaded.path("id").asText();
+        String attachmentId = uploaded.path("id").asString();
         String download = path + "/" + attachmentId;
         mvc.perform(get(path).session(owner.session())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(attachmentId))
@@ -261,7 +261,7 @@ class BackendIntegrationTest {
     @Test
     void attachmentRejectsEmptySpoofedAndOversizedFiles() throws Exception {
         Doctor owner = doctor("owner@example.test");
-        String id = patient(owner, "Synthetic", "000").path("id").asText();
+        String id = patient(owner, "Synthetic", "000").path("id").asString();
         String path = "/api/patients/" + id + "/attachments";
         mvc.perform(multipart(path).session(owner.session()).with(csrf()))
                 .andExpect(status().isBadRequest());
@@ -270,7 +270,7 @@ class BackendIntegrationTest {
         mvc.perform(multipart(path).file(new MockMultipartFile("file", "fake.pdf", "application/pdf", "<html>".getBytes()))
                 .session(owner.session()).with(csrf())).andExpect(status().isUnsupportedMediaType());
         mvc.perform(multipart(path).file(new MockMultipartFile("file", "large.pdf", "application/pdf", new byte[5242881]))
-                .session(owner.session()).with(csrf())).andExpect(status().isPayloadTooLarge());
+                .session(owner.session()).with(csrf())).andExpect(status().isContentTooLarge());
         assertThat(count("patient_attachments")).isZero();
     }
 
@@ -284,19 +284,22 @@ class BackendIntegrationTest {
         assertThat(initial.statusCode()).isEqualTo(200);
         assertThat(initial.headers().firstValue("Set-Cookie").orElseThrow()).contains("HttpOnly", "SameSite=Lax");
         JsonNode csrfToken = json.readTree(initial.body());
+        String anonymousSessionId = sessionCookie(cookies);
         var register = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/register"))
                 .header("Content-Type", "application/json")
-                .header(csrfToken.path("headerName").asText(), csrfToken.path("token").asText())
+                .header(csrfToken.path("headerName").asString(), csrfToken.path("token").asString())
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString(registration("http@example.test", "Asia/Baghdad")))
                 .build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(register.statusCode()).isEqualTo(201);
         String form = "email=http%40example.test&password=" + java.net.URLEncoder.encode(PASSWORD, java.nio.charset.StandardCharsets.UTF_8);
         var login = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/login"))
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .header(csrfToken.path("headerName").asText(), csrfToken.path("token").asText())
+                .header(csrfToken.path("headerName").asString(), csrfToken.path("token").asString())
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(login.statusCode()).isEqualTo(204);
+        // Session fixation protection in the real container: login issues a new session id.
+        assertThat(sessionCookie(cookies)).isNotEqualTo(anonymousSessionId);
         var refreshed = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/csrf"))
                 .GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         JsonNode fresh = json.readTree(refreshed.body());
@@ -304,11 +307,11 @@ class BackendIntegrationTest {
                 "arrivalAt", "2026-11-10T10:00:00+03:00"));
         var result = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/appointments"))
                 .header("Content-Type", "application/json").header("Idempotency-Key", UUID.randomUUID().toString())
-                .header(fresh.path("headerName").asText(), fresh.path("token").asText())
+                .header(fresh.path("headerName").asString(), fresh.path("token").asString())
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString(booking)).build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(result.statusCode()).isEqualTo(201);
-        assertThat(json.readTree(result.body()).path("patientName").asText()).isEqualTo("اختبار HTTP");
+        assertThat(json.readTree(result.body()).path("patientName").asString()).isEqualTo("اختبار HTTP");
         assertThat(count("appointments")).isEqualTo(1);
         assertThat(count("patients")).isEqualTo(1);
     }
@@ -328,7 +331,7 @@ class BackendIntegrationTest {
         var anonymous = (MockHttpSession) initial.getRequest().getSession(false);
         JsonNode token = body(initial);
         mvc.perform(post("/api/auth/register").session(anonymous)
-                .header(token.path("headerName").asText(), token.path("token").asText())
+                .header(token.path("headerName").asString(), token.path("token").asString())
                 .contentType(MediaType.APPLICATION_JSON).content(registration("doctor@example.test", "Asia/Damascus")))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.clinic.timezone").value("Asia/Damascus"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(PASSWORD))));
@@ -336,8 +339,8 @@ class BackendIntegrationTest {
         assertThat(hash).isNotEqualTo(PASSWORD);
         assertThat(passwords.matches(PASSWORD, hash)).isTrue();
         String oldSessionId = anonymous.getId();
-        var login = mvc.perform(post("/api/auth/login").session(anonymous)
-                .header(token.path("headerName").asText(), token.path("token").asText())
+        var login = mvc.perform(post("/api/auth/login").session(anonymous).with(sessionIdFromCookie(anonymous))
+                .header(token.path("headerName").asString(), token.path("token").asString())
                 .param("email", "DOCTOR@EXAMPLE.TEST").param("password", PASSWORD))
                 .andExpect(status().isNoContent()).andReturn();
         var session = (MockHttpSession) login.getRequest().getSession(false);
@@ -346,7 +349,7 @@ class BackendIntegrationTest {
         // The pre-login token is cleared. Fetch a fresh token after authentication.
         JsonNode fresh = body(mvc.perform(get("/api/auth/csrf").session(session)).andReturn());
         mvc.perform(post("/api/auth/logout").session(session)
-                .header(fresh.path("headerName").asText(), fresh.path("token").asText()))
+                .header(fresh.path("headerName").asString(), fresh.path("token").asString()))
                 .andExpect(status().isNoContent());
         assertThat(session.isInvalid()).isTrue();
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
@@ -375,7 +378,7 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/patients").session(first.session()).param("q", "أحمد"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.items.length()").value(2));
-        mvc.perform(get("/api/patients/" + patient.path("id").asText()).session(second.session()))
+        mvc.perform(get("/api/patients/" + patient.path("id").asString()).session(second.session()))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/patients").session(first.session()).param("q", "%"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
@@ -405,9 +408,27 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void storedBookingFingerprintsKeepTheirFormat() throws Exception {
+        // Hashes are stored with each key. If a JSON library upgrade changed property order or escaping,
+        // retries of keys stored before the upgrade would be rejected as IDEMPOTENCY_CONFLICT.
+        Doctor doctor = doctor("one@example.test");
+        String newPatientKey = UUID.randomUUID().toString();
+        book(doctor, newPatientKey, Map.of("newPatient", Map.of("name", " مريض/تجريبي \"أ\" ", "phone", "+964 000"),
+                "arrivalAt", "2026-11-10T10:00:00.1234567+03:00")).andExpect(status().isCreated());
+        assertThat(storedHash(newPatientKey)).isEqualTo(sha256("{\"patientId\":null,\"newPatient\":"
+                + "{\"name\":\"مريض/تجريبي \\\"أ\\\"\",\"phone\":\"+964 000\"},\"arrivalAt\":\"2026-11-10T07:00:00.123456Z\"}"));
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        String existingPatientKey = UUID.randomUUID().toString();
+        book(doctor, existingPatientKey, Map.of("patientId", patient, "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated());
+        assertThat(storedHash(existingPatientKey)).isEqualTo(sha256("{\"patientId\":\"" + patient
+                + "\",\"newPatient\":null,\"arrivalAt\":\"2026-11-10T07:00:00Z\"}"));
+    }
+
+    @Test
     void arrivalTimesMayCoincideAndDayFilteringUsesClinicTimezone() throws Exception {
         Doctor doctor = doctor("one@example.test");
-        String id = patient(doctor, "Synthetic", "000").path("id").asText();
+        String id = patient(doctor, "Synthetic", "000").path("id").asString();
         var request = Map.of("patientId", id, "arrivalAt", "2026-11-10T00:30:00+03:00");
         book(doctor, UUID.randomUUID().toString(), request).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.arrivalAt").value("2026-11-09T21:30:00Z"));
@@ -422,11 +443,11 @@ class BackendIntegrationTest {
     void foreignPatientCannotBeBookedAndForeignAppointmentCannotBeReadOrModified() throws Exception {
         Doctor first = doctor("one@example.test");
         Doctor second = doctor("two@example.test");
-        String patient = patient(first, "Synthetic", "000").path("id").asText();
+        String patient = patient(first, "Synthetic", "000").path("id").asString();
         var request = Map.of("patientId", patient, "arrivalAt", "2026-11-10T10:00:00+03:00");
         book(second, UUID.randomUUID().toString(), request).andExpect(status().isNotFound());
         JsonNode appointment = body(book(first, UUID.randomUUID().toString(), request).andReturn());
-        String id = appointment.path("id").asText();
+        String id = appointment.path("id").asString();
         mvc.perform(get("/api/appointments/" + id).session(second.session())).andExpect(status().isNotFound());
         mvc.perform(patch("/api/appointments/" + id + "/status").session(second.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELLED\",\"version\":0}"))
@@ -444,7 +465,7 @@ class BackendIntegrationTest {
         Doctor doctor = doctor("one@example.test");
         var request = Map.of("newPatient", Map.of("name", "Synthetic", "phone", "000"),
                 "arrivalAt", "2026-11-10T10:00:00+03:00");
-        String id = body(book(doctor, UUID.randomUUID().toString(), request).andReturn()).path("id").asText();
+        String id = body(book(doctor, UUID.randomUUID().toString(), request).andReturn()).path("id").asString();
         mvc.perform(put("/api/appointments/" + id + "/schedule").session(doctor.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"arrivalAt\":\"2026-11-11T10:00:00+03:00\",\"version\":0}"))
@@ -465,9 +486,9 @@ class BackendIntegrationTest {
     @Test
     void arrivalCanBeMarkedArrivedButNotReopened() throws Exception {
         Doctor doctor = doctor("one@example.test");
-        String patient = patient(doctor, "Synthetic", "000").path("id").asText();
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
         String id = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
-                "arrivalAt", "2026-11-10T10:00:00+03:00")).andReturn()).path("id").asText();
+                "arrivalAt", "2026-11-10T10:00:00+03:00")).andReturn()).path("id").asString();
         mvc.perform(patch("/api/appointments/" + id + "/status").session(doctor.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARRIVED\",\"version\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ARRIVED"));
@@ -521,7 +542,7 @@ class BackendIntegrationTest {
     void databaseForeignKeyRejectsCrossClinicPatientReference() throws Exception {
         Doctor first = doctor("one@example.test");
         Doctor second = doctor("two@example.test");
-        String patient = patient(first, "Synthetic", "000").path("id").asText();
+        String patient = patient(first, "Synthetic", "000").path("id").asString();
         assertThatThrownBy(() -> jdbc.update("INSERT INTO appointments "
                 + "(id, clinic_id, patient_id, arrival_at, idempotency_key, request_hash, created_at) "
                 + "VALUES (?, ?, ?, '2026-11-10 10:00:00', ?, ?, NOW())",
@@ -549,6 +570,34 @@ class BackendIntegrationTest {
 
     private String registration(String email, String timezone) throws Exception {
         return json.writeValueAsString(Map.of("email", email, "password", PASSWORD, "clinicName", "عيادة تجريبية", "timezone", timezone));
+    }
+
+    /**
+     * A browser sends its session cookie, so the container reports that id as requested. Since Spring
+     * Framework 7.0.10 the mock request reports no valid requested session unless one is set, and
+     * Spring Security only changes the id of a requested session at login.
+     */
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor sessionIdFromCookie(
+            MockHttpSession session) {
+        return request -> {
+            request.setRequestedSessionId(session.getId());
+            return request;
+        };
+    }
+
+    private static String sessionCookie(java.net.CookieManager cookies) {
+        return cookies.getCookieStore().getCookies().stream().filter(cookie -> cookie.getName().equals("JSESSIONID"))
+                .findFirst().orElseThrow().getValue();
+    }
+
+    private String storedHash(String idempotencyKey) {
+        return jdbc.queryForObject("SELECT request_hash FROM appointments WHERE idempotency_key = ?", String.class,
+                idempotencyKey);
+    }
+
+    private static String sha256(String text) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     private JsonNode body(MvcResult result) throws Exception { return json.readTree(result.getResponse().getContentAsByteArray()); }

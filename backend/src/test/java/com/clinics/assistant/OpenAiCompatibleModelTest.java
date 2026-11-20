@@ -13,14 +13,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.clinics.shared.ApiException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Runs the adapter against a local stub; no network access or API key is needed. */
 class OpenAiCompatibleModelTest {
     private static final String SECRET_ECHO = "ليلى-حسن-0944000001";
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapper();
     private HttpServer server;
     private volatile String requestBody;
     private volatile String authorization;
@@ -68,22 +69,22 @@ class OpenAiCompatibleModelTest {
         var decision = model(Duration.ofSeconds(2)).decide(new AssistantModel.Request("system text", tools(), null, wav));
 
         assertThat(decision.function()).isEqualTo("book_arrival");
-        assertThat(decision.arguments().path("time").asText()).isEqualTo("10:30");
+        assertThat(decision.arguments().path("time").asString()).isEqualTo("10:30");
         assertThat(decision.multiple()).isFalse();
         JsonNode sent = json.readTree(requestBody);
         assertThat(authorization).isEqualTo("Bearer test-key");
         // Some compatible servers reject chunked bodies, so the length must be declared.
         assertThat(contentLength).isEqualTo(String.valueOf(requestBody.getBytes(StandardCharsets.UTF_8).length));
         assertThat(transferEncoding).isNull();
-        assertThat(sent.path("model").asText()).isEqualTo("test-model");
-        assertThat(sent.path("tool_choice").asText()).isEqualTo("required");
-        assertThat(sent.path("messages").path(0).path("content").asText()).isEqualTo("system text");
+        assertThat(sent.path("model").asString()).isEqualTo("test-model");
+        assertThat(sent.path("tool_choice").asString()).isEqualTo("required");
+        assertThat(sent.path("messages").path(0).path("content").asString()).isEqualTo("system text");
         JsonNode audio = sent.path("messages").path(1).path("content").path(1);
-        assertThat(audio.path("type").asText()).isEqualTo("input_audio");
-        assertThat(audio.path("input_audio").path("format").asText()).isEqualTo("wav");
-        assertThat(Base64.getDecoder().decode(audio.path("input_audio").path("data").asText())).isEqualTo(wav);
-        assertThat(sent.path("tools").path(0).path("function").path("name").asText()).isEqualTo("book_arrival");
-        assertThat(sent.path("tools").path(0).path("function").path("parameters").path("type").asText()).isEqualTo("object");
+        assertThat(audio.path("type").asString()).isEqualTo("input_audio");
+        assertThat(audio.path("input_audio").path("format").asString()).isEqualTo("wav");
+        assertThat(Base64.getDecoder().decode(audio.path("input_audio").path("data").asString())).isEqualTo(wav);
+        assertThat(sent.path("tools").path(0).path("function").path("name").asString()).isEqualTo("book_arrival");
+        assertThat(sent.path("tools").path(0).path("function").path("parameters").path("type").asString()).isEqualTo("object");
     }
 
     @Test
@@ -93,7 +94,7 @@ class OpenAiCompatibleModelTest {
                 """;
         var none = model(Duration.ofSeconds(2)).decide(new AssistantModel.Request("s", tools(), "نص تجريبي", null));
         assertThat(none.function()).isNull();
-        assertThat(json.readTree(requestBody).path("messages").path(1).path("content").path(0).path("text").asText())
+        assertThat(json.readTree(requestBody).path("messages").path(1).path("content").path(0).path("text").asString())
                 .isEqualTo("نص تجريبي");
 
         responseBody = toolCalls("""
