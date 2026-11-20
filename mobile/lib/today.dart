@@ -6,6 +6,7 @@ import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
 import 'main.dart' show clinicDataRevision;
+import 'patients/medical.dart';
 import 'patients/profile.dart';
 import 'patients/search.dart';
 import 'shell.dart';
@@ -275,7 +276,12 @@ class ArrivalCard extends StatelessWidget {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(arrival.patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        const Text('فتح ملف المريض', style: TextStyle(color: inkMuted, fontSize: 13)),
+        if (arrival.alerts.isNotEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: AlertChips(arrival.alerts, compact: true),
+        ),
+        Text(arrival.profileIncomplete ? 'الملف ناقص · فتح ملف المريض' : 'فتح ملف المريض',
+            style: const TextStyle(color: inkMuted, fontSize: 13)),
       ])),
       const SizedBox(width: 8),
       Container(width: 40, height: 40,

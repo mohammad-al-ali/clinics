@@ -6,6 +6,7 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'main.dart' show clinicDataRevision;
+import 'patients/medical.dart';
 import 'patients/patient_form.dart';
 import 'patients/search.dart';
 import 'theme.dart';
@@ -313,6 +314,11 @@ class _BookingPageState extends State<BookingPage> {
               if (selected != null)
                 Align(alignment: AlignmentDirectional.centerStart,
                   child: Text(selected!.phone, textDirection: TextDirection.ltr)),
+              // The patient's alerts, seen before the appointment is set.
+              if (selected != null && selected!.alerts.isNotEmpty) Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(alignment: AlignmentDirectional.centerStart, child: AlertChips(selected!.alerts)),
+              ),
               if (suggestions.hint(AssistantField.name) case final hint?) _Hint(hint),
             ],
             const SizedBox(height: 24),

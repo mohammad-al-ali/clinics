@@ -14,5 +14,7 @@ public enum AssistantMetric {
     /** Completed visits in a period, for the clinic or one patient. */
     VISIT_COUNT,
     /** Registered patients, and how many were added in a period. */
-    PATIENT_COUNT
+    PATIENT_COUNT,
+    /** A patient's recorded medical alerts. */
+    PATIENT_ALERTS
 }

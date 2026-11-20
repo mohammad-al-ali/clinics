@@ -7,6 +7,7 @@ import '../assistant/assistant_models.dart';
 import '../clinic.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'medical.dart';
 import 'patient_form.dart';
 import 'profile.dart';
 
@@ -165,6 +166,10 @@ class PatientCard extends StatelessWidget {
           ),
         ]),
         if (summary.isNotEmpty) Text(summary, style: const TextStyle(color: inkMuted, fontSize: 13)),
+        if (patient.alerts.isNotEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: AlertChips(patient.alerts, compact: true),
+        ),
         Text(patient.phone, textDirection: TextDirection.ltr,
           style: const TextStyle(color: inkMuted, fontSize: 14)),
       ])),

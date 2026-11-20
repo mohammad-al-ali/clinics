@@ -196,6 +196,46 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/medical-history:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getMedicalHistory
+      tags: [Patients]
+      description: Requires DOCTOR and patient ownership. Before the first save, recorded is false and version is 0.
+      responses:
+        '200':
+          description: The current medical history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MedicalHistory'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: saveMedicalHistory
+      tags: [Patients]
+      description: >-
+        Requires DOCTOR, patient ownership, and CSRF. Replaces the history with an optimistic version check (send 0
+        for the first save). Every save, including an unchanged one, marks the history reviewed now, keeps a copy
+        of this version, and records an audit event without copying medical content. An empty conditions list
+        means the doctor confirmed no known conditions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MedicalHistoryInput'}
+      responses:
+        '200':
+          description: The saved history; use the returned version for the next save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MedicalHistory'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/appointments:
     get:
       operationId: listAppointments
@@ -614,6 +654,69 @@ components:
       type: string
       description: How the patient heard of the clinic.
       enum: [FAMILY_FRIEND, EXISTING_PATIENT, DOCTOR, SOCIAL_MEDIA, INTERNET, CLINIC_SIGN, OTHER]
+    MedicalCondition:
+      type: string
+      description: >-
+        Checklist codes (D25). x-alert-levels gives each code's alert: HIGH shows red, CAUTION amber, RECORD none.
+        The levels are a proposal for the dentists to review.
+      enum: [HYPERTENSION, HEART_DISEASE, VALVE_OR_ENDOCARDITIS, CONGENITAL_HEART, PACEMAKER_ARRHYTHMIA, STROKE, ANTICOAGULANT, ANTIPLATELET, BLEEDING_DISORDER, ANEMIA, DIABETES, THYROID, LONG_TERM_STEROIDS, ASTHMA, CHRONIC_LUNG, TUBERCULOSIS, KIDNEY_DISEASE, LIVER_DISEASE, EPILEPSY, PSYCHIATRIC, ANTIRESORPTIVE, HEAD_NECK_RADIOTHERAPY, CHEMOTHERAPY, IMMUNOSUPPRESSION, JOINT_REPLACEMENT, HEPATITIS, HIV, ALLERGY_PENICILLIN, ALLERGY_LOCAL_ANESTHETIC, ALLERGY_NSAID, ALLERGY_LATEX, ALLERGY_OTHER, PREGNANCY, BREASTFEEDING, SMOKING, PRIOR_COMPLICATION]
+      x-alert-levels:
+        HYPERTENSION: CAUTION
+        HEART_DISEASE: HIGH
+        VALVE_OR_ENDOCARDITIS: HIGH
+        CONGENITAL_HEART: CAUTION
+        PACEMAKER_ARRHYTHMIA: CAUTION
+        STROKE: CAUTION
+        ANTICOAGULANT: HIGH
+        ANTIPLATELET: CAUTION
+        BLEEDING_DISORDER: HIGH
+        ANEMIA: CAUTION
+        DIABETES: CAUTION
+        THYROID: RECORD
+        LONG_TERM_STEROIDS: CAUTION
+        ASTHMA: CAUTION
+        CHRONIC_LUNG: RECORD
+        TUBERCULOSIS: CAUTION
+        KIDNEY_DISEASE: CAUTION
+        LIVER_DISEASE: CAUTION
+        EPILEPSY: CAUTION
+        PSYCHIATRIC: RECORD
+        ANTIRESORPTIVE: HIGH
+        HEAD_NECK_RADIOTHERAPY: HIGH
+        CHEMOTHERAPY: HIGH
+        IMMUNOSUPPRESSION: CAUTION
+        JOINT_REPLACEMENT: RECORD
+        HEPATITIS: CAUTION
+        HIV: CAUTION
+        ALLERGY_PENICILLIN: HIGH
+        ALLERGY_LOCAL_ANESTHETIC: HIGH
+        ALLERGY_NSAID: HIGH
+        ALLERGY_LATEX: HIGH
+        ALLERGY_OTHER: CAUTION
+        PREGNANCY: CAUTION
+        BREASTFEEDING: RECORD
+        SMOKING: RECORD
+        PRIOR_COMPLICATION: CAUTION
+    MedicalHistory:
+      type: object
+      required: [recorded, conditions, alerts, version]
+      properties:
+        recorded: {type: boolean, description: False until the first save.}
+        conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions, in checklist order.'}
+        medications: {type: string, maxLength: 500}
+        details: {type: string, maxLength: 2000}
+        reviewedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 0}
+    MedicalHistoryInput:
+      type: object
+      additionalProperties: false
+      required: [conditions, version]
+      properties:
+        conditions: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        medications: {type: string, maxLength: 500}
+        details: {type: string, maxLength: 2000}
+        version: {type: integer, format: int64, minimum: 0}
     PatientInput:
       type: object
       additionalProperties: false
@@ -653,7 +756,7 @@ components:
         version: {type: integer, format: int64, minimum: 0}
     Patient:
       type: object
-      required: [id, name, phone, birthDateEstimated, profileIncomplete, createdAt, version]
+      required: [id, name, phone, birthDateEstimated, profileIncomplete, alerts, medicalHistoryRecorded, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -666,11 +769,13 @@ components:
         referralSource: {$ref: '#/components/schemas/ReferralSource'}
         notes: {type: string}
         profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking.}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions from the medical history.'}
+        medicalHistoryRecorded: {type: boolean}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64, minimum: 0}
     Appointment:
       type: object
-      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version]
+      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version, patientAlerts, patientProfileIncomplete]
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
@@ -679,13 +784,15 @@ components:
         arrivalAt: {type: string, format: date-time}
         status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED]}
         version: {type: integer, format: int64, minimum: 0}
+        patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        patientProfileIncomplete: {type: boolean}
     AssistantScreen:
       type: string
       description: Client screen the assistant can open or fill. Each value has a client destination.
-      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE]
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT]
     AssistantField:
       type: string
-      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES]
+      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS]
     AssistantContext:
       type: object
       additionalProperties: false
@@ -730,6 +837,9 @@ components:
         occupation: {type: string, maxLength: 80}
         referralSource: {$ref: '#/components/schemas/ReferralSource'}
         notes: {type: string, maxLength: 1000}
+        conditions: {type: string, pattern: '^[A-Z_]+(,[A-Z_]+)*$', description: Comma-separated MedicalCondition codes.}
+        medications: {type: string, maxLength: 500}
+        details: {type: string, maxLength: 2000}
     AssistantDraft:
       type: object
       required: [target, fields, missingFields, assumedFields]
@@ -812,7 +922,7 @@ components:
     AssistantMetric:
       type: string
       description: Clinic-data questions the assistant answers with read-only queries.
-      enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT]
+      enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT, PATIENT_ALERTS]
     AssistantPeriod:
       type: string
       description: Clinic-local days. Weeks start on Saturday. DAY needs a date.

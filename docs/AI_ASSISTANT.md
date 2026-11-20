@@ -92,6 +92,7 @@ Every sentence in an answer comes from the server: fixed text in `AssistantAnswe
 | `LAST_VISIT` | Patient | «ليلى حسن: آخر زيارة … (أمس) — حشوة 46.» |
 | `VISIT_COUNT` | Period, optional patient | «هذا الشهر: 12 زيارة.» |
 | `PATIENT_COUNT` | Period for new patients | «عدد المرضى المسجّلين: 340. المضافون هذا الشهر: 18.» |
+| `PATIENT_ALERTS` | Patient | «ليلى حسن: حساسية البنسلين، سكري.» or «لم يُسجَّل التاريخ الطبي بعد.» |
 
 **Periods and dates.**
 - Periods are clinic-local: today, tomorrow, yesterday, this, next, or last week, this or last month, or one named day.
@@ -102,6 +103,8 @@ Every sentence in an answer comes from the server: fixed text in `AssistantAnswe
 1. When a question names a patient whose name several records share, the result asks which one and carries the normalized question.
 2. The client sends that question to `POST /api/assistant/answers` with the patient the doctor picked.
 3. The server checks that the patient belongs to the clinic and answers without the model.
+
+A question about what a patient's record lists (هل عندها حساسية؟) is the data question `PATIENT_ALERTS`, not a medical question; it reads the record and gives no advice.
 
 **Medical questions.** Any question about health, drugs, doses, diagnosis, or treatment gets one fixed reply, followed by the capability list: «عذرًا، لا أجيب عن الأسئلة الطبية ولا أقدّم نصائح علاجية حاليًا.»
 - The Gemini API Additional Terms (effective 2026-03-23, read on 2026-11-20) say the services may not be used in clinical practice or to provide medical advice.
@@ -147,6 +150,7 @@ Current actions:
 | `create_patient` | New patient form | Name and phone; notes a similar existing name |
 | `edit_patient` | Patient edit form | Match, or the open record; new name or phone |
 | `book_arrival` | Booking form | Match, or the open record; date (default: the viewed day); time |
+| `fill_medical_history` | Medical-history form | Match, or the open record; conditions stated as present, medicines, details |
 
 Visits, attachments, statistics, payments, and appointment status join when their screens exist. The catalog refuses to start with more than 20 functions.
 

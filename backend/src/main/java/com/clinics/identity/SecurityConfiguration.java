@@ -39,7 +39,8 @@ public class SecurityConfiguration {
                     .requestMatchers(HttpMethod.PUT, "/api/patients/*").hasRole("DOCTOR")
                     .requestMatchers("/api/statistics/activity").hasRole("DOCTOR")
                     .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**",
-                            "/api/patients/*/visits", "/api/patients/*/visits/**").hasRole("DOCTOR")
+                            "/api/patients/*/visits", "/api/patients/*/visits/**",
+                            "/api/patients/*/medical-history").hasRole("DOCTOR")
                     .requestMatchers("/api/assistant/**").hasRole("DOCTOR")
                     .anyRequest().authenticated())
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")

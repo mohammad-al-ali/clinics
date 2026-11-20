@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.identity.ClinicContext;
+import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import tools.jackson.core.JacksonException;
@@ -39,16 +40,20 @@ public class AppointmentService implements AppointmentLookup {
     public enum ArrivalStatus { BOOKED, ARRIVED, CANCELLED }
     public record StatusChange(@NotNull ArrivalStatus status, @NotNull @Min(0) Long version) {}
     public record Appointment(String id, String patientId, String patientName, String patientPhone,
-            Instant arrivalAt, ArrivalStatus status, long version) {}
+            Instant arrivalAt, ArrivalStatus status, long version, List<MedicalCondition> patientAlerts,
+            boolean patientProfileIncomplete) {}
     private record RequestFingerprint(UUID patientId, PatientService.NewPatient newPatient, String arrivalAt) {}
     private record Retry(String id, String requestHash) {}
 
-    private static final String SELECT = "SELECT a.id, a.patient_id, p.name, p.phone, a.arrival_at, a.status, a.version "
+    private static final String SELECT = "SELECT a.id, a.patient_id, p.name, p.phone, a.arrival_at, a.status, a.version, "
+            + "p.sex IS NULL OR p.birth_date IS NULL AS incomplete, (SELECT h.conditions FROM patient_medical_histories h "
+            + "WHERE h.patient_id = a.patient_id) AS conditions "
             + "FROM appointments a JOIN patients p ON p.id = a.patient_id AND p.clinic_id = a.clinic_id ";
     private static final RowMapper<Appointment> MAPPER = (rs, row) -> new Appointment(rs.getString("id"),
             rs.getString("patient_id"), rs.getString("name"), rs.getString("phone"),
             rs.getObject("arrival_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
-            ArrivalStatus.valueOf(rs.getString("status")), rs.getLong("version"));
+            ArrivalStatus.valueOf(rs.getString("status")), rs.getLong("version"),
+            MedicalCondition.alerts(MedicalCondition.parse(rs.getString("conditions"))), rs.getBoolean("incomplete"));
 
     @Transactional
     public Appointment book(String clinicId, UUID idempotencyKey, Booking request) {

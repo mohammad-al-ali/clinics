@@ -4,7 +4,8 @@ import 'codes.dart';
 
 class Patient {
   const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
-    this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes});
+    this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes,
+    this.alerts = const [], this.medicalHistoryRecorded = false});
 
   final String id;
   final String name;
@@ -19,6 +20,10 @@ class Patient {
   final String? occupation;
   final ReferralSource? referralSource;
   final String? notes;
+
+  /// Red then amber conditions from the medical history (D25).
+  final List<MedicalCondition> alerts;
+  final bool medicalHistoryRecorded;
 
   /// Sex or birth date is missing, as after a quick booking (D24).
   bool get profileIncomplete => sex == null || birthDate == null;
@@ -50,7 +55,42 @@ class Patient {
       address: input['address'] as String?,
       occupation: input['occupation'] as String?,
       referralSource: ReferralSource.parse(input['referralSource']),
-      notes: input['notes'] as String?);
+      notes: input['notes'] as String?,
+      alerts: MedicalCondition.alertsOf(MedicalCondition.parseAll(input['alerts'])),
+      medicalHistoryRecorded: input['medicalHistoryRecorded'] == true);
+
+  Patient withMedical(List<MedicalCondition> alerts, {required bool recorded}) => Patient(id, name, phone,
+      version: version, sex: sex, birthDate: birthDate, birthDateEstimated: birthDateEstimated, address: address,
+      occupation: occupation, referralSource: referralSource, notes: notes, alerts: alerts,
+      medicalHistoryRecorded: recorded);
+}
+
+/// The optional medical history (D25). Version 0 until the first save.
+class MedicalHistory {
+  const MedicalHistory({required this.recorded, this.conditions = const [], this.medications, this.details,
+    this.reviewedAt, this.version = 0});
+
+  factory MedicalHistory.fromJson(Map input) => MedicalHistory(
+    recorded: input['recorded'] == true,
+    conditions: MedicalCondition.parseAll(input['conditions']),
+    medications: input['medications'] as String?,
+    details: input['details'] as String?,
+    reviewedAt: input['reviewedAt'] is String ? DateTime.parse(input['reviewedAt'] as String) : null,
+    version: input['version'] as int? ?? 0,
+  );
+
+  static const none = MedicalHistory(recorded: false);
+
+  final bool recorded;
+
+  /// Empty after a save means «لا توجد حالات معروفة».
+  final List<MedicalCondition> conditions;
+  final String? medications;
+  final String? details;
+  final DateTime? reviewedAt;
+  final int version;
+
+  List<MedicalCondition> get alerts => MedicalCondition.alertsOf(conditions);
 }
 
 /// Compares names as the server does: hamza forms, ة/ه, ى/ي, diacritics, and spaces are folded.
@@ -100,10 +140,17 @@ class PatientDetails {
 }
 
 class Arrival {
-  const Arrival(this.patient, this.at);
+  const Arrival(this.patient, this.at, {List<MedicalCondition>? alerts, bool? profileIncomplete})
+      : _alerts = alerts, _incomplete = profileIncomplete;
 
   final Patient patient;
   final DateTime at;
+  final List<MedicalCondition>? _alerts;
+  final bool? _incomplete;
+
+  /// The day list carries these without the full patient record.
+  List<MedicalCondition> get alerts => _alerts ?? patient.alerts;
+  bool get profileIncomplete => _incomplete ?? patient.profileIncomplete;
 }
 
 abstract interface class ClinicStore {
@@ -113,6 +160,11 @@ abstract interface class ClinicStore {
   FutureOr<Patient> updatePatient(Patient patient, PatientDetails details);
   FutureOr<Patient> createPatient(PatientDetails details);
   FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone});
+  FutureOr<MedicalHistory> medicalHistory(String patientId);
+
+  /// An empty [conditions] list means the doctor confirmed no known conditions.
+  FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
+      String? medications, String? details, required int version});
 }
 
 class DemoClinicStore implements ClinicStore {
@@ -131,6 +183,29 @@ class DemoClinicStore implements ClinicStore {
     const Patient('3', 'عمر عادل', '000-000-0303'),
   ];
   final _arrivals = <Arrival>[];
+  final _histories = <String, MedicalHistory>{
+    '1': MedicalHistory(recorded: true, conditions: const [MedicalCondition.allergyPenicillin, MedicalCondition.asthma],
+        reviewedAt: DateTime(2026, 9, 1), version: 1),
+  };
+
+  Patient _withMedical(Patient patient) {
+    final history = _histories[patient.id] ?? MedicalHistory.none;
+    return patient.withMedical(history.alerts, recorded: history.recorded);
+  }
+
+  @override
+  MedicalHistory medicalHistory(String patientId) => _histories[patientId] ?? MedicalHistory.none;
+
+  @override
+  MedicalHistory saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
+      String? medications, String? details, required int version}) {
+    if (medicalHistory(patientId).version != version) throw StateError('Reload the medical history before saving.');
+    String? optional(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
+    return _histories[patientId] = MedicalHistory(recorded: true,
+        conditions: MedicalCondition.values.where(conditions.toSet().contains).toList(),
+        medications: optional(medications), details: optional(details), reviewedAt: DateTime.now(),
+        version: version + 1);
+  }
 
   @override
   List<Arrival> today(DateTime day) => _arrivals
@@ -138,6 +213,7 @@ class DemoClinicStore implements ClinicStore {
           arrival.at.year == day.year &&
           arrival.at.month == day.month &&
           arrival.at.day == day.day)
+      .map((arrival) => Arrival(_withMedical(arrival.patient), arrival.at))
       .toList()
     ..sort((a, b) => a.at.compareTo(b.at));
 
@@ -146,7 +222,7 @@ class DemoClinicStore implements ClinicStore {
   List<Patient> search(String query, {int page = 0}) {
     final term = query.trim();
     final digits = _digits(term);
-    return _patients.reversed.where((patient) {
+    return _patients.reversed.map(_withMedical).where((patient) {
       return patient.name.contains(term) ||
           (digits.isNotEmpty &&
               RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) &&
@@ -155,7 +231,7 @@ class DemoClinicStore implements ClinicStore {
   }
 
   @override
-  Patient getPatient(String id) => _patients.firstWhere((patient) => patient.id == id);
+  Patient getPatient(String id) => _withMedical(_patients.firstWhere((patient) => patient.id == id));
 
   @override
   Patient updatePatient(Patient patient, PatientDetails details) {

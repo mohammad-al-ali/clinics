@@ -11,6 +11,7 @@ import '../clinic.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
+import 'medical.dart';
 import 'patient_form.dart';
 
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
@@ -43,7 +44,7 @@ class PatientPage extends StatefulWidget {
 }
 
 class _PatientPageState extends State<PatientPage> {
-  late Future<Patient> patient;
+  late Future<(Patient, MedicalHistory)> record;
 
   @override
   void initState() {
@@ -58,7 +59,10 @@ class _PatientPageState extends State<PatientPage> {
     super.dispose();
   }
 
-  void load() { patient = Future.sync(() => widget.store.getPatient(widget.patient.id)); }
+  void load() {
+    record = Future(() async => (await widget.store.getPatient(widget.patient.id),
+        await widget.store.medicalHistory(widget.patient.id)));
+  }
 
   void refresh() { if (mounted) setState(load); }
 
@@ -80,13 +84,13 @@ class _PatientPageState extends State<PatientPage> {
     patientId: widget.patient.id,
     child: Scaffold(
       appBar: AppBar(title: const Text('ملف المريض')),
-      body: FutureBuilder<Patient>(future: patient, builder: (context, snapshot) {
+      body: FutureBuilder<(Patient, MedicalHistory)>(future: record, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return ReadingColumn(children: [
           const Text('تعذّر تحميل ملف المريض.'),
           TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
         ]);
-        final current = snapshot.data!;
+        final (current, history) = snapshot.data!;
         final store = widget.store;
         final today = clinicNow(store);
         final whatsApp = whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
@@ -100,6 +104,10 @@ class _PatientPageState extends State<PatientPage> {
             if (summary.isNotEmpty) Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(summary, style: const TextStyle(color: inkMuted, fontSize: 15)),
+            ),
+            if (history.alerts.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: AlertChips(history.alerts),
             ),
             if (current.profileIncomplete) Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -146,6 +154,8 @@ class _PatientPageState extends State<PatientPage> {
             )),
           ]),
           const SizedBox(height: 16),
+          MedicalCard(store: store, patient: current, history: history),
+          const SizedBox(height: 12),
           _Details(patient: current),
         ]);
       }),

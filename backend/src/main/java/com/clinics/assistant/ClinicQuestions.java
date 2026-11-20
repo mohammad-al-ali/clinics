@@ -22,6 +22,7 @@ import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.Question;
 import com.clinics.dental.DentalVisitService.Procedure;
 import com.clinics.dental.VisitLookup;
+import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService.Patient;
 import com.clinics.shared.ApiException;
@@ -97,7 +98,7 @@ class ClinicQuestions {
             period = switch (question.metric()) {
                 case APPOINTMENTS -> AssistantPeriod.TODAY;
                 case VISIT_COUNT, PATIENT_COUNT -> AssistantPeriod.THIS_MONTH;
-                case NEXT_APPOINTMENT, LAST_VISIT -> null;
+                case NEXT_APPOINTMENT, LAST_VISIT, PATIENT_ALERTS -> null;
             };
         }
         return new Question(question.metric(), period, date);
@@ -110,7 +111,26 @@ class ClinicQuestions {
             case LAST_VISIT -> lastVisit(resolution, patient);
             case VISIT_COUNT -> visitCount(resolution, question, patient);
             case PATIENT_COUNT -> patientCount(resolution, question);
+            case PATIENT_ALERTS -> alerts(patient);
         };
+    }
+
+    /** What is recorded, never advice: the alerts as the record lists them. */
+    private Answer alerts(Patient patient) {
+        if (patient == null) {
+            return AssistantAnswers.data("التنبيهات الطبية", "اذكر اسم المريض، مثل: «هل عند ليلى حسن حساسية؟»", List.of(), null);
+        }
+        var action = new AnswerAction("فتح الملف", Draft.record(patient.id()));
+        if (!patient.medicalHistoryRecorded()) {
+            return AssistantAnswers.data("التنبيهات الطبية", patient.name() + ": لم يُسجَّل التاريخ الطبي بعد.", List.of(), action);
+        }
+        if (patient.alerts().isEmpty()) {
+            return AssistantAnswers.data("التنبيهات الطبية", patient.name() + ": لا توجد تنبيهات طبية مسجّلة.", List.of(), action);
+        }
+        return AssistantAnswers.data("التنبيهات الطبية", patient.name() + ": "
+                + patient.alerts().stream().map(MedicalCondition::label).collect(Collectors.joining("، ")) + ".",
+                patient.alerts().stream().map(condition -> AnswerItem.row(condition.label(),
+                        condition.level() == MedicalCondition.Level.HIGH ? "خطر عالٍ" : "تنبيه")).toList(), action);
     }
 
     private Answer appointments(Resolution resolution, Question question) {

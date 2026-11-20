@@ -4,5 +4,7 @@ package com.clinics.assistant;
 public enum AssistantScreen {
     TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE,
     /** The المزيد tab: settings, help, and sign-out. Context only; no action targets it yet. */
-    MORE
+    MORE,
+    /** A patient's medical-history form. */
+    MEDICAL_HISTORY_EDIT
 }

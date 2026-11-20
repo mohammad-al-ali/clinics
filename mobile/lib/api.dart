@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
+import 'codes.dart';
 
 class ApiFailure implements Exception {
   const ApiFailure(this.code, this.message, {this.uncertain = false});
@@ -193,7 +194,9 @@ class ApiClinicStore implements ClinicStore {
     return rows.map((row) {
       final item = row as Map;
       return Arrival(Patient(item['patientId'] as String, item['patientName'] as String,
-          item['patientPhone'] as String), local(DateTime.parse(item['arrivalAt'] as String)));
+          item['patientPhone'] as String), local(DateTime.parse(item['arrivalAt'] as String)),
+          alerts: MedicalCondition.alertsOf(MedicalCondition.parseAll(item['patientAlerts'])),
+          profileIncomplete: item['patientProfileIncomplete'] == true);
     }).toList();
   }
 
@@ -219,6 +222,20 @@ class ApiClinicStore implements ClinicStore {
   @override
   Future<Patient> createPatient(PatientDetails details) async =>
       Patient.fromJson(await api.request('POST', '/api/patients', body: details.toJson()) as Map);
+
+  @override
+  Future<MedicalHistory> medicalHistory(String patientId) async =>
+      MedicalHistory.fromJson(await api.request('GET', '/api/patients/$patientId/medical-history') as Map);
+
+  @override
+  Future<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
+      String? medications, String? details, required int version}) async =>
+      MedicalHistory.fromJson(await api.request('PUT', '/api/patients/$patientId/medical-history', body: {
+        'conditions': [for (final condition in conditions) condition.wire],
+        if (medications != null && medications.trim().isNotEmpty) 'medications': medications.trim(),
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        'version': version,
+      }) as Map);
 
   /// Clinic timezones map to a calling code for WhatsApp links. Others need the number in full.
   String? get countryCode => switch (timezone) {

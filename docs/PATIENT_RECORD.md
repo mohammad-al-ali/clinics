@@ -1,8 +1,7 @@
 # Patient record
 
-Status: implemented 2026-11-20 (D24). The medical history and alerts (D25) are a later phase of
-the same plan. Contract: [openapi.yaml](../backend/openapi.yaml), schemas `PatientInput`, `NewPatientInput`,
-`PatientUpdate`, and `Patient`.
+Status: implemented 2026-11-20 (D24, D25). Contract: [openapi.yaml](../backend/openapi.yaml), schemas
+`PatientInput`, `NewPatientInput`, `PatientUpdate`, `Patient`, `MedicalHistory`, and `MedicalCondition`.
 
 ## Fields
 
@@ -49,6 +48,46 @@ The owner did not choose guardian or second-phone fields.
   - An empty search offers «إضافة «…» كمريض جديد» with the typed name or phone filled in.
 - **Booking:** a new patient still needs only name and phone, with a line saying the rest can be completed from the record.
 
+## Medical history and alerts (D25)
+
+**Checklist.** 36 conditions in ten groups. The codes, Arabic labels, and levels are in `MedicalCondition` (Java and Dart) and in `x-alert-levels` in openapi.yaml; tests compare all three.
+- **HIGH**, shown red:
+  - heart disease;
+  - a prosthetic valve or past endocarditis;
+  - anticoagulants;
+  - a bleeding disorder;
+  - antiresorptive drugs;
+  - head and neck radiotherapy;
+  - current chemotherapy;
+  - allergies to penicillin, local anaesthetic, painkillers, or latex.
+- **CAUTION**, shown amber: for example hypertension, diabetes, asthma, epilepsy, pregnancy, hepatitis.
+- **RECORD**, shown without an alert: for example thyroid disease, smoking, a joint replacement.
+- The levels are a proposal for the two dentists to review.
+
+**Optional history.**
+- Until it is first saved, the record shows a reminder and «تسجيل التاريخ الطبي».
+- A save with no conditions means «لا توجد حالات معروفة».
+- Medicines and details are free text.
+
+**Saving.**
+- `PUT /api/patients/{id}/medical-history` uses an optimistic version: 0 for the first save.
+- Every save marks the history reviewed now, copies it to `patient_medical_history_revisions`, and records an audit event that holds no medical content.
+- «لا تغيير» on the record saves the same answers as reviewed today.
+
+**Alerts.**
+- Shown red then amber, with an icon and a word, never color alone.
+- They appear:
+  - in the record header;
+  - on the medical card;
+  - in booking, once a patient is chosen;
+  - on day-list cards and patient rows, compact: the first alert and «+N».
+- They do not pop up when a record opens.
+- Patient and appointment JSON carry `alerts` and `patientAlerts` from a primary-key subquery, with no extra request.
+
+**Form.**
+- Pregnancy and breastfeeding are hidden for male patients.
+- A new patient can be saved with medical answers in one step. The history is saved right after the patient; if that fails, the patient is kept and a message says to re-enter the history.
+
 ## Assistant
 `create_patient` and `edit_patient` accept the new fields:
 - sex, only when said or clear from Arabic gender words;
@@ -56,3 +95,10 @@ The owner did not choose guardian or second-phone fields.
 - city or area, occupation, referral source, and notes.
 
 A birth date outside 1900 to today counts as not said. A create draft lists missing name, phone, sex, and birth date. A said age opens the form in age mode, and a filled optional field unfolds the additional section.
+
+`fill_medical_history` fills the medical form for the open or named patient.
+- It ticks only conditions stated as present, and adds them to what is already ticked.
+- It maps an obvious medicine to its class, such as وارفارين to anticoagulants.
+- Saving is the doctor's.
+
+The question `PATIENT_ALERTS` answers with what the record lists («ليلى حسن: حساسية البنسلين، سكري.»), or says the history was never recorded. It never gives advice.

@@ -30,4 +30,15 @@ void main() {
     expect([for (final sex in Sex.values) sex.wire], contractEnum(yaml, 'Sex'));
     expect([for (final source in ReferralSource.values) source.wire], contractEnum(yaml, 'ReferralSource'));
   });
+
+  test('medical conditions and their alert levels match the contract', () {
+    expect([for (final condition in MedicalCondition.values) condition.wire], contractEnum(yaml, 'MedicalCondition'));
+    final block = RegExp(r'      x-alert-levels:\n((?:        [A-Z_]+: [A-Z]+\n)+)').firstMatch(yaml);
+    expect(block, isNotNull);
+    final levels = {
+      for (final line in block!.group(1)!.trim().split('\n'))
+        line.split(':')[0].trim(): line.split(':')[1].trim(),
+    };
+    expect(levels, {for (final condition in MedicalCondition.values) condition.wire: condition.level.name.toUpperCase()});
+  });
 }

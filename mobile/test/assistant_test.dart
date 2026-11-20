@@ -7,6 +7,7 @@ import 'package:clinics_mobile/assistant/assistant_controller.dart';
 import 'package:clinics_mobile/assistant/assistant_models.dart';
 import 'package:clinics_mobile/assistant/speech_input.dart';
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -354,6 +355,25 @@ void main() {
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0,
         reason: 'A day draft returns to the appointments tab');
     expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
+  });
+
+  testWidgets('a medical-history draft adds the said conditions and saves nothing', (tester) async {
+    final (_, client, store) = await pumpApp(tester);
+    client.answers.add(() => draft(const AssistantDraft(target: AssistantScreen.medicalHistoryEdit, patientId: '1',
+        patientMatch: 'EXISTING', fields: {AssistantField.conditions: 'DIABETES,ANTICOAGULANT',
+          AssistantField.medications: 'وارفارين'}), heard: 'نور سالم عندها سكري وبتاخد مميع'));
+    await speak(tester);
+
+    bool ticked(String label) => tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, label)).value!;
+    expect(ticked('سكري'), isTrue);
+    expect(ticked('مميعات دم'), isTrue);
+    expect(ticked('ربو'), isTrue, reason: 'What was already recorded stays ticked');
+    expect(store.medicalHistory('1').conditions, hasLength(2), reason: 'Nothing is saved before the doctor saves');
+
+    await tapText(tester, 'حفظ التاريخ الطبي');
+    expect(store.medicalHistory('1').conditions, [MedicalCondition.anticoagulant, MedicalCondition.diabetes,
+        MedicalCondition.asthma, MedicalCondition.allergyPenicillin]);
+    expect(store.medicalHistory('1').medications, 'وارفارين');
   });
 
   testWidgets('no microphone when the assistant is off or in the in-memory demo', (tester) async {

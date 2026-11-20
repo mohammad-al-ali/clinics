@@ -8,6 +8,7 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
+import 'patients/medical.dart';
 import 'patients/patient_form.dart';
 import 'patients/profile.dart';
 import 'patients/search.dart';
@@ -18,6 +19,7 @@ import 'ui.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
 export 'booking.dart';
+export 'patients/medical.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
 export 'patients/search.dart';
@@ -150,4 +152,13 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     unawaited(openBooking(context, store, draft.date ?? clinicNow(store), draft: draft, patient: patient));
   },
   AssistantScreen.more: (assistant, draft) async => assistant.tabs?.showMore(),
+  AssistantScreen.medicalHistoryEdit: (assistant, draft) async {
+    final store = assistant.store;
+    final id = draft.patientId;
+    if (store == null || id == null) return;
+    final patient = await store.getPatient(id);
+    final context = assistant.dialogContext;
+    if (context == null) return;
+    unawaited(open<void>(context, MedicalHistoryPage(store: store, patient: patient, draft: draft)));
+  },
 };

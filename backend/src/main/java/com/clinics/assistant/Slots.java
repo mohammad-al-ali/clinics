@@ -87,6 +87,18 @@ public final class Slots {
         return number == null || number < min || number > max ? Optional.empty() : Optional.of(number);
     }
 
+    /** The strings of an array argument, trimmed, at most {@code limit}; anything else counts as not said. */
+    public static java.util.List<String> list(JsonNode arguments, String name, int limit) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || !value.isArray()) return java.util.List.of();
+        var items = new java.util.ArrayList<String>();
+        for (JsonNode item : value) {
+            if (items.size() == limit) break;
+            if (item.isString() && !item.stringValue().isBlank()) items.add(item.stringValue().strip());
+        }
+        return items;
+    }
+
     /** An enum constant named exactly, ignoring case and surrounding spaces. */
     public static <E extends Enum<E>> Optional<E> enumValue(JsonNode arguments, String name, Class<E> type) {
         JsonNode value = arguments == null ? null : arguments.get(name);

@@ -42,7 +42,9 @@ final class AssistantPrompt {
                 reply with HELP.
                 4. A greeting: reply GREETING. Thanks: reply THANKS.
                 5. Any question about health, illness, symptoms, drugs, doses, antibiotics, painkillers, anaesthesia, \
-                diagnosis or the choice of treatment: reply MEDICAL_QUESTION. Never answer it, not even partly.
+                diagnosis or the choice of treatment: reply MEDICAL_QUESTION. Never answer it, not even partly. \
+                Asking what a patient's record lists (هل عنده حساسية؟ شو أمراضها؟) is the clinic-data question \
+                PATIENT_ALERTS, and telling the app what a patient has (عندها سكري) is the task fill_medical_history.
                 6. Something the app cannot do (send messages, print, invoices, delete data, settings, general \
                 knowledge, jokes): reply OUT_OF_SCOPE.
                 7. When the words clearly fit two or three different tasks and nothing decides between them: \
@@ -77,6 +79,8 @@ final class AssistantPrompt {
                 «متى موعد ليلى حسن الجاي؟» → answer_clinic_question metric NEXT_APPOINTMENT, patient_name ليلى حسن
                 «إيمتى آخر مرة إجا علي كاظم؟» → answer_clinic_question metric LAST_VISIT, patient_name علي كاظم
                 «كم زيارة صار هالشهر؟» → answer_clinic_question metric VISIT_COUNT, period THIS_MONTH
+                «هل عند ليلى حسن حساسية؟» → answer_clinic_question metric PATIENT_ALERTS, patient_name ليلى حسن
+                «عندها سكري وبتاخد مميع» (record open) → fill_medical_history conditions DIABETES, ANTICOAGULANT
                 «شو عندي مواعيد بكرا؟» → open_day with tomorrow's date
                 «احجز لليلى حسن بكرا الساعة عشرة ونص الصبح» → book_arrival
                 «احجز لليلى بكرا الساعة عشرة وافتحلي ملف سامر» → two calls: book_arrival, then open_patient

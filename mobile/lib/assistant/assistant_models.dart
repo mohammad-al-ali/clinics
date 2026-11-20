@@ -8,7 +8,8 @@ enum AssistantScreen {
   patientCreate('PATIENT_CREATE'),
   patientEdit('PATIENT_EDIT'),
   bookingCreate('BOOKING_CREATE'),
-  more('MORE');
+  more('MORE'),
+  medicalHistoryEdit('MEDICAL_HISTORY_EDIT');
 
   const AssistantScreen(this.wire);
   final String wire;
@@ -33,7 +34,10 @@ enum AssistantField {
   address('ADDRESS', 'address'),
   occupation('OCCUPATION', 'occupation'),
   referralSource('REFERRAL_SOURCE', 'referralSource'),
-  notes('NOTES', 'notes');
+  notes('NOTES', 'notes'),
+  conditions('CONDITIONS', 'conditions'),
+  medications('MEDICATIONS', 'medications'),
+  details('DETAILS', 'details');
 
   const AssistantField(this.wire, this.key);
   final String wire;

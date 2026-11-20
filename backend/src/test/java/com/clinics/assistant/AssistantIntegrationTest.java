@@ -14,6 +14,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -69,7 +70,8 @@ class AssistantIntegrationTest {
         String database = jdbc.queryForObject("SELECT DATABASE()", String.class);
         assertThat(database).as("Tests must never target an application database").startsWith("clinics_test_");
         for (String table : List.of("appointments", "audit_events", "patient_attachments", "dental_visit_procedures",
-                "dental_visits", "patients", "clinics", "doctors")) {
+                "dental_visits", "patient_medical_history_revisions", "patient_medical_histories", "patients",
+                "clinics", "doctors")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);
@@ -138,8 +140,8 @@ class AssistantIntegrationTest {
         String everything = sent.system() + json.writeValueAsString(sent.tools());
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
-                "create_patient", "edit_patient", "find_patients", "open_day", "open_patient", "answer_clinic_question",
-                "ask_clarification", "reply");
+                "create_patient", "edit_patient", "fill_medical_history", "find_patients", "open_day", "open_patient",
+                "answer_clinic_question", "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
 
@@ -235,6 +237,34 @@ class AssistantIntegrationTest {
     }
 
     @Test
+    void medicalHistoryIsFilledByVoiceAndAlertsAreAnsweredFromTheRecord() throws Exception {
+        Doctor doctor = doctor("alerts@example.test");
+        String patient = patient(doctor, "ليلى حسن", "0944000777");
+        modelCalls("fill_medical_history", """
+                {"heard": "عندها سكري وبتاخد مميع", "conditions": ["DIABETES", "ANTICOAGULANT", "NOT_A_CODE"],
+                 "medications": "وارفارين"}
+                """);
+        ask(doctor, "عندها سكري وبتاخد مميع", Map.of("screen", "PATIENT_RECORD", "patientId", patient))
+                .andExpect(jsonPath("$.draft.target").value("MEDICAL_HISTORY_EDIT"))
+                .andExpect(jsonPath("$.draft.patientId").value(patient))
+                .andExpect(jsonPath("$.draft.fields.conditions").value("DIABETES,ANTICOAGULANT"))
+                .andExpect(jsonPath("$.draft.fields.medications").value("وارفارين"));
+        assertThat(lastRequest().tools()).extracting(AssistantModel.Tool::name).contains("fill_medical_history");
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"هل عندها حساسية\", \"metric\": \"PATIENT_ALERTS\", "
+                + "\"about_open_record\": true}");
+        ask(doctor, "هل عندها حساسية؟", Map.of("screen", "PATIENT_RECORD", "patientId", patient))
+                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: لم يُسجَّل التاريخ الطبي بعد."));
+        mvc.perform(put("/api/patients/" + patient + "/medical-history").session(doctor.session()).with(csrf())
+                .contentType(APPLICATION_JSON).content("{\"conditions\": [\"DIABETES\", \"ALLERGY_PENICILLIN\", "
+                        + "\"SMOKING\"], \"version\": 0}")).andExpect(status().isOk());
+        ask(doctor, "هل عندها حساسية؟", Map.of("screen", "PATIENT_RECORD", "patientId", patient))
+                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: حساسية البنسلين، سكري."))
+                .andExpect(jsonPath("$.answer.items[0].detail").value("خطر عالٍ"))
+                .andExpect(jsonPath("$.answer.items.length()").value(2));
+    }
+
+    @Test
     void theOpenRecordLetsTheDoctorReferToThePatient() throws Exception {
         Doctor doctor = doctor("context@example.test");
         String patient = patient(doctor, "هدى كريم", "0944000004");
@@ -259,7 +289,7 @@ class AssistantIntegrationTest {
         modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
         ask(doctor, "اطبع فاتورة", on("TODAY"))
                 .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.answer.items.length()").value(7));
+                .andExpect(jsonPath("$.answer.items.length()").value(8));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
         ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
@@ -382,9 +412,9 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("help@example.test");
         JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
                 .andExpect(status().isOk()).andReturn()).path("help");
-        assertThat(capabilities).hasSize(7);
+        assertThat(capabilities).hasSize(8);
         assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
-        assertThat(capabilities.get(6).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        assertThat(capabilities.get(7).path("title").asString()).isEqualTo("أسئلة عن العيادة");
         capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
 
         for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
@@ -415,7 +445,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANSWER"))
                 .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
                 .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
-                .andExpect(jsonPath("$.answer.items.length()").value(7))
+                .andExpect(jsonPath("$.answer.items.length()").value(8))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
 

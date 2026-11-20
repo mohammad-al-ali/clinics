@@ -11,6 +11,7 @@ import '../codes.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
+import 'medical.dart';
 import 'profile.dart';
 
 /// Name and phone, as booking asks for a new patient. The full form below asks for more.
@@ -87,6 +88,17 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   bool moreOpen = false;
   String? error;
   bool _dirty = false;
+
+  /// The optional medical section, offered when adding a patient (D25).
+  bool get withMedical => false;
+  final medications = TextEditingController();
+  Set<MedicalCondition> medicalSelected = {};
+  bool medicalNoneKnown = false;
+  bool medicalOpen = false;
+
+  /// The doctor answered something in the medical section.
+  bool get medicalTouched =>
+      medicalNoneKnown || medicalSelected.isNotEmpty || medications.text.trim().isNotEmpty;
 
   ClinicStore get store;
   DateTime get today => clinicNow(store);
@@ -334,6 +346,37 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
         ],
       ),
     ),
+    if (withMedical) Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: ValueKey('medical-$medicalOpen'),
+        initiallyExpanded: medicalOpen,
+        onExpansionChanged: (open) => medicalOpen = open,
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        title: const Text('التاريخ الطبي (اختياري)', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text('الأمراض والحساسية والأدوية. يمكن إكماله لاحقًا من الملف.'),
+        children: [
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: medicalNoneKnown,
+            onChanged: busy ? null : (checked) => setState(() {
+              medicalNoneKnown = checked == true;
+              if (medicalNoneKnown) medicalSelected = {};
+              _dirty = true;
+            }),
+            title: const Text('لا توجد حالات معروفة'),
+          ),
+          if (!medicalNoneKnown) MedicalChecklist(selected: medicalSelected, sex: sex, enabled: !busy,
+              onChanged: (value) => setState(() { medicalSelected = value; _dirty = true; })),
+          const SizedBox(height: 12),
+          TextFormField(controller: medications, enabled: !busy, maxLength: 500,
+            decoration: const InputDecoration(labelText: 'الأدوية الحالية', prefixIcon: Icon(Icons.medication_outlined)),
+            onChanged: (_) => setState(() => _dirty = true)),
+        ],
+      ),
+    ),
   ]);
 
   Widget page({required String title, required AssistantScreen screen, String? patientId,
@@ -380,6 +423,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     for (final (_, controller) in _texts) {
       controller.dispose();
     }
+    medications.dispose();
     super.dispose();
   }
 }
@@ -462,6 +506,9 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
   ClinicStore get store => widget.store;
 
   @override
+  bool get withMedical => true;
+
+  @override
   void initState() {
     super.initState();
     startWith(null, name: widget.initialName, phone: widget.initialPhone);
@@ -501,13 +548,22 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
     setState(() { busy = true; error = null; });
     try {
       final patient = await store.createPatient(checked);
+      var note = 'تمت إضافة المريض';
+      if (medicalTouched) {
+        try {
+          await store.saveMedicalHistory(patient.id, conditions: medicalNoneKnown ? const [] : medicalSelected.toList(),
+              medications: medications.text, version: 0);
+        } on Exception {
+          note = 'تمت إضافة المريض، لكن تعذّر حفظ التاريخ الطبي. أعد إدخاله من الملف.';
+        }
+      }
       clinicDataRevision.value++;
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));
-      messenger.showSnackBar(const SnackBar(content: Text('تمت إضافة المريض')));
+      messenger.showSnackBar(SnackBar(content: Text(note)));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() {
         busy = false;

@@ -4,7 +4,9 @@ package com.clinics.assistant;
 public enum AssistantField {
     DATE("date"), TIME("time"), QUERY("query"), NAME("name"), PHONE("phone"),
     SEX("sex"), BIRTH_DATE("birthDate"), AGE("age"), ADDRESS("address"), OCCUPATION("occupation"),
-    REFERRAL_SOURCE("referralSource"), NOTES("notes");
+    REFERRAL_SOURCE("referralSource"), NOTES("notes"),
+    /** Comma-separated MedicalCondition codes. */
+    CONDITIONS("conditions"), MEDICATIONS("medications"), DETAILS("details");
 
     private final String key;
 

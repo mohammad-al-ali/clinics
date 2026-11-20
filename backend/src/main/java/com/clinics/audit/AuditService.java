@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuditService {
-    public enum Action { PATIENT_UPDATED }
+    public enum Action { PATIENT_UPDATED, MEDICAL_HISTORY_SAVED }
 
     private final JdbcClient jdbc;
 

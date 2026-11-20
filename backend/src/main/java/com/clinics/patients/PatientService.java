@@ -25,8 +25,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Service
 public class PatientService implements PatientLookup {
+    // The medical-history subquery is a primary-key lookup, so lists carry alerts without a join.
     private static final String COLUMNS = "SELECT id, name, phone, sex, birth_date, birth_date_estimated, address, "
-            + "occupation, referral_source, notes, created_at, version FROM patients";
+            + "occupation, referral_source, notes, created_at, version, (SELECT h.conditions FROM "
+            + "patient_medical_histories h WHERE h.patient_id = patients.id) AS conditions FROM patients";
     private static final LocalDate EARLIEST_BIRTH = LocalDate.of(1900, 1, 1);
     private static final int CANDIDATES = 50;
     private final JdbcClient jdbc;
@@ -63,7 +65,8 @@ public class PatientService implements PatientLookup {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Patient(String id, String name, String phone, Sex sex, LocalDate birthDate,
                           boolean birthDateEstimated, String address, String occupation,
-                          ReferralSource referralSource, String notes, Instant createdAt, long version) {
+                          ReferralSource referralSource, String notes, Instant createdAt, long version,
+                          List<MedicalCondition> alerts, boolean medicalHistoryRecorded) {
         /** Sex or birth date is missing, as after a quick booking. */
         @JsonProperty("profileIncomplete")
         public boolean profileIncomplete() {
@@ -80,7 +83,8 @@ public class PatientService implements PatientLookup {
             rs.getString("address"), rs.getString("occupation"),
             rs.getString("referral_source") == null ? null : ReferralSource.valueOf(rs.getString("referral_source")),
             rs.getString("notes"),
-            rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC), rs.getLong("version"));
+            rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC), rs.getLong("version"),
+            MedicalCondition.alerts(MedicalCondition.parse(rs.getString("conditions"))), rs.getString("conditions") != null);
 
     @Transactional
     public Patient create(ClinicContext.Clinic clinic, PatientInput input) {

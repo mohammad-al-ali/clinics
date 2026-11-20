@@ -15,6 +15,7 @@ import com.clinics.assistant.AssistantField;
 import com.clinics.assistant.AssistantMetric;
 import com.clinics.assistant.AssistantPeriod;
 import com.clinics.assistant.AssistantScreen;
+import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.ReferralSource;
 import com.clinics.patients.Sex;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -41,7 +42,7 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(24);
+        assertThat(operationIds).hasSize(26);
         resolveReferences(specification, specification);
     }
 
@@ -60,9 +61,15 @@ class ContractTest {
                 "AssistantMetric", AssistantMetric.class,
                 "AssistantPeriod", AssistantPeriod.class,
                 "Sex", Sex.class,
-                "ReferralSource", ReferralSource.class);
+                "ReferralSource", ReferralSource.class,
+                "MedicalCondition", MedicalCondition.class);
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
                 .containsExactly(names(type)));
+        var levels = (Map<String, String>) schemas.get("MedicalCondition").get("x-alert-levels");
+        for (MedicalCondition condition : MedicalCondition.values()) {
+            assertThat(levels.get(condition.name())).as(condition.name()).isEqualTo(condition.level().name());
+        }
+        assertThat(levels).hasSize(MedicalCondition.values().length);
         var result = (Map<String, Map<String, Object>>) schemas.get("AssistantResult").get("properties");
         assertThat((List<String>) result.get("status").get("enum")).containsExactly(names(AssistantDtos.Status.class));
         assertThat((List<String>) result.get("reason").get("enum")).containsExactly(names(AssistantDtos.Reason.class));

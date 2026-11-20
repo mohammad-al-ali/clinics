@@ -61,6 +61,8 @@ class BackendIntegrationTest {
         jdbc.update("DELETE FROM patient_attachments");
         jdbc.update("DELETE FROM dental_visit_procedures");
         jdbc.update("DELETE FROM dental_visits");
+        jdbc.update("DELETE FROM patient_medical_history_revisions");
+        jdbc.update("DELETE FROM patient_medical_histories");
         jdbc.update("DELETE FROM patients");
         jdbc.update("DELETE FROM clinics");
         jdbc.update("DELETE FROM doctors");
@@ -427,6 +429,64 @@ class BackendIntegrationTest {
                 """, UUID.randomUUID().toString(), doctor.clinic()))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class)
                 .hasMessageContaining("ck_patient_birth_estimate");
+    }
+
+    @Test
+    void medicalHistoryIsOptionalVersionedKeptAndShownAsAlerts() throws Exception {
+        Doctor doctor = doctor("medical@example.test");
+        Doctor other = doctor("medical-other@example.test");
+        String patient = patient(doctor, "مريضة تاريخ طبي", "0944000321").path("id").asString();
+        String path = "/api/patients/" + patient + "/medical-history";
+        mvc.perform(get(path).session(doctor.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recorded").value(false)).andExpect(jsonPath("$.version").value(0));
+        mvc.perform(get("/api/patients/" + patient).session(doctor.session()))
+                .andExpect(jsonPath("$.medicalHistoryRecorded").value(false)).andExpect(jsonPath("$.alerts").isEmpty());
+
+        String first = json.writeValueAsString(Map.of("conditions", List.of("SMOKING", "DIABETES", "ANTICOAGULANT"),
+                "medications", " وارفارين ", "version", 0));
+        mvc.perform(put(path).session(doctor.session()).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).session(other.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(first.replace("SMOKING", "UNKNOWN_CODE"))).andExpect(status().isBadRequest());
+        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recorded").value(true))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.medications").value("وارفارين"))
+                .andExpect(jsonPath("$.conditions[0]").value("ANTICOAGULANT"))
+                .andExpect(jsonPath("$.conditions[2]").value("SMOKING"))
+                .andExpect(jsonPath("$.alerts.length()").value(2))
+                .andExpect(jsonPath("$.alerts[0]").value("ANTICOAGULANT"))
+                .andExpect(jsonPath("$.alerts[1]").value("DIABETES"))
+                .andExpect(jsonPath("$.reviewedAt").exists());
+        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        mvc.perform(get(path).session(other.session())).andExpect(status().isNotFound());
+
+        // Alerts travel with the patient and the day list, so cards and rows can show them.
+        book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient, "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/appointments").session(doctor.session()).param("date", "2026-11-10"))
+                .andExpect(jsonPath("$[0].patientAlerts[0]").value("ANTICOAGULANT"))
+                .andExpect(jsonPath("$[0].patientProfileIncomplete").value(false));
+        mvc.perform(get("/api/patients").session(doctor.session()).param("q", "تاريخ"))
+                .andExpect(jsonPath("$.items[0].alerts[1]").value("DIABETES"))
+                .andExpect(jsonPath("$.items[0].medicalHistoryRecorded").value(true));
+
+        // «لا توجد حالات معروفة»: an empty list, saved as a new version; the old answers stay in the revisions.
+        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conditions\":[],\"version\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.alerts").isEmpty()).andExpect(jsonPath("$.medications").doesNotExist());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM patient_medical_history_revisions WHERE patient_id = ?",
+                Long.class, patient)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT conditions FROM patient_medical_history_revisions WHERE patient_id = ? "
+                + "AND version = 1", String.class, patient)).contains("ANTICOAGULANT");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE target_id = ? AND action = "
+                + "'MEDICAL_HISTORY_SAVED'", Long.class, patient)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE target_id = ? AND action = "
+                + "'MEDICAL_HISTORY_SAVED' AND target_version = 2", Long.class, patient)).isEqualTo(1);
     }
 
     @Test
