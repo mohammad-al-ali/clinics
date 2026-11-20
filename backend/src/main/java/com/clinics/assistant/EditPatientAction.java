@@ -1,5 +1,6 @@
 package com.clinics.assistant;
 
+import java.util.List;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -19,6 +20,12 @@ class EditPatientAction implements AssistantAction {
     @Override public String name() { return "edit_patient"; }
     @Override public String label() { return "تعديل بيانات مريض"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_EDIT; }
+
+    @Override
+    public Help help() {
+        return new Help(60, "تعديل بيانات مريض", "يفتح تعديل الاسم أو رقم الهاتف.",
+                List.of("غيّر رقم ليلى حسن لـ 0933111222"));
+    }
 
     @Override
     public String description() {

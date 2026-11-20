@@ -1,6 +1,6 @@
 # Product
 
-Status: confirmed direction; detailed specification in progress. Updated: 2026-11-05.
+Status: confirmed direction; detailed specification in progress. Updated: 2026-11-20.
 
 ## Goal and pilot
 Deliver a simple dental clinic management product that doctors use daily and
@@ -21,6 +21,15 @@ try and promote it. This is interest, not validated adoption or revenue.
   searches clinic data first, asks when unsure, and never saves. On-device speech
   recognition first, server audio fallback. Web and Android first; see
   [Voice assistant](AI_ASSISTANT.md).
+- The assistant also answers questions (D30):
+  - it lists what it can do;
+  - it answers questions about the clinic's own records with server-computed values;
+  - it declines medical questions with a fixed reply.
+- A realistic patient record (D24), with an optional medical history and visible alerts (D25).
+- Bottom-bar navigation (D26).
+- Appointment reasons, notes, and no-shows (D27).
+- Visits, attachments, and statistics screens (D29).
+- Simple payments in SYP and USD with a separate balance per currency (D28).
 - Voice input should later cover visit fields and dictated notes, with review before saving.
 - English project documentation; AWS hosting; zero current out-of-pocket operating budget.
 
@@ -40,5 +49,6 @@ a visit, repeat usage, and willingness to pay. Numeric targets and pilot duratio
 must be agreed with the dentists. Real patient data is not yet authorized for a
 particular hosting or AI configuration; use synthetic data for initial prototypes.
 
-Minimum medical fields, treatment states,
-currencies, payment rules, and appointment policies remain to be specified.
+Patient and medical fields (D24, D25), currencies and payment rules (D28), and
+appointment statuses (D27) are now specified. Treatment states, price lists, and
+further appointment policies remain to be specified.

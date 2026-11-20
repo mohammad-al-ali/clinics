@@ -41,7 +41,8 @@ enum AssistantField {
   }
 }
 
-enum AssistantStatus { draft, needsClarification, unsupported }
+/// DRAFT opens a screen; NEEDS_CLARIFICATION asks the doctor to choose; ANSWER shows server-written text.
+enum AssistantStatus { draft, needsClarification, answer }
 
 String isoDate(DateTime day) => '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -142,16 +143,83 @@ class AssistantChoice {
   final String? label;
 }
 
+/// One line of an answer: a capability with example phrases, or a row of data.
+class AssistantAnswerItem {
+  const AssistantAnswerItem({required this.title, this.detail, this.examples = const []});
+
+  factory AssistantAnswerItem.fromJson(Map json) => AssistantAnswerItem(
+    title: json['title'] as String? ?? '',
+    detail: json['detail'] as String?,
+    examples: [
+      if (json['examples'] is List)
+        for (final example in json['examples'] as List)
+          if (example is String && example.trim().isNotEmpty) example,
+    ],
+  );
+
+  final String title;
+  final String? detail;
+
+  /// Phrases the doctor can tap to send as written.
+  final List<String> examples;
+}
+
+/// Text written by the server, never by the model.
+class AssistantAnswer {
+  const AssistantAnswer({required this.kind, required this.title, required this.text, this.items = const [],
+    this.actionLabel, this.actionDraft});
+
+  factory AssistantAnswer.fromJson(Map json) {
+    final action = json['action'] is Map ? json['action'] as Map : null;
+    return AssistantAnswer(
+      kind: json['kind'] as String? ?? 'NOT_UNDERSTOOD',
+      title: json['title'] as String? ?? '',
+      text: json['text'] as String? ?? '',
+      items: _items(json['items']),
+      actionLabel: action?['label'] as String?,
+      actionDraft: action?['draft'] is Map ? AssistantDraft.fromJson(action!['draft'] as Map) : null,
+    );
+  }
+
+  /// Shown when a result carries no usable answer.
+  static const notUnderstood = AssistantAnswer(kind: 'NOT_UNDERSTOOD', title: 'لم أفهم',
+      text: 'لم أفهم الطلب. أعد صياغته أو أكمل يدويًا.');
+
+  /// HELP, DATA, GREETING, THANKS, MEDICAL_DECLINED, OUT_OF_SCOPE, NOT_UNDERSTOOD, NO_SPEECH, or PATIENT_NOT_FOUND.
+  final String kind;
+  final String title;
+  final String text;
+  final List<AssistantAnswerItem> items;
+
+  /// Optional button that opens a screen.
+  final String? actionLabel;
+  final AssistantDraft? actionDraft;
+
+  bool get hasAction => actionLabel != null && actionDraft != null;
+}
+
+/// Another request heard in the same utterance. Running it sends [heard] again with [action].
+class AssistantFollowUp {
+  const AssistantFollowUp({required this.action, required this.label, required this.heard});
+
+  factory AssistantFollowUp.fromJson(Map json) => AssistantFollowUp(action: json['action'] as String? ?? '',
+      label: json['label'] as String? ?? '', heard: json['heard'] as String? ?? '');
+
+  final String action;
+  final String label;
+  final String heard;
+}
+
 class AssistantResult {
   const AssistantResult({required this.requestId, required this.status, this.heard = '', this.reason,
-    this.draft, this.choices = const []});
+    this.draft, this.choices = const [], this.answer, this.question, this.followUps = const []});
 
   factory AssistantResult.fromJson(Map json) => AssistantResult(
     requestId: json['requestId'] as String? ?? '',
     status: switch (json['status']) {
       'DRAFT' => AssistantStatus.draft,
       'NEEDS_CLARIFICATION' => AssistantStatus.needsClarification,
-      _ => AssistantStatus.unsupported,
+      _ => AssistantStatus.answer,
     },
     heard: json['heard'] as String? ?? '',
     reason: json['reason'] as String?,
@@ -161,6 +229,13 @@ class AssistantResult {
         for (final choice in json['choices'] as List)
           if (choice is Map) AssistantChoice.fromJson(choice),
     ],
+    answer: json['answer'] is Map ? AssistantAnswer.fromJson(json['answer'] as Map) : null,
+    question: json['question'] is Map ? Map<String, Object?>.from(json['question'] as Map) : null,
+    followUps: [
+      if (json['followUps'] is List)
+        for (final followUp in json['followUps'] as List)
+          if (followUp is Map) AssistantFollowUp.fromJson(followUp),
+    ],
   );
 
   final String requestId;
@@ -169,16 +244,30 @@ class AssistantResult {
   final String? reason;
   final AssistantDraft? draft;
   final List<AssistantChoice> choices;
+  final AssistantAnswer? answer;
+
+  /// A clinic-data question about one of [choices]; send it back with the picked patient.
+  final Map<String, Object?>? question;
+  final List<AssistantFollowUp> followUps;
 }
 
+List<AssistantAnswerItem> _items(Object? values) => [
+  if (values is List)
+    for (final value in values)
+      if (value is Map) AssistantAnswerItem.fromJson(value),
+];
+
 class AssistantCapabilities {
-  const AssistantCapabilities({required this.enabled, required this.audioInput});
+  const AssistantCapabilities({required this.enabled, required this.audioInput, this.help = const []});
 
   factory AssistantCapabilities.fromJson(Map json) => AssistantCapabilities(
-    enabled: json['enabled'] == true, audioInput: json['audioInput'] == true);
+    enabled: json['enabled'] == true, audioInput: json['audioInput'] == true, help: _items(json['help']));
 
   static const off = AssistantCapabilities(enabled: false, audioInput: false);
 
   final bool enabled;
   final bool audioInput;
+
+  /// What the assistant can do, as the server lists it.
+  final List<AssistantAnswerItem> help;
 }

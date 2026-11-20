@@ -1,5 +1,6 @@
 package com.clinics.assistant;
 
+import java.util.List;
 import java.util.ArrayList;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -19,6 +20,12 @@ class CreatePatientAction implements AssistantAction {
     @Override public String name() { return "create_patient"; }
     @Override public String label() { return "إضافة مريض جديد"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_CREATE; }
+
+    @Override
+    public Help help() {
+        return new Help(50, "إضافة مريض جديد", "يفتح نموذج مريض جديد معبّأً بما تذكره.",
+                List.of("سجّل مريض جديد اسمه سامر خليل رقمه 0944555666"));
+    }
 
     @Override
     public String description() {

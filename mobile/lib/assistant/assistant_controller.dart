@@ -8,6 +8,7 @@ import '../clinic.dart';
 import '../theme.dart';
 import 'assistant_client.dart';
 import 'assistant_models.dart';
+import 'assistant_popup.dart';
 import 'speech_input.dart';
 
 /// Opens a screen for a draft. Every [AssistantScreen] needs one; see main.dart.
@@ -41,6 +42,7 @@ class AssistantController extends ChangeNotifier {
 
   AssistantPhase get phase => _phase;
   ClinicStore? get store => _store;
+  AssistantCapabilities get capabilities => _capabilities;
   NavigatorState? get navigator => navigatorKey.currentState;
   BuildContext? get dialogContext => navigatorKey.currentContext;
 
@@ -154,6 +156,19 @@ class AssistantController extends ChangeNotifier {
     await _interpret(attempt, capture, utterance);
   }
 
+  /// Sends a typed request, an example phrase, or a follow-up from the current screen.
+  Future<void> ask(String text, {String? action}) async {
+    final scope = currentScope;
+    final request = text.trim();
+    if (_phase != AssistantPhase.idle || _client == null || scope == null || request.isEmpty) return;
+    final attempt = ++_generation;
+    final capture = _Capture(scope, scope.snapshot(), typed: true);
+    _capture = capture;
+    _phase = AssistantPhase.analyzing;
+    _changed();
+    await _interpret(attempt, capture, SpokenText(request), action: action);
+  }
+
   /// Discards the current capture; a late answer to it is ignored.
   void cancel() {
     if (_phase == AssistantPhase.idle) return;
@@ -189,17 +204,33 @@ class AssistantController extends ChangeNotifier {
     await _handle(attempt, capture, result);
   }
 
-  Future<void> _handle(int attempt, _Capture capture, AssistantResult result) async {
-    final heard = result.heard.trim();
+  Future<void> _handle(int attempt, _Capture capture, AssistantResult result, {String? heardBefore}) async {
+    final heard = (heardBefore ?? result.heard).trim();
     switch (result.status) {
-      case AssistantStatus.unsupported:
-        say(_withHeard(heard, switch (result.reason) {
-          'NOT_SUPPORTED' => 'لا أستطيع تنفيذ هذا الطلب بعد.',
-          'MULTIPLE_REQUESTS' => 'اطلب شيئًا واحدًا في كل مرة.',
-          'NO_SPEECH' => 'لم أسمع طلبًا واضحًا.',
-          _ => 'لم أفهم الطلب. أعد صياغته أو أكمل يدويًا.',
-        }));
+      case AssistantStatus.answer:
+        await _showAnswer(capture, heard, result.answer ?? AssistantAnswer.notUnderstood, result.followUps);
       case AssistantStatus.needsClarification:
+        if (result.question != null) {
+          // A question about a patient whose name several records share.
+          final choice = await _choose('أي مريض تقصد؟', heard, result.choices);
+          final patientId = choice?.patientId;
+          final client = _client;
+          if (patientId == null || client == null) return;
+          _phase = AssistantPhase.analyzing;
+          _changed();
+          AssistantResult answered;
+          try {
+            answered = await client.answer(const Uuid().v4(), result.question!, patientId);
+          } on ApiFailure catch (failure) {
+            _finish(attempt, failure.message);
+            return;
+          }
+          if (attempt != _generation) return;
+          _phase = AssistantPhase.idle;
+          _changed();
+          await _handle(attempt, capture, answered, heardBefore: heard);
+          return;
+        }
         if (result.reason == 'INTENT_AMBIGUOUS') {
           final choice = await _choose('ماذا تقصد؟', heard, result.choices);
           if (choice?.action == null) return;
@@ -218,6 +249,7 @@ class AssistantController extends ChangeNotifier {
         if (choice == null) return;
         await _open(capture, choice.kind == 'PATIENT' && choice.patientId != null
             ? draft.withExistingPatient(choice.patientId!) : draft.asNewPatient());
+        _offerFollowUps(result.followUps);
       case AssistantStatus.draft:
         final draft = result.draft;
         if (draft == null) return;
@@ -228,7 +260,34 @@ class AssistantController extends ChangeNotifier {
         };
         say(_withHeard(heard, note));
         await _open(capture, draft);
+        _offerFollowUps(result.followUps);
     }
+  }
+
+  Future<void> _showAnswer(_Capture capture, String heard, AssistantAnswer answer,
+      List<AssistantFollowUp> followUps) async {
+    final context = dialogContext;
+    if (context == null) return;
+    final pick = await showAssistantAnswer(context, answer: answer, heard: heard, typed: capture.typed,
+        followUps: followUps);
+    switch (pick) {
+      case RunExample(:final text):
+        await ask(text);
+      case RunFollowUp(:final followUp):
+        await ask(followUp.heard, action: followUp.action);
+      case OpenAnswerAction():
+        if (answer.actionDraft != null) await _open(capture, answer.actionDraft!);
+      case null:
+        break;
+    }
+  }
+
+  /// Other requests from the same utterance, offered after the first one opened its screen.
+  void _offerFollowUps(List<AssistantFollowUp> followUps) {
+    if (followUps.isEmpty) return;
+    final next = followUps.first;
+    say('طلبتَ أيضًا: ${next.label}.', actionLabel: 'تنفيذ',
+        onAction: () => unawaited(ask(next.heard, action: next.action)));
   }
 
   Future<void> _open(_Capture capture, AssistantDraft draft) async {
@@ -295,10 +354,11 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
-  void say(String message) {
+  void say(String message, {String? actionLabel, VoidCallback? onAction}) {
     final messenger = messengerKey.currentState;
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(message)));
+    messenger?.showSnackBar(SnackBar(content: Text(message),
+        action: actionLabel == null || onAction == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction)));
   }
 
   static String _withHeard(String heard, String message) =>
@@ -336,9 +396,12 @@ class AssistantController extends ChangeNotifier {
 }
 
 class _Capture {
-  const _Capture(this.scope, this.context);
+  const _Capture(this.scope, this.context, {this.typed = false});
   final AssistantScopeState scope;
   final AssistantContext context;
+
+  /// Typed, an example, or a follow-up, rather than spoken.
+  final bool typed;
 }
 
 class _RouteChanges extends NavigatorObserver {

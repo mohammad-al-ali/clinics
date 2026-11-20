@@ -14,6 +14,9 @@ abstract interface class AssistantClient {
   /// Sends either a transcript or a WAV clip.
   Future<AssistantResult> interpret(String requestId, AssistantContext context,
       {String? transcript, Uint8List? wav, String? action});
+
+  /// Answers a clinic-data question for the patient the doctor picked. The model is not called.
+  Future<AssistantResult> answer(String requestId, Map<String, Object?> question, String patientId);
 }
 
 class ApiAssistantClient implements AssistantClient {
@@ -27,6 +30,11 @@ class ApiAssistantClient implements AssistantClient {
   @override
   Future<AssistantCapabilities> capabilities() async =>
       AssistantCapabilities.fromJson(await api.request('GET', '/api/assistant/capabilities') as Map);
+
+  @override
+  Future<AssistantResult> answer(String requestId, Map<String, Object?> question, String patientId) async =>
+      AssistantResult.fromJson(await api.request('POST', '/api/assistant/answers',
+          body: {'requestId': requestId, 'question': question, 'patientId': patientId}) as Map);
 
   @override
   Future<AssistantResult> interpret(String requestId, AssistantContext context,

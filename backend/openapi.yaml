@@ -455,11 +455,15 @@ paths:
       operationId: createAssistantDraft
       tags: [Assistant]
       description: >-
-        Requires DOCTOR and CSRF. Interprets one request that was typed or transcribed on the device and
-        returns a draft for an existing screen. It never writes clinic data, and the request is neither
-        stored nor logged. The doctor reviews the draft and saves with the normal operation. Patients are
+        Requires DOCTOR and CSRF. Interprets one request that was typed or transcribed on the device. It
+        returns a draft for an existing screen, a choice for the doctor, or an answer. Answers cover what the
+        assistant can do, questions about the clinic's own records (computed by the server with read-only
+        queries), greetings, and fixed replies for medical or out-of-scope questions. Every answer text is
+        written by the server, never by the model. It never writes clinic data, and the request is neither
+        stored nor logged. The doctor reviews a draft and saves with the normal operation. Patients are
         matched only within the caller's clinic; patient records are never sent to the model. The model
-        receives the transcript, the screen context, and the clinic-local date.
+        receives the transcript, the screen context, and the clinic-local date. Typed help requests such as
+        "بماذا تستطيع مساعدتي" are answered without calling the model.
       requestBody:
         required: true
         content:
@@ -482,7 +486,7 @@ paths:
       description: >-
         Requires DOCTOR and CSRF. Fallback when the device cannot transcribe Arabic. The clip goes to the
         configured model in memory and is discarded after the request; it is never stored or logged.
-        Clips shorter than 0.3 seconds return UNSUPPORTED with reason NO_SPEECH without calling the model.
+        Clips shorter than 0.3 seconds return ANSWER with kind NO_SPEECH without calling the model.
       requestBody:
         required: true
         content:
@@ -511,6 +515,26 @@ paths:
         '502': {$ref: '#/components/responses/BadGateway'}
         '503': {$ref: '#/components/responses/ServiceUnavailable'}
         '504': {$ref: '#/components/responses/GatewayTimeout'}
+  /api/assistant/answers:
+    post:
+      operationId: answerAssistantQuestion
+      tags: [Assistant]
+      description: >-
+        Requires DOCTOR and CSRF. Answers a clinic-data question again for the patient the doctor picked
+        after a NEEDS_CLARIFICATION result with reason PATIENT_AMBIGUOUS. Send that result's question
+        unchanged. The server checks that the patient belongs to the caller's clinic and computes the answer
+        with read-only queries; the model is not called and the request does not count toward the limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantAnswerRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/AssistantResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -634,7 +658,7 @@ components:
         requestId: {type: string, format: uuid, description: Echoed back so the client can discard late answers.}
         transcript: {type: string, minLength: 1, maxLength: 500}
         context: {$ref: '#/components/schemas/AssistantContext'}
-        action: {type: string, maxLength: 40, pattern: '^[a-z_]+$', description: An action the doctor chose from an INTENT_AMBIGUOUS answer. Restricts the model to that action.}
+        action: {type: string, maxLength: 40, pattern: '^[a-z_]+$', description: 'An action the doctor chose from an INTENT_AMBIGUOUS result, or the action of a follow-up. Restricts the model to that function.'}
     AssistantAudioRequest:
       type: object
       additionalProperties: false
@@ -678,27 +702,104 @@ components:
       required: [requestId, status, heard]
       properties:
         requestId: {type: string, format: uuid}
-        status: {type: string, enum: [DRAFT, NEEDS_CLARIFICATION, UNSUPPORTED]}
+        status:
+          type: string
+          enum: [DRAFT, NEEDS_CLARIFICATION, ANSWER]
+          description: DRAFT opens a screen with suggested values. NEEDS_CLARIFICATION asks the doctor to choose. ANSWER shows text written by the server.
         heard: {type: string, description: What the assistant understood, shown to the doctor. Empty when nothing was heard.}
         reason:
           type: string
-          enum: [NOT_UNDERSTOOD, NOT_SUPPORTED, MULTIPLE_REQUESTS, NO_SPEECH, INTENT_AMBIGUOUS, PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS]
-          description: Why the answer is not a plain draft. PATIENT_NOT_FOUND and SIMILAR_PATIENT_EXISTS accompany a DRAFT as a note.
+          enum: [INTENT_AMBIGUOUS, PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS]
+          description: Why the doctor must choose, or a note on a DRAFT. PATIENT_NOT_FOUND and SIMILAR_PATIENT_EXISTS accompany a DRAFT.
         draft: {$ref: '#/components/schemas/AssistantDraft'}
         choices:
           type: array
           maxItems: 6
-          description: With PATIENT_AMBIGUOUS, picking a patient sets the draft's patientId; NEW_PATIENT keeps the spoken name and phone. With INTENT_AMBIGUOUS, send the transcript again with the chosen action.
+          description: >-
+            With PATIENT_AMBIGUOUS and a draft, picking a patient sets the draft's patientId; NEW_PATIENT keeps the
+            spoken name and phone. With PATIENT_AMBIGUOUS and a question, send the question to answerAssistantQuestion
+            with the picked patient. With INTENT_AMBIGUOUS, send the transcript again with the chosen action.
           items: {$ref: '#/components/schemas/AssistantChoice'}
+        answer: {$ref: '#/components/schemas/AssistantAnswer'}
+        question: {$ref: '#/components/schemas/AssistantQuestion'}
+        followUps:
+          type: array
+          maxItems: 2
+          description: Other requests heard in the same utterance. To run one, send its heard text as the transcript with its action.
+          items: {$ref: '#/components/schemas/AssistantFollowUp'}
+    AssistantAnswerKind:
+      type: string
+      description: >-
+        HELP lists the capabilities. DATA answers a question about the clinic's records. MEDICAL_DECLINED is the
+        fixed reply to any medical question; the assistant gives no medical advice.
+      enum: [HELP, DATA, GREETING, THANKS, MEDICAL_DECLINED, OUT_OF_SCOPE, NOT_UNDERSTOOD, NO_SPEECH, PATIENT_NOT_FOUND]
+    AssistantAnswerItem:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string}
+        detail: {type: string}
+        examples: {type: array, items: {type: string}, description: Arabic phrases the doctor can send as written.}
+    AssistantAnswer:
+      type: object
+      required: [kind, title, text, items]
+      description: Written by the server from fixed text and computed values, never by the model.
+      properties:
+        kind: {$ref: '#/components/schemas/AssistantAnswerKind'}
+        title: {type: string}
+        text: {type: string}
+        items: {type: array, items: {$ref: '#/components/schemas/AssistantAnswerItem'}}
+        action:
+          type: object
+          required: [label, draft]
+          description: Optional button that opens a screen.
+          properties:
+            label: {type: string}
+            draft: {$ref: '#/components/schemas/AssistantDraft'}
+    AssistantMetric:
+      type: string
+      description: Clinic-data questions the assistant answers with read-only queries.
+      enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT]
+    AssistantPeriod:
+      type: string
+      description: Clinic-local days. Weeks start on Saturday. DAY needs a date.
+      enum: [TODAY, TOMORROW, YESTERDAY, THIS_WEEK, NEXT_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH, DAY]
+    AssistantQuestion:
+      type: object
+      additionalProperties: false
+      required: [metric]
+      properties:
+        metric: {$ref: '#/components/schemas/AssistantMetric'}
+        period: {$ref: '#/components/schemas/AssistantPeriod'}
+        date: {type: string, format: date}
+    AssistantAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, question, patientId]
+      properties:
+        requestId: {type: string, format: uuid}
+        question: {$ref: '#/components/schemas/AssistantQuestion'}
+        patientId: {type: string, format: uuid, description: The patient the doctor picked. It must belong to the caller's clinic.}
+    AssistantFollowUp:
+      type: object
+      required: [action, label, heard]
+      properties:
+        action: {type: string}
+        label: {type: string, description: Arabic label written by the server.}
+        heard: {type: string}
     AssistantCapabilities:
       type: object
-      required: [enabled, audioInput, maxAudioSeconds, maxAudioBytes, maxTranscriptLength]
+      required: [enabled, audioInput, maxAudioSeconds, maxAudioBytes, maxTranscriptLength, help]
       properties:
         enabled: {type: boolean}
         audioInput: {type: boolean, description: Whether the server accepts audio clips.}
         maxAudioSeconds: {type: integer}
         maxAudioBytes: {type: integer}
         maxTranscriptLength: {type: integer}
+        help:
+          type: array
+          description: What the assistant can do, built from the registered actions. The same list answers a HELP request.
+          items: {$ref: '#/components/schemas/AssistantAnswerItem'}
     Problem:
       type: object
       required: [status, code]
@@ -729,7 +830,7 @@ components:
       description: Updated booking; use returned version for the next change.
       content: {application/json: {schema: {$ref: '#/components/schemas/Appointment'}}}
     AssistantResult:
-      description: A draft, a choice for the doctor, or an explanation. Nothing was saved.
+      description: A draft, a choice for the doctor, or an answer. Nothing was saved.
       content: {application/json: {schema: {$ref: '#/components/schemas/AssistantResult'}}}
     PayloadTooLarge:
       description: The recording is longer than 15 seconds or larger than the limit (AUDIO_TOO_LARGE).

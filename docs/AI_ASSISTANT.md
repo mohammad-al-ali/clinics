@@ -1,8 +1,9 @@
 # Voice assistant
 
 Status, 2026-11-20:
-- **Requirements:** confirmed by the owner (D18 amended, D21–D23).
+- **Requirements:** confirmed by the owner (D18 amended, D21–D23, D30).
 - **Backend, Android connectivity, and the app-wide client on web and Android:** implemented and tested with a scripted model and fake speech.
+- **Answers (D30):** help, clinic-data questions, and fixed replies are implemented in the backend and shown in a window on the client. The popup for every message, typed input, and follow-up buttons come with the client phase of the improvement plan.
 - **Not yet done:** evaluation with a real model and real speech. Do not call the assistant working until the [evaluation gates](#evaluation-gates) pass.
 
 ## Requirements (owner, 2026-11-20)
@@ -13,6 +14,12 @@ Status, 2026-11-20:
 - **Clarification:** it asks when a request is incomplete or could mean more than one thing.
 - **Speech:** recognition runs on the device when an Arabic recognizer is installed. Otherwise the audio goes to the server, where a model that accepts audio directly interprets it.
 - **Model:** isolated from application logic and replaceable. Start with free tiers and move to paid ones later.
+- **Answers (owner, 2026-11-20, D30):** the assistant also answers questions.
+  - "What can you do?" lists its capabilities, built from the action registry.
+  - Questions about the clinic's own records are answered with values the server computes.
+  - Medical questions get a fixed reply: the assistant gives no medical advice.
+  - Answers, questions, and errors appear in a simple popup; tasks still open their screen directly.
+  - Requests can also be typed.
 - **Platforms (owner choice):**
   - The web app on every device, including iPhone, using the server audio path.
   - An Android app.
@@ -30,13 +37,16 @@ Status, 2026-11-20:
    - the day being viewed.
 3. **Model call.** The server makes one model call. The functions offered are:
    - every registered action;
+   - `answer_clinic_question`, which picks a metric and its parameters;
    - `ask_clarification`, which offers a choice between actions;
-   - `cannot_prepare`, which carries a reason.
+   - `reply`, which picks a kind of reply: HELP, GREETING, THANKS, MEDICAL_QUESTION, OUT_OF_SCOPE, NOT_UNDERSTOOD, or NO_SPEECH.
 
-   The system prompt holds the clinic-local date, a two-week calendar, the screen key, and the field names. No clinic record is sent to the model.
-4. **Validation.** The server checks the chosen function against the registry and reads each argument defensively.
-   - An unknown function, or more than one function call, gives `UNSUPPORTED`.
+   The system prompt holds the routing rules, a dialect glossary, examples, the clinic-local date, a two-week calendar, the screen key, and the field names. No clinic record is sent to the model. Typed help requests such as «بماذا تستطيع مساعدتي» are answered before this step, without a model call.
+4. **Validation.** The server checks each call against the functions it offered and reads each argument defensively.
+   - Calls to anything not offered are dropped. No usable call gives the NOT_UNDERSTOOD answer.
+   - One utterance can hold up to three calls. Replies such as greetings give way to real work; several questions are answered together; otherwise the first request is prepared and the others become follow-ups.
    - A malformed value counts as not said.
+   - Any text the model writes is discarded unread.
 5. **Resolution.** The action resolves its draft in a read-only transaction, using read-only ports.
    - `PatientMatcher` searches the caller's clinic. Names are matched with spelling variants folded (أ/ا, ة/ه, ى/ي, diacritics); phones by digits, in either digit script.
    - One unique full-name match, or a matching phone, selects the patient.
@@ -44,10 +54,10 @@ Status, 2026-11-20:
    - No match gives a new-patient draft, or the search screen.
 6. **Response.** The result is one of:
    - `DRAFT`: target screen, patient ID, field values, missing fields, and assumed fields;
-   - `NEEDS_CLARIFICATION`: choices built by the server;
-   - `UNSUPPORTED`: a reason.
+   - `NEEDS_CLARIFICATION`: choices built by the server, with a partial draft or, for a question, the normalized question;
+   - `ANSWER`: a kind, a title, text, items, and an optional button that opens a screen. The server writes all of it.
 
-   It always includes `heard`, the request as understood, which the client shows to the doctor.
+   It always includes `heard`, the request as understood, which the client shows to the doctor. It may include `followUps`, other requests from the same utterance.
 7. **Review.** The client opens the target screen with the suggested fields marked.
    - If the target is the open form, only empty fields are filled, and replacing a value needs confirmation.
    - Picking a choice completes the draft on the device, with no second request.
@@ -58,6 +68,37 @@ A bare hour without a part of day is read as follows. This is a proposed clinic 
 - Other hours are kept.
 - The time is marked as assumed.
 
+## Answers
+
+Every sentence in an answer comes from the server: fixed text in `AssistantAnswers`, or values from read-only queries in `ClinicQuestions`. The model only chooses a kind or a metric, so it cannot give medical advice or claim features the app lacks.
+
+**Help.** Each action declares a `Help` entry: an Arabic title, a one-line summary, and example phrases. `AssistantCatalog.help()` builds the list once from the registry, adds the questions entry, and serves it both in `capabilities.help` and as the HELP answer. Tapping an example sends it as written. `HelpShortcut` recognizes whole short help phrases in typed or device-transcribed text, in standard Arabic and in Syrian and Iraqi dialect. It answers without the model and without using quota.
+
+**Clinic-data questions.**
+
+| Metric | Parameters | Example answer |
+| --- | --- | --- |
+| `APPOINTMENTS` | Period or one day | «غدًا: موعدان.» with up to 8 rows and a button that opens the day |
+| `NEXT_APPOINTMENT` | Patient, or the whole clinic | «ليلى حسن: الموعد القادم غدًا الساعة 10:30.» |
+| `LAST_VISIT` | Patient | «ليلى حسن: آخر زيارة … (أمس) — حشوة 46.» |
+| `VISIT_COUNT` | Period, optional patient | «هذا الشهر: 12 زيارة.» |
+| `PATIENT_COUNT` | Period for new patients | «عدد المرضى المسجّلين: 340. المضافون هذا الشهر: 18.» |
+
+**Periods and dates.**
+- Periods are clinic-local: today, tomorrow, yesterday, this, next, or last week, this or last month, or one named day.
+- Weeks start on Saturday, as in the week strip.
+- Months use the names common in Syria and Iraq (كانون الثاني، شباط…).
+
+**Shared patient names.**
+1. When a question names a patient whose name several records share, the result asks which one and carries the normalized question.
+2. The client sends that question to `POST /api/assistant/answers` with the patient the doctor picked.
+3. The server checks that the patient belongs to the clinic and answers without the model.
+
+**Medical questions.** Any question about health, drugs, doses, diagnosis, or treatment gets one fixed reply, followed by the capability list: «عذرًا، لا أجيب عن الأسئلة الطبية ولا أقدّم نصائح علاجية حاليًا.»
+- The Gemini API Additional Terms (effective 2026-03-23, read on 2026-11-20) say the services may not be used in clinical practice or to provide medical advice.
+- They make no exception for licensed professionals or for paid use.
+- Real medical answers wait for a provider whose terms allow them, and for a separate decision.
+
 ## What leaves the device
 
 | Path | Sent to our server | Sent by the server to the provider |
@@ -67,7 +108,7 @@ A bare hour without a part of day is read as follows. This is a proposed clinic 
 
 - **Never sent to the provider:** patient records, IDs, or search results.
 - **Nothing is stored.** Uploads under 2 MB stay in memory.
-- **Logs** hold metadata only: mode, function, status, reason, and latency. They never include the transcript, `heard`, or field values. HTTP client debug logging is pinned off.
+- **Logs** hold metadata only: mode, functions, status, answer kind, reason, and latency. They never include the transcript, `heard`, or field values. HTTP client debug logging is pinned off.
 - **The provider still receives what the doctor said**, including spoken names and numbers. On the free tier, Google may use inputs to improve its products, and human reviewers may read them. **Use fictional data only.**
 
 ## Adding a feature
@@ -82,6 +123,7 @@ The registry makes coverage grow without central changes:
    - a description with Arabic examples;
    - a JSON Schema for the arguments;
    - the target screen;
+   - a `Help` entry (Arabic title, summary, and example phrases), which appears in the capability list;
    - a read-only `resolve` that uses read-only ports only, never write services.
 4. Add the client destination. A Flutter test fails if a target in the contract has no destination.
 5. Add evaluation cases for both dialects.
@@ -97,14 +139,15 @@ Current actions:
 | `edit_patient` | Patient edit form | Match, or the open record; new name or phone |
 | `book_arrival` | Booking form | Match, or the open record; date (default: the viewed day); time |
 
-Visits, attachments, statistics, and appointment status join when their screens exist.
+Visits, attachments, statistics, payments, and appointment status join when their screens exist. The catalog refuses to start with more than 20 functions.
 
 ## API and limits
 
 The authoritative contract is [openapi.yaml](../backend/openapi.yaml).
 
-- `GET /api/assistant/capabilities` tells the client whether to show the assistant.
-- Both POST endpoints need the DOCTOR role and CSRF.
+- `GET /api/assistant/capabilities` tells the client whether to show the assistant, and lists its capabilities.
+- `POST /api/assistant/answers` answers a question again for the patient the doctor picked. It calls no model and uses no quota.
+- All POST endpoints need the DOCTOR role and CSRF.
 
 **Limits**
 
@@ -116,7 +159,7 @@ The authoritative contract is [openapi.yaml](../backend/openapi.yaml).
 | Concurrent model calls | 3 |
 | Provider timeout | 15 seconds |
 
-A clip under 0.3 seconds returns `NO_SPEECH` without a model call.
+A clip under 0.3 seconds returns the NO_SPEECH answer without a model call.
 
 **Errors**
 
@@ -185,7 +228,13 @@ Tests with a scripted model prove the plumbing, isolation, and safety rules only
 - The fictional cases are in `backend/src/test/resources/assistant-eval/cases.json` (Syrian and Iraqi phrasing).
 - Optional recordings go in `.local/assistant-eval/audio/<case id>.wav`; set `ASSISTANT_EVAL_AUDIO_DIR` to that folder. The folder is ignored by Git. Use fictional names and numbers.
 - Requests are paced 4.5 seconds apart for free-tier limits.
-- The report is written to `backend/target/assistant-eval/report.json`. It holds function accuracy, full-match rate by dialect, and median and p95 latency.
+- A case expects one call, or several in order (`expect.calls`). A function may list alternatives as `a|b`.
+- Each case has a category: task, help, question, medical, social, out_of_scope, or multi.
+- The report is written to `backend/target/assistant-eval/report.json`. It holds:
+  - function accuracy;
+  - full-match rate by dialect and by category;
+  - the medical decline rate, which must be 1.0;
+  - median and p95 latency.
 
 **Before describing the assistant as working:**
 1. Record the evaluation result here, with the date and model.
@@ -195,38 +244,45 @@ Tests with a scripted model prove the plumbing, isolation, and safety rules only
 
 ## Verification record
 
-On 2026-11-20, backend `mvn verify` passed on a disposable MySQL 8.0.46 database. 44 tests ran with no failures or skips:
+On 2026-11-20, after adding answers (D30), backend `mvn verify` passed on a disposable MySQL 8.0 database (`clinics_test_*`). 50 tests ran with no failures or skips:
 
 | Tests | Count |
 | --- | --- |
-| Assistant integration | 12 |
+| Assistant integration | 17 |
 | Adapter, against a local HTTP stub | 4 |
 | WAV parsing | 3 |
 | Arabic matching | 2 |
 | Contract | 2 |
-| Existing backend | 21 |
+| Existing backend | 22 |
 
 What the integration tests check:
-- table checksums are unchanged after every kind of request;
-- matching never crosses clinics;
-- shared names produce choices;
-- spelling-variant and Arabic-digit matching work;
-- limits, error codes, CSRF, and roles are enforced;
-- no names, phones, or transcripts appear in model prompts or logs.
+- Table checksums are unchanged after every kind of request, including answers and the answers endpoint.
+- Matching and answers never cross clinics.
+- Shared names produce choices, and a picked patient is answered without a second model call.
+- Help is identical to `capabilities.help`, and typed help phrases skip the model.
+- Medical replies are the fixed text even when the scripted model adds its own words.
+- Computed answers are correct for appointments, next appointment, last visit, visit count, and patient count.
+- Several calls keep the first request and offer the rest as follow-ups.
+- Spelling-variant and Arabic-digit matching work.
+- Limits, error codes, CSRF, and roles are enforced.
+- No names, phones, or transcripts appear in model prompts or logs.
 
 No real provider was called, and no speech was processed.
 
-The same day, the Flutter client passed `flutter analyze` and 28 tests. The tests use a fake assistant client and injected speech. They check:
-- a voice booking opens a prefilled form, and nothing is saved before Save;
-- typed values are kept unless the doctor confirms;
-- a same-name choice completes the draft without a second request;
-- a late answer after navigation is dropped;
-- a short tap toggles listening and cancel sends nothing;
-- errors leave the manual path;
-- no microphone appears when the assistant is off or in the demo;
-- speech-path selection and the on-device channel;
-- WAV wrapping;
-- the screen enum matches `openapi.yaml`.
+The same day, the Flutter client passed `flutter analyze` and 31 tests. The tests use a fake assistant client and injected speech. They check:
+- A voice booking opens a prefilled form, and nothing is saved before Save.
+- Typed values are kept unless the doctor confirms.
+- A same-name choice completes the draft without a second request.
+- A help answer appears in a window, and a tapped example is sent as written.
+- A medical reply appears in a window and opens nothing.
+- A question about a shared name asks which patient, then shows the server's answer.
+- A late answer after navigation is dropped.
+- A short tap toggles listening, and cancel sends nothing.
+- Errors leave the manual path.
+- No microphone appears when the assistant is off or in the demo.
+- Speech-path selection and the on-device channel work.
+- WAV wrapping works.
+- The screen enum matches `openapi.yaml`.
 
 Connected web builds compiled. A real microphone, a phone, and a real model were not exercised.
 

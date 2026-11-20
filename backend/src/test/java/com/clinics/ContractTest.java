@@ -10,7 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import com.clinics.assistant.AssistantDtos;
 import com.clinics.assistant.AssistantField;
+import com.clinics.assistant.AssistantMetric;
+import com.clinics.assistant.AssistantPeriod;
 import com.clinics.assistant.AssistantScreen;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -36,22 +39,33 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(23);
+        assertThat(operationIds).hasSize(24);
         resolveReferences(specification, specification);
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void assistantEnumsMatchTheJavaTypes() throws Exception {
+    void enumsMatchTheJavaTypes() throws Exception {
         Map<String, Object> specification;
         try (InputStream input = Files.newInputStream(Path.of("openapi.yaml"))) {
             specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
         }
         var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) specification.get("components")).get("schemas");
-        assertThat((List<String>) schemas.get("AssistantScreen").get("enum"))
-                .containsExactly(Arrays.stream(AssistantScreen.values()).map(Enum::name).toArray(String[]::new));
-        assertThat((List<String>) schemas.get("AssistantField").get("enum"))
-                .containsExactly(Arrays.stream(AssistantField.values()).map(Enum::name).toArray(String[]::new));
+        Map<String, Class<? extends Enum<?>>> enums = Map.of(
+                "AssistantScreen", AssistantScreen.class,
+                "AssistantField", AssistantField.class,
+                "AssistantAnswerKind", AssistantDtos.AnswerKind.class,
+                "AssistantMetric", AssistantMetric.class,
+                "AssistantPeriod", AssistantPeriod.class);
+        enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
+                .containsExactly(names(type)));
+        var result = (Map<String, Map<String, Object>>) schemas.get("AssistantResult").get("properties");
+        assertThat((List<String>) result.get("status").get("enum")).containsExactly(names(AssistantDtos.Status.class));
+        assertThat((List<String>) result.get("reason").get("enum")).containsExactly(names(AssistantDtos.Reason.class));
+    }
+
+    private static String[] names(Class<? extends Enum<?>> type) {
+        return Arrays.stream(type.getEnumConstants()).map(Enum::name).toArray(String[]::new);
     }
 
     private void resolveReferences(Object node, Map<String, Object> root) {

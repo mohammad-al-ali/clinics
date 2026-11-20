@@ -2,29 +2,35 @@ package com.clinics.assistant;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import com.clinics.assistant.AssistantCatalog.ReplyKind;
+import com.clinics.assistant.AssistantDtos.Answer;
 import com.clinics.assistant.AssistantDtos.Capabilities;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Context;
+import com.clinics.assistant.AssistantDtos.FollowUp;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.assistant.AssistantDtos.Result;
 import com.clinics.assistant.AssistantDtos.Status;
+import com.clinics.assistant.AssistantModel.Call;
 import com.clinics.identity.ClinicContext;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
-import tools.jackson.databind.JsonNode;
 
 /**
- * Interprets one request: one model call that picks a registered action, then read-only
- * resolution against the doctor's clinic. Returns a draft; never writes, stores, or logs
- * the request content.
+ * Interprets one request: one model call that picks registered functions, then read-only
+ * resolution against the doctor's clinic. Returns a draft, a question for the doctor, or an
+ * answer written by the server. Never writes, stores, or logs the request content.
  */
 @Service
 public class AssistantService {
@@ -36,20 +42,22 @@ public class AssistantService {
     private final AssistantLimits limits;
     private final DraftResolver resolver;
     private final PatientLookup patients;
+    private final ClinicQuestions questions;
 
     public AssistantService(AssistantCatalog catalog, AssistantModel model, AssistantLimits limits,
-                            DraftResolver resolver, PatientLookup patients) {
+                            DraftResolver resolver, PatientLookup patients, ClinicQuestions questions) {
         this.catalog = catalog;
         this.model = model;
         this.limits = limits;
         this.resolver = resolver;
         this.patients = patients;
+        this.questions = questions;
     }
 
     public Capabilities capabilities() {
         boolean enabled = model.available();
         return new Capabilities(enabled, enabled && model.acceptsAudio(), WavClip.MAX_SECONDS, WavClip.MAX_BYTES,
-                MAX_TRANSCRIPT);
+                MAX_TRANSCRIPT, catalog.help());
     }
 
     public Result fromText(ClinicContext.Clinic clinic, AssistantDtos.TextRequest request) {
@@ -59,10 +67,18 @@ public class AssistantService {
     public Result fromAudio(ClinicContext.Clinic clinic, AssistantDtos.AudioRequest request, byte[] audio) {
         if (!model.available() || !model.acceptsAudio()) throw AssistantErrors.unavailable();
         WavClip clip = WavClip.parse(audio);
-        if (clip.tooShort()) {
-            return new Result(request.requestId(), Status.UNSUPPORTED, "", Reason.NO_SPEECH, null, null);
-        }
+        if (clip.tooShort()) return Result.answered(request.requestId(), "", AssistantAnswers.noSpeech());
         return interpret(clinic, request.requestId(), request.context(), request.action(), null, clip.bytes());
+    }
+
+    /** Answers a question again for the patient the doctor picked. No model call and no quota. */
+    public Result answer(ClinicContext.Clinic clinic, AssistantDtos.AnswerRequest request) {
+        PatientService.Patient patient = patients.get(clinic.id(), request.patientId().toString());
+        ZonedDateTime now = ZonedDateTime.now(ZoneId.of(clinic.timezone()));
+        var resolution = new Resolution(clinic, now.toLocalDate(), new Context(AssistantScreen.TODAY, null, null, null), null);
+        Answer answer = resolver.read(() -> questions.answer(resolution, request.question(), patient));
+        log.info("Assistant answer metric={} kind={}", request.question().metric(), answer.kind());
+        return Result.answered(request.requestId(), "", answer);
     }
 
     private Result interpret(ClinicContext.Clinic clinic, UUID requestId, Context context, String hint,
@@ -70,9 +86,15 @@ public class AssistantService {
         if (!model.available()) throw AssistantErrors.unavailable();
         PatientService.Patient current = context.patientId() == null ? null
                 : patients.get(clinic.id(), context.patientId().toString());
-        List<AssistantModel.Tool> tools = hint == null ? catalog.allTools()
-                : catalog.toolsFor(catalog.action(hint).orElseThrow(() -> ApiException.invalid("Unknown assistant action.")));
         ZonedDateTime now = ZonedDateTime.now(ZoneId.of(clinic.timezone()));
+        var resolution = new Resolution(clinic, now.toLocalDate(), context, current);
+        if (hint == null && transcript != null && HelpShortcut.matches(transcript)) {
+            log.info("Assistant request mode=text function=help-shortcut status=ANSWER kind=HELP ms=0");
+            return Result.answered(requestId, transcript, AssistantAnswers.help(catalog.help()));
+        }
+        List<AssistantModel.Tool> tools = hint == null ? catalog.allTools()
+                : catalog.toolsFor(hint).orElseThrow(() -> ApiException.invalid("Unknown assistant action."));
+        Set<String> offered = tools.stream().map(AssistantModel.Tool::name).collect(Collectors.toSet());
         String system = AssistantPrompt.system(now, context, current != null);
 
         long started = System.nanoTime();
@@ -80,39 +102,81 @@ public class AssistantService {
         try (var permit = limits.acquire(clinic.doctorId())) {
             decision = model.decide(new AssistantModel.Request(system, tools, transcript, wav));
         }
-        String heard = transcript != null ? transcript : Slots.display(decision.arguments(), "heard", MAX_TRANSCRIPT);
-        Outcome outcome = outcome(decision, new Resolution(clinic, now.toLocalDate(), context, current));
-        Result result = switch (outcome) {
-            case Outcome.Ready ready -> new Result(requestId, Status.DRAFT, heard, ready.note(), ready.draft(), null);
-            case Outcome.Choose choose ->
-                    new Result(requestId, Status.NEEDS_CLARIFICATION, heard, choose.reason(), choose.partial(), choose.choices());
-            case Outcome.Refused refused -> new Result(requestId, Status.UNSUPPORTED, heard, refused.reason(), null, null);
-        };
+        // Functions that were not offered are dropped: the model cannot reach anything else.
+        List<Call> calls = decision.calls().stream().filter(call -> offered.contains(call.function())).toList();
+        String heard = transcript != null ? transcript : heard(calls);
+        Result result = respond(requestId, heard, calls, resolution);
         // Metadata only: never the transcript, the heard text, or any field value.
-        log.info("Assistant request mode={} function={} status={} reason={} ms={}", wav == null ? "text" : "audio",
-                catalog.known(decision.function()) ? decision.function() : "other", result.status(), result.reason(),
+        log.info("Assistant request mode={} function={} status={} kind={} reason={} ms={}", wav == null ? "text" : "audio",
+                calls.isEmpty() ? "none" : calls.stream().map(Call::function).collect(Collectors.joining("+")),
+                result.status(), result.answer() == null ? null : result.answer().kind(), result.reason(),
                 (System.nanoTime() - started) / 1_000_000);
         return result;
     }
 
-    private Outcome outcome(AssistantModel.Decision decision, Resolution resolution) {
-        if (decision.function() == null) return new Outcome.Refused(Reason.NOT_UNDERSTOOD);
-        if (decision.multiple()) return new Outcome.Refused(Reason.MULTIPLE_REQUESTS);
-        JsonNode arguments = decision.arguments();
-        if (AssistantCatalog.CANNOT_PREPARE.equals(decision.function())) {
-            String reason = arguments.path("reason").asString("");
-            return new Outcome.Refused(AssistantCatalog.REFUSALS.stream().filter(value -> value.name().equals(reason))
-                    .findFirst().orElse(Reason.NOT_UNDERSTOOD));
+    /**
+     * Greetings, thanks and other replies give way to real work in the same utterance. Several
+     * questions are answered together; otherwise the first request is prepared and the others
+     * are offered as follow-ups the doctor can run next.
+     */
+    private Result respond(UUID requestId, String heard, List<Call> calls, Resolution resolution) {
+        if (calls.isEmpty()) return Result.answered(requestId, heard, AssistantAnswers.notUnderstood(catalog.help()));
+        List<Call> work = calls.stream().filter(call -> !AssistantCatalog.REPLY.equals(call.function())).toList();
+        if (work.isEmpty()) {
+            ReplyKind kind = Slots.enumValue(calls.get(0).arguments(), "kind", ReplyKind.class).orElse(ReplyKind.NOT_UNDERSTOOD);
+            return Result.answered(requestId, heard, AssistantAnswers.reply(kind, catalog.help()));
         }
-        if (AssistantCatalog.ASK_CLARIFICATION.equals(decision.function())) {
-            List<Choice> choices = StreamSupport.stream(arguments.path("options").spliterator(), false)
+        var outcomes = new ArrayList<Outcome>();
+        if (work.size() > 1 && work.stream().allMatch(call -> AssistantCatalog.QUESTION.equals(call.function()))) {
+            work.forEach(call -> outcomes.add(run(call, resolution)));
+            if (outcomes.stream().allMatch(outcome -> outcome instanceof Outcome.Answered)) {
+                return Result.answered(requestId, heard, AssistantAnswers.combine(
+                        outcomes.stream().map(outcome -> ((Outcome.Answered) outcome).answer()).toList()));
+            }
+        }
+        Outcome first = outcomes.isEmpty() ? run(work.get(0), resolution) : outcomes.get(0);
+        List<FollowUp> followUps = work.stream().skip(1).map(this::followUp).flatMap(Optional::stream).toList();
+        return result(requestId, heard, first, followUps.isEmpty() ? null : followUps);
+    }
+
+    private Outcome run(Call call, Resolution resolution) {
+        if (AssistantCatalog.ASK_CLARIFICATION.equals(call.function())) {
+            List<Choice> choices = StreamSupport.stream(call.arguments().path("options").spliterator(), false)
                     .map(option -> catalog.action(option.asString(null))).flatMap(Optional::stream).distinct()
                     .limit(3).map(action -> Choice.action(action.name(), action.label())).toList();
-            return choices.size() < 2 ? new Outcome.Refused(Reason.NOT_UNDERSTOOD)
+            return choices.size() < 2 ? Outcome.answered(AssistantAnswers.notUnderstood(catalog.help()))
                     : Outcome.choose(Reason.INTENT_AMBIGUOUS, null, choices);
         }
-        return catalog.action(decision.function())
-                .map(action -> resolver.resolve(action, resolution, arguments))
-                .orElse(new Outcome.Refused(Reason.NOT_UNDERSTOOD));
+        if (AssistantCatalog.QUESTION.equals(call.function())) {
+            return resolver.read(() -> questions.answer(resolution, call.arguments(), catalog.help()));
+        }
+        return catalog.action(call.function())
+                .map(action -> resolver.read(() -> action.resolve(resolution, call.arguments())))
+                .orElseGet(() -> Outcome.answered(AssistantAnswers.notUnderstood(catalog.help())));
+    }
+
+    private Optional<FollowUp> followUp(Call call) {
+        String heard = Slots.display(call.arguments(), "heard", MAX_TRANSCRIPT);
+        if (heard.isBlank()) return Optional.empty();
+        return catalog.label(call.function()).map(label -> new FollowUp(call.function(), label, heard));
+    }
+
+    private static Result result(UUID requestId, String heard, Outcome outcome, List<FollowUp> followUps) {
+        return switch (outcome) {
+            case Outcome.Ready ready -> new Result(requestId, Status.DRAFT, heard, ready.note(), ready.draft(), null,
+                    null, null, followUps);
+            case Outcome.Choose choose -> new Result(requestId, Status.NEEDS_CLARIFICATION, heard, choose.reason(),
+                    choose.partial(), choose.choices(), null, null, followUps);
+            case Outcome.AskPatient ask -> new Result(requestId, Status.NEEDS_CLARIFICATION, heard,
+                    Reason.PATIENT_AMBIGUOUS, null, ask.choices(), null, ask.question(), followUps);
+            case Outcome.Answered answered -> new Result(requestId, Status.ANSWER, heard, null, null, null,
+                    answered.answer(), null, followUps);
+        };
+    }
+
+    /** What the model understood, request by request, when the dentist spoke. */
+    private static String heard(List<Call> calls) {
+        return calls.stream().map(call -> Slots.display(call.arguments(), "heard", MAX_TRANSCRIPT))
+                .filter(text -> !text.isBlank()).distinct().collect(Collectors.joining("، "));
     }
 }

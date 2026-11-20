@@ -6,6 +6,7 @@ import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -21,7 +22,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class AppointmentService {
+public class AppointmentService implements AppointmentLookup {
     private final JdbcClient jdbc;
     private final PatientService patients;
     private final ObjectMapper json;
@@ -90,6 +91,7 @@ public class AppointmentService {
 
     public record Counts(long booked, long arrived, long cancelled) {}
 
+    @Override
     public Counts countArrivals(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
         return jdbc.sql("""
                 SELECT COUNT(CASE WHEN status = 'BOOKED' THEN 1 END) AS booked,
@@ -102,6 +104,16 @@ public class AppointmentService {
                         rs.getLong("cancelled"))).single();
     }
 
+    @Override
+    public Optional<Appointment> nextBooked(String clinicId, String patientId, LocalDateTime fromUtc) {
+        var query = jdbc.sql(SELECT + "WHERE a.clinic_id = :clinic AND a.status = 'BOOKED' AND a.arrival_at >= :from "
+                        + (patientId == null ? "" : "AND a.patient_id = :patient ") + "ORDER BY a.arrival_at, a.id LIMIT 1")
+                .param("clinic", clinicId).param("from", fromUtc);
+        if (patientId != null) query = query.param("patient", patientId);
+        return query.query(MAPPER).optional();
+    }
+
+    @Override
     public List<Appointment> forDay(ClinicContext.Clinic clinic, LocalDate requestedDate) {
         ZoneId zone = ZoneId.of(clinic.timezone());
         LocalDate date = requestedDate == null ? LocalDate.now(zone) : requestedDate;

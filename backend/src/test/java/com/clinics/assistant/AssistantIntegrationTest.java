@@ -138,8 +138,8 @@ class AssistantIntegrationTest {
         String everything = sent.system() + json.writeValueAsString(sent.tools());
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
-                "create_patient", "edit_patient", "find_patients", "open_day", "open_patient", "ask_clarification",
-                "cannot_prepare");
+                "create_patient", "edit_patient", "find_patients", "open_day", "open_patient", "answer_clinic_question",
+                "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
 
@@ -218,19 +218,20 @@ class AssistantIntegrationTest {
     }
 
     @Test
-    void refusalsUnknownFunctionsAndAmbiguousIntentNeverProduceAWrongDraft() throws Exception {
+    void unknownFunctionsRepliesAndAmbiguousIntentNeverProduceAWrongDraft() throws Exception {
         Doctor doctor = doctor("refuse@example.test");
         modelCalls("delete_patient", "{\"heard\": \"احذف\"}");
         ask(doctor, "احذف المريض", on("TODAY"))
-                .andExpect(jsonPath("$.status").value("UNSUPPORTED"))
-                .andExpect(jsonPath("$.reason").value("NOT_UNDERSTOOD"))
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"))
+                .andExpect(jsonPath("$.answer.items[0].examples.length()").value(4))
                 .andExpect(jsonPath("$.draft").doesNotExist());
-        modelCalls("cannot_prepare", "{\"heard\": \"اطبع فاتورة\", \"reason\": \"NOT_SUPPORTED\"}");
-        ask(doctor, "اطبع فاتورة", on("TODAY")).andExpect(jsonPath("$.reason").value("NOT_SUPPORTED"));
-        when(model.decide(any())).thenReturn(new AssistantModel.Decision("open_day", json.readTree("{}"), true));
-        ask(doctor, "مواعيد اليوم وافتح ملف ليلى", on("TODAY")).andExpect(jsonPath("$.reason").value("MULTIPLE_REQUESTS"));
+        modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
+        ask(doctor, "اطبع فاتورة", on("TODAY"))
+                .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
+                .andExpect(jsonPath("$.answer.items.length()").value(7));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
-        ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.reason").value("NOT_UNDERSTOOD"));
+        ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
         ask(doctor, "ليلى", on("TODAY"))
                 .andExpect(jsonPath("$.status").value("NEEDS_CLARIFICATION"))
@@ -246,9 +247,14 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("hint@example.test");
         modelCalls("edit_patient", "{\"heard\": \"ليلى\"}");
         ask(doctor, "ليلى", on("TODAY"), "edit_patient").andExpect(status().isOk());
+        assertThat(lastRequest().tools()).extracting(AssistantModel.Tool::name).containsExactly("edit_patient", "reply");
+        modelCalls("open_day", "{\"heard\": \"مواعيد اليوم\"}");
+        ask(doctor, "مواعيد اليوم", on("TODAY"), "answer_clinic_question")
+                .andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         assertThat(lastRequest().tools()).extracting(AssistantModel.Tool::name)
-                .containsExactly("edit_patient", "cannot_prepare");
+                .containsExactly("answer_clinic_question", "reply");
         ask(doctor, "ليلى", on("TODAY"), "drop_tables").andExpect(status().isBadRequest());
+        ask(doctor, "ليلى", on("TODAY"), "reply").andExpect(status().isBadRequest());
     }
 
     @Test
@@ -265,8 +271,8 @@ class AssistantIntegrationTest {
         assertThat(sent.transcript()).isNull();
 
         audio(doctor, WavClipTest.wav(16_000, 1, 16, 0.1, false))
-                .andExpect(jsonPath("$.status").value("UNSUPPORTED"))
-                .andExpect(jsonPath("$.reason").value("NO_SPEECH"));
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.kind").value("NO_SPEECH"));
         audio(doctor, WavClipTest.wav(16_000, 1, 16, 16.0, false))
                 .andExpect(status().isContentTooLarge()).andExpect(jsonPath("$.code").value("AUDIO_TOO_LARGE"));
         audio(doctor, "RIFF....not a wave file at all, only padding text".getBytes())
@@ -285,7 +291,7 @@ class AssistantIntegrationTest {
         when(model.decide(any())).thenThrow(AssistantErrors.timeout());
         ask(doctor, "مواعيد اليوم", on("TODAY"))
                 .andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.code").value("ASSISTANT_TIMEOUT"));
-        doReturn(new AssistantModel.Decision("open_day", json.readTree("{\"heard\": \"مواعيد اليوم\"}"), false))
+        doReturn(AssistantModel.Decision.of("open_day", json.readTree("{\"heard\": \"مواعيد اليوم\"}")))
                 .when(model).decide(any());
         for (int request = 0; request < 5; request++) {
             ask(doctor, "مواعيد اليوم", on("TODAY")).andExpect(status().isOk());
@@ -328,10 +334,179 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.draft.target").value("PATIENT_EDIT"))
                 .andExpect(jsonPath("$.draft.fields.phone").value("0944777999"));
         audio(doctor, WavClipTest.wav(16_000, 1, 16, 1.0, false)).andExpect(status().isOk());
+        modelCalls("answer_clinic_question", "{\"heard\": \"متى آخر زيارة لوفاء ناصر\", \"metric\": \"LAST_VISIT\", "
+                + "\"patient_name\": \"وفاء ناصر\"}");
+        JsonNode question = body(ask(doctor, "متى آخر زيارة لوفاء ناصر", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("NEEDS_CLARIFICATION")).andReturn());
+        answers(doctor, question.path("question"), question.path("choices").path(0).path("patientId").asString())
+                .andExpect(jsonPath("$.answer.text").value("وفاء ناصر: لا توجد زيارات مسجّلة."));
+        ask(doctor, "بماذا تستطيع مساعدتي", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("HELP"));
 
         assertThat(checksums()).as("The assistant must not change any table").isEqualTo(before);
-        assertThat(output.getAll()).contains("Assistant request")
-                .doesNotContain("وفاء", "0944777", "احجز", "سجل");
+        assertThat(output.getAll()).contains("Assistant request", "Assistant answer")
+                .doesNotContain("وفاء", "0944777", "احجز", "سجل", "زيارة", "مساعدتي");
+    }
+
+    @Test
+    void helpIsBuiltFromTheRegistryAndATypedHelpRequestSkipsTheModel() throws Exception {
+        Doctor doctor = doctor("help@example.test");
+        JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
+                .andExpect(status().isOk()).andReturn()).path("help");
+        assertThat(capabilities).hasSize(7);
+        assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
+        assertThat(capabilities.get(6).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
+
+        for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
+            JsonNode answer = body(ask(doctor, phrase, on("TODAY")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ANSWER"))
+                    .andExpect(jsonPath("$.heard").value(phrase))
+                    .andExpect(jsonPath("$.answer.kind").value("HELP")).andReturn()).path("answer");
+            assertThat(answer.path("items")).isEqualTo(capabilities);
+        }
+        verify(model, never()).decide(any());
+
+        modelCalls("reply", "{\"heard\": \"قلي شو الأشياء اللي بتعرف تساعدني فيها بالعيادة\", \"kind\": \"HELP\"}");
+        JsonNode answer = body(ask(doctor, "قلي شو الأشياء اللي بتعرف تساعدني فيها بالعيادة", on("TODAY"))
+                .andExpect(jsonPath("$.answer.kind").value("HELP")).andReturn()).path("answer");
+        assertThat(answer.path("items")).isEqualTo(capabilities);
+        ask(doctor, "ساعدني احجز موعد لليلى", on("TODAY")).andExpect(status().isOk());
+        verify(model, times(2)).decide(any());
+    }
+
+    @Test
+    void medicalQuestionsGetTheFixedDeclineAndNeverTheModelsWords() throws Exception {
+        Doctor doctor = doctor("medical@example.test");
+        modelCalls("reply", """
+                {"heard": "شو المضاد الحيوي المناسب لخراج", "kind": "MEDICAL_QUESTION",
+                 "answer": "أموكسيسيلين خمسمية كل تمان ساعات"}
+                """);
+        String response = ask(doctor, "شو المضاد الحيوي المناسب لخراج؟", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
+                .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
+                .andExpect(jsonPath("$.answer.items.length()").value(7))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
+
+        modelCalls("reply", "{\"heard\": \"مرحبا\", \"kind\": \"GREETING\"}");
+        ask(doctor, "مرحبا", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("GREETING"));
+        modelCalls("reply", "{\"heard\": \"شكرا\", \"kind\": \"THANKS\"}");
+        ask(doctor, "شكرا", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("THANKS"))
+                .andExpect(jsonPath("$.answer.items").isEmpty());
+        modelCalls("reply", "{\"heard\": \"شي\", \"kind\": \"SOMETHING_ELSE\"}");
+        ask(doctor, "شي", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
+    }
+
+    @Test
+    void clinicQuestionsAreComputedOnTheServerWithinTheClinic() throws Exception {
+        Doctor doctor = doctor("questions@example.test");
+        Doctor other = doctor("questions-other@example.test");
+        String leila = patient(doctor, "ليلى حسن", "0944100001");
+        String sami = patient(doctor, "سامي يوسف", "0944100002");
+        String rami = patient(other, "رامي فارس", "0944100003");
+        LocalDate tomorrow = today().plusDays(1);
+        book(doctor, leila, tomorrow + "T10:30:00+03:00");
+        book(doctor, sami, tomorrow + "T12:00:00+03:00");
+        book(other, rami, tomorrow + "T11:00:00+03:00");
+        visit(doctor, leila, today().minusDays(1) + "T10:00:00+03:00", "حشوة", "46");
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"كم موعد عندي بكرا\", \"metric\": \"APPOINTMENTS\", \"period\": \"TOMORROW\"}");
+        String appointments = ask(doctor, "كم موعد عندي بكرا؟", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.kind").value("DATA"))
+                .andExpect(jsonPath("$.answer.text").value("غدًا: موعدان."))
+                .andExpect(jsonPath("$.answer.items.length()").value(2))
+                .andExpect(jsonPath("$.answer.items[0].title").value("10:30 · ليلى حسن"))
+                .andExpect(jsonPath("$.answer.items[0].detail").value("محجوز"))
+                .andExpect(jsonPath("$.answer.action.label").value("عرض مواعيد الغد"))
+                .andExpect(jsonPath("$.answer.action.draft.target").value("TODAY"))
+                .andExpect(jsonPath("$.answer.action.draft.fields.date").value(tomorrow.toString()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(appointments).doesNotContain("رامي");
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"متى موعد ليلى الجاي\", \"metric\": \"NEXT_APPOINTMENT\", "
+                + "\"patient_name\": \"ليلى حسن\"}");
+        ask(doctor, "متى موعد ليلى حسن الجاي؟", on("TODAY"))
+                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: الموعد القادم غدًا الساعة 10:30."));
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"آخر زيارة لليلى\", \"metric\": \"LAST_VISIT\", "
+                + "\"about_open_record\": true}");
+        ask(doctor, "إيمتى آخر مرة إجت؟", Map.of("screen", "PATIENT_RECORD", "patientId", leila))
+                .andExpect(jsonPath("$.answer.text", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.startsWith("ليلى حسن: آخر زيارة "),
+                        org.hamcrest.Matchers.endsWith(" (أمس) — حشوة 46."))))
+                .andExpect(jsonPath("$.answer.action.draft.target").value("PATIENT_RECORD"))
+                .andExpect(jsonPath("$.answer.action.draft.patientId").value(leila));
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"كم زيارة مبارح\", \"metric\": \"VISIT_COUNT\", "
+                + "\"period\": \"DAY\", \"date\": \"" + today().minusDays(1) + "\"}");
+        ask(doctor, "كم زيارة صار مبارح؟", on("TODAY"))
+                .andExpect(jsonPath("$.answer.text").value("أمس: زيارة واحدة."));
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"كم مريض عندي\", \"metric\": \"PATIENT_COUNT\"}");
+        ask(doctor, "قديش مريض عندي؟", on("TODAY"))
+                .andExpect(jsonPath("$.answer.text").value("عدد المرضى المسجّلين: 2.\nالمضافون هذا الشهر: 2."));
+        verify(model, times(5)).decide(any());
+    }
+
+    @Test
+    void aQuestionAboutASharedNameAsksThenAnswersWithoutTheModel() throws Exception {
+        Doctor doctor = doctor("shared-question@example.test");
+        Doctor other = doctor("shared-question-other@example.test");
+        String first = patient(doctor, "نور سالم", "0944200001");
+        patient(doctor, "نور سالم", "0944200002");
+        String foreign = patient(other, "نور سالم", "0944200003");
+        book(doctor, first, today().plusDays(2) + "T09:00:00+03:00");
+
+        modelCalls("answer_clinic_question", "{\"heard\": \"متى موعد نور سالم\", \"metric\": \"NEXT_APPOINTMENT\", "
+                + "\"patient_name\": \"نور سالم\"}");
+        JsonNode result = body(ask(doctor, "متى موعد نور سالم؟", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("NEEDS_CLARIFICATION"))
+                .andExpect(jsonPath("$.reason").value("PATIENT_AMBIGUOUS"))
+                .andExpect(jsonPath("$.question.metric").value("NEXT_APPOINTMENT"))
+                .andExpect(jsonPath("$.choices.length()").value(2))
+                .andExpect(jsonPath("$.choices[0].kind").value("PATIENT"))
+                .andExpect(jsonPath("$.draft").doesNotExist()).andReturn());
+
+        answers(doctor, result.path("question"), first)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.text", org.hamcrest.Matchers.startsWith("نور سالم: الموعد القادم ")));
+        answers(doctor, result.path("question"), foreign).andExpect(status().isNotFound());
+        mvc.perform(post("/api/assistant/answers").session(doctor.session()).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("requestId", UUID.randomUUID().toString(),
+                        "question", Map.of("metric", "LAST_VISIT"), "patientId", first))))
+                .andExpect(status().isForbidden());
+        answers(doctor, json.readTree("{\"metric\": \"NOT_A_METRIC\"}"), first).andExpect(status().isBadRequest());
+        verify(model, times(1)).decide(any());
+    }
+
+    @Test
+    void severalRequestsInOneUtteranceKeepTheFirstAndOfferTheRest() throws Exception {
+        Doctor doctor = doctor("several@example.test");
+        when(model.decide(any())).thenReturn(new AssistantModel.Decision(List.of(
+                call("reply", "{\"heard\": \"مرحبا\", \"kind\": \"GREETING\"}"),
+                call("book_arrival", "{\"heard\": \"احجز لسامر بكرا الساعة عشرة\", \"patient_name\": \"سامر خليل\", "
+                        + "\"time\": \"10:00\", \"time_period_stated\": true}"),
+                call("open_patient", "{\"heard\": \"افتح ملف ليلى\", \"patient_name\": \"ليلى حسن\"}"))));
+        ask(doctor, "مرحبا، احجز لسامر بكرا الساعة عشرة وافتحلي ملف ليلى", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.draft.target").value("BOOKING_CREATE"))
+                .andExpect(jsonPath("$.followUps.length()").value(1))
+                .andExpect(jsonPath("$.followUps[0].action").value("open_patient"))
+                .andExpect(jsonPath("$.followUps[0].label").value("فتح ملف مريض"))
+                .andExpect(jsonPath("$.followUps[0].heard").value("افتح ملف ليلى"));
+
+        when(model.decide(any())).thenReturn(new AssistantModel.Decision(List.of(
+                call("answer_clinic_question", "{\"heard\": \"كم موعد اليوم\", \"metric\": \"APPOINTMENTS\", \"period\": \"TODAY\"}"),
+                call("answer_clinic_question", "{\"heard\": \"كم مريض عندي\", \"metric\": \"PATIENT_COUNT\"}"))));
+        ask(doctor, "كم موعد اليوم وكم مريض عندي؟", on("TODAY"))
+                .andExpect(jsonPath("$.status").value("ANSWER"))
+                .andExpect(jsonPath("$.answer.title").value("إجاباتك"))
+                .andExpect(jsonPath("$.answer.text").value(
+                        "مواعيد اليوم: لا مواعيد اليوم.\n\nالمرضى: عدد المرضى المسجّلين: 0.\nالمضافون هذا الشهر: 0."))
+                .andExpect(jsonPath("$.followUps").doesNotExist());
     }
 
     private Doctor doctor(String email) throws Exception {
@@ -348,7 +523,32 @@ class AssistantIntegrationTest {
     }
 
     private void modelCalls(String function, String arguments) throws Exception {
-        when(model.decide(any())).thenReturn(new AssistantModel.Decision(function, json.readTree(arguments), false));
+        when(model.decide(any())).thenReturn(AssistantModel.Decision.of(function, json.readTree(arguments)));
+    }
+
+    private AssistantModel.Call call(String function, String arguments) throws Exception {
+        return new AssistantModel.Call(function, json.readTree(arguments));
+    }
+
+    private void book(Doctor doctor, String patientId, String arrivalAt) throws Exception {
+        mvc.perform(post("/api/appointments").session(doctor.session()).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("patientId", patientId, "arrivalAt", arrivalAt))))
+                .andExpect(status().isCreated());
+    }
+
+    private void visit(Doctor doctor, String patientId, String occurredAt, String description, String tooth)
+            throws Exception {
+        mvc.perform(post("/api/patients/" + patientId + "/visits").session(doctor.session()).with(csrf())
+                .contentType(APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("occurredAt", occurredAt,
+                        "procedures", List.of(Map.of("description", description, "toothCode", tooth))))))
+                .andExpect(status().isCreated());
+    }
+
+    private ResultActions answers(Doctor doctor, JsonNode question, String patientId) throws Exception {
+        return mvc.perform(post("/api/assistant/answers").session(doctor.session()).with(csrf())
+                .contentType(APPLICATION_JSON).content(json.writeValueAsBytes(Map.of(
+                        "requestId", UUID.randomUUID().toString(), "question", question, "patientId", patientId))));
     }
 
     private AssistantModel.Request lastRequest() {

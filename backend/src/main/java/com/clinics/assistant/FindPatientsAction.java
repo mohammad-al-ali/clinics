@@ -1,5 +1,6 @@
 package com.clinics.assistant;
 
+import java.util.List;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
@@ -10,6 +11,12 @@ class FindPatientsAction implements AssistantAction {
     @Override public String name() { return "find_patients"; }
     @Override public String label() { return "البحث عن مريض"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_SEARCH; }
+
+    @Override
+    public Help help() {
+        return new Help(30, "البحث عن مريض", "يبحث بالاسم أو بجزء منه أو برقم الهاتف.",
+                List.of("دوّر على سالم", "ابحث عن الرقم 0944"));
+    }
 
     @Override
     public String description() {

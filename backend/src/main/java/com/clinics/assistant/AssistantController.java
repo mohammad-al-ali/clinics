@@ -34,6 +34,11 @@ public class AssistantController {
         return assistant.fromText(clinics.current(auth), request);
     }
 
+    @PostMapping(path = "/answers", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AssistantDtos.Result answer(Authentication auth, @Valid @RequestBody AssistantDtos.AnswerRequest request) {
+        return assistant.answer(clinics.current(auth), request);
+    }
+
     @PostMapping(path = "/drafts/audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AssistantDtos.Result fromAudio(Authentication auth, @RequestPart("audio") MultipartFile audio,
                                           @Valid @RequestPart("request") AssistantDtos.AudioRequest request)

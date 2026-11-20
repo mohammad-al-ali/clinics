@@ -26,6 +26,12 @@ class BookArrivalAction implements AssistantAction {
     @Override public AssistantScreen target() { return AssistantScreen.BOOKING_CREATE; }
 
     @Override
+    public Help help() {
+        return new Help(10, "حجز موعد", "يجهّز موعدًا لمريض موجود أو جديد في اليوم والوقت اللذين تذكرهما.",
+                List.of("احجز لليلى حسن بكرا الساعة عشرة ونص", "سجّل موعد لمريض جديد اسمه سامر خليل الخميس العصر"));
+    }
+
+    @Override
     public String description() {
         return "Prepare an appointment (an arrival time) for an existing or new patient. Examples: "
                 + "«احجز لليلى حسن بكرا الساعة عشرة ونص»، «سجّل موعد لعلي كاظم باچر العصر»، «احجزله الخميس الساعة ٤».";

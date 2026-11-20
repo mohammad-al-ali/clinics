@@ -1,5 +1,6 @@
 package com.clinics.patients;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -18,4 +19,10 @@ public interface PatientLookup {
 
     /** Patients whose phone has the same digits, ignoring separators and digit script. */
     List<PatientService.Patient> matchPhone(String clinicId, String phone, int limit);
+
+    /** All patients of the clinic. */
+    long count(String clinicId);
+
+    /** Patients added in {@code [startUtc, endUtc)}. */
+    long countCreated(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc);
 }

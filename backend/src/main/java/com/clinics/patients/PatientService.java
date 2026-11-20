@@ -109,6 +109,18 @@ public class PatientService implements PatientLookup {
                 .limit(limit).toList();
     }
 
+    @Override
+    public long count(String clinicId) {
+        return jdbc.sql("SELECT COUNT(*) FROM patients WHERE clinic_id = :clinic")
+                .param("clinic", clinicId).query(Long.class).single();
+    }
+
+    @Override
+    public long countCreated(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
+        return jdbc.sql("SELECT COUNT(*) FROM patients WHERE clinic_id = :clinic AND created_at >= :start AND created_at < :end")
+                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc).query(Long.class).single();
+    }
+
     /**
      * LIKE pattern tolerant of the spelling variants speech recognition produces. Diacritics are
      * removed, spaces match any run of characters, and word-final taa marbuta/haa and alef

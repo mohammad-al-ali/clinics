@@ -34,11 +34,16 @@ public final class AssistantDtos {
                                @NotNull @Valid Context context,
                                @Size(max = 40) @Pattern(regexp = "[a-z_]+") String action) {}
 
-    public enum Status { DRAFT, NEEDS_CLARIFICATION, UNSUPPORTED }
+    /** A clinic-data question sent back after the doctor picked the patient it is about. */
+    public record AnswerRequest(@NotNull UUID requestId, @NotNull @Valid Question question, @NotNull UUID patientId) {}
 
-    public enum Reason {
-        NOT_UNDERSTOOD, NOT_SUPPORTED, MULTIPLE_REQUESTS, NO_SPEECH, INTENT_AMBIGUOUS,
-        PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS
+    public enum Status { DRAFT, NEEDS_CLARIFICATION, ANSWER }
+
+    /** Why a draft carries a note, or why the doctor must choose. */
+    public enum Reason { INTENT_AMBIGUOUS, PATIENT_AMBIGUOUS, PATIENT_NOT_FOUND, SIMILAR_PATIENT_EXISTS }
+
+    public enum AnswerKind {
+        HELP, DATA, GREETING, THANKS, MEDICAL_DECLINED, OUT_OF_SCOPE, NOT_UNDERSTOOD, NO_SPEECH, PATIENT_NOT_FOUND
     }
 
     public enum PatientMatch { EXISTING, NEW }
@@ -72,6 +77,10 @@ public final class AssistantDtos {
         public static Draft missing(AssistantScreen target, AssistantField field) {
             return new Draft(target, null, null, Fields.NONE, List.of(field), List.of());
         }
+
+        public static Draft record(String patientId) {
+            return new Draft(AssistantScreen.PATIENT_RECORD, patientId, PatientMatch.EXISTING, Fields.NONE, null, null);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -89,10 +98,44 @@ public final class AssistantDtos {
         }
     }
 
+    /** One line of an answer: a capability with examples, or a row of data. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AnswerItem(String title, String detail, List<String> examples) {
+        public AnswerItem {
+            examples = examples == null || examples.isEmpty() ? null : List.copyOf(examples);
+        }
+
+        public static AnswerItem row(String title, String detail) {
+            return new AnswerItem(title, detail, null);
+        }
+    }
+
+    /** A button under an answer that opens a screen. */
+    public record AnswerAction(String label, Draft draft) {}
+
+    /** Text written by the server, never by the model. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Answer(AnswerKind kind, String title, String text, List<AnswerItem> items, AnswerAction action) {
+        public Answer {
+            items = items == null ? List.of() : List.copyOf(items);
+        }
+    }
+
+    /** A normalized clinic-data question. {@code date} is set only with period DAY. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Question(@NotNull AssistantMetric metric, AssistantPeriod period, LocalDate date) {}
+
+    /** Another request heard in the same utterance; send {@code heard} again with {@code action}. */
+    public record FollowUp(String action, String label, String heard) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Result(UUID requestId, Status status, String heard, Reason reason, Draft draft,
-                         List<Choice> choices) {}
+                         List<Choice> choices, Answer answer, Question question, List<FollowUp> followUps) {
+        public static Result answered(UUID requestId, String heard, Answer answer) {
+            return new Result(requestId, Status.ANSWER, heard, null, null, null, answer, null, null);
+        }
+    }
 
     public record Capabilities(boolean enabled, boolean audioInput, int maxAudioSeconds, int maxAudioBytes,
-                               int maxTranscriptLength) {}
+                               int maxTranscriptLength, List<AnswerItem> help) {}
 }

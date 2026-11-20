@@ -70,7 +70,7 @@ class OpenAiCompatibleModelTest {
 
         assertThat(decision.function()).isEqualTo("book_arrival");
         assertThat(decision.arguments().path("time").asString()).isEqualTo("10:30");
-        assertThat(decision.multiple()).isFalse();
+        assertThat(decision.calls()).hasSize(1);
         JsonNode sent = json.readTree(requestBody);
         assertThat(authorization).isEqualTo("Bearer test-key");
         // Some compatible servers reject chunked bodies, so the length must be declared.
@@ -88,21 +88,27 @@ class OpenAiCompatibleModelTest {
     }
 
     @Test
-    void sendsTranscriptAsTextAndReportsMissingOrMultipleCalls() throws Exception {
+    void sendsTranscriptAsTextIgnoresModelTextAndKeepsUpToThreeCallsInOrder() throws Exception {
         responseBody = """
                 {"choices": [{"message": {"role": "assistant", "content": "لا أعرف"}}]}
                 """;
         var none = model(Duration.ofSeconds(2)).decide(new AssistantModel.Request("s", tools(), "نص تجريبي", null));
+        assertThat(none.calls()).isEmpty();
         assertThat(none.function()).isNull();
         assertThat(json.readTree(requestBody).path("messages").path(1).path("content").path(0).path("text").asString())
                 .isEqualTo("نص تجريبي");
 
-        responseBody = toolCalls("""
-                {"function": {"name": "open_day", "arguments": {"heard": "a"}}},
-                {"function": {"name": "find_patients", "arguments": {"heard": "b"}}}
-                """);
+        responseBody = """
+                {"choices": [{"message": {"role": "assistant", "content": "سأحجز لك الآن",
+                  "tool_calls": [
+                    {"function": {"name": "open_day", "arguments": {"heard": "a"}}},
+                    {"function": {"name": "find_patients", "arguments": {"heard": "b"}}},
+                    {"function": {"name": "open_patient", "arguments": {"heard": "c"}}},
+                    {"function": {"name": "book_arrival", "arguments": {"heard": "d"}}}]}}]}
+                """;
         var multiple = model(Duration.ofSeconds(2)).decide(new AssistantModel.Request("s", tools(), "x", null));
-        assertThat(multiple.multiple()).isTrue();
+        assertThat(multiple.calls()).extracting(AssistantModel.Call::function)
+                .containsExactly("open_day", "find_patients", "open_patient");
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.clinics.assistant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,6 +69,17 @@ public final class Slots {
             int minute = Integer.parseInt(matcher.group(2));
             return hour > 23 || minute > 59 ? Optional.empty() : Optional.of(LocalTime.of(hour, minute));
         });
+    }
+
+    /** An enum constant named exactly, ignoring case and surrounding spaces. */
+    public static <E extends Enum<E>> Optional<E> enumValue(JsonNode arguments, String name, Class<E> type) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        if (value == null || !value.isString()) return Optional.empty();
+        try {
+            return Optional.of(Enum.valueOf(type, value.stringValue().strip().toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException error) {
+            return Optional.empty();
+        }
     }
 
     public static boolean flag(JsonNode arguments, String name) {

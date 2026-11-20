@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Calls an OpenAI-compatible Chat Completions endpoint (for example the Gemini API) with the
- * assistant's functions and requires one function call. Audio is sent inline as WAV.
+ * assistant's functions and asks for function calls. Audio is sent inline as WAV.
  * Provider responses and error bodies are never logged or returned, because they can echo the
  * doctor's words.
  */
@@ -120,22 +121,31 @@ public final class OpenAiCompatibleModel implements AssistantModel {
         return root;
     }
 
+    /**
+     * Reads the function calls. Any text the model wrote is ignored: the app writes every reply.
+     * A reply without calls is "not understood", decided by the caller.
+     */
     private Decision decision(JsonNode response) {
         if (response == null) throw AssistantErrors.provider();
         JsonNode calls = response.path("choices").path(0).path("message").path("tool_calls");
         if (!calls.isArray() || calls.isEmpty()) return Decision.none();
-        JsonNode function = calls.get(0).path("function");
-        String name = function.path("name").asString("");
-        JsonNode arguments = function.path("arguments");
-        if (arguments.isString()) {
-            try {
-                arguments = json.readTree(arguments.stringValue());
-            } catch (JacksonException error) {
-                throw AssistantErrors.provider();
+        var read = new ArrayList<Call>();
+        for (JsonNode call : calls) {
+            if (read.size() == MAX_CALLS) break;
+            JsonNode function = call.path("function");
+            String name = function.path("name").asString("");
+            JsonNode arguments = function.path("arguments");
+            if (arguments.isString()) {
+                try {
+                    arguments = json.readTree(arguments.stringValue());
+                } catch (JacksonException error) {
+                    throw AssistantErrors.provider();
+                }
             }
+            if (name.isBlank() || arguments == null || !arguments.isObject()) throw AssistantErrors.provider();
+            read.add(new Call(name, arguments));
         }
-        if (name.isBlank() || arguments == null || !arguments.isObject()) throw AssistantErrors.provider();
-        return new Decision(name, arguments, calls.size() > 1);
+        return new Decision(read);
     }
 
     private static boolean timedOut(Throwable error) {

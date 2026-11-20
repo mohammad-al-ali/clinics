@@ -4,10 +4,13 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Port to a language model. An implementation chooses one function for one request. It never
+ * Port to a language model. An implementation chooses functions for one request. It never
  * receives clinic records and throws only ApiException with an ASSISTANT_* code.
  */
 public interface AssistantModel {
+    /** At most this many requests are taken from one utterance. */
+    int MAX_CALLS = 3;
+
     boolean available();
 
     boolean acceptsAudio();
@@ -20,10 +23,31 @@ public interface AssistantModel {
     /** Exactly one of {@code transcript} and {@code wav} is set. */
     record Request(String system, List<Tool> tools, String transcript, byte[] wav) {}
 
-    /** The chosen function and its arguments, or no function when the model did not call one. */
-    record Decision(String function, JsonNode arguments, boolean multiple) {
+    /** One function call: a name and an arguments object. */
+    record Call(String function, JsonNode arguments) {}
+
+    /** The calls in spoken order, at most {@link #MAX_CALLS}; empty when the model called none. */
+    record Decision(List<Call> calls) {
+        public Decision {
+            calls = List.copyOf(calls.size() > MAX_CALLS ? calls.subList(0, MAX_CALLS) : calls);
+        }
+
         public static Decision none() {
-            return new Decision(null, null, false);
+            return new Decision(List.of());
+        }
+
+        public static Decision of(String function, JsonNode arguments) {
+            return new Decision(List.of(new Call(function, arguments)));
+        }
+
+        /** The first call's function, or null. */
+        public String function() {
+            return calls.isEmpty() ? null : calls.get(0).function();
+        }
+
+        /** The first call's arguments, or null. */
+        public JsonNode arguments() {
+            return calls.isEmpty() ? null : calls.get(0).arguments();
         }
     }
 }

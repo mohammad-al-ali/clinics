@@ -1,5 +1,6 @@
 package com.clinics.assistant;
 
+import java.util.List;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -19,6 +20,12 @@ class OpenPatientAction implements AssistantAction {
     @Override public String name() { return "open_patient"; }
     @Override public String label() { return "فتح ملف مريض"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_RECORD; }
+
+    @Override
+    public Help help() {
+        return new Help(40, "فتح ملف مريض", "يفتح ملف المريض بالاسم أو برقم الهاتف.",
+                List.of("افتح ملف ليلى حسن"));
+    }
 
     @Override
     public String description() {

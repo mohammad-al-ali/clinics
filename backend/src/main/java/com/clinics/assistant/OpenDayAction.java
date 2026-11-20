@@ -1,5 +1,6 @@
 package com.clinics.assistant;
 
+import java.util.List;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
@@ -10,6 +11,12 @@ class OpenDayAction implements AssistantAction {
     @Override public String name() { return "open_day"; }
     @Override public String label() { return "عرض مواعيد يوم"; }
     @Override public AssistantScreen target() { return AssistantScreen.TODAY; }
+
+    @Override
+    public Help help() {
+        return new Help(20, "عرض مواعيد يوم", "يفتح قائمة المواعيد لليوم الذي تذكره.",
+                List.of("مواعيد بكرا", "اعرض مواعيد الخميس"));
+    }
 
     @Override
     public String description() {

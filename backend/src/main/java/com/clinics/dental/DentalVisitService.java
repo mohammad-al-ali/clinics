@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 @Service
-public class DentalVisitService {
+public class DentalVisitService implements VisitLookup {
     private static final Instant EARLIEST = Instant.parse("1000-01-01T00:00:00Z");
     private static final Pattern FDI = Pattern.compile("[1-4][1-8]|[5-8][1-5]");
 
@@ -105,12 +106,23 @@ public class DentalVisitService {
     }
 
     public long countCompleted(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
-        return jdbc.sql("""
+        return countCompleted(clinicId, null, startUtc, endUtc);
+    }
+
+    @Override
+    public long countCompleted(String clinicId, String patientId, LocalDateTime startUtc, LocalDateTime endUtc) {
+        var query = jdbc.sql("""
                 SELECT COUNT(*) FROM dental_visits
                 WHERE clinic_id = :clinic AND occurred_at >= :start AND occurred_at < :end
-                """)
-                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc)
-                .query(Long.class).single();
+                """ + (patientId == null ? "" : " AND patient_id = :patient"))
+                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc);
+        if (patientId != null) query = query.param("patient", patientId);
+        return query.query(Long.class).single();
+    }
+
+    @Override
+    public Optional<Visit> latest(String clinicId, String patientId) {
+        return history(clinicId, UUID.fromString(patientId), 0, 1).stream().findFirst();
     }
 
     private static Instant occurrence(JsonNode value, Instant now) {

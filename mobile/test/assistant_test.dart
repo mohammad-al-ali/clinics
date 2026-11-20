@@ -31,7 +31,18 @@ class FakeAssistantClient implements AssistantClient {
     sent.add((context: context, transcript: transcript, wav: wav, action: action));
     return answers.removeAt(0)();
   }
+
+  final asked = <({Map<String, Object?> question, String patientId})>[];
+
+  @override
+  Future<AssistantResult> answer(String requestId, Map<String, Object?> question, String patientId) async {
+    asked.add((question: question, patientId: patientId));
+    return answers.removeAt(0)();
+  }
 }
+
+AssistantResult answer(AssistantAnswer answer, {String heard = 'طلب تجريبي'}) =>
+    AssistantResult(requestId: 'r', status: AssistantStatus.answer, heard: heard, answer: answer);
 
 /// Stands in for the microphone; returns a fixed transcript.
 class FakeSpeech implements SpeechInput {
@@ -196,6 +207,69 @@ void main() {
     expect(assistant.phase, AssistantPhase.idle);
     await tapText(tester, 'موعد جديد');
     expect(find.text('مراجعة الموعد'), findsOneWidget);
+  });
+
+  testWidgets('asking what the assistant can do lists its capabilities, and an example runs when tapped',
+      (tester) async {
+    final (_, client, _) = await pumpApp(tester);
+    client.answers.add(() => answer(const AssistantAnswer(kind: 'HELP', title: 'ماذا أستطيع أن أفعل؟',
+        text: 'أجهّز لك الشاشة المطلوبة وتراجعها أنت وتحفظ.', items: [
+          AssistantAnswerItem(title: 'عرض مواعيد يوم', detail: 'يفتح قائمة المواعيد لليوم الذي تذكره.',
+              examples: ['مواعيد بكرا']),
+          AssistantAnswerItem(title: 'أسئلة عن العيادة', examples: ['كم موعد عندي بكرا؟']),
+        ]), heard: 'بماذا تستطيع مساعدتي'));
+    await speak(tester);
+
+    expect(find.text('ماذا أستطيع أن أفعل؟'), findsOneWidget);
+    expect(find.text('سمعت: «بماذا تستطيع مساعدتي»'), findsOneWidget);
+    expect(find.text('عرض مواعيد يوم'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing, reason: 'Answers stay in a window until closed');
+
+    client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.today,
+        fields: {AssistantField.date: isoDate(day.add(const Duration(days: 1)))}), heard: 'مواعيد بكرا'));
+    await tester.tap(find.text('مواعيد بكرا'));
+    await tester.pumpAndSettle();
+
+    expect(client.sent.last.transcript, 'مواعيد بكرا', reason: 'An example is sent as written');
+    expect(find.text('ماذا أستطيع أن أفعل؟'), findsNothing);
+    expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
+  });
+
+  testWidgets('a medical question gets the fixed reply in a window and opens nothing', (tester) async {
+    final (_, client, store) = await pumpApp(tester);
+    final before = store.today(day).length;
+    client.answers.add(() => answer(const AssistantAnswer(kind: 'MEDICAL_DECLINED', title: 'سؤال طبي',
+        text: 'عذرًا، لا أجيب عن الأسئلة الطبية ولا أقدّم نصائح علاجية حاليًا.')));
+    await speak(tester);
+    expect(find.text('سؤال طبي'), findsOneWidget);
+    await tapText(tester, 'إغلاق');
+    expect(find.text('سؤال طبي'), findsNothing);
+    expect(store.today(day), hasLength(before));
+  });
+
+  testWidgets('a question about a shared name asks which patient, then shows the server answer', (tester) async {
+    final (_, client, _) = await pumpApp(tester);
+    client.answers.add(() => const AssistantResult(requestId: 'r', status: AssistantStatus.needsClarification,
+      reason: 'PATIENT_AMBIGUOUS', heard: 'متى موعد نور سالم', question: {'metric': 'NEXT_APPOINTMENT'},
+      choices: [
+        AssistantChoice(kind: 'PATIENT', patientId: '1', name: 'نور سالم', phone: '000-000-0101'),
+        AssistantChoice(kind: 'PATIENT', patientId: '2', name: 'نور سالم', phone: '000-000-0202'),
+      ]));
+    client.answers.add(() => AssistantResult(requestId: 'r', status: AssistantStatus.answer,
+      answer: AssistantAnswer(kind: 'DATA', title: 'الموعد القادم', text: 'نور سالم: الموعد القادم غدًا الساعة 10:30.',
+          actionLabel: 'عرض مواعيد الغد', actionDraft: AssistantDraft(target: AssistantScreen.today,
+              fields: {AssistantField.date: isoDate(day.add(const Duration(days: 1)))}))));
+
+    await speak(tester);
+    await tapText(tester, '000-000-0202');
+
+    expect(client.asked.single.patientId, '2');
+    expect(client.asked.single.question, {'metric': 'NEXT_APPOINTMENT'});
+    expect(find.text('نور سالم: الموعد القادم غدًا الساعة 10:30.'), findsOneWidget);
+    expect(find.text('سمعت: «متى موعد نور سالم»'), findsOneWidget);
+    await tapText(tester, 'عرض مواعيد الغد');
+    expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
+    expect(client.sent, hasLength(1), reason: 'Picking the patient does not call the model again');
   });
 
   testWidgets('no microphone when the assistant is off or in the in-memory demo', (tester) async {

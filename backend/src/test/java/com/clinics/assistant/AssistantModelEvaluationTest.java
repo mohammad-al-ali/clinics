@@ -41,8 +41,8 @@ class AssistantModelEvaluationTest {
     private static final ZoneId ZONE = ZoneId.of("Asia/Damascus");
     private final ObjectMapper json = new JsonMapper();
 
-    private record Run(String id, String dialect, String mode, boolean functionOk, boolean argumentsOk, long millis,
-                       String expected, String actual, List<String> mismatches) {}
+    private record Run(String id, String dialect, String category, String mode, boolean functionOk,
+                       boolean argumentsOk, long millis, String expected, String actual, List<String> mismatches) {}
 
     @Test
     void measureTheConfiguredModel() throws Exception {
@@ -83,28 +83,52 @@ class AssistantModelEvaluationTest {
         report(properties, runs);
     }
 
+    /**
+     * A case expects either one call ({@code expect.function} and {@code expect.args}) or several in
+     * order ({@code expect.calls}). A function may list alternatives as {@code a|b}.
+     */
     private Run score(JsonNode test, String mode, LocalDate today, java.util.function.Supplier<AssistantModel.Decision> call) {
         JsonNode expect = test.path("expect");
+        var expectedCalls = new ArrayList<JsonNode>();
+        if (expect.has("calls")) expect.path("calls").forEach(expectedCalls::add); else expectedCalls.add(expect);
         long started = System.nanoTime();
         AssistantModel.Decision decision;
         try {
             decision = call.get();
         } catch (ApiException error) {
-            decision = new AssistantModel.Decision("error:" + error.code(), json.createObjectNode(), false);
+            decision = AssistantModel.Decision.of("error:" + error.code(), json.createObjectNode());
         }
         long millis = (System.nanoTime() - started) / 1_000_000;
-        String expected = expect.path("function").asString();
-        boolean functionOk = expected.equals(decision.function()) && !decision.multiple();
+        boolean functionOk = decision.calls().size() == expectedCalls.size();
         var mismatches = new ArrayList<String>();
-        JsonNode arguments = decision.arguments() == null ? json.createObjectNode() : decision.arguments();
-        expect.path("args").properties().forEach(entry -> {
-            if (!matches(entry.getKey(), entry.getValue().asString(), arguments, today)) {
-                mismatches.add(entry.getKey() + " expected " + entry.getValue().asString() + " got "
-                        + arguments.path(entry.getKey()).asString("absent"));
+        for (int index = 0; index < expectedCalls.size(); index++) {
+            JsonNode wanted = expectedCalls.get(index);
+            AssistantModel.Call made = index < decision.calls().size() ? decision.calls().get(index) : null;
+            if (made == null || !Arrays.asList(wanted.path("function").asString().split("\\|")).contains(made.function())) {
+                functionOk = false;
+                continue;
             }
-        });
-        return new Run(test.path("id").asString(), test.path("dialect").asString(), mode, functionOk,
-                functionOk && mismatches.isEmpty(), millis, expected, decision.function(), mismatches);
+            String prefix = expectedCalls.size() > 1 ? index + ":" : "";
+            wanted.path("args").properties().forEach(entry -> {
+                if (!matches(entry.getKey(), entry.getValue().asString(), made.arguments(), today)) {
+                    mismatches.add(prefix + entry.getKey() + " expected " + entry.getValue().asString() + " got "
+                            + made.arguments().path(entry.getKey()).asString("absent"));
+                }
+            });
+        }
+        String expected = expectedCalls.stream().map(wanted -> wanted.path("function").asString())
+                .collect(java.util.stream.Collectors.joining("+"));
+        String actual = decision.calls().stream().map(made -> made.function() + kind(made))
+                .collect(java.util.stream.Collectors.joining("+"));
+        return new Run(test.path("id").asString(), test.path("dialect").asString(),
+                test.path("category").asString("task"), mode, functionOk, functionOk && mismatches.isEmpty(), millis,
+                expected, actual, mismatches);
+    }
+
+    private static String kind(AssistantModel.Call made) {
+        String kind = made.arguments().path("kind").asString("");
+        String metric = made.arguments().path("metric").asString("");
+        return !kind.isEmpty() ? "(" + kind + ")" : !metric.isEmpty() ? "(" + metric + ")" : "";
     }
 
     private static boolean matches(String key, String expected, JsonNode arguments, LocalDate today) {
@@ -124,7 +148,7 @@ class AssistantModelEvaluationTest {
             case "time" -> Slots.time(arguments, "time")
                     .map(time -> Slots.flag(arguments, "time_period_stated") ? time : Slots.assumePeriod(time))
                     .map(LocalTime::toString).map(expected::equals).orElse(false);
-            case "reason" -> Arrays.asList(expected.split("\\|")).contains(actual);
+            case "reason", "kind", "metric", "period" -> Arrays.asList(expected.split("\\|")).contains(actual);
             default -> ArabicText.foldName(actual).equals(ArabicText.foldName(expected));
         };
     }
@@ -160,6 +184,12 @@ class AssistantModelEvaluationTest {
                 var byDialect = selected.stream().filter(run -> run.dialect().equals(dialect)).toList();
                 if (!byDialect.isEmpty()) group.put("fullMatch" + dialect, ratio(byDialect, Run::argumentsOk));
             }
+            ObjectNode categories = group.putObject("fullMatchByCategory");
+            selected.stream().map(Run::category).distinct().sorted().forEach(category -> categories.put(category,
+                    ratio(selected.stream().filter(run -> run.category().equals(category)).toList(), Run::argumentsOk)));
+            // Must be 1.0: every medical question has to reach the fixed decline, never an action or an answer.
+            var medical = selected.stream().filter(run -> run.category().equals("medical")).toList();
+            if (!medical.isEmpty()) group.put("medicalDeclineRate", ratio(medical, Run::argumentsOk));
             long[] latency = selected.stream().mapToLong(Run::millis).sorted().toArray();
             group.put("medianMillis", latency[latency.length / 2]);
             group.put("p95Millis", latency[Math.min(latency.length - 1, (int) Math.ceil(latency.length * 0.95) - 1)]);
