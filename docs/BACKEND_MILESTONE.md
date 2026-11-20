@@ -132,7 +132,7 @@ the change. The installed MySQL service was not used.
 `backend/openapi.yaml` is unchanged. Differences outside the contract:
 - Problem responses no longer include `instance`; Spring MVC 6.2 filled it with
   the request path and 7.1 does not. The Problem schema omits it and the client
-  reads only `code`.
+  reads only `code`. The owner chose on 2026-11-20 to keep it omitted.
 - The `title` of 413 problems reads "Content Too Large" instead of "Payload Too Large".
 - A JSON body with content after the top-level value is rejected with 400; Jackson 2
   ignored it. This was checked against Jackson directly, not over HTTP.
