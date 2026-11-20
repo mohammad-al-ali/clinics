@@ -60,10 +60,31 @@ alone cannot run the connected backend. Deployment needs a deliberately configur
 same-origin HTTPS entry point and a persistent database; AWS provisioning is not
 part of this increment. No permissive CORS setting is added.
 
-The connected build currently targets browsers only. Android/iOS builds need
-deliberate native cookie/session transport. Attachments, dental visits, statistics,
+Android builds keep the session cookie in memory (`SessionCookieClient`), so
+closing the app signs the doctor out. iOS is not set up yet. Attachments, dental visits, statistics,
 appointment rescheduling/status, and voice drafts are not yet connected in Flutter.
 Native iPhone dictation is a separate, unverified experiment.
+
+## Connected Android build
+
+Set the backend origin at build time. Debug builds allow plain HTTP so a phone can
+reach a backend on your computer; release builds require HTTPS.
+
+```powershell
+# Phone on USB with debugging enabled: forward the phone's port 8080 to this computer,
+# so the backend can stay on 127.0.0.1.
+adb reverse tcp:8080 tcp:8080
+flutter build apk --debug --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=http://127.0.0.1:8080
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Run the backend with `SESSION_COOKIE_SECURE=false` for plain HTTP. For a phone on
+the same Wi-Fi instead of USB, also set `SERVER_ADDRESS=0.0.0.0`, use the computer's
+LAN address in `CLINICS_API_BASE`, and allow the port in the firewall only on a
+trusted network. The Android emulator reaches the computer at `http://10.0.2.2:8080`.
+A build without `CLINICS_API_BASE` shows a missing-server message instead of
+signing in. The `android_apk` GitLab job builds the same APK when its `api_base`
+input is set, and the in-memory demo when it is empty.
 
 ## CI verification
 
@@ -86,7 +107,7 @@ font is distributed under its [SIL Open Font License](assets/fonts/OFL.txt).
 
 ## Android voice test
 
-Use the native Android debug APK from the `android_voice_demo` GitLab job. This
+Use the native Android debug APK from the `android_apk` GitLab job. This
 build uses fictional, in-memory records. The microphone requires Android 12+
 and the installed Android on-device recognition service to accept `ar-SA`.
 The app uses the [on-device SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context))

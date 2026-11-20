@@ -54,8 +54,9 @@ The connected Flutter web increment reuses the session/CSRF API through the same
 origin. For local testing Spring serves an external Flutter build directory;
 only explicit public asset GET paths are unauthenticated. This does not select
 the production AWS routing/services. Demo remains the default build; connected
-mode is selected explicitly with `CLINICS_DEMO=false`. The native session
-transport and production topology remain pending.
+mode is selected explicitly with `CLINICS_DEMO=false`. Android builds keep the
+session cookie in memory and take the server origin from `CLINICS_API_BASE`;
+the production topology remains pending.
 
 Voice assistant: one model call chooses a registered action; the backend resolves
 patients through read-only ports in a read-only transaction and returns a draft.

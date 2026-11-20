@@ -42,11 +42,19 @@ flutter_web:
       - mobile/build/web-connected/
       - mobile/pubspec.lock
 
-android_voice_demo:
+# Debug APK. Leave api_base empty for the in-memory demo, or give the backend origin
+# the phone can reach (for example http://127.0.0.1:8080 with adb reverse) for the
+# connected app. Debug builds allow plain HTTP; use fictional data only.
+android_apk:
   extends: flutter_web
   rules:
     - when: manual
   timeout: 30 minutes
+  inputs:
+    api_base:
+      type: string
+      default: ""
+      regex: '^(https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?$'
   script:
     - apt-get install -y --no-install-recommends openjdk-17-jdk-headless
     - export ANDROID_HOME=/opt/android-sdk
@@ -63,7 +71,13 @@ android_voice_demo:
     - flutter pub get
     - flutter analyze
     - flutter test --reporter expanded
-    - flutter build apk --debug --target-platform android-arm64
+    - |
+      api_base='${{ job.inputs.api_base }}'
+      if [ -n "$api_base" ]; then
+        flutter build apk --debug --target-platform android-arm64 --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE="$api_base"
+      else
+        flutter build apk --debug --target-platform android-arm64
+      fi
   artifacts:
     paths:
       - mobile/build/app/outputs/flutter-apk/app-debug.apk

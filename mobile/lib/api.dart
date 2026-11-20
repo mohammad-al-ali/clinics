@@ -6,8 +6,8 @@ import 'package:timezone/data/latest.dart' as data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
-import 'browser_transport.dart'
-    if (dart.library.js_interop) 'browser_transport_web.dart';
+import 'transport_native.dart'
+    if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
 
 class ApiFailure implements Exception {
@@ -21,11 +21,13 @@ class ApiFailure implements Exception {
 
 class ClinicApi {
   ClinicApi({http.Client? client, Uri? origin})
-      : client = client ?? browserTransport(),
-        origin = origin ?? Uri.base.resolve('/');
+      : client = client ?? platformTransport(),
+        origin = origin ?? defaultOrigin();
 
   final http.Client client;
-  final Uri origin;
+
+  /// Null in a native build made without CLINICS_API_BASE.
+  final Uri? origin;
   String? _csrf;
   String? _csrfHeader;
   void Function()? onExpired;
@@ -35,6 +37,10 @@ class ClinicApi {
       {Object? body, bool form = false, bool anonymous = false,
       Map<String, String> headers = const {}}) async {
     final generation = _generation;
+    final base = origin;
+    if (base == null) {
+      throw const ApiFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
+    }
     try {
       final requestHeaders = <String, String>{'Accept': 'application/json', ...headers};
       if (method != 'GET') {
@@ -42,7 +48,7 @@ class ClinicApi {
         if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
         requestHeaders[_csrfHeader!] = _csrf!;
       }
-      final request = http.Request(method, origin.resolve(path))..headers.addAll(requestHeaders);
+      final request = http.Request(method, base.resolve(path))..headers.addAll(requestHeaders);
       if (body != null) {
         if (form) {
           request.bodyFields = Map<String, String>.from(body as Map);

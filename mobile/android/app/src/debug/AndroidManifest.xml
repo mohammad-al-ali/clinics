@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only: allow plain HTTP to a backend on the local network or via
+         adb reverse. Release builds keep Android's default of HTTPS only. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

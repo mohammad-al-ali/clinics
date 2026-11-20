@@ -78,7 +78,8 @@ write path, sends no clinic records to the model, and logs metadata only. See
 [Voice assistant](AI_ASSISTANT.md).
 
 ## Pending technical decisions
-- Further client module boundaries as clinical screens are added; native session transport.
+- Further client module boundaries as clinical screens are added. The Android client keeps
+  the session cookie in memory (`SessionCookieClient`); iOS transport is not set up.
 - Deployed identity/session topology, account verification/recovery, and API contract lint/generation tooling.
 - Hosted MySQL version and backup/restore implementation; the first schema/tenant constraints are implemented and tested locally.
 - AWS account plan, services, region, deployment, backups, and recovery approach.
