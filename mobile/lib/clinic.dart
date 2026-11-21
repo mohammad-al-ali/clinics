@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
@@ -190,6 +191,49 @@ class Arrival {
           visitRecorded: visitRecorded ?? this.visitRecorded, alerts: _alerts, profileIncomplete: _incomplete);
 }
 
+/// A file attached to a patient: a PDF, JPEG, or PNG of at most 5 MiB.
+class Attachment {
+  const Attachment({required this.id, required this.filename, required this.mediaType, required this.sizeBytes,
+    required this.createdAt});
+
+  factory Attachment.fromJson(Map json, DateTime Function(DateTime instant) local) => Attachment(
+    id: json['id'] as String,
+    filename: json['filename'] as String,
+    mediaType: json['mediaType'] as String,
+    sizeBytes: json['sizeBytes'] as int,
+    createdAt: local(DateTime.parse(json['createdAt'] as String)),
+  );
+
+  final String id;
+  final String filename;
+  final String mediaType;
+  final int sizeBytes;
+  final DateTime createdAt;
+
+  bool get isImage => mediaType.startsWith('image/');
+}
+
+const maxAttachmentBytes = 5 * 1024 * 1024;
+
+/// The media type from the file's first bytes, as the server decides it (the name and the type the
+/// device reports are not trusted), or null for anything but PDF, JPEG, and PNG.
+String? attachmentType(Uint8List bytes) {
+  bool starts(List<int> signature) =>
+      bytes.length >= signature.length && [for (var i = 0; i < signature.length; i++) bytes[i] == signature[i]].every((same) => same);
+  if (starts([0x25, 0x50, 0x44, 0x46])) return 'application/pdf';
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  return null;
+}
+
+/// The message to show before uploading, or null when the file may be sent.
+String? attachmentProblem(Uint8List bytes) {
+  if (bytes.isEmpty) return 'الملف فارغ.';
+  if (bytes.length > maxAttachmentBytes) return 'حجم الملف أكبر من 5 ميغابايت. صغّر الصورة أو اختر ملفًا أصغر.';
+  if (attachmentType(bytes) == null) return 'الأنواع المقبولة: PDF وJPG وPNG.';
+  return null;
+}
+
 /// An amount in one currency, as text (D28).
 class Money {
   const Money(this.amount, this.currency);
@@ -305,6 +349,13 @@ abstract interface class ClinicStore {
   FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
       List<VisitItem> procedures = const [], String? notes, Money? fee});
 
+  /// Newest first, 20 per [page]. The file bytes are not included.
+  FutureOr<List<Attachment>> attachments(String patientId, {int page = 0});
+
+  /// Checks the type and size first; the server checks again. One file per call.
+  FutureOr<Attachment> uploadAttachment(String patientId, {required String filename, required Uint8List bytes});
+  FutureOr<Uint8List> downloadAttachment(String patientId, Attachment attachment);
+
   /// Owed minus paid for each currency, as the server's amount text. Positive: the patient owes.
   FutureOr<Map<Currency, String>> balances(String patientId);
 
@@ -393,6 +444,30 @@ class DemoClinicStore implements ClinicStore {
       (_visits[patientId] ?? const []).skip(page * 20).take(20).toList();
 
   /// The server's rules: notes or a procedure, and a time that is not in the future.
+  final _attachments = <String, List<(Attachment, Uint8List)>>{};
+  int _attachmentIds = 0;
+
+  @override
+  List<Attachment> attachments(String patientId, {int page = 0}) =>
+      [for (final (meta, _) in (_attachments[patientId] ?? const []).reversed.skip(page * 20).take(20)) meta];
+
+  @override
+  Attachment uploadAttachment(String patientId, {required String filename, required Uint8List bytes}) {
+    if (attachmentProblem(bytes) != null) throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    final meta = Attachment(id: 'f${++_attachmentIds}', filename: filename, mediaType: attachmentType(bytes)!,
+        sizeBytes: bytes.length, createdAt: DateTime.now());
+    (_attachments[patientId] ??= []).add((meta, bytes));
+    return meta;
+  }
+
+  @override
+  Uint8List downloadAttachment(String patientId, Attachment attachment) {
+    for (final (meta, bytes) in _attachments[patientId] ?? const <(Attachment, Uint8List)>[]) {
+      if (meta.id == attachment.id) return bytes;
+    }
+    throw ApiFailure('HTTP_404', apiMessage('HTTP_404')!);
+  }
+
   final _ledgers = <String, List<LedgerEntry>>{};
   int _ledgerIds = 0;
 

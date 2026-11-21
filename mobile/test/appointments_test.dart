@@ -185,9 +185,13 @@ void main() {
 
     // From the record, «وصل» is in the menu of today's arrival.
     final upcoming = find.ancestor(of: find.text(fullDate(day)), matching: find.byType(Row)).first;
-    await tester.tap(find.descendant(of: upcoming, matching: find.byTooltip('إجراءات الموعد')));
+    final menu = find.descendant(of: upcoming, matching: find.byTooltip('إجراءات الموعد'));
+    await tester.ensureVisible(menu);
     await tester.pumpAndSettle();
-    await tapText(tester, 'وصل');
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('وصل').last);
+    await tester.pumpAndSettle();
     expect(store.today(day).first.status, ArrivalStatus.arrived);
     await tester.scrollUntilVisible(find.text('القادمة'), 200, scrollable: list);
     expect(find.descendant(of: find.byType(PatientAppointments), matching: find.text('وصل')), findsOneWidget);

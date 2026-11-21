@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:timezone/data/latest.dart' as data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
@@ -19,6 +21,7 @@ String? apiMessage(String code) => switch (code) {
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
   'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
   'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
+  'ATTACHMENT_TOO_LARGE' => 'حجم الملف أكبر من 5 ميغابايت.',
   'ALREADY_REVERSED' => 'سبق عكس هذا القيد.',
   'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
   'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
@@ -57,9 +60,9 @@ class ClinicApi {
   int _generation = 0;
 
   Future<dynamic> request(String method, String path,
-      {Object? body, bool form = false, bool anonymous = false,
+      {Object? body, bool form = false, bool anonymous = false, bool raw = false,
       Map<String, String> headers = const {}, Duration timeout = const Duration(seconds: 20)}) =>
-      _send(method, path, anonymous: anonymous, timeout: timeout, build: (url) {
+      _send(method, path, anonymous: anonymous, timeout: timeout, raw: raw, build: (url) {
         final request = http.Request(method, url)..headers.addAll(headers);
         if (body != null) {
           if (form) {
@@ -78,7 +81,7 @@ class ClinicApi {
       _send('POST', path, timeout: timeout, build: (url) => http.MultipartRequest('POST', url)..files.addAll(parts));
 
   Future<dynamic> _send(String method, String path,
-      {required http.BaseRequest Function(Uri url) build, bool anonymous = false,
+      {required http.BaseRequest Function(Uri url) build, bool anonymous = false, bool raw = false,
       required Duration timeout}) async {
     final generation = _generation;
     final base = origin;
@@ -96,6 +99,7 @@ class ClinicApi {
       final response = await client.send(request).then(http.Response.fromStream).timeout(timeout);
       if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
       if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (raw) return response.bodyBytes;
         return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
       }
       var code = 'HTTP_${response.statusCode}';
@@ -338,6 +342,27 @@ class ApiClinicStore implements ClinicStore {
       LedgerEntry.fromJson(await api.request('POST', '/api/patients/$patientId/ledger/$entryId/reversal', body: {
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       }) as Map);
+
+  @override
+  Future<List<Attachment>> attachments(String patientId, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/patients/$patientId/attachments?page=$page&size=20') as List;
+    return [for (final row in rows) Attachment.fromJson(row as Map, local)];
+  }
+
+  @override
+  Future<Attachment> uploadAttachment(String patientId, {required String filename, required Uint8List bytes}) async {
+    final problem = attachmentProblem(bytes);
+    if (problem != null) throw ApiFailure('VALIDATION_FAILED', problem);
+    final saved = await api.multipart('/api/patients/$patientId/attachments', [
+      http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(attachmentType(bytes)!)),
+    ], timeout: const Duration(seconds: 60));
+    return Attachment.fromJson(saved as Map, local);
+  }
+
+  @override
+  Future<Uint8List> downloadAttachment(String patientId, Attachment attachment) async =>
+      await api.request('GET', '/api/patients/$patientId/attachments/${attachment.id}', raw: true,
+          timeout: const Duration(seconds: 60)) as Uint8List;
 
   /// Clinic timezones map to a calling code for WhatsApp links. Others need the number in full.
   String? get countryCode => switch (timezone) {

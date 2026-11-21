@@ -7,6 +7,7 @@ import '../api.dart';
 import '../appointments.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
+import '../attachments.dart';
 import '../booking.dart';
 import '../clinic.dart';
 import '../codes.dart';
@@ -58,6 +59,7 @@ class _PatientPageState extends State<PatientPage> {
   late Future<List<DentalVisit>> visits;
   late Future<Map<Currency, String>> balances;
   late Future<List<LedgerEntry>> ledger;
+  late Future<List<Attachment>> attachments;
   final medicalKey = GlobalKey();
   final appointmentsKey = GlobalKey();
   final visitsKey = GlobalKey();
@@ -84,6 +86,7 @@ class _PatientPageState extends State<PatientPage> {
     visits = Future(() async => await widget.store.visits(id));
     balances = Future(() async => await widget.store.balances(id));
     ledger = Future(() async => await widget.store.ledger(id));
+    attachments = Future(() async => await widget.store.attachments(id));
   }
 
   /// Scrolls to the section the assistant named, once the record has loaded.
@@ -207,6 +210,8 @@ class _PatientPageState extends State<PatientPage> {
           const SizedBox(height: 12),
           AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
               onRetry: () => setState(load)),
+          const SizedBox(height: 12),
+          AttachmentsCard(store: store, patient: current, attachments: attachments, onRetry: () => setState(load)),
           const SizedBox(height: 12),
           _Details(patient: current),
         ]);

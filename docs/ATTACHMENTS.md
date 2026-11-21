@@ -28,3 +28,10 @@ an object store and allows a single atomic insert. Before using real patient dat
 decide storage, retention/deletion, malware handling, and backup/restore policy.
 No cloud storage is provisioned. Files attach to the patient; linking an
 attachment to a specific dental visit is a separate workflow.
+
+## App screen (D29)
+- The patient record has a «الملفات» card: the files newest first, with name, date, and size, and «إضافة ملف».
+- «إضافة ملف» offers the camera («للأشعة وصور الفم»), the gallery, or the device's files. Photos are scaled to at most 2400 px and re-encoded at 85% quality, so a phone photo stays under 5 MiB.
+- The app checks the type from the file's first bytes (PDF, JPEG, or PNG) and the size (5 MiB) before uploading, and says why a file is refused. The server checks again.
+- Images open in a viewer that zooms and pans. PDFs open in a new browser tab on the web. Opening a PDF on Android is not built yet and says so; sharing arrives with the Android release.
+- Not built: linking a file to a visit, renaming, or deleting (the API has none).

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:clinics_mobile/api.dart';
 import 'package:clinics_mobile/clinic.dart';
@@ -133,6 +134,32 @@ void main() {
         PatientDetails(name: ' اسم تجريبي ', phone: '002', sex: Sex.female, birthDate: DateTime(1990, 3, 4),
             address: ' المزة ', occupation: '  ')),
         throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'STALE_VERSION')));
+  });
+
+  test('an attachment is checked, sent as multipart field file, and downloaded as raw bytes', () async {
+    final requests = <http.Request>[];
+    final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    final api = ClinicApi(origin: origin, client: MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf') {
+        return response({'token': 'test', 'headerName': 'X-CSRF-TOKEN'});
+      }
+      requests.add(request);
+      if (request.method == 'GET') return http.Response.bytes(png, 200, headers: {'content-type': 'application/octet-stream'});
+      return response({'id': 'file-id', 'filename': 'scan.png', 'mediaType': 'image/png', 'sizeBytes': png.length,
+        'createdAt': '2026-11-08T07:30:00Z'}, 201);
+    }));
+    addTearDown(api.close);
+    final store = ApiClinicStore(api, clinic);
+    await expectLater(store.uploadAttachment('p1', filename: 'x.exe', bytes: Uint8List.fromList([1, 2, 3])),
+        throwsA(isA<ApiFailure>()), reason: 'wrong type never reaches the server');
+    expect(requests, isEmpty);
+    final saved = await store.uploadAttachment('p1', filename: 'scan.png', bytes: png);
+    expect(requests.single.url.path, '/api/patients/p1/attachments');
+    expect(requests.single.headers['content-type'], startsWith('multipart/form-data'));
+    final sent = latin1.decode(requests.single.bodyBytes);
+    expect(sent, allOf(contains('name="file"'), contains('filename="scan.png"'), contains('image/png')));
+    expect((saved.mediaType, saved.isImage), ('image/png', true));
+    expect(await store.downloadAttachment('p1', saved), png);
   });
 
   test('rejects nonexistent and repeated clinic wall-clock times', () {

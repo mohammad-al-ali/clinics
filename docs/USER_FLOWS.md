@@ -46,6 +46,10 @@ Payments (D28): from the record's «الحساب» card, «تسجيل دفعة»
 a currency, a method, and a date, shows the balance after it, and asks for
 confirmation. A visit can carry a fee. A mistaken entry is reversed, never deleted.
 
+Files: from the record's «الملفات» card, add a photo (camera or gallery) or a
+PDF, JPG, or PNG up to 5 MiB, and open it from the list. Wrong types and large
+files are refused with a reason before anything is uploaded.
+
 ## Initial navigation
 Today, patient search, and patient record are the initial destinations. Today
 shows appointments and a prominent booking action; appointment selection opens

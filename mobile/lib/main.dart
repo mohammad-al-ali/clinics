@@ -25,6 +25,7 @@ export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
 export 'finance.dart';
+export 'attachments.dart';
 export 'patients/medical.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
