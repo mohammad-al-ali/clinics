@@ -5,6 +5,7 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
 import 'statistics.dart';
+import 'update.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -55,10 +56,11 @@ class MorePage extends StatelessWidget {
                   subtitle: 'أمثلة لما تقوله أو تكتبه له',
                   onTap: assistant.showHelp,
                 )),
+            if (UpdateScope.maybeOf(context) case final updates?) _UpdateRow(service: updates),
             _Row(icon: Icons.info_outline_rounded, title: 'حول التطبيق', onTap: () => showAboutDialog(
               context: context,
               applicationName: 'دفتر العيادة',
-              applicationVersion: 'نسخة تجريبية',
+              applicationVersion: appBuild > 0 ? '$appVersion ($appBuild)' : 'نسخة تجريبية',
               applicationLegalese: 'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.',
             )),
           ])),
@@ -94,4 +96,25 @@ class _Row extends StatelessWidget {
       onTap: onTap,
     ),
   );
+}
+
+/// The installed version, with a button to check for a newer one or to install it.
+class _UpdateRow extends StatelessWidget {
+  const _UpdateRow({required this.service});
+  final UpdateService service;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: service, builder: (context, _) {
+    final newer = service.status == UpdateStatus.optional || service.status == UpdateStatus.required;
+    final subtitle = service.checking ? 'جارٍ التحقق…'
+        : newer ? 'يتوفر الإصدار ${service.info!.versionName}'
+        : service.failed ? 'تعذّر التحقق. تأكد من الاتصال'
+        : service.status == UpdateStatus.current ? 'أنت على أحدث إصدار' : 'اضغط للتحقق من وجود تحديث';
+    return _Row(
+      icon: newer ? Icons.system_update_alt_rounded : Icons.update_rounded,
+      title: newer ? 'تحديث إلى ${service.info!.versionName}' : 'الإصدار $appVersion ($appBuild)',
+      subtitle: subtitle,
+      onTap: service.checking ? () {} : newer ? service.install : service.check,
+    );
+  });
 }

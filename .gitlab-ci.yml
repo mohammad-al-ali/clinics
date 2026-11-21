@@ -1,6 +1,21 @@
 stages:
   - verify
   - integration
+  - deploy
+
+# The Android SDK, shared by the debug APK job and the release job.
+.android_sdk:
+  script:
+    - export ANDROID_HOME=/opt/android-sdk
+    - mkdir -p "$ANDROID_HOME/cmdline-tools"
+    - curl --fail --location --retry 2 --output /tmp/android-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+    - unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+    - mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - |
+      for i in $(seq 1 100); do printf 'y\n'; done > /tmp/android-license-answers
+      sdkmanager --licenses < /tmp/android-license-answers >/dev/null
+    - sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
 
 flutter_web:
   stage: verify
@@ -57,16 +72,7 @@ android_apk:
       regex: '^(https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?$'
   script:
     - apt-get install -y --no-install-recommends openjdk-17-jdk-headless
-    - export ANDROID_HOME=/opt/android-sdk
-    - mkdir -p "$ANDROID_HOME/cmdline-tools"
-    - curl --fail --location --retry 2 --output /tmp/android-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
-    - unzip -q /tmp/android-tools.zip -d /tmp/android-tools
-    - mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
-    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-    - |
-      for i in $(seq 1 100); do printf 'y\n'; done > /tmp/android-license-answers
-      sdkmanager --licenses < /tmp/android-license-answers >/dev/null
-    - sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+    - !reference [.android_sdk, script]
     - cd mobile
     - flutter pub get
     - flutter analyze
@@ -194,3 +200,59 @@ whisper_my_recording:
     expire_in: 1 day
     paths:
       - voice-result.txt
+
+# Every push to the default branch publishes a signed release APK, version.json, and the download page
+# to GitLab Pages at one stable address (docs/RELEASES.md). The QR code points at that address, so it
+# never changes. The signing key lives only in protected CI variables; without it this job stops, because
+# an APK signed with a throwaway key could not update an installed app.
+pages:
+  extends: flutter_web
+  stage: deploy
+  needs: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  timeout: 45 minutes
+  environment:
+    name: download
+    url: $CI_PAGES_URL
+  variables:
+    # The version code is the pipeline number: it only ever grows, which Android requires for updates.
+    VERSION_BASE: "0.1.0"
+  script:
+    - |
+      for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+        if [ -z "$(printenv "$name")" ]; then
+          echo "The CI variable $name is missing. Run scripts/New-AndroidKeystore.ps1 and add the four variables (docs/RELEASES.md)." >&2
+          exit 1
+        fi
+      done
+    - apt-get install -y --no-install-recommends openjdk-17-jdk-headless python3 qrencode
+    - !reference [.android_sdk, script]
+    - cd mobile
+    - printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/release.jks
+    - |
+      cat > android/key.properties <<EOF
+      storeFile=$CI_PROJECT_DIR/mobile/android/release.jks
+      storePassword=$ANDROID_KEYSTORE_PASSWORD
+      keyAlias=$ANDROID_KEY_ALIAS
+      keyPassword=$ANDROID_KEY_PASSWORD
+      EOF
+    - flutter pub get
+    - flutter analyze
+    - flutter test --reporter expanded
+    - |
+      api_base="${CLINICS_API_BASE:-}"
+      defines="--dart-define=CLINICS_BUILD=$CI_PIPELINE_IID --dart-define=CLINICS_VERSION=$VERSION_BASE --dart-define=CLINICS_UPDATE_URL=$CI_PAGES_URL"
+      if [ -n "$api_base" ]; then defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=$api_base"; fi
+      flutter build apk --release --target-platform android-arm64 --build-name "$VERSION_BASE" --build-number "$CI_PIPELINE_IID" $defines
+    - rm -f android/release.jks android/key.properties
+    - cd ..
+    - |
+      APK_PATH=mobile/build/app/outputs/flutter-apk/app-release.apk \
+      VERSION_NAME="$VERSION_BASE" BUILD="$CI_PIPELINE_IID" PAGES_URL="$CI_PAGES_URL" \
+      NOTES="$CI_COMMIT_TITLE" POLICY_PATH=mobile/update-policy.json \
+      python3 scripts/release/build_pages.py
+  artifacts:
+    paths:
+      - public
+    expire_in: 30 days

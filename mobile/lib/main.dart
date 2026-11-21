@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -19,12 +20,14 @@ import 'theme.dart';
 import 'ui.dart';
 import 'finance.dart';
 import 'statistics.dart';
+import 'update.dart';
 import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
 export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
+export 'update.dart';
 export 'finance.dart';
 export 'statistics.dart';
 export 'attachments.dart';
@@ -38,13 +41,16 @@ export 'today.dart';
 export 'ui.dart';
 
 void main() => runApp(ClinicsApp(now: DateTime.now,
-    connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true)));
+    connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true),
+    // The browser always loads the newest build, so only the installed app checks for updates.
+    updates: kIsWeb || updateUrl.isEmpty || appBuild <= 0 ? null
+        : UpdateService(source: HttpUpdateSource(Uri.parse(updateUrl)))));
 
 /// Bumped after every save, so lists underneath refresh when they are shown again.
 final clinicDataRevision = ValueNotifier<int>(0);
 
 class ClinicsApp extends StatefulWidget {
-  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant})
+  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant, this.updates})
     : store = store ?? DemoClinicStore(now());
 
   final DateTime Function() now;
@@ -54,6 +60,9 @@ class ClinicsApp extends StatefulWidget {
   /// Tests inject one. Connected builds attach the assistant after sign-in; the in-memory
   /// demo has none, so it shows no microphone.
   final AssistantController? assistant;
+
+  /// Checks for newer builds of the installed app. Null on the web, in the demo, and in most tests.
+  final UpdateService? updates;
 
   @override
   State<ClinicsApp> createState() => _ClinicsAppState();
@@ -82,7 +91,8 @@ class _ClinicsAppState extends State<ClinicsApp> {
     navigatorKey: assistant.navigatorKey,
     scaffoldMessengerKey: assistant.messengerKey,
     navigatorObservers: [assistant.observer],
-    builder: (context, child) => AssistantHost(assistant: assistant, child: child!),
+    builder: (context, child) => UpdateGate(service: widget.updates,
+        child: AssistantHost(assistant: assistant, child: child!)),
     home: widget.connected ? SessionGate(
       builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
     ) : AppShell(store: widget.store, now: widget.now),

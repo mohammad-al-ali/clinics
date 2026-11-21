@@ -1,5 +1,8 @@
 .tools/
 .local/
+**/key.properties
+*.jks
+*.keystore
 .env
 .env.*
 !.env.example
