@@ -344,6 +344,10 @@ class ApiClinicStore implements ClinicStore {
       }) as Map);
 
   @override
+  Future<ClinicActivity> activity(DateTime from, DateTime to) async => ClinicActivity.fromJson(
+      await api.request('GET', '/api/statistics/activity?from=${_day(from)}&to=${_day(to)}') as Map);
+
+  @override
   Future<List<Attachment>> attachments(String patientId, {int page = 0}) async {
     final rows = await api.request('GET', '/api/patients/$patientId/attachments?page=$page&size=20') as List;
     return [for (final row in rows) Attachment.fromJson(row as Map, local)];

@@ -4,6 +4,7 @@ import 'api.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
+import 'statistics.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -45,6 +46,8 @@ class MorePage extends StatelessWidget {
           )),
           const SizedBox(height: 16),
           Surface(child: Column(children: [
+            _Row(icon: Icons.bar_chart_rounded, title: 'الإحصاءات', subtitle: 'المواعيد والزيارات والمرضى والمقبوض',
+                onTap: () => open<void>(context, StatisticsPage(store: store))),
             if (assistant != null) ListenableBuilder(listenable: assistant, builder: (context, _) =>
                 !assistant.capabilities.enabled ? const SizedBox.shrink() : _Row(
                   icon: Icons.lightbulb_outline_rounded,

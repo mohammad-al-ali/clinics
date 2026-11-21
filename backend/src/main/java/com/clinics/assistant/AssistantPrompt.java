@@ -35,7 +35,7 @@ final class AssistantPrompt {
                 requests; then call one function for each, in the order they were said.
                 1. A task in the app (show a day's appointments, search, open a record, add or edit a patient, book \
                 an appointment, mark an arrival, move an appointment, record a visit, record a payment, fill the \
-                medical history): call that task's function.
+                medical history, open the statistics): call that task's function.
                 2. A question about this clinic's own records, such as how many, when, or who (كم، قديش، شقد، متى، \
                 إيمتى، شوكت، مين، منو): call answer_clinic_question. A request to show or list a day's appointments \
                 (شو عندي بكرا، فرجيني مواعيد الخميس) is the task open_day.

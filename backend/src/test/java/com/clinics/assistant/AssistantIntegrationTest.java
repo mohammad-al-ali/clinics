@@ -143,7 +143,7 @@ class AssistantIntegrationTest {
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
                 "change_appointment_status", "create_patient", "edit_patient", "fill_medical_history", "find_patients",
-                "open_day", "open_patient", "record_payment", "record_visit", "reschedule_appointment", "answer_clinic_question",
+                "open_day", "open_patient", "open_statistics", "record_payment", "record_visit", "reschedule_appointment", "answer_clinic_question",
                 "ask_clarification", "reply");
         assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
@@ -386,6 +386,19 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.answer.text").value("ليلى حسن: ليرة سورية عليه 250,000 ل.س · دولار عليه 20.5 $."));
     }
 
+    @Test
+    void statisticsOpenAtTheNamedPeriodOnly() throws Exception {
+        Doctor doctor = doctor("stats-actions@example.test");
+        modelCalls("open_statistics", "{\"heard\": \"فرجيني إحصاءات الشهر الماضي\", \"period\": \"LAST_MONTH\"}");
+        ask(doctor, "فرجيني إحصاءات الشهر الماضي", Map.of("screen", "TODAY", "viewedDate", today().toString()))
+                .andExpect(jsonPath("$.draft.target").value("STATISTICS"))
+                .andExpect(jsonPath("$.draft.fields.period").value("LAST_MONTH"));
+        modelCalls("open_statistics", "{\"heard\": \"افتح الإحصاءات\", \"period\": \"DAY\"}");
+        ask(doctor, "افتح الإحصاءات", Map.of("screen", "TODAY", "viewedDate", today().toString()))
+                .andExpect(jsonPath("$.draft.target").value("STATISTICS"))
+                .andExpect(jsonPath("$.draft.fields.period").doesNotExist());
+    }
+
     private void ledgerCharge(Doctor doctor, String patient, String amount, String currency) throws Exception {
         mvc.perform(post("/api/patients/" + patient + "/charges").session(doctor.session()).with(csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
@@ -418,7 +431,7 @@ class AssistantIntegrationTest {
         modelCalls("reply", "{\"heard\": \"اطبع فاتورة\", \"kind\": \"OUT_OF_SCOPE\"}");
         ask(doctor, "اطبع فاتورة", on("TODAY"))
                 .andExpect(jsonPath("$.answer.kind").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.answer.items.length()").value(12));
+                .andExpect(jsonPath("$.answer.items.length()").value(13));
         when(model.decide(any())).thenReturn(AssistantModel.Decision.none());
         ask(doctor, "همم", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("NOT_UNDERSTOOD"));
         modelCalls("ask_clarification", "{\"heard\": \"ليلى\", \"options\": [\"open_patient\", \"edit_patient\", \"bogus\"]}");
@@ -541,9 +554,9 @@ class AssistantIntegrationTest {
         Doctor doctor = doctor("help@example.test");
         JsonNode capabilities = body(mvc.perform(get("/api/assistant/capabilities").session(doctor.session()))
                 .andExpect(status().isOk()).andReturn()).path("help");
-        assertThat(capabilities).hasSize(12);
+        assertThat(capabilities).hasSize(13);
         assertThat(capabilities.get(0).path("title").asString()).isEqualTo("حجز موعد");
-        assertThat(capabilities.get(11).path("title").asString()).isEqualTo("أسئلة عن العيادة");
+        assertThat(capabilities.get(12).path("title").asString()).isEqualTo("أسئلة عن العيادة");
         capabilities.forEach(item -> assertThat(item.path("examples")).isNotEmpty());
 
         for (String phrase : List.of("بماذا تستطيع مساعدتي؟", "شو بتقدر تعمل", "شنو تكدر تسوي يا مساعد")) {
@@ -574,7 +587,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANSWER"))
                 .andExpect(jsonPath("$.answer.kind").value("MEDICAL_DECLINED"))
                 .andExpect(jsonPath("$.answer.text").value(AssistantAnswers.MEDICAL))
-                .andExpect(jsonPath("$.answer.items.length()").value(12))
+                .andExpect(jsonPath("$.answer.items.length()").value(13))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("أموكسيسيلين", "خمسمية");
 

@@ -16,7 +16,9 @@ public enum AssistantField {
     /** A payment amount as text, such as 50000 or 20.50. */
     AMOUNT("amount"), CURRENCY("currency"),
     /** A PaymentMethod. */
-    METHOD("method");
+    METHOD("method"),
+    /** TODAY, THIS_WEEK, THIS_MONTH, or LAST_MONTH for the statistics screen. */
+    PERIOD("period");
 
     private final String key;
 

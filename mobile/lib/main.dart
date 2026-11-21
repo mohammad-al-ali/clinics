@@ -18,6 +18,7 @@ import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'finance.dart';
+import 'statistics.dart';
 import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
@@ -25,6 +26,7 @@ export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
 export 'finance.dart';
+export 'statistics.dart';
 export 'attachments.dart';
 export 'patients/medical.dart';
 export 'patients/patient_form.dart';
@@ -87,7 +89,8 @@ class _ClinicsAppState extends State<ClinicsApp> {
   );
 }
 
-DateTime clinicNow(ClinicStore store) => store is ApiClinicStore ? store.now() : DateTime.now();
+DateTime clinicNow(ClinicStore store) =>
+    store is ApiClinicStore ? store.now() : store is DemoClinicStore ? store.now : DateTime.now();
 
 /// Where each assistant draft opens when the current screen cannot take it. A destination
 /// returns once the screen is shown, without waiting for it to close.
@@ -188,6 +191,13 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     final context = assistant.dialogContext;
     if (context == null) return;
     unawaited(openVisitForm(context, store, patient, draft: draft));
+  },
+  AssistantScreen.statistics: (assistant, draft) async {
+    final store = assistant.store;
+    final context = assistant.dialogContext;
+    if (store == null || context == null) return;
+    unawaited(open<void>(context, StatisticsPage(store: store,
+        period: StatsPeriod.parse(draft.fields[AssistantField.period]))));
   },
   AssistantScreen.paymentCreate: (assistant, draft) async {
     final store = assistant.store;

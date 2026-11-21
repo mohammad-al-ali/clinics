@@ -807,13 +807,27 @@ class BackendIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries WHERE visit_id = ?", Long.class, visit))
                 .isEqualTo(1);
 
+        // Statistics: new patients, and payments collected per currency net of the reversal (50000 paid, then reversed).
+        String today = LocalDate.now().toString();
+        ledger(doctor, patient, "/payments", UUID.randomUUID().toString(), Map.of("amount", "30000", "currency", "SYP"))
+                .andExpect(status().isCreated());
+        ledger(doctor, patient, "/payments", UUID.randomUUID().toString(), Map.of("amount", "10", "currency", "USD"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/statistics/activity").session(doctor.session()).param("from", today).param("to", today))
+                .andExpect(jsonPath("$.newPatients").value(1))
+                .andExpect(jsonPath("$.collected[?(@.currency=='SYP')].amount").value("30000.00"))
+                .andExpect(jsonPath("$.collected[?(@.currency=='USD')].amount").value("10.00"));
+        mvc.perform(get("/api/statistics/activity").session(other.session()).param("from", today).param("to", today))
+                .andExpect(jsonPath("$.newPatients").value(0))
+                .andExpect(jsonPath("$.collected[?(@.currency=='SYP')].amount").value("0.00"));
+
         // Another clinic sees nothing of this account.
         mvc.perform(get("/api/patients/" + patient + "/balance").session(other.session())).andExpect(status().isNotFound());
         mvc.perform(get("/api/patients/" + patient + "/ledger").session(other.session())).andExpect(status().isNotFound());
         ledger(other, patient, "/payments", UUID.randomUUID().toString(), pay).andExpect(status().isNotFound());
         ledger(other, patient, "/ledger/" + paid + "/reversal", null, Map.of()).andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action IN "
-                + "('PAYMENT_RECORDED', 'CHARGE_ADDED', 'LEDGER_ENTRY_REVERSED')", Long.class)).isEqualTo(5);
+                + "('PAYMENT_RECORDED', 'CHARGE_ADDED', 'LEDGER_ENTRY_REVERSED')", Long.class)).isEqualTo(7);
     }
 
     private Doctor doctor(String email) throws Exception {

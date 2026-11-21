@@ -191,6 +191,39 @@ class Arrival {
           visitRecorded: visitRecorded ?? this.visitRecorded, alerts: _alerts, profileIncomplete: _incomplete);
 }
 
+/// Clinic activity over inclusive clinic-local days (at most 93).
+class ClinicActivity {
+  const ClinicActivity({required this.from, required this.to, this.booked = 0, this.arrived = 0, this.cancelled = 0,
+    this.noShow = 0, this.visits = 0, this.newPatients = 0, this.collected = const {}});
+
+  factory ClinicActivity.fromJson(Map json) {
+    final counts = json['appointments'] as Map;
+    return ClinicActivity(
+      from: DateTime.parse(json['from'] as String), to: DateTime.parse(json['to'] as String),
+      booked: counts['booked'] as int, arrived: counts['arrived'] as int, cancelled: counts['cancelled'] as int,
+      noShow: counts['noShow'] as int, visits: json['completedVisits'] as int, newPatients: json['newPatients'] as int,
+      collected: {
+        for (final row in json['collected'] as List? ?? const [])
+          if (Currency.parse((row as Map)['currency']) case final currency?) currency: row['amount'] as String,
+      },
+    );
+  }
+
+  final DateTime from;
+  final DateTime to;
+  final int booked;
+  final int arrived;
+  final int cancelled;
+  final int noShow;
+  final int visits;
+  final int newPatients;
+
+  /// Payments received, net of reversals, per currency. No conversion.
+  final Map<Currency, String> collected;
+
+  int get appointments => booked + arrived + cancelled + noShow;
+}
+
 /// A file attached to a patient: a PDF, JPEG, or PNG of at most 5 MiB.
 class Attachment {
   const Attachment({required this.id, required this.filename, required this.mediaType, required this.sizeBytes,
@@ -349,6 +382,9 @@ abstract interface class ClinicStore {
   FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
       List<VisitItem> procedures = const [], String? notes, Money? fee});
 
+  /// Counts over [from]..[to], inclusive clinic-local days, at most 93.
+  FutureOr<ClinicActivity> activity(DateTime from, DateTime to);
+
   /// Newest first, 20 per [page]. The file bytes are not included.
   FutureOr<List<Attachment>> attachments(String patientId, {int page = 0});
 
@@ -385,6 +421,9 @@ class DemoClinicStore implements ClinicStore {
 
   /// The demo's clock: arrivals on later days cannot be marked arrived or missed yet.
   final DateTime _now;
+
+  /// The demo's clock, so screens that need today agree with its arrivals.
+  DateTime get now => _now;
   int _arrivalIds = 2;
 
   // Fictional. One record is incomplete, as after a quick booking.
@@ -444,6 +483,30 @@ class DemoClinicStore implements ClinicStore {
       (_visits[patientId] ?? const []).skip(page * 20).take(20).toList();
 
   /// The server's rules: notes or a procedure, and a time that is not in the future.
+  /// The demo counts what it holds: arrivals by status on those days, visits, payments, and patients added
+  /// during the session (counted as today's).
+  @override
+  ClinicActivity activity(DateTime from, DateTime to) {
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(to.year, to.month, to.day).add(const Duration(days: 1));
+    bool within(DateTime at) => !at.isBefore(start) && at.isBefore(end);
+    int arrivals(ArrivalStatus status) => _arrivals.where((a) => a.status == status && within(a.at)).length;
+    final collected = {for (final currency in Currency.values) currency: 0};
+    for (final entries in _ledgers.values) {
+      for (final entry in entries) {
+        if (entry.isPayment && within(entry.date)) {
+          collected[entry.currency] = collected[entry.currency]! + (entry.isReversal ? -1 : 1) * toCents(entry.amount);
+        }
+      }
+    }
+    return ClinicActivity(from: start, to: DateTime(to.year, to.month, to.day),
+        booked: arrivals(ArrivalStatus.booked), arrived: arrivals(ArrivalStatus.arrived),
+        cancelled: arrivals(ArrivalStatus.cancelled), noShow: arrivals(ArrivalStatus.noShow),
+        visits: _visits.values.expand((list) => list).where((visit) => within(visit.occurredAt)).length,
+        newPatients: within(_now) ? _patients.length - 3 : 0,
+        collected: {for (final entry in collected.entries) entry.key: fromCents(entry.value)});
+  }
+
   final _attachments = <String, List<(Attachment, Uint8List)>>{};
   int _attachmentIds = 0;
 

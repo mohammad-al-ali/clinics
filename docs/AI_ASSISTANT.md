@@ -149,6 +149,7 @@ Current actions:
 | `open_day` | Today list for a date | Date, default today |
 | `find_patients` | Patient search with a query | None |
 | `open_patient` | Patient record | Match by name or phone; choices; search when not found; optional section (MEDICAL, APPOINTMENTS, VISITS) to scroll to |
+| `open_statistics` | Statistics screen | Optional period: TODAY, THIS_WEEK, THIS_MONTH, LAST_MONTH; others are ignored and the screen opens at this month |
 | `record_payment` | Payment form | Match, or the open record; amount (read defensively, never rounded), currency (SYP or USD, left empty when not said, never converted), method |
 | `record_visit` | Visit form | Match, or the open record; procedures as `CODE` or `CODE:TOOTH` (11 codes); invalid teeth dropped; notes |
 | `create_patient` | New patient form | Name and phone; notes a similar existing name |
@@ -158,7 +159,7 @@ Current actions:
 | `change_appointment_status` | Confirm sheet over the current screen | Match, or the open record; ARRIVED, NO_SHOW, or CANCELLED; the day (default: the viewed day). No arrival that day gives an answer instead |
 | `reschedule_appointment` | Reschedule window over the current screen | Match, or the open record; the patient's next booked arrival; new day and time. After a patient choice, the client takes that patient's next booked arrival |
 
-`book_arrival` also takes an optional reason and note. Attachments and statistics join when their screens exist. The catalog refuses to start with more than 20 functions.
+`book_arrival` also takes an optional reason and note. Attachments join when their screens exist. The catalog refuses to start with more than 20 functions.
 
 ## API and limits
 

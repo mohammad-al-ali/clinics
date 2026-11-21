@@ -197,6 +197,25 @@ public class LedgerService implements LedgerLookup {
         return balances;
     }
 
+    /** Payments received on the clinic-local days from..to, net of reversals, per currency. */
+    @Transactional(readOnly = true)
+    public List<Balance> collected(String clinic, LocalDate from, LocalDate to) {
+        var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
+        for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
+        jdbc.sql("""
+                SELECT currency, SUM(CASE WHEN reverses_id IS NULL THEN amount ELSE -amount END) AS total
+                FROM ledger_entries WHERE clinic_id = :clinic AND kind = 'PAYMENT' AND entry_date BETWEEN :from AND :to
+                GROUP BY currency
+                """).param("clinic", clinic).param("from", from).param("to", to)
+                .query((rs, row) -> {
+                    totals.put(Currency.valueOf(rs.getString("currency")), rs.getBigDecimal("total").setScale(2));
+                    return null;
+                }).list();
+        var result = new ArrayList<Balance>();
+        totals.forEach((currency, total) -> result.add(new Balance(currency, total.toPlainString())));
+        return result;
+    }
+
     private Entry get(String clinic, UUID patient, String id) {
         return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id")
                 .param("clinic", clinic).param("patient", patient.toString()).param("id", id)

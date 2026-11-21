@@ -40,6 +40,12 @@ void main() {
         status!.group(1)!.split(',').map((value) => value.trim()).toList());
   });
 
+  test('statistics periods match the contract', () {
+    final period = RegExp(r'        period: \{type: string, enum: \[([^\]]+)\]').firstMatch(yaml);
+    expect([for (final value in StatsPeriod.values) if (value.wire.isNotEmpty) value.wire],
+        period!.group(1)!.split(',').map((value) => value.trim()).toList());
+  });
+
   test('money codes match the contract', () {
     expect([for (final value in Currency.values) value.wire], contractEnum(yaml, 'Currency'));
     expect([for (final value in PaymentMethod.values) value.wire], contractEnum(yaml, 'PaymentMethod'));

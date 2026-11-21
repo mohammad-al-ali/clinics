@@ -13,7 +13,8 @@ enum AssistantScreen {
   appointmentStatus('APPOINTMENT_STATUS'),
   appointmentReschedule('APPOINTMENT_RESCHEDULE'),
   visitCreate('VISIT_CREATE'),
-  paymentCreate('PAYMENT_CREATE');
+  paymentCreate('PAYMENT_CREATE'),
+  statistics('STATISTICS');
 
   const AssistantScreen(this.wire);
   final String wire;
@@ -49,7 +50,8 @@ enum AssistantField {
   section('SECTION', 'section'),
   amount('AMOUNT', 'amount'),
   currency('CURRENCY', 'currency'),
-  method('METHOD', 'method');
+  method('METHOD', 'method'),
+  period('PERIOD', 'period');
 
   const AssistantField(this.wire, this.key);
   final String wire;

@@ -14,5 +14,7 @@ public enum AssistantScreen {
     /** A new visit for one patient. */
     VISIT_CREATE,
     /** A payment for one patient. */
-    PAYMENT_CREATE
+    PAYMENT_CREATE,
+    /** The statistics screen. */
+    STATISTICS
 }

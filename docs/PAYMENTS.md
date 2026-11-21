@@ -31,5 +31,5 @@ Decision D28. Local, synthetic-data development scope.
 
 ## Not in this slice
 - Price lists, invoices, receipts, discounts, installment plans, and conversion between currencies.
-- Clinic-wide totals (collected, outstanding) arrive with the statistics screen.
+- Outstanding balances across patients. The statistics screen shows what was collected per currency, net of reversals; the total owed is not shown.
 - Reports of a redenomination of the Syrian pound were not confirmed from an official source, so two decimals are allowed and the doctor reviews the amount before saving.

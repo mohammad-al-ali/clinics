@@ -743,7 +743,7 @@ components:
   schemas:
     ClinicActivity:
       type: object
-      required: [from, to, timezone, appointments, completedVisits]
+      required: [from, to, timezone, appointments, completedVisits, newPatients, collected]
       properties:
         from: {type: string, format: date}
         to: {type: string, format: date}
@@ -757,6 +757,11 @@ components:
             cancelled: {type: integer, format: int64, minimum: 0}
             noShow: {type: integer, format: int64, minimum: 0}
         completedVisits: {type: integer, format: int64, minimum: 0}
+        newPatients: {type: integer, format: int64, minimum: 0, description: Patients registered in the range.}
+        collected:
+          type: array
+          description: Payments received in the range, net of reversals, one total per currency with no conversion (D28).
+          items: {$ref: '#/components/schemas/Balance'}
     DentalProcedure:
       type: object
       additionalProperties: false
@@ -1013,10 +1018,10 @@ components:
     AssistantScreen:
       type: string
       description: Client screen the assistant can open or fill. Each value has a client destination.
-      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE, VISIT_CREATE, PAYMENT_CREATE]
+      enum: [TODAY, PATIENT_SEARCH, PATIENT_RECORD, PATIENT_CREATE, PATIENT_EDIT, BOOKING_CREATE, MORE, MEDICAL_HISTORY_EDIT, APPOINTMENT_STATUS, APPOINTMENT_RESCHEDULE, VISIT_CREATE, PAYMENT_CREATE, STATISTICS]
     AssistantField:
       type: string
-      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE, PROCEDURES, SECTION, AMOUNT, CURRENCY, METHOD]
+      enum: [DATE, TIME, QUERY, NAME, PHONE, SEX, BIRTH_DATE, AGE, ADDRESS, OCCUPATION, REFERRAL_SOURCE, NOTES, CONDITIONS, MEDICATIONS, DETAILS, STATUS, REASON, NOTE, PROCEDURES, SECTION, AMOUNT, CURRENCY, METHOD, PERIOD]
     AssistantContext:
       type: object
       additionalProperties: false
@@ -1072,6 +1077,7 @@ components:
         amount: {type: string, pattern: '^\\d{1,12}\\.\\d{2}$', description: A payment amount, never converted between currencies.}
         currency: {$ref: '#/components/schemas/Currency'}
         method: {$ref: '#/components/schemas/PaymentMethod'}
+        period: {type: string, enum: [TODAY, THIS_WEEK, THIS_MONTH, LAST_MONTH], description: The statistics period to open.}
     AssistantDraft:
       type: object
       required: [target, fields, missingFields, assumedFields]

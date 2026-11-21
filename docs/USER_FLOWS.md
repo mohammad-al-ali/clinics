@@ -50,6 +50,10 @@ Files: from the record's «الملفات» card, add a photo (camera or gallery
 PDF, JPG, or PNG up to 5 MiB, and open it from the list. Wrong types and large
 files are refused with a reason before anything is uploaded.
 
+Statistics: المزيد › الإحصاءات shows appointments by status, visits, new
+patients, and money collected per currency for today, this week (from
+Saturday), this month, last month, or a chosen range of at most 93 days.
+
 ## Initial navigation
 Today, patient search, and patient record are the initial destinations. Today
 shows appointments and a prominent booking action; appointment selection opens
