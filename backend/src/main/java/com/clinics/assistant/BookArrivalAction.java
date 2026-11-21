@@ -47,7 +47,7 @@ class BookArrivalAction implements AssistantAction {
                   "time": {"type": "string", "description": "Arrival time, 24-hour HH:mm. Omit if no time was said."},
                   "time_period_stated": {"type": "boolean", "description": "True only if the part of day (morning, noon, afternoon, evening) or a 24-hour time was said."},
                   "reason": {"type": "string", "enum": ["CHECKUP", "CLEANING", "FILLING", "EXTRACTION", "ROOT_CANAL", "PROSTHODONTICS", "ORTHODONTICS", "EMERGENCY", "FOLLOW_UP", "OTHER"], "description": "Why the patient is coming, only if said: فحص، تنظيف أو تقليح، حشوة، خلع أو قلع، علاج عصب أو سحب عصب، تركيبات أو تلبيسة أو طقم، تقويم، ألم أو وجع طارئ، متابعة أو مراجعة."},
-                  "note": {"type": "string", "description": "A short note for the appointment, as said."}
+                  "note": {"type": "string", "description": "An extra remark for the appointment that is NOT already the reason (never repeat the reason or the procedure here), as said. Usually omitted."}
                 }}
                 """;
     }

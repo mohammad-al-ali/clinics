@@ -335,13 +335,16 @@ class AssistantIntegrationTest {
         // A visit: known procedure codes in order, a valid tooth kept, a wrong one and an unknown code dropped.
         modelCalls("record_visit", """
                 {"heard": "سجّل زيارة لليلى حسن: حشوة على ستة وأربعين وتلبيسة على تسعة تسعة", "patient_name": "ليلى حسن",
-                 "procedures": ["FILLING:46", "CROWN:99", "MASSAGE", "XRAY:٨٥"], "notes": "سنّ حسّاس"}
+                 "procedures": ["FILLING:46", "CROWN:99", "MASSAGE", "XRAY:٨٥"], "notes": "سنّ حسّاس",
+                 "fee_amount": "100", "fee_currency": "USD"}
                 """);
         ask(doctor, "سجّل زيارة لليلى حسن: حشوة على ستة وأربعين", todayScreen)
                 .andExpect(jsonPath("$.draft.target").value("VISIT_CREATE"))
                 .andExpect(jsonPath("$.draft.patientId").value(leila))
                 .andExpect(jsonPath("$.draft.fields.procedures").value("FILLING:46,CROWN,XRAY:85"))
-                .andExpect(jsonPath("$.draft.fields.notes").value("سنّ حسّاس"));
+                .andExpect(jsonPath("$.draft.fields.notes").value("سنّ حسّاس"))
+                .andExpect(jsonPath("$.draft.fields.amount").value("100.00"))
+                .andExpect(jsonPath("$.draft.fields.currency").value("USD"));
         modelCalls("open_patient", "{\"heard\": \"فرجيني زيارات ليلى حسن\", \"patient_name\": \"ليلى حسن\", "
                 + "\"section\": \"VISITS\"}");
         ask(doctor, "فرجيني زيارات ليلى حسن", todayScreen)

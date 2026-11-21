@@ -82,6 +82,7 @@ class _VisitPageState extends State<VisitPage> {
   Set<AssistantField> filledFields() => {
     if (rows.isNotEmpty) AssistantField.procedures,
     if (notes.text.trim().isNotEmpty) AssistantField.notes,
+    if (fee.text.trim().isNotEmpty) AssistantField.amount,
   };
 
   /// "FILLING:46,CLEANING": adds what is not already listed, so nothing the doctor entered is lost.
@@ -95,6 +96,13 @@ class _VisitPageState extends State<VisitPage> {
       rows.add(_Row(procedure.label, tooth));
     }
     if (draft.fields[AssistantField.procedures] != null) suggestions.filled(AssistantField.procedures, 'x');
+    final spokenFee = draft.fields[AssistantField.amount];
+    if (spokenFee != null && fee.text.trim().isEmpty) {
+      fee.text = spokenFee;
+      suggestions.filled(AssistantField.amount, spokenFee);
+    }
+    final spokenCurrency = Currency.parse(draft.fields[AssistantField.currency]);
+    if (spokenCurrency != null) feeCurrency = spokenCurrency;
     final spoken = draft.fields[AssistantField.notes];
     if (spoken != null && notes.text.trim().isEmpty) {
       notes.text = spoken;
@@ -251,6 +259,7 @@ class _VisitPageState extends State<VisitPage> {
           TextField(controller: fee, enabled: !saving, textDirection: TextDirection.ltr,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: 'أجر الزيارة (اختياري)', suffixText: feeCurrency.symbol)),
+          if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
           const SizedBox(height: 8),
           CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() => feeCurrency = value)),
           const SizedBox(height: 12),

@@ -51,7 +51,9 @@ class RecordVisitAction implements AssistantAction {
                   "patient_name": {"type": "string", "description": "Patient name as said, in Arabic script. Omit when the dentist refers to the open record."},
                   "patient_phone": {"type": "string", "description": "Patient phone number as digits, only if said."},
                   "procedures": {"type": "array", "items": {"type": "string"}, "description": "Each procedure done, in the order said, as CODE or CODE:TOOTH. CODE is one of %s: فحص CHECKUP، تنظيف أو تقليح CLEANING، حشوة FILLING، علاج عصب أو سحب عصب ROOT_CANAL، خلع أو قلع EXTRACTION، تاج أو تلبيسة CROWN، جسر BRIDGE، طقم DENTURE، تقويم ORTHODONTICS، صورة أو أشعة XRAY، استشارة CONSULTATION. TOOTH is the two-digit FDI number, only if it was said: «ستة وأربعين» or «أربعة ستة» = 46."},
-                  "notes": {"type": "string", "description": "Other visit notes the dentist asked to write, as said."}
+                  "notes": {"type": "string", "description": "Other visit notes the dentist asked to write, as said."},
+                  "fee_amount": {"type": "string", "description": "The fee for this visit as digits, only if said: «الأجرة مية دولار» = 100. Omit otherwise."},
+                  "fee_currency": {"type": "string", "enum": ["SYP", "USD"], "description": "SYP for ليرة or سوري; USD for دولار. Omit if not said; never convert."}
                 }}
                 """.formatted(codes);
     }
@@ -59,7 +61,10 @@ class RecordVisitAction implements AssistantAction {
     @Override
     public Outcome resolve(Resolution resolution, JsonNode arguments) {
         Fields fields = Fields.NONE.with(AssistantField.PROCEDURES, procedures(arguments))
-                .with(AssistantField.NOTES, Slots.freeText(arguments, "notes", 1000).orElse(null));
+                .with(AssistantField.NOTES, Slots.freeText(arguments, "notes", 1000).orElse(null))
+                .with(AssistantField.AMOUNT, Slots.amount(arguments, "fee_amount").orElse(null))
+                .with(AssistantField.CURRENCY, Slots.enumValue(arguments, "fee_currency", com.clinics.finance.Currency.class)
+                        .map(Enum::name).orElse(null));
         String name = Slots.text(arguments, "patient_name", 160).orElse(null);
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);
         if (name == null && phone == null) {
