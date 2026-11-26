@@ -99,7 +99,7 @@ class _PatientSearchState extends State<PatientSearch> {
             if (rows.isEmpty) Surface(
               padding: const EdgeInsets.all(24),
               child: Column(children: [
-                const Icon(Icons.person_search_outlined, color: primary, size: 36),
+                Icon(Icons.person_search_outlined, color: context.glass.brandStrong, size: 36),
                 const SizedBox(height: 8),
                 Text(typed.isEmpty ? 'لا يوجد مرضى بعد.' : 'لم نجد مريضًا بهذا الاسم أو الرقم.'),
                 // Offer to add whoever the doctor was looking for, with what they typed.
@@ -149,6 +149,7 @@ class PatientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final summary = patient.summary(DateTime.now());
     return Surface(child: InkWell(
     onTap: onOpen,
@@ -165,16 +166,16 @@ class PatientCard extends StatelessWidget {
             child: IncompleteTag(),
           ),
         ]),
-        if (summary.isNotEmpty) Text(summary, style: const TextStyle(color: inkMuted, fontSize: 13)),
+        if (summary.isNotEmpty) Text(summary, style: TextStyle(color: g.ink2, fontSize: 13)),
         if (patient.alerts.isNotEmpty) Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: AlertChips(patient.alerts, compact: true),
         ),
         Text(patient.phone, textDirection: TextDirection.ltr,
-          style: const TextStyle(color: inkMuted, fontSize: 14)),
+          style: TextStyle(color: g.ink2, fontSize: 14)),
       ])),
       // Mirrors with the text direction: it points left, forward, in Arabic.
-      const Icon(Icons.chevron_right, color: inkMuted),
+      Icon(Icons.chevron_right, color: g.ink2),
     ])),
   ));
   }

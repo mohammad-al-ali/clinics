@@ -163,10 +163,10 @@ class _PaymentPageState extends State<PaymentPage> {
         Text(widget.patient.name),
         Text(label, textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        if (afterText != null) Text('الرصيد بعد ذلك: $afterText', style: const TextStyle(color: inkMuted)),
+        if (afterText != null) Text('الرصيد بعد ذلك: $afterText', style: TextStyle(color: dialog.glass.ink2)),
         const SizedBox(height: 8),
-        const Text('لا يُعدَّل القيد ولا يُحذف بعد الحفظ، وتصحيحه يكون بقيد عكسي.',
-            style: TextStyle(color: inkMuted, fontSize: 13)),
+        Text('لا يُعدَّل القيد ولا يُحذف بعد الحفظ، وتصحيحه يكون بقيد عكسي.',
+            style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('مراجعة')),
@@ -294,8 +294,8 @@ class _AccountCardState extends State<AccountCard> {
         Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('لن يُحذف شيء: يُضاف قيد عكسي يعيد الرصيد إلى ما كان عليه، ويبقى القيد الأصلي ظاهرًا.',
-            style: TextStyle(color: inkMuted, fontSize: 13)),
+        Text('لن يُحذف شيء: يُضاف قيد عكسي يعيد الرصيد إلى ما كان عليه، ويبقى القيد الأصلي ظاهرًا.',
+            style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
         const SizedBox(height: 12),
         TextField(controller: reason, maxLength: 200, decoration: const InputDecoration(labelText: 'السبب (اختياري)')),
       ]),
@@ -318,27 +318,28 @@ class _AccountCardState extends State<AccountCard> {
   }
 
   Widget row(LedgerEntry entry) {
+    final g = context.glass;
     final settled = entry.reversed || entry.isReversal;
-    final color = entry.isPayment ? success : ink;
+    final color = entry.isPayment ? g.ok : g.ink;
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: 8),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text(entry.title, style: TextStyle(fontWeight: FontWeight.w700, color: settled ? inkMuted : ink)),
+            Text(entry.title, style: TextStyle(fontWeight: FontWeight.w700, color: settled ? g.ink2 : g.ink)),
             if (entry.reversed) const Padding(padding: EdgeInsetsDirectional.only(start: 6),
                 child: Tag('معكوس')),
             if (entry.visitId != null) const Padding(padding: EdgeInsetsDirectional.only(start: 6),
                 child: Tag('أجر زيارة', icon: Icons.medical_services_outlined)),
           ]),
           Text([longDate(entry.date), if (entry.method != null) entry.method!.label, if (entry.note != null) entry.note!].join(' · '),
-              style: const TextStyle(color: inkMuted, fontSize: 13)),
+              style: TextStyle(color: g.ink2, fontSize: 13)),
         ])),
         Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: settled ? inkMuted : color,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: settled ? g.ink2 : color,
                 decoration: entry.reversed ? TextDecoration.lineThrough : null)),
         if (!entry.isReversal && !entry.reversed) IconButton(
-          tooltip: 'عكس القيد', icon: const Icon(Icons.undo, size: 20, color: inkMuted), onPressed: () => reverse(entry))
+          tooltip: 'عكس القيد', icon: Icon(Icons.undo, size: 20, color: g.ink2), onPressed: () => reverse(entry))
         else const SizedBox(width: 48),
       ]),
     );
@@ -387,8 +388,8 @@ class _AccountCardState extends State<AccountCard> {
               onPressed: () => openPaymentForm(context, widget.store, widget.patient, charge: true),
             )),
           ])),
-          if (entries.isEmpty) const Padding(padding: EdgeInsets.only(top: 12),
-              child: Text('لا توجد قيود بعد.', style: TextStyle(color: inkMuted))),
+          if (entries.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
+              child: Text('لا توجد قيود بعد.', style: TextStyle(color: context.glass.ink2))),
           for (final entry in shown) row(entry),
           if (!all && entries.length > _shown) Align(alignment: AlignmentDirectional.centerStart,
               child: TextButton(onPressed: () => setState(() => all = true), child: const Text('عرض كل القيود'))),
@@ -405,18 +406,19 @@ class _BalanceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final cents = toCents(amount);
     return Semantics(
       label: '${currency.label}: ${balanceText(amount, currency)}', excludeSemantics: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: cents > 0 ? cautionSoft : cents < 0 ? successSoft : neutralSoft,
+        decoration: BoxDecoration(color: cents > 0 ? g.warnSoft : cents < 0 ? g.okSoft : g.glassSunken,
             borderRadius: BorderRadius.circular(14)),
         child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(currency.label, style: const TextStyle(color: inkMuted, fontSize: 12)),
+          Text(currency.label, style: TextStyle(color: g.ink2, fontSize: 13.5)),
           const SizedBox(height: 2),
           Text(balanceText(amount, currency), textDirection: TextDirection.rtl,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800,
-                  color: cents > 0 ? caution : cents < 0 ? success : neutralText)),
+                  color: cents > 0 ? g.warn : cents < 0 ? g.ok : g.ink2)),
         ])),
       ),
     );

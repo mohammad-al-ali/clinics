@@ -11,7 +11,7 @@ class SuggestionHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
-    child: Text(text, style: const TextStyle(color: primary, fontSize: 12)),
+    child: Text(text, style: TextStyle(color: context.glass.brandStrong, fontSize: 13.5)),
   );
 }
 

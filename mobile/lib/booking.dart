@@ -17,7 +17,7 @@ import 'ui.dart';
 Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime day,
     {AssistantDraft? draft, Patient? patient}) async {
   final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
-  final page = BookingPage(store: store, day: day, inDialog: wide, draft: draft, draftPatient: patient);
+  final page = BookingPage(store: store, day: day, inDialog: wide, draft: draft, initialPatient: patient);
   final saved = wide
       ? await showDialog<Arrival>(context: context, barrierDismissible: false,
           builder: (_) => Dialog(
@@ -39,7 +39,7 @@ String _clock(TimeOfDay time) =>
 
 class BookingPage extends StatefulWidget {
   const BookingPage({super.key, required this.store, required this.day, this.inDialog = false, this.draft,
-    this.draftPatient});
+    this.initialPatient});
 
   final ClinicStore store;
   final DateTime day;
@@ -47,7 +47,7 @@ class BookingPage extends StatefulWidget {
 
   /// Prefilled by the assistant; the doctor still reviews and saves.
   final AssistantDraft? draft;
-  final Patient? draftPatient;
+  final Patient? initialPatient;
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -66,7 +66,7 @@ class _BookingPageState extends State<BookingPage> {
   late DateTime day = widget.day;
   bool dayEdited = false;
   bool timeEdited = false;
-  bool isNew = true;
+  late bool isNew;
   bool reviewing = false;
   bool saving = false;
   bool uncertain = false;
@@ -79,9 +79,11 @@ class _BookingPageState extends State<BookingPage> {
   @override
   void initState() {
     super.initState();
+    selected = widget.initialPatient;
+    isNew = selected == null;
     final draft = widget.draft;
     // A fresh form has nothing the doctor typed, so nothing needs confirming.
-    if (draft != null) _fill(draft, widget.draftPatient);
+    if (draft != null) _fill(draft, selected);
   }
 
   @override
@@ -311,10 +313,10 @@ class _BookingPageState extends State<BookingPage> {
             if (isNew) ...[
               PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !locked,
                 onEdited: (field) => setState(() => suggestions.edited(field))),
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text('يكفي الاسم والهاتف للحجز السريع، ويمكن إكمال بقية البيانات لاحقًا من ملف المريض.',
-                    style: TextStyle(color: inkMuted, fontSize: 13)),
+                    style: TextStyle(color: context.glass.ink2, fontSize: 13)),
               ),
             ] else ...[
               OutlinedButton.icon(

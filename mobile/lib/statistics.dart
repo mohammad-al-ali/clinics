@@ -94,7 +94,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
         ]),
         const SizedBox(height: 8),
         Text(days.$1 == days.$2 ? fullDate(days.$1) : '${longDate(days.$1)} – ${longDate(days.$2)}',
-            style: const TextStyle(color: inkMuted)),
+            style: TextStyle(color: context.glass.ink2)),
         const SizedBox(height: 16),
         FutureBuilder<ClinicActivity>(future: activity, builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -126,7 +126,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ]),
               ),
-              const Text('كل عملة على حدة، دون تحويل بينهما.', style: TextStyle(color: inkMuted, fontSize: 12)),
+              Text('كل عملة على حدة، دون تحويل بينهما.', style: TextStyle(color: context.glass.ink2, fontSize: 13.5)),
             ])),
           ]);
         }),
@@ -156,8 +156,9 @@ class _Section extends StatelessWidget {
         for (final stat in stats) SizedBox(width: 96, child: Semantics(
           label: '${stat.label}: ${stat.value}', excludeSemantics: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${stat.value}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: primary)),
-            Text(stat.label, style: const TextStyle(color: inkMuted, fontSize: 13)),
+            Text('${stat.value}',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: context.glass.brandStrong)),
+            Text(stat.label, style: TextStyle(color: context.glass.ink2, fontSize: 13)),
           ]),
         )),
       ]),

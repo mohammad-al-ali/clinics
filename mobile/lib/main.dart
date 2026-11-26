@@ -81,21 +81,27 @@ class _ClinicsAppState extends State<ClinicsApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'دفتر العيادة',
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('ar'),
-    supportedLocales: const [Locale('ar')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: clinicsTheme(),
-    navigatorKey: assistant.navigatorKey,
-    scaffoldMessengerKey: assistant.messengerKey,
-    navigatorObservers: [assistant.observer],
-    builder: (context, child) => UpdateGate(service: widget.updates,
-        child: AssistantHost(assistant: assistant, child: child!)),
-    home: widget.connected ? SessionGate(
-      builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
-    ) : AppShell(store: widget.store, now: widget.now),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appearance,
+    builder: (context, _) => MaterialApp(
+      title: 'دفتر العيادة',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: clinicsTheme(Brightness.light, hue: appearance.hue),
+      darkTheme: clinicsTheme(Brightness.dark, hue: appearance.hue),
+      themeMode: appearance.mode,
+      navigatorKey: assistant.navigatorKey,
+      scaffoldMessengerKey: assistant.messengerKey,
+      navigatorObservers: [assistant.observer],
+      builder: (context, child) => UpdateGate(service: widget.updates,
+          child: AssistantHost(assistant: assistant, child: child!)),
+      // Pages are transparent, so each route paints the backdrop behind itself.
+      home: GlassBackdrop(child: widget.connected ? SessionGate(
+        builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
+      ) : AppShell(store: widget.store, now: widget.now)),
+    ),
   );
 }
 

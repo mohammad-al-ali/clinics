@@ -195,26 +195,29 @@ class _OptionalCard extends StatelessWidget {
   final UpdateService service;
 
   @override
-  Widget build(BuildContext context) => Center(child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 520),
-    child: Material(
-      elevation: 6, borderRadius: BorderRadius.circular(16), color: Colors.white,
-      child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 8), child: Row(children: [
-        const Icon(Icons.system_update_alt_rounded, color: primary),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('يتوفر إصدار جديد ${service.info!.versionName}',
-              style: const TextStyle(fontWeight: FontWeight.w800, color: ink, decoration: TextDecoration.none, fontSize: 15)),
-          if (service.info!.notes != null) Text(service.info!.notes!, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: inkMuted, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Material(
+        elevation: 6, borderRadius: BorderRadius.circular(16), color: g.surface, shadowColor: g.shadowColor,
+        child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 8), child: Row(children: [
+          Icon(Icons.system_update_alt_rounded, color: g.brandStrong),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('يتوفر إصدار جديد ${service.info!.versionName}',
+                style: TextStyle(fontWeight: FontWeight.w800, color: g.ink, decoration: TextDecoration.none, fontSize: 15)),
+            if (service.info!.notes != null) Text(service.info!.notes!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: g.ink2, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+          ])),
+          TextButton(onPressed: service.postpone, child: const Text('لاحقًا')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: service.install, child: const Text('تحديث')),
         ])),
-        TextButton(onPressed: service.postpone, child: const Text('لاحقًا')),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-          onPressed: service.install, child: const Text('تحديث')),
-      ])),
-    ),
-  ));
+      ),
+    ));
+  }
 }
 
 class _RequiredScreen extends StatelessWidget {
@@ -222,26 +225,30 @@ class _RequiredScreen extends StatelessWidget {
   final UpdateService service;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: canvas,
-    child: SafeArea(child: Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Icon(Icons.system_update_alt_rounded, size: 56, color: primary),
-        const SizedBox(height: 16),
-        const Text('تحديث مطلوب', textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink, decoration: TextDecoration.none)),
-        const SizedBox(height: 8),
-        Text('هذه النسخة لم تعد مدعومة. ثبّت الإصدار ${service.info!.versionName} لتتابع العمل. بياناتك محفوظة على الخادم ولن تضيع.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: inkMuted, fontSize: 15, height: 1.5, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-        const SizedBox(height: 24),
-        FilledButton(onPressed: service.install, child: const Text('تحديث الآن')),
-        const SizedBox(height: 8),
-        TextButton(onPressed: service.checking ? null : service.check,
-            child: Text(service.checking ? 'جارٍ التحقق' : 'ثبّتُّ التحديث، تحقق مجددًا')),
-      ])),
-    ))),
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Material(
+      // Opaque: this screen covers the whole app.
+      color: g.background,
+      child: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Icon(Icons.system_update_alt_rounded, size: 56, color: g.brandStrong),
+          const SizedBox(height: 16),
+          Text('تحديث مطلوب', textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: g.ink, decoration: TextDecoration.none)),
+          const SizedBox(height: 8),
+          Text('هذه النسخة لم تعد مدعومة. ثبّت الإصدار ${service.info!.versionName} لتتابع العمل. بياناتك محفوظة على الخادم ولن تضيع.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: g.ink2, fontSize: 15, height: 1.5, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: service.install, child: const Text('تحديث الآن')),
+          const SizedBox(height: 8),
+          TextButton(onPressed: service.checking ? null : service.check,
+              child: Text(service.checking ? 'جارٍ التحقق' : 'ثبّتُّ التحديث، تحقق مجددًا')),
+        ])),
+      ))),
+    );
+  }
 }

@@ -106,6 +106,10 @@ void main() {
     expect(counter(tester, 'ملغاة'), 1);
     expect(arrivedButton('عمر عادل'), findsNothing);
 
+    // The «تراجع» notice floats over the list for five seconds. With the test font it wraps and
+    // covers this card's menu, so wait for it to leave, as a doctor reading it would.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
     await openMenu(tester, 'عمر عادل');
     expect(find.text('لم يحضر'), findsNothing);
     await tapText(tester, 'إرجاع إلى «محجوز»');

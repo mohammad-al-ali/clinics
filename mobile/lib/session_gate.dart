@@ -135,23 +135,26 @@ class _AuthFormState extends State<AuthForm> {
 
   String get title => registration ? 'إنشاء حساب طبيب' : 'تسجيل الدخول';
 
-  Widget brand({required bool withTitle}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 44, height: 44,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.medical_services_outlined, color: primary)),
-        const SizedBox(width: 12),
-        const Text('دفتر العيادة', style: TextStyle(
-          color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-      ]),
-      const SizedBox(height: 20),
-      Text(withTitle ? title : 'مواعيد العيادة وملفات المرضى في مكان واحد.', style: const TextStyle(
-        color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, height: 1.4)),
-      const SizedBox(height: 4),
-      const Text('نسخة اختبار. استخدم بيانات وهمية.', style: TextStyle(color: onPrimaryMuted)),
-    ],
-  );
+  Widget brand({required bool withTitle}) {
+    final g = context.glass;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 44, height: 44,
+            decoration: BoxDecoration(color: g.onBrand, borderRadius: BorderRadius.circular(14)),
+            child: Icon(Icons.medical_services_outlined, color: g.fillEnd)),
+          const SizedBox(width: 12),
+          Text('دفتر العيادة', style: TextStyle(
+            color: g.onBrand, fontSize: 18, fontWeight: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 20),
+        Text(withTitle ? title : 'مواعيد العيادة وملفات المرضى في مكان واحد.', style: TextStyle(
+          color: g.onBrand, fontSize: 26, fontWeight: FontWeight.w800, height: 1.4)),
+        const SizedBox(height: 4),
+        Text('نسخة اختبار. استخدم بيانات وهمية.', style: TextStyle(color: g.onBrand.withValues(alpha: 0.85))),
+      ],
+    );
+  }
 
   Widget fields({required bool withTitle}) => Form(key: form, child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -212,11 +215,10 @@ class _AuthFormState extends State<AuthForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
     body: LayoutBuilder(builder: (context, box) {
       // Wide windows split into a brand panel and the form; narrow ones stack them.
       if (box.maxWidth >= 840) return Row(children: [
-        Expanded(child: SizedBox.expand(child: CurvedHeader(curve: 0, child: SafeArea(
+        Expanded(child: SizedBox.expand(child: PageHeader(margin: EdgeInsets.zero, radius: 0, child: SafeArea(
           child: Padding(padding: const EdgeInsets.all(48),
             child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: false))),
         )))),
@@ -227,7 +229,7 @@ class _AuthFormState extends State<AuthForm> {
         )))),
       ]);
       return ListView(padding: EdgeInsets.zero, children: [
-        CurvedHeader(child: SafeArea(bottom: false, child: Center(child: ConstrainedBox(
+        PageHeader(child: SafeArea(bottom: false, child: Center(child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Padding(padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
             child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: true))),

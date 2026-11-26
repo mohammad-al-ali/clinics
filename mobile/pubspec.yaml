@@ -8,6 +8,8 @@ dependencies:
   file_selector: 1.1.0
   flutter:
     sdk: flutter
+  glass_ui:
+    path: ../packages/glass_ui
   flutter_localizations:
     sdk: flutter
   http: 1.6.0
@@ -24,8 +26,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/fonts/OFL.txt
+    - assets/fonts/amiri/OFL.txt
   fonts:
-    - family: Noto Sans Arabic
+    - family: Amiri
       fonts:
-        - asset: assets/fonts/NotoSansArabic.ttf
+        - asset: assets/fonts/amiri/Amiri-Regular.ttf
+        - asset: assets/fonts/amiri/Amiri-Bold.ttf
+          weight: 700

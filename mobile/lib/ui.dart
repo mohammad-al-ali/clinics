@@ -19,7 +19,7 @@ String fullDate(DateTime day) => '${_weekdays[day.weekday - 1]}، ${day.day} ${_
 String longDate(DateTime day) => '${day.day} ${_months[day.month - 1]} ${day.year}';
 
 Future<T?> open<T>(BuildContext context, Widget page) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+    Navigator.of(context).push<T>(GlassPageRoute(builder: (_) => page));
 
 class ReadingColumn extends StatelessWidget {
   const ReadingColumn({super.key, required this.children});
@@ -58,14 +58,10 @@ class Surface extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-      boxShadow: cardShadow),
-    child: Material(type: MaterialType.transparency,
-      child: Padding(padding: padding, child: child)),
-  );
+  Widget build(BuildContext context) => GlassSurface(padding: padding, child: child);
 }
 
+/// A round icon button for use on a [PageHeader].
 class HeaderAction extends StatelessWidget {
   const HeaderAction({super.key, required this.tooltip, required this.icon, required this.onPressed});
 
@@ -74,37 +70,27 @@ class HeaderAction extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip, icon: Icon(icon), onPressed: onPressed,
-    style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: primary,
-      minimumSize: const Size(44, 44)),
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return IconButton(
+      tooltip: tooltip, icon: Icon(icon), onPressed: onPressed,
+      style: IconButton.styleFrom(backgroundColor: g.onBrand, foregroundColor: g.fillEnd,
+        minimumSize: const Size(44, 44)),
+    );
+  }
 }
 
 /// A small rounded label, such as a status or a reason. Never color alone: it always has text.
+/// The [tone] sets its colours in both themes.
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.icon, this.background = neutralSoft, this.foreground = neutralText,
-    this.border});
+  const Tag(this.text, {super.key, this.icon, this.tone = GlassTone.neutral});
 
   final String text;
   final IconData? icon;
-  final Color background;
-  final Color foreground;
-  final Color? border;
+  final GlassTone tone;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999),
-        border: border == null ? null : Border.all(color: border!)),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 14, color: foreground), const SizedBox(width: 4)],
-        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w700))),
-      ]),
-    ),
-  );
+  Widget build(BuildContext context) => GlassTag(text, icon: icon, tone: tone);
 }
 
 /// «ناقص»: sex or birth date is missing, as after a quick booking (D24).
@@ -112,6 +98,5 @@ class IncompleteTag extends StatelessWidget {
   const IncompleteTag({super.key});
 
   @override
-  Widget build(BuildContext context) => const Tag('ناقص', background: cautionSoft, foreground: caution,
-      border: Color(0xfff5c27a));
+  Widget build(BuildContext context) => const Tag('ناقص', tone: GlassTone.warn);
 }

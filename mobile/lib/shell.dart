@@ -110,6 +110,7 @@ class _AppShellState extends State<AppShell> {
         if (!didPop) shell.go(ShellTab.appointments);
       },
       child: LayoutBuilder(builder: (context, box) {
+        final g = context.glass;
         final window = windowClass(box.maxWidth);
         final compact = window == WindowClass.compact;
         final tabs = IndexedStack(index: shell.tab.index, children: [
@@ -119,7 +120,7 @@ class _AppShellState extends State<AppShell> {
           return Scaffold(
             body: tabs,
             bottomNavigationBar: DecoratedBox(
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: hairline))),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: g.stroke2))),
               child: NavigationBar(
               height: _barHeight,
               selectedIndex: shell.tab.index,
@@ -145,8 +146,9 @@ class _AppShellState extends State<AppShell> {
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Container(width: 48, height: 48,
-                decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.medical_services_outlined, color: Colors.white)),
+                decoration: BoxDecoration(gradient: g.fill, borderRadius: BorderRadius.circular(14),
+                    boxShadow: g.glow),
+                child: Icon(Icons.medical_services_outlined, color: g.onBrand)),
             ),
             destinations: const [
               NavigationRailDestination(icon: Icon(Icons.calendar_month_outlined),
@@ -156,7 +158,7 @@ class _AppShellState extends State<AppShell> {
               NavigationRailDestination(icon: Icon(Icons.menu_rounded), label: Text('المزيد')),
             ],
           ),
-          const VerticalDivider(width: 1, color: hairline),
+          VerticalDivider(width: 1, color: g.stroke2),
           Expanded(child: tabs),
         ]));
       }),

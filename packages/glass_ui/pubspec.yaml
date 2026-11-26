@@ -1,0 +1,12 @@
+name: glass_ui
+description: Glass design system for Flutter. One brand hue, light and dark themes, reusable in any app.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

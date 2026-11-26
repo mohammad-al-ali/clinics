@@ -12,11 +12,6 @@ import '../main.dart' show clinicDataRevision;
 import '../theme.dart';
 import '../ui.dart';
 
-const _highBack = Color(0xfffdecec);
-const _highText = Color(0xffb42318);
-const _cautionBack = Color(0xfffff4e5);
-const _cautionText = Color(0xffb45309);
-
 /// Medical alerts as chips: red for a high alert, amber for caution, always with an icon and a
 /// word, never color alone. [compact] shows the first alert and how many more, for list rows.
 class AlertChips extends StatelessWidget {
@@ -47,21 +42,21 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final high = level == AlertLevel.high;
+    final tone = context.glass.tone(high ? GlassTone.danger : GlassTone.warn);
     return Semantics(
       label: '${high ? 'تنبيه طبي عالٍ' : 'تنبيه طبي'}: $text',
       excludeSemantics: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: high ? _highBack : _cautionBack, borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: high ? const Color(0xfff4b4ae) : const Color(0xfff5c27a))),
+        decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: tone.foreground.withValues(alpha: 0.35))),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: small ? 8 : 10, vertical: small ? 2 : 4),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(high ? Icons.warning_rounded : Icons.info_outline_rounded, size: small ? 14 : 16,
-                color: high ? _highText : _cautionText),
+                color: tone.foreground),
             const SizedBox(width: 4),
             Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: high ? _highText : _cautionText, fontSize: small ? 12 : 13,
-                    fontWeight: FontWeight.w700))),
+                style: TextStyle(color: tone.foreground, fontSize: 13.5, fontWeight: FontWeight.w700))),
           ]),
         ),
       ),
@@ -80,7 +75,7 @@ class MedicalChecklist extends StatelessWidget {
   final Sex? sex;
   final bool enabled;
 
-  Widget _tile(MedicalCondition condition) => CheckboxListTile(
+  Widget _tile(BuildContext context, MedicalCondition condition) => CheckboxListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
     controlAffinity: ListTileControlAffinity.leading,
@@ -89,7 +84,7 @@ class MedicalChecklist extends StatelessWidget {
         ? {...selected, condition} : selected.difference({condition})),
     title: Text(condition.label, style: const TextStyle(fontSize: 14)),
     secondary: condition.level == AlertLevel.high
-        ? const Icon(Icons.warning_rounded, color: _highText, size: 18, semanticLabel: 'خطر عالٍ') : null,
+        ? Icon(Icons.warning_rounded, color: context.glass.danger, size: 18, semanticLabel: 'خطر عالٍ') : null,
   );
 
   @override
@@ -104,11 +99,11 @@ class MedicalChecklist extends StatelessWidget {
       for (final group in groups) ...[
         Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 2),
-          child: Text(group.label, style: const TextStyle(fontWeight: FontWeight.w800, color: primary)),
+          child: Text(group.label, style: TextStyle(fontWeight: FontWeight.w800, color: context.glass.brandStrong)),
         ),
         for (final row in _rows(MedicalCondition.values.where((condition) => condition.group == group).toList(), columns))
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final condition in row) Expanded(child: _tile(condition)),
+            for (final condition in row) Expanded(child: _tile(context, condition)),
             for (var gap = row.length; gap < columns; gap++) const Spacer(),
           ]),
       ],
@@ -236,6 +231,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final reviewed = history?.reviewedAt;
     return AssistantScope(
@@ -259,7 +255,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
               : ReadingColumn(children: [
             Text(widget.patient.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(reviewed == null ? 'لم يُسجَّل من قبل.' : 'آخر مراجعة: ${longDate(reviewed.toLocal())}',
-                style: const TextStyle(color: inkMuted)),
+                style: TextStyle(color: g.ink2)),
             // At the top, so a missing answer is seen without scrolling.
             if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
             const SizedBox(height: 12),
@@ -278,7 +274,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
             if (!noneKnown) ...[
               if (suggestions.hint(AssistantField.conditions) case final hint?) Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(hint, style: const TextStyle(color: primary)),
+                child: Text(hint, style: TextStyle(color: g.brandStrong)),
               ),
               MedicalChecklist(selected: selected, sex: widget.patient.sex, enabled: !busy,
                   onChanged: (value) => setState(() { selected = value; dirty = true; error = null; })),
@@ -296,7 +292,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
             const SizedBox(height: 24),
           ]),
           bottomNavigationBar: keyboard || history == null ? null : SafeArea(child: DecoratedBox(
-            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: hairline))),
+            decoration: BoxDecoration(color: g.glassStrong, border: Border(top: BorderSide(color: g.stroke2))),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: FilledButton(onPressed: busy ? null : save,
@@ -349,6 +345,7 @@ class _MedicalCardState extends State<MedicalCard> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final history = widget.history;
     return Surface(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -358,10 +355,10 @@ class _MedicalCardState extends State<MedicalCard> {
           if (history.recorded) TextButton(onPressed: busy ? null : edit, child: const Text('تعديل')),
         ]),
         if (!history.recorded) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text('لم يُسجَّل التاريخ الطبي بعد. اسأل المريض عن الأمراض والحساسية والأدوية.',
-                style: TextStyle(color: _cautionText)),
+                style: TextStyle(color: g.warn)),
           ),
           FilledButton.tonalIcon(onPressed: edit, icon: const Icon(Icons.playlist_add_check_rounded),
               label: const Text('تسجيل التاريخ الطبي')),
@@ -369,24 +366,24 @@ class _MedicalCardState extends State<MedicalCard> {
           const SizedBox(height: 4),
           if (history.alerts.isNotEmpty) AlertChips(history.alerts)
           else Text(history.conditions.isEmpty ? 'لا توجد حالات معروفة.' : 'لا توجد تنبيهات.',
-              style: const TextStyle(color: inkMuted)),
+              style: TextStyle(color: g.ink2)),
           if (history.conditions.any((condition) => condition.level == AlertLevel.record)) Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('مسجّل أيضًا: ${history.conditions.where((condition) => condition.level == AlertLevel.record)
-                .map((condition) => condition.label).join('، ')}', style: const TextStyle(color: inkMuted)),
+                .map((condition) => condition.label).join('، ')}', style: TextStyle(color: g.ink2)),
           ),
           if (history.medications != null) Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('الأدوية: ${history.medications}', style: const TextStyle(color: ink)),
+            child: Text('الأدوية: ${history.medications}', style: TextStyle(color: g.ink)),
           ),
           if (history.details != null) Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(history.details!, style: const TextStyle(color: ink)),
+            child: Text(history.details!, style: TextStyle(color: g.ink)),
           ),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: Text(history.reviewedAt == null ? ''
-                : 'آخر مراجعة: ${longDate(history.reviewedAt!.toLocal())}', style: const TextStyle(color: inkMuted))),
+                : 'آخر مراجعة: ${longDate(history.reviewedAt!.toLocal())}', style: TextStyle(color: g.ink2))),
             OutlinedButton.icon(onPressed: busy ? null : unchanged, icon: const Icon(Icons.task_alt_rounded, size: 18),
                 label: const Text('لا تغيير')),
           ]),

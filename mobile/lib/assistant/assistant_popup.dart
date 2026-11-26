@@ -45,9 +45,10 @@ Future<AssistantChoice?> showAssistantChoices(BuildContext context, {required St
           contentPadding: EdgeInsets.zero,
           leading: switch (choice.kind) {
             'PATIENT' => InitialAvatar(name: choice.name ?? ''),
-            'NEW_PATIENT' => const CircleAvatar(backgroundColor: primarySoft,
-                child: Icon(Icons.person_add_alt_1_outlined, color: primary)),
-            _ => const CircleAvatar(backgroundColor: primarySoft, child: Icon(Icons.bolt_outlined, color: primary)),
+            'NEW_PATIENT' => CircleAvatar(backgroundColor: dialog.glass.brandSoft,
+                child: Icon(Icons.person_add_alt_1_outlined, color: dialog.glass.brandStrong)),
+            _ => CircleAvatar(backgroundColor: dialog.glass.brandSoft,
+                child: Icon(Icons.bolt_outlined, color: dialog.glass.brandStrong)),
           },
           title: Text(switch (choice.kind) {
             'PATIENT' => choice.name ?? '',
@@ -85,17 +86,18 @@ class AssistantAnswerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Window(
     icon: _icon(answer.kind),
-    tone: answer.kind == 'ERROR' ? danger : primary,
+    tone: answer.kind == 'ERROR' ? GlassTone.danger : GlassTone.brand,
     title: answer.title,
     heard: heard,
     typed: typed,
     body: [
-      if (answer.text.isNotEmpty) Text(answer.text, style: const TextStyle(fontSize: 15, height: 1.6, color: ink)),
+      if (answer.text.isNotEmpty) Text(answer.text,
+          style: TextStyle(fontSize: 15, height: 1.6, color: context.glass.ink)),
       for (final item in answer.items) _Item(item: item),
       if (followUps.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('وطلبتَ أيضًا:', style: TextStyle(color: inkMuted)),
+          Text('وطلبتَ أيضًا:', style: TextStyle(color: context.glass.ink2)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final followUp in followUps) OutlinedButton.icon(
@@ -137,7 +139,7 @@ class AssistantAnswerDialog extends StatelessWidget {
 /// the next request, and the buttons.
 class _Window extends StatefulWidget {
   const _Window({required this.icon, required this.title, required this.body, required this.actions,
-    this.heard = '', this.typed = false, this.typing = false, this.tone = primary});
+    this.heard = '', this.typed = false, this.typing = false, this.tone = GlassTone.brand});
 
   final IconData icon;
   final String title;
@@ -146,7 +148,7 @@ class _Window extends StatefulWidget {
   final List<Widget> body;
   final List<Widget> actions;
   final bool typing;
-  final Color tone;
+  final GlassTone tone;
 
   @override
   State<_Window> createState() => _WindowState();
@@ -167,52 +169,55 @@ class _WindowState extends State<_Window> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 520),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            CircleAvatar(backgroundColor: widget.tone.withValues(alpha: 0.12),
-                child: Icon(widget.icon, color: widget.tone)),
-            const SizedBox(width: 12),
-            Expanded(child: Text(widget.title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
-          ]),
-          if (widget.heard.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('${widget.typed ? 'طلبت' : 'سمعت'}: «${widget.heard}»',
-                style: const TextStyle(color: inkMuted)),
-          ),
-          Flexible(child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.body),
-          )),
-          if (widget.typing) Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: TextField(
-              controller: _next,
-              textInputAction: TextInputAction.send,
-              maxLength: 500,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: 'اكتب طلبًا آخر…',
-                counterText: '',
-                isDense: true,
-                suffixIcon: IconButton(tooltip: 'إرسال', icon: const Icon(Icons.send_rounded, color: primary),
-                    onPressed: _send),
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final tone = g.tone(widget.tone);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              CircleAvatar(backgroundColor: tone.background, child: Icon(widget.icon, color: tone.foreground)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(widget.title,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: g.ink))),
+            ]),
+            if (widget.heard.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('${widget.typed ? 'طلبت' : 'سمعت'}: «${widget.heard}»',
+                  style: TextStyle(color: g.ink2)),
+            ),
+            Flexible(child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.body),
+            )),
+            if (widget.typing) Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: TextField(
+                controller: _next,
+                textInputAction: TextInputAction.send,
+                maxLength: 500,
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration(
+                  hintText: 'اكتب طلبًا آخر…',
+                  counterText: '',
+                  isDense: true,
+                  suffixIcon: IconButton(tooltip: 'إرسال', icon: Icon(Icons.send_rounded, color: g.brandStrong),
+                      onPressed: _send),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: widget.actions),
-        ]),
+            const SizedBox(height: 12),
+            Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: widget.actions),
+          ]),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _InputDialog extends StatefulWidget {
@@ -254,7 +259,7 @@ class _InputDialogState extends State<_InputDialog> {
       ),
       if (widget.examples.isNotEmpty) ...[
         const SizedBox(height: 12),
-        const Text('أمثلة:', style: TextStyle(color: inkMuted)),
+        Text('أمثلة:', style: TextStyle(color: context.glass.ink2)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final example in widget.examples) ActionChip(
@@ -277,29 +282,30 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     if (item.examples.isEmpty) {
       // A row of data, such as «10:30 · ليلى حسن» with its status.
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: hairline))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: g.stroke2))),
         child: Row(children: [
-          Expanded(child: Text(item.title, style: const TextStyle(color: ink))),
-          if (item.detail != null) Text(item.detail!, style: const TextStyle(color: inkMuted)),
+          Expanded(child: Text(item.title, style: TextStyle(color: g.ink))),
+          if (item.detail != null) Text(item.detail!, style: TextStyle(color: g.ink2)),
         ]),
       );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
+        Text(item.title, style: TextStyle(fontWeight: FontWeight.w700, color: g.ink)),
         if (item.detail != null) Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(item.detail!, style: const TextStyle(color: inkMuted, height: 1.4)),
+          child: Text(item.detail!, style: TextStyle(color: g.ink2, height: 1.4)),
         ),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final example in item.examples) ActionChip(
-            avatar: const Icon(Icons.send_rounded, size: 16, color: primary),
+            avatar: Icon(Icons.send_rounded, size: 16, color: g.brandStrong),
             label: Text(example),
             onPressed: () => Navigator.pop(context, SendRequest(example)),
           ),

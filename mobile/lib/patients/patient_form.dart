@@ -406,8 +406,8 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
           ),
           // The save button stays in reach; it steps aside while the keyboard is open.
           bottomNavigationBar: keyboard ? null : SafeArea(child: DecoratedBox(
-            decoration: const BoxDecoration(color: Colors.white,
-                border: Border(top: BorderSide(color: hairline))),
+            decoration: BoxDecoration(color: context.glass.glassStrong,
+                border: Border(top: BorderSide(color: context.glass.stroke2))),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: FilledButton(onPressed: busy ? null : onSave, child: Text(busy ? 'جارٍ الحفظ' : saveLabel)),
@@ -435,7 +435,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink)),
+    child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.glass.ink)),
   );
 }
 
@@ -562,7 +562,7 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       final messenger = ScaffoldMessenger.of(context);
       // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));
+          GlassPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));
       messenger.showSnackBar(SnackBar(content: Text(note)));
     } on ApiFailure catch (failure) {
       if (mounted) setState(() {
@@ -583,10 +583,10 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
         child: Surface(
           padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           child: Row(children: [
-            const Icon(Icons.warning_amber_rounded, color: Color(0xffb45309)),
+            Icon(Icons.warning_amber_rounded, color: context.glass.warn),
             const SizedBox(width: 8),
             Expanded(child: Text('يوجد مريض بالاسم نفسه، رقمه ${similar!.phone}. تأكّد أنه شخص آخر.',
-                style: const TextStyle(color: ink))),
+                style: TextStyle(color: context.glass.ink))),
             TextButton(onPressed: () => open<void>(context, PatientPage(patient: similar!, store: store)),
                 child: const Text('فتح ملفه')),
           ]),

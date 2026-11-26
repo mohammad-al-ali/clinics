@@ -296,7 +296,7 @@ class _VisitsCardState extends State<VisitsCard> {
       ),
       if (item.notes != null) Padding(
         padding: const EdgeInsets.only(top: 2),
-        child: Text(item.notes!, style: const TextStyle(color: inkMuted, fontSize: 13)),
+        child: Text(item.notes!, style: TextStyle(color: context.glass.ink2, fontSize: 13)),
       ),
     ]),
   );
@@ -323,10 +323,10 @@ class _VisitsCardState extends State<VisitsCard> {
       final shown = all ? items : items.take(_shown).toList();
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
-        if (items.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('لا توجد زيارات مسجّلة بعد.', style: TextStyle(color: inkMuted))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('لا توجد زيارات مسجّلة بعد.', style: TextStyle(color: context.glass.ink2))),
         for (final (index, item) in shown.indexed) ...[
-          if (index > 0) const Divider(color: hairline, height: 1),
+          if (index > 0) Divider(color: context.glass.stroke2, height: 1),
           visit(item),
         ],
         if (!all && items.length > _shown) Align(alignment: AlignmentDirectional.centerStart,

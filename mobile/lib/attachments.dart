@@ -108,7 +108,7 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
       final bytes = await widget.store.downloadAttachment(widget.patient.id, attachment);
       if (!mounted) return;
       if (attachment.isImage) {
-        unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => ImageViewer(attachment: attachment, bytes: bytes))));
+        unawaited(navigator.push(GlassPageRoute<void>(builder: (_) => ImageViewer(attachment: attachment, bytes: bytes))));
       } else if (!await openBytes(bytes, attachment.mediaType, attachment.filename)) {
         messenger.showSnackBar(const SnackBar(content: Text('فتح ملفات PDF غير متاح على هذا الجهاز بعد، وهو متاح في المتصفح.')));
       }
@@ -136,26 +136,28 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
           TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
         ]);
       }
+      final g = context.glass;
       final items = snapshot.data!;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
-        if (items.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('لا توجد ملفات بعد. أضف أشعة أو صورة أو تقريرًا.', style: TextStyle(color: inkMuted))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('لا توجد ملفات بعد. أضف أشعة أو صورة أو تقريرًا.', style: TextStyle(color: g.ink2))),
         for (final item in items) InkWell(
           onTap: () => view(item),
           borderRadius: BorderRadius.circular(12),
           child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
             Container(width: 40, height: 40,
-                decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(12)),
-                child: Icon(item.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined, color: primary, size: 20)),
+                decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
+                child: Icon(item.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined,
+                    color: g.brandStrong, size: 20)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.filename, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               Text('${longDate(item.createdAt)} · ${sizeText(item.sizeBytes)}',
-                  style: const TextStyle(color: inkMuted, fontSize: 13)),
+                  style: TextStyle(color: g.ink2, fontSize: 13)),
             ])),
-            const Icon(Icons.chevron_right, color: inkMuted),
+            Icon(Icons.chevron_right, color: g.ink2),
           ])),
         ),
       ]);
@@ -171,11 +173,16 @@ class ImageViewer extends StatelessWidget {
   final Uint8List bytes;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    appBar: AppBar(title: Text(attachment.filename, overflow: TextOverflow.ellipsis)),
-    body: InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(bytes, fit: BoxFit.contain,
-        semanticLabel: attachment.filename,
-        errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة.', style: TextStyle(color: Colors.white))))),
+  Widget build(BuildContext context) => Theme(
+    // Always the dark tokens: the image sits on a black scrim in both themes, so the bar and
+    // the message must stay light.
+    data: clinicsTheme(Brightness.dark, hue: context.glass.hue),
+    child: Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: Text(attachment.filename, overflow: TextOverflow.ellipsis)),
+      body: InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(bytes, fit: BoxFit.contain,
+          semanticLabel: attachment.filename,
+          errorBuilder: (context, _, _) => Text('تعذّر عرض الصورة.', style: TextStyle(color: context.glass.ink))))),
+    ),
   );
 }

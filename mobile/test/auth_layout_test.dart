@@ -21,7 +21,7 @@ void main() {
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: clinicsTheme(),
+        theme: clinicsTheme(Brightness.light),
         home: AuthForm(api: api, onLogin: () async {}),
       ));
       await tester.pumpAndSettle();

@@ -44,6 +44,28 @@ void main() {
     expect(find.text('000-000-0404'), findsOneWidget);
   });
 
+  testWidgets('booking from a patient record reuses that record without searching again', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = DemoClinicStore(day);
+    await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+    await tester.pumpAndSettle();
+
+    await tapText(tester, 'نور سالم');
+    await tester.ensureVisible(find.text('حجز موعد'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'حجز موعد');
+    expect(find.text('000-000-0101'), findsOneWidget);
+    await pickArrival(tester);
+    await tapText(tester, 'مراجعة الموعد');
+    await tapText(tester, 'حفظ الموعد');
+
+    expect(store.today(day).where((arrival) => arrival.patient.id == '1'), hasLength(2));
+    expect(store.search('نور سالم'), hasLength(2), reason: 'Only the two original patients share that name');
+  });
+
   testWidgets('booking is a page on phones and a dialog over the list on wide windows', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);

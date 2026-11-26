@@ -53,27 +53,37 @@ class _ToothPickerState extends State<ToothPicker> {
     choose(code);
   }
 
-  Widget quadrantButton(int number) => Expanded(child: Padding(
-    padding: const EdgeInsets.all(4),
-    child: Semantics(
-      button: true, selected: quadrant == number, label: 'الربع $number: ${Fdi.quadrantLabel(number)}',
-      excludeSemantics: true,
-      child: Material(
-        color: quadrant == number ? primary : primarySoft,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+  Widget quadrantButton(int number) {
+    final g = context.glass;
+    return Expanded(child: Padding(
+      padding: const EdgeInsets.all(4),
+      child: Semantics(
+        button: true, selected: quadrant == number, label: 'الربع $number: ${Fdi.quadrantLabel(number)}',
+        excludeSemantics: true,
+        child: Material(
+          color: quadrant == number ? g.brandStrong : g.brandSoft,
           borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => quadrant = number),
-          child: SizedBox(height: 68, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('$number', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
-                color: quadrant == number ? Colors.white : primary)),
-            Text(Fdi.quadrantLabel(number), style: TextStyle(fontSize: 11,
-                color: quadrant == number ? onPrimaryMuted : inkMuted)),
-          ]))),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() => quadrant = number),
+            // At least 68 high, and taller when the larger type needs it.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('$number', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
+                      color: quadrant == number ? g.onBrand : g.brandStrong)),
+                  Text(Fdi.quadrantLabel(number), style: TextStyle(fontSize: 13.5,
+                      color: quadrant == number ? g.onBrand.withValues(alpha: 0.85) : g.ink2)),
+                ])),
+              ),
+            ),
+          ),
         ),
       ),
-    ),
-  ));
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +94,8 @@ class _ToothPickerState extends State<ToothPicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('اختر السن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        const Text('كما تنظر إلى المريض: يمين المريض على يسارك.', style: TextStyle(color: inkMuted, fontSize: 13)),
+        Text('كما تنظر إلى المريض: يمين المريض على يسارك.',
+            style: TextStyle(color: context.glass.ink2, fontSize: 13)),
         const SizedBox(height: 12),
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('دائمة')),

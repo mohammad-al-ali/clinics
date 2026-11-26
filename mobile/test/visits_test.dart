@@ -1,6 +1,7 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/theme.dart';
 import 'package:clinics_mobile/tooth_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -50,6 +51,7 @@ void main() {
     ToothChoice? result;
     await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: clinicsTheme(Brightness.light),
         home: Builder(builder: (context) => Scaffold(body: Center(child: ElevatedButton(
             onPressed: () async => result = await pickTooth(context), child: const Text('فتح')))))));
     await tester.tap(find.text('فتح'));

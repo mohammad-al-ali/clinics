@@ -30,6 +30,7 @@ class MorePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final assistant = AssistantHost.maybeOf(context);
     final clinic = store;
     final clinicName = clinic is ApiClinicStore ? clinic.clinicName : 'عيادة الأسنان التجريبية';
@@ -40,11 +41,13 @@ class MorePage extends StatelessWidget {
         body: ReadingColumn(children: [
           Surface(child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            leading: const CircleAvatar(backgroundColor: primary,
-                child: Icon(Icons.medical_services_outlined, color: Colors.white)),
+            leading: CircleAvatar(backgroundColor: g.brandSoft,
+                child: Icon(Icons.medical_services_outlined, color: g.brandStrong)),
             title: Text(clinicName, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: const Text('نسخة تجريبية. استخدم بيانات وهمية فقط.'),
           )),
+          const SizedBox(height: 16),
+          const Surface(padding: EdgeInsets.all(16), child: _AppearanceSettings()),
           const SizedBox(height: 16),
           Surface(child: Column(children: [
             _Row(icon: Icons.bar_chart_rounded, title: 'الإحصاءات', subtitle: 'المواعيد والزيارات والمرضى والمقبوض',
@@ -66,7 +69,7 @@ class MorePage extends StatelessWidget {
           ])),
           if (signOut != null) ...[
             const SizedBox(height: 16),
-            Surface(child: _Row(icon: Icons.logout_rounded, title: 'تسجيل الخروج', color: danger,
+            Surface(child: _Row(icon: Icons.logout_rounded, title: 'تسجيل الخروج', color: g.danger,
                 onTap: () => _confirmSignOut(context))),
           ],
         ]),
@@ -86,16 +89,70 @@ class _Row extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: ListTile(
-      leading: Icon(icon, color: color ?? primary),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color ?? ink)),
-      subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Icon(Icons.chevron_right_rounded, color: color ?? inkMuted),
-      onTap: onTap,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Semantics(
+      button: true,
+      child: ListTile(
+        leading: Icon(icon, color: color ?? g.brandStrong),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: color ?? g.ink)),
+        subtitle: subtitle == null ? null : Text(subtitle!),
+        trailing: Icon(Icons.chevron_right_rounded, color: color ?? g.ink2),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// «المظهر»: light, dark, or the device setting, and the brand colour. Applies at once.
+class _AppearanceSettings extends StatelessWidget {
+  const _AppearanceSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final theme = Theme.of(context);
+    return ListenableBuilder(listenable: appearance, builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('المظهر', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
+        SegmentedButton<ThemeMode>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: ThemeMode.system, label: Text('تلقائي'), icon: Icon(Icons.brightness_auto_outlined)),
+            ButtonSegment(value: ThemeMode.light, label: Text('فاتح'), icon: Icon(Icons.light_mode_outlined)),
+            ButtonSegment(value: ThemeMode.dark, label: Text('داكن'), icon: Icon(Icons.dark_mode_outlined)),
+          ],
+          selected: {appearance.mode},
+          onSelectionChanged: (choice) => appearance.mode = choice.first,
+        ),
+        const SizedBox(height: 16),
+        Text('لون التطبيق', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final option in brandHues) Semantics(
+            button: true, selected: appearance.hue == option.hue, label: option.name,
+            child: Tooltip(message: option.name, child: InkResponse(
+              onTap: () => appearance.hue = option.hue,
+              radius: 28,
+              child: Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: GlassTokens.from(brightness: g.brightness, hue: option.hue).brand,
+                  border: Border.all(color: appearance.hue == option.hue ? g.ink : g.stroke,
+                      width: appearance.hue == option.hue ? 3 : 1),
+                ),
+                child: appearance.hue == option.hue ? Icon(Icons.check_rounded, color: g.isDark
+                    ? GlassTokens.from(brightness: g.brightness, hue: option.hue).onBrand : Colors.white) : null,
+              ),
+            )),
+          ),
+        ]),
+      ],
+    ));
+  }
 }
 
 /// The installed version, with a button to check for a newer one or to install it.

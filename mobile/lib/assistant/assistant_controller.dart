@@ -634,14 +634,17 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = note.warning ? const Color(0xffb45309) : primary;
+    final g = context.glass;
+    final tone = note.warning ? g.warn : g.brandStrong;
     return Material(
       key: const ValueKey('assistant-note'),
-      color: note.warning ? const Color(0xfffff4e5) : Colors.white,
+      // Opaque in both themes: the note floats over page content, and the soft tones are
+      // translucent in the dark theme.
+      color: note.warning ? Color.alphaBlend(g.warnSoft, g.surface) : g.surface,
       elevation: 6,
-      shadowColor: const Color(0x332660d9),
+      shadowColor: g.shadowColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: note.warning ? const Color(0xfff5c27a) : hairline)),
+          side: BorderSide(color: note.warning ? g.warn.withValues(alpha: 0.4) : g.stroke2)),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 8),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -656,14 +659,14 @@ class _NoteCard extends StatelessWidget {
               liveRegion: true,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (note.heard.isNotEmpty) Text('${note.typed ? 'طلبت' : 'سمعت'}: «${note.heard}»',
-                    style: const TextStyle(color: inkMuted, fontSize: 13)),
-                Text(note.message, style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
+                    style: TextStyle(color: g.ink2, fontSize: 13)),
+                Text(note.message, style: TextStyle(fontWeight: FontWeight.w600, color: g.ink)),
               ]),
             )),
             IconButton(
               tooltip: null,
               onPressed: assistant.hideNote,
-              icon: const Icon(Icons.close_rounded, color: inkMuted, size: 20,
+              icon: Icon(Icons.close_rounded, color: g.ink2, size: 20,
                   semanticLabel: 'إخفاء الملاحظة'),
               visualDensity: VisualDensity.compact,
             ),
@@ -740,6 +743,7 @@ class _AssistantButtonState extends State<AssistantButton> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final assistant = widget.assistant;
     final listening = assistant.phase == AssistantPhase.listening;
     final analyzing = assistant.phase == AssistantPhase.analyzing;
@@ -759,13 +763,14 @@ class _AssistantButtonState extends State<AssistantButton> {
           onPointerCancel: (_) => assistant.cancel(),
           child: Material(
             key: const ValueKey('assistant-mic'),
-            color: listening ? accent : primary,
+            // The two ends of the brand fill: both are made to carry onBrand in either theme.
+            color: listening ? g.fillStart : g.fillEnd,
             shape: const CircleBorder(),
             elevation: 6,
             child: SizedBox(width: 60, height: 60, child: Center(child: analyzing
-                ? const SizedBox(width: 26, height: 26,
-                    child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
-                : Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white, size: 30))),
+                ? SizedBox(width: 26, height: 26,
+                    child: CircularProgressIndicator(strokeWidth: 3, color: g.onBrand))
+                : Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: g.onBrand, size: 30))),
           ),
         ),
       ),
@@ -780,14 +785,14 @@ class _AssistantButtonState extends State<AssistantButton> {
           onTap: assistant.openInput,
           child: Material(
             key: const ValueKey('assistant-keyboard'),
-            color: Colors.white,
-            shape: const CircleBorder(side: BorderSide(color: hairline)),
+            color: g.surface,
+            shape: CircleBorder(side: BorderSide(color: g.stroke2)),
             elevation: 4,
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: assistant.openInput,
-              child: const SizedBox(width: 44, height: 44,
-                  child: Icon(Icons.keyboard_alt_outlined, color: primary, size: 22)),
+              child: SizedBox(width: 44, height: 44,
+                  child: Icon(Icons.keyboard_alt_outlined, color: g.brandStrong, size: 22)),
             ),
           ),
         ),
@@ -795,17 +800,18 @@ class _AssistantButtonState extends State<AssistantButton> {
       if (status != null) Padding(
         padding: const EdgeInsetsDirectional.only(start: 10),
         child: Material(
-          color: ink,
+          // Inverse pill, like the snack bar: ink fill with background-coloured text.
+          color: g.ink,
           shape: const StadiumBorder(),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Semantics(container: true, liveRegion: true, child: Text(status, style: const TextStyle(color: Colors.white))),
+              Semantics(container: true, liveRegion: true, child: Text(status, style: TextStyle(color: g.background))),
               // No tooltip: tooltips need an overlay, which this layer above the navigator lacks.
               if (listening) Semantics(container: true, label: 'إلغاء الاستماع', button: true, excludeSemantics: true,
                 child: IconButton(
                   onPressed: assistant.cancel,
-                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                  icon: Icon(Icons.close_rounded, color: g.background, size: 20),
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(minimumSize: const Size(36, 36)),
                 )) else const SizedBox(width: 8),

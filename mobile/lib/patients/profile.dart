@@ -135,6 +135,7 @@ class _PatientPageState extends State<PatientPage> {
           const Text('تعذّر تحميل ملف المريض.'),
           TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
         ]);
+        final g = context.glass;
         final (current, history) = snapshot.data!;
         showSection();
         final store = widget.store;
@@ -149,7 +150,7 @@ class _PatientPageState extends State<PatientPage> {
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             if (summary.isNotEmpty) Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(summary, style: const TextStyle(color: inkMuted, fontSize: 15)),
+              child: Text(summary, style: TextStyle(color: g.ink2, fontSize: 15)),
             ),
             if (history.alerts.isNotEmpty) Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -158,23 +159,23 @@ class _PatientPageState extends State<PatientPage> {
             if (current.profileIncomplete) Padding(
               padding: const EdgeInsets.only(top: 10),
               child: ActionChip(
-                avatar: const Icon(Icons.error_outline_rounded, color: Color(0xffb45309), size: 18),
-                backgroundColor: const Color(0xfffff4e5),
-                side: const BorderSide(color: Color(0xfff5c27a)),
+                avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
+                backgroundColor: g.warnSoft,
+                side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
                 label: const Text('ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
                 onPressed: () => edit(current),
               ),
             ),
             const SizedBox(height: 16),
-            const Divider(color: hairline, height: 1),
+            Divider(color: g.stroke2, height: 1),
             const SizedBox(height: 12),
             Row(children: [
               Container(width: 40, height: 40,
-                decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.phone_outlined, color: primary, size: 20)),
+                decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.phone_outlined, color: g.brandStrong, size: 20)),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('رقم الهاتف', style: TextStyle(color: inkMuted, fontSize: 13)),
+                Text('رقم الهاتف', style: TextStyle(color: g.ink2, fontSize: 13)),
                 Text(current.phone, textDirection: TextDirection.ltr,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ])),
@@ -226,6 +227,7 @@ class _Details extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final birth = patient.birthDate;
     final rows = <(IconData, String, String)>[
       if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? 'تاريخ الميلاد (تقريبي)' : 'تاريخ الميلاد',
@@ -240,18 +242,18 @@ class _Details extends StatelessWidget {
       children: [
         const Text('البيانات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        if (rows.isEmpty) const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text('لا توجد بيانات إضافية بعد.', style: TextStyle(color: inkMuted)),
+        if (rows.isEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text('لا توجد بيانات إضافية بعد.', style: TextStyle(color: g.ink2)),
         ),
         for (final (icon, label, value) in rows) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: primary, size: 20),
+            Icon(icon, color: g.brandStrong, size: 20),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(color: inkMuted, fontSize: 13)),
-              Text(value, style: const TextStyle(fontSize: 15, color: ink)),
+              Text(label, style: TextStyle(color: g.ink2, fontSize: 13)),
+              Text(value, style: TextStyle(fontSize: 15, color: g.ink)),
             ])),
           ]),
         ),

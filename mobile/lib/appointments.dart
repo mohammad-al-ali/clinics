@@ -49,15 +49,18 @@ class TimePill extends StatelessWidget {
   final bool muted;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: muted ? neutralSoft : primarySoft, borderRadius: BorderRadius.circular(999)),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Text(displayTime(context, at), textDirection: TextDirection.ltr,
-        style: TextStyle(color: muted ? neutralText : primary, fontWeight: FontWeight.w800, fontSize: 16,
-          fontFeatures: const [FontFeature.tabularFigures()])),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: muted ? g.glassSunken : g.brandSoft, borderRadius: BorderRadius.circular(999)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(displayTime(context, at), textDirection: TextDirection.ltr,
+          style: TextStyle(color: muted ? g.ink2 : g.brandStrong, fontWeight: FontWeight.w800, fontSize: 16,
+            fontFeatures: const [FontFeature.tabularFigures()])),
+      ),
+    );
+  }
 }
 
 /// The arrival's status as an icon and a word, never color alone.
@@ -68,12 +71,11 @@ class ArrivalStatusTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-    ArrivalStatus.booked => const Tag('محجوز', icon: Icons.schedule, background: primarySoft, foreground: primary),
+    ArrivalStatus.booked => const Tag('محجوز', icon: Icons.schedule, tone: GlassTone.brand),
     ArrivalStatus.arrived => visitRecorded
-        ? const Tag('تمت الزيارة', icon: Icons.task_alt, background: successSoft, foreground: success)
-        : const Tag('وصل', icon: Icons.how_to_reg_outlined, background: successSoft, foreground: success),
-    ArrivalStatus.noShow => const Tag('لم يحضر', icon: Icons.person_off_outlined, background: cautionSoft,
-        foreground: caution),
+        ? const Tag('تمت الزيارة', icon: Icons.task_alt, tone: GlassTone.ok)
+        : const Tag('وصل', icon: Icons.how_to_reg_outlined, tone: GlassTone.ok),
+    ArrivalStatus.noShow => const Tag('لم يحضر', icon: Icons.person_off_outlined, tone: GlassTone.warn),
     ArrivalStatus.cancelled => const Tag('ملغى', icon: Icons.event_busy_outlined),
   };
 }
@@ -83,8 +85,7 @@ class ReasonTag extends StatelessWidget {
   final AppointmentReason reason;
 
   @override
-  Widget build(BuildContext context) => Tag(reason.label, icon: Icons.medical_services_outlined,
-      background: Colors.white, foreground: ink, border: hairline);
+  Widget build(BuildContext context) => Tag(reason.label, icon: Icons.medical_services_outlined);
 }
 
 class ArrivalMenu extends StatelessWidget {
@@ -93,18 +94,22 @@ class ArrivalMenu extends StatelessWidget {
   final ValueChanged<ArrivalAction> onSelected;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<ArrivalAction>(
-    tooltip: 'إجراءات الموعد',
-    icon: const Icon(Icons.more_vert, color: inkMuted),
-    onSelected: onSelected,
-    itemBuilder: (_) => [
-      for (final action in actions) PopupMenuItem(value: action, child: Row(children: [
-        Icon(action.icon, size: 20, color: action == ArrivalAction.cancel ? danger : inkMuted),
-        const SizedBox(width: 12),
-        Flexible(child: Text(action.label, style: TextStyle(color: action == ArrivalAction.cancel ? danger : ink))),
-      ])),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return PopupMenuButton<ArrivalAction>(
+      tooltip: 'إجراءات الموعد',
+      icon: Icon(Icons.more_vert, color: g.ink2),
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final action in actions) PopupMenuItem(value: action, child: Row(children: [
+          Icon(action.icon, size: 20, color: action == ArrivalAction.cancel ? g.danger : g.ink2),
+          const SizedBox(width: 12),
+          Flexible(child: Text(action.label,
+              style: TextStyle(color: action == ArrivalAction.cancel ? g.danger : g.ink))),
+        ])),
+      ],
+    );
+  }
 }
 
 /// Runs [action]: a status change, or the cancel and reschedule windows. Lists refresh through
@@ -215,6 +220,7 @@ class _CancelDialogState extends State<_CancelDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final at = widget.arrival.at;
     return AlertDialog(
       title: Text('إلغاء موعد ${widget.arrival.patient.name}؟'),
@@ -222,12 +228,12 @@ class _CancelDialogState extends State<_CancelDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${fullDate(at)} · ${displayTime(context, at)}', style: const TextStyle(color: inkMuted)),
+          Text('${fullDate(at)} · ${displayTime(context, at)}', style: TextStyle(color: g.ink2)),
           const SizedBox(height: 16),
           TextField(controller: reason, maxLength: 120,
               decoration: const InputDecoration(labelText: 'سبب الإلغاء (اختياري)')),
-          const Text('إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.',
-              style: TextStyle(color: inkMuted, fontSize: 13)),
+          Text('إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.',
+              style: TextStyle(color: g.ink2, fontSize: 13)),
           Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
             icon: const Icon(Icons.schedule),
             label: const Text('تغيير الوقت بدلًا من ذلك'),
@@ -238,7 +244,7 @@ class _CancelDialogState extends State<_CancelDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: danger),
+          style: FilledButton.styleFrom(backgroundColor: g.danger),
           onPressed: () => Navigator.pop(context, _Cancel(reason.text.trim().isEmpty ? null : reason.text.trim())),
           child: const Text('إلغاء الموعد'),
         ),
@@ -348,6 +354,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final current = widget.arrival.at;
     final labels = MaterialLocalizations.of(context);
     return AlertDialog(
@@ -358,7 +365,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
         children: [
           Text(widget.arrival.patient.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           Text('الموعد الحالي: ${fullDate(current)} · ${displayTime(context, current)}',
-              style: const TextStyle(color: inkMuted, fontSize: 13)),
+              style: TextStyle(color: g.ink2, fontSize: 13)),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             icon: const Icon(Icons.calendar_today_outlined, size: 18),
@@ -485,6 +492,7 @@ class _StatusSheetState extends State<_StatusSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
     final cancelling = widget.arrivals.any((arrival) => allowed(arrival).contains(ArrivalStatus.cancelled));
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
@@ -494,8 +502,8 @@ class _StatusSheetState extends State<_StatusSheet> {
         children: [
           const Text('تأكيد حالة الموعد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('جهّزه المساعد، ولن يُحفظ حتى تضغط زر التأكيد.',
-              style: TextStyle(color: inkMuted, fontSize: 13)),
+          Text('جهّزه المساعد، ولن يُحفظ حتى تضغط زر التأكيد.',
+              style: TextStyle(color: g.ink2, fontSize: 13)),
           for (final arrival in widget.arrivals) ...[
             const SizedBox(height: 16),
             Row(children: [
@@ -503,7 +511,7 @@ class _StatusSheetState extends State<_StatusSheet> {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(arrival.patient.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text(fullDate(arrival.at), style: const TextStyle(color: inkMuted, fontSize: 13)),
+                Text(fullDate(arrival.at), style: TextStyle(color: g.ink2, fontSize: 13)),
               ])),
               ArrivalStatusTag(arrival.status, visitRecorded: arrival.visitRecorded),
             ]),
@@ -555,26 +563,27 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
   bool allPast = false;
 
   Widget row(Arrival arrival) {
+    final g = context.glass;
     final actions = arrivalActions(arrival, dayHasCome: arrivalDayHasCome(arrival.at, widget.today),
         withArrived: true);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Container(width: 40, height: 40,
-          decoration: BoxDecoration(color: primarySoft, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.event_outlined, color: primary, size: 20)),
+          decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
+          child: Icon(Icons.event_outlined, color: g.brandStrong, size: 20)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fullDate(arrival.at), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
-                style: const TextStyle(color: inkMuted, fontSize: 13)),
+                style: TextStyle(color: g.ink2, fontSize: 13)),
             if (arrival.reason != null) ReasonTag(arrival.reason!),
             if (arrival.status != ArrivalStatus.booked) ArrivalStatusTag(arrival.status),
           ]),
           if (arrival.note != null) Text(arrival.note!, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: inkMuted, fontSize: 13)),
+              style: TextStyle(color: g.ink2, fontSize: 13)),
         ])),
         ArrivalMenu(actions: actions,
             onSelected: (action) => runArrivalAction(context, widget.store, arrival, action)),
@@ -604,19 +613,20 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
       }
       final (upcoming, past) = snapshot.data!;
       final shownPast = allPast ? past : past.take(_pastShown).toList();
-      const label = TextStyle(color: inkMuted, fontSize: 13, fontWeight: FontWeight.w700);
+      final g = context.glass;
+      final label = TextStyle(color: g.ink2, fontSize: 13, fontWeight: FontWeight.w700);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         title,
-        if (upcoming.isEmpty && past.isEmpty) const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text('لا توجد مواعيد بعد.', style: TextStyle(color: inkMuted)),
+        if (upcoming.isEmpty && past.isEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text('لا توجد مواعيد بعد.', style: TextStyle(color: g.ink2)),
         ),
         if (upcoming.isNotEmpty) ...[
-          const Padding(padding: EdgeInsets.only(top: 8), child: Text('القادمة', style: label)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('القادمة', style: label)),
           for (final arrival in upcoming) row(arrival),
         ],
         if (past.isNotEmpty) ...[
-          const Padding(padding: EdgeInsets.only(top: 8), child: Text('السابقة', style: label)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('السابقة', style: label)),
           for (final arrival in shownPast) row(arrival),
           if (shownPast.length < past.length) Align(
             alignment: AlignmentDirectional.centerStart,

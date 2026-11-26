@@ -19,3 +19,6 @@
 # Flutter tool output
 **/.flutter-plugins
 **/.flutter-plugins-dependencies
+
+# Library packages do not pin their dependencies
+packages/*/pubspec.lock

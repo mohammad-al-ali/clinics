@@ -165,6 +165,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  glass_ui:
+    dependency: "direct main"
+    description:
+      path: "../packages/glass_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   http:
     dependency: "direct main"
     description:
