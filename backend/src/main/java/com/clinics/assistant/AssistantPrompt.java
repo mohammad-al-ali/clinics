@@ -7,25 +7,16 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import com.clinics.shared.ArabicFormat;
 
-/** The system instructions. They contain the date and screen context, never clinic records. */
+/**
+ * What the model is told. {@link #SYSTEM} holds the rules and never changes, so a provider can
+ * cache it; {@link #context} holds what changes with each request (the date, the calendar and the
+ * screen) and opens the user message. Neither contains clinic records.
+ */
 final class AssistantPrompt {
     private AssistantPrompt() {}
 
-    static String system(ZonedDateTime now, AssistantDtos.Context context, boolean patientOpen) {
-        LocalDate today = now.toLocalDate();
-        String calendar = IntStream.rangeClosed(-1, 13).mapToObj(offset -> {
-            LocalDate day = today.plusDays(offset);
-            String note = switch (offset) {
-                case -1 -> " (yesterday)";
-                case 0 -> " (today)";
-                case 1 -> " (tomorrow)";
-                default -> "";
-            };
-            return "  " + day + " " + ArabicFormat.weekday(day.getDayOfWeek()) + note;
-        }).collect(Collectors.joining("\n"));
-        String filled = context.filled().isEmpty() ? "none"
-                : context.filled().stream().map(Enum::name).collect(Collectors.joining(", "));
-        return """
+    /** The instructions, identical for every request, clinic and minute. */
+    static final String SYSTEM = """
                 You are the assistant inside a dental clinic app. One dentist speaks to you in Arabic, usually \
                 Syrian (Levantine) or Iraqi dialect, by voice or by typing.
                 You never write text for the dentist: the app writes every reply and computes every number, and the \
@@ -97,12 +88,38 @@ final class AssistantPrompt {
                 «ابعتلي الفاتورة عالواتساب» → reply OUT_OF_SCOPE
                 «ليلى حسن» → ask_clarification with open_patient and book_arrival
 
+                Context: each request starts with a context block: the clinic's local date and time, the \
+                calendar, the current screen with the fields already filled there, and whether a patient record \
+                is open.
+                """;
+
+    /**
+     * The part that changes with each request. It opens the user message and is followed by the
+     * dentist's words or the audio clip.
+     */
+    static String context(ZonedDateTime now, AssistantDtos.Context context, boolean patientOpen) {
+        LocalDate today = now.toLocalDate();
+        String calendar = IntStream.rangeClosed(-1, 13).mapToObj(offset -> {
+            LocalDate day = today.plusDays(offset);
+            String note = switch (offset) {
+                case -1 -> " (yesterday)";
+                case 0 -> " (today)";
+                case 1 -> " (tomorrow)";
+                default -> "";
+            };
+            return "  " + day + " " + ArabicFormat.weekday(day.getDayOfWeek()) + note;
+        }).collect(Collectors.joining("\n"));
+        String filled = context.filled().isEmpty() ? "none"
+                : context.filled().stream().map(Enum::name).collect(Collectors.joining(", "));
+        return """
                 Context:
                 - Clinic local date and time: %s %s (%s), time zone %s.
                 - Calendar:
                 %s
                 - Current screen: %s. Fields already filled there: %s.
                 - A patient record is open: %s.
+
+                The dentist's request follows.
                 """.formatted(today, now.format(DateTimeFormatter.ofPattern("HH:mm")),
                 ArabicFormat.weekday(today.getDayOfWeek()), now.getZone().getId(), calendar, context.screen().name(),
                 filled, patientOpen ? "yes" : "no");

@@ -116,7 +116,8 @@ $env:ASSISTANT_ENABLED = 'true'
 # Create a key in Google AI Studio yourself and set it only in this shell.
 $env:ASSISTANT_API_KEY = '<your key>'
 # Optional: ASSISTANT_BASE_URL, ASSISTANT_MODEL (default gemini-3.5-flash-lite),
-# ASSISTANT_AUDIO_INPUT, ASSISTANT_TOOL_CHOICE, ASSISTANT_TIMEOUT.
+# ASSISTANT_AUDIO_INPUT, ASSISTANT_TOOL_CHOICE, ASSISTANT_TIMEOUT,
+# ASSISTANT_MAX_COMPLETION_TOKENS (default 600).
 ```
 
 To try the assistant in a browser on this Windows computer, run:

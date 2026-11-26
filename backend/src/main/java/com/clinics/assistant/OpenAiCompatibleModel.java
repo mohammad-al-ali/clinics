@@ -7,6 +7,7 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -95,13 +96,18 @@ public final class OpenAiCompatibleModel implements AssistantModel {
         return decision(response);
     }
 
-    private ObjectNode body(Request request) {
+    /** The request body exactly as sent. Package-private so its size can be measured without a call. */
+    ObjectNode body(Request request) {
         ObjectNode root = json.createObjectNode();
         root.put("model", properties.model());
         root.put("temperature", 0);
         ArrayNode messages = root.putArray("messages");
         messages.addObject().put("role", "system").put("content", request.system());
         ArrayNode content = messages.addObject().put("role", "user").putArray("content");
+        // What changes with each request comes after the system message, which stays cacheable.
+        if (request.context() != null && !request.context().isBlank()) {
+            content.addObject().put("type", "text").put("text", request.context());
+        }
         if (request.wav() != null) {
             content.addObject().put("type", "text").put("text", "The dentist's request is in this audio clip.");
             content.addObject().put("type", "input_audio").putObject("input_audio")
@@ -118,17 +124,27 @@ public final class OpenAiCompatibleModel implements AssistantModel {
             function.set("parameters", tool.parameters());
         }
         root.put("tool_choice", properties.toolChoice());
+        // The widely accepted name for the cap; zero or less sends none, for a provider that refuses it.
+        if (properties.maxCompletionTokens() > 0) root.put("max_tokens", properties.maxCompletionTokens());
         return root;
     }
 
     /**
      * Reads the function calls. Any text the model wrote is ignored: the app writes every reply.
-     * A reply without calls is "not understood", decided by the caller.
+     * A reply without calls is "not understood", decided by the caller. A reply the provider cut
+     * short ({@code finish_reason} "length") is a provider error.
      */
     private Decision decision(JsonNode response) {
         if (response == null) throw AssistantErrors.provider();
-        JsonNode calls = response.path("choices").path(0).path("message").path("tool_calls");
-        if (!calls.isArray() || calls.isEmpty()) return Decision.none();
+        Usage usage = usage(response.path("usage"));
+        JsonNode choice = response.path("choices").path(0);
+        // A reply cut at the token cap can hold half a call or miss later ones; never use part of it.
+        if ("length".equals(choice.path("finish_reason").asString(""))) {
+            log.warn("Assistant provider reply was cut at the completion token cap");
+            throw AssistantErrors.provider();
+        }
+        JsonNode calls = choice.path("message").path("tool_calls");
+        if (!calls.isArray() || calls.isEmpty()) return new Decision(List.of(), usage);
         var read = new ArrayList<Call>();
         for (JsonNode call : calls) {
             if (read.size() == MAX_CALLS) break;
@@ -145,7 +161,25 @@ public final class OpenAiCompatibleModel implements AssistantModel {
             if (name.isBlank() || arguments == null || !arguments.isObject()) throw AssistantErrors.provider();
             read.add(new Call(name, arguments));
         }
-        return new Decision(read);
+        return new Decision(read, usage);
+    }
+
+    /**
+     * Reads the provider's token counts. They are unknown unless both the prompt and completion
+     * counts are present; a missing total is their sum, and a missing cached count is zero.
+     */
+    private static Usage usage(JsonNode usage) {
+        int prompt = count(usage.path("prompt_tokens"));
+        int completion = count(usage.path("completion_tokens"));
+        if (prompt < 0 || completion < 0) return Usage.UNKNOWN;
+        int total = count(usage.path("total_tokens"));
+        int cached = count(usage.path("prompt_tokens_details").path("cached_tokens"));
+        return new Usage(prompt, completion, total < 0 ? prompt + completion : total, Math.max(cached, 0));
+    }
+
+    /** A token count, or -1 when the node is not a non-negative whole number. */
+    private static int count(JsonNode node) {
+        return node.isIntegralNumber() && node.canConvertToInt() && node.intValue() >= 0 ? node.intValue() : -1;
     }
 
     private static boolean timedOut(Throwable error) {

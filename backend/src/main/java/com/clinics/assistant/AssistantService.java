@@ -38,15 +38,18 @@ public class AssistantService {
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
 
     private final AssistantCatalog catalog;
+    private final ToolSelector selector;
     private final AssistantModel model;
     private final AssistantLimits limits;
     private final DraftResolver resolver;
     private final PatientLookup patients;
     private final ClinicQuestions questions;
 
-    public AssistantService(AssistantCatalog catalog, AssistantModel model, AssistantLimits limits,
-                            DraftResolver resolver, PatientLookup patients, ClinicQuestions questions) {
+    public AssistantService(AssistantCatalog catalog, ToolSelector selector, AssistantModel model,
+                            AssistantLimits limits, DraftResolver resolver, PatientLookup patients,
+                            ClinicQuestions questions) {
         this.catalog = catalog;
+        this.selector = selector;
         this.model = model;
         this.limits = limits;
         this.resolver = resolver;
@@ -92,26 +95,47 @@ public class AssistantService {
             log.info("Assistant request mode=text function=help-shortcut status=ANSWER kind=HELP ms=0");
             return Result.answered(requestId, transcript, AssistantAnswers.help(catalog.help()));
         }
-        List<AssistantModel.Tool> tools = hint == null ? catalog.allTools()
+        // A pinned action is offered alone. Otherwise the words decide which functions are worth
+        // offering; audio has no words yet, so it gets them all.
+        List<AssistantModel.Tool> tools = hint == null ? selector.select(transcript, context.screen())
                 : catalog.toolsFor(hint).orElseThrow(() -> ApiException.invalid("Unknown assistant action."));
         Set<String> offered = tools.stream().map(AssistantModel.Tool::name).collect(Collectors.toSet());
-        String system = AssistantPrompt.system(now, context, current != null);
+        AssistantModel.Request request = modelRequest(tools, now, context, current != null, transcript, wav);
 
         long started = System.nanoTime();
         AssistantModel.Decision decision;
         try (var permit = limits.acquire(clinic.doctorId())) {
-            decision = model.decide(new AssistantModel.Request(system, tools, transcript, wav));
+            decision = model.decide(request);
         }
         // Functions that were not offered are dropped: the model cannot reach anything else.
         List<Call> calls = decision.calls().stream().filter(call -> offered.contains(call.function())).toList();
         String heard = transcript != null ? transcript : heard(calls);
         Result result = respond(requestId, heard, calls, resolution);
         // Metadata only: never the transcript, the heard text, or any field value.
-        log.info("Assistant request mode={} function={} status={} kind={} reason={} ms={}", wav == null ? "text" : "audio",
+        AssistantModel.Usage usage = decision.usage();
+        log.info("Assistant request mode={} tools={} function={} status={} kind={} reason={} ms={} promptTokens={} "
+                        + "completionTokens={} cachedTokens={}", wav == null ? "text" : "audio", tools.size(),
                 calls.isEmpty() ? "none" : calls.stream().map(Call::function).collect(Collectors.joining("+")),
                 result.status(), result.answer() == null ? null : result.answer().kind(), result.reason(),
-                (System.nanoTime() - started) / 1_000_000);
+                (System.nanoTime() - started) / 1_000_000, tokens(usage, usage.promptTokens()),
+                tokens(usage, usage.completionTokens()), tokens(usage, usage.cachedTokens()));
         return result;
+    }
+
+    /**
+     * The model request as production sends it: the fixed instructions, the offered functions,
+     * then the request's own context and words. The evaluation and size tests build theirs here
+     * too, so they measure what production sends.
+     */
+    static AssistantModel.Request modelRequest(List<AssistantModel.Tool> tools, ZonedDateTime now, Context context,
+                                               boolean patientOpen, String transcript, byte[] wav) {
+        return new AssistantModel.Request(AssistantPrompt.SYSTEM, tools,
+                AssistantPrompt.context(now, context, patientOpen), transcript, wav);
+    }
+
+    /** A token count for the log, or "unknown" when the provider reported none. */
+    private static Object tokens(AssistantModel.Usage usage, int count) {
+        return usage.known() ? count : "unknown";
     }
 
     /**

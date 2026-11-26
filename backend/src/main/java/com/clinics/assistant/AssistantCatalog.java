@@ -74,15 +74,7 @@ public class AssistantCatalog {
                 «إيمتى آخر مرة إجا علي كاظم؟» LAST_VISIT; «كم زيارة صار هالشهر؟» VISIT_COUNT THIS_MONTH; \
                 «قديش مريض عندي؟» PATIENT_COUNT; «هل عند ليلى حسن حساسية؟» PATIENT_ALERTS; \
                 «كم باقي على زينب جاسم؟» PATIENT_BALANCE.""", withHeard(questionSchema()));
-        ObjectNode options = json.createObjectNode().put("type", "object");
-        ObjectNode list = options.putObject("properties").putObject("options").put("type", "array");
-        list.put("description", "The two or three function names the request could mean.");
-        ObjectNode item = list.putObject("items").put("type", "string");
-        actions.keySet().forEach(name -> item.withArray("enum").add(name));
-        options.putArray("required").add("options");
-        clarification = new AssistantModel.Tool(ASK_CLARIFICATION,
-                "Use only when the request clearly fits two or three different app tasks and the words do not decide.",
-                withHeard(options));
+        clarification = clarification(actions.keySet());
         if (tools.size() + 3 > MAX_TOOLS) {
             throw new IllegalStateException("Too many assistant functions: " + (tools.size() + 3) + " > " + MAX_TOOLS);
         }
@@ -110,6 +102,27 @@ public class AssistantCatalog {
         return List.copyOf(all);
     }
 
+    /**
+     * Only the named actions, in the catalogue's order, plus the question, clarification and reply
+     * functions. The clarification function lists only these actions as its options. Names that
+     * are not registered are ignored.
+     */
+    public List<AssistantModel.Tool> toolsWith(Collection<String> actionNames) {
+        var offered = new ArrayList<AssistantModel.Tool>();
+        var names = new ArrayList<String>();
+        tools.forEach((name, tool) -> {
+            if (actionNames.contains(name)) {
+                names.add(name);
+                offered.add(tool);
+            }
+        });
+        if (names.size() == tools.size()) return allTools();
+        offered.add(question);
+        offered.add(clarification(names));
+        offered.add(reply);
+        return List.copyOf(offered);
+    }
+
     /** One function the doctor chose (an action or the question function), plus the reply function. */
     public Optional<List<AssistantModel.Tool>> toolsFor(String name) {
         if (QUESTION.equals(name)) return Optional.of(List.of(question, reply));
@@ -130,6 +143,18 @@ public class AssistantCatalog {
     /** The capabilities, built from the registry alone, so the list is the same every time. */
     public List<AnswerItem> help() {
         return help;
+    }
+
+    private AssistantModel.Tool clarification(Collection<String> actionNames) {
+        ObjectNode options = json.createObjectNode().put("type", "object");
+        ObjectNode list = options.putObject("properties").putObject("options").put("type", "array");
+        list.put("description", "The two or three function names the request could mean.");
+        ObjectNode item = list.putObject("items").put("type", "string");
+        actionNames.forEach(name -> item.withArray("enum").add(name));
+        options.putArray("required").add("options");
+        return new AssistantModel.Tool(ASK_CLARIFICATION,
+                "Use only when the request clearly fits two or three different app tasks and the words do not decide.",
+                withHeard(options));
     }
 
     private ObjectNode replySchema() {

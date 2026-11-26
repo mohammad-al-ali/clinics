@@ -49,8 +49,10 @@ engineering recommendation; pending means no choice has been made.
 | D41 | Typeface (owner, 2026-11-26): Amiri for the interface. He rejected the modern sans faces and chose it from the Ruqaa and handwriting set. It replaces Noto Sans Arabic in the app when the design system is ported; the font files must be bundled for offline use. |
 | D42 | Assistant improvements (owner, 2026-11-26). <ul><li>Goals: fewer model tokens per request and a more capable assistant, measured against the real model before and after.</li><li>Several commands in one sentence: the screens open one after another for review; the assistant still never saves.</li><li>More questions about the clinic's own records, with values the server computes. A secretary gets no financial answers (D33).</li><li>Dictated visit notes arranged into the visit fields for review.</li><li>Medical questions stay refused with the fixed reply (D30).</li></ul> |
 | D43 | Assistant provider (owner, 2026-11-26). Gemini stays the development provider. The provider, API key, and model must be changeable later from an admin app, without a new build. Pending: where the admin app lives and who may use it, how the key is stored and protected, and a provider whose terms cover Syria (D23). |
+| D44 | Admin app (owner, 2026-11-26). A separate application used only by the owner as super admin. He signs in with a username and a password stored in the database. It is where the assistant provider, API key, and model are changed (D43). Pending: how the password and the API key are protected at rest, whether it shares the clinic backend or runs as its own service, and what else it manages. |
+| D45 | Assistant without the model (owner, 2026-11-26). Requests that fixed rules can understand with certainty may be handled on the server without a model call, to save tokens. Anything the rules do not match exactly still goes to the model; a rule never guesses. |
 
-D32 to D43 (2026-11-26) replace D02, D03, and D19. Staff, offline synchronization, and
+D32 to D45 (2026-11-26) replace D02, D03, and D19. Staff, offline synchronization, and
 several doctors and branches are now in scope in the order D37 gives. D04
 supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes

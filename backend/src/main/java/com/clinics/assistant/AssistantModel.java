@@ -20,16 +20,48 @@ public interface AssistantModel {
     /** A function the model may call. {@code parameters} is a JSON Schema object. */
     record Tool(String name, String description, JsonNode parameters) {}
 
-    /** Exactly one of {@code transcript} and {@code wav} is set. */
-    record Request(String system, List<Tool> tools, String transcript, byte[] wav) {}
+    /**
+     * Exactly one of {@code transcript} and {@code wav} is set. {@code system} is the same text
+     * for every request, so a provider can cache it. {@code context} is what changes with each
+     * request (the date and the screen); it opens the user message, before the dentist's words or
+     * the audio, and may be null.
+     */
+    record Request(String system, List<Tool> tools, String context, String transcript, byte[] wav) {
+        /** A request without a context block. */
+        public Request(String system, List<Tool> tools, String transcript, byte[] wav) {
+            this(system, tools, null, transcript, wav);
+        }
+    }
 
     /** One function call: a name and an arguments object. */
     record Call(String function, JsonNode arguments) {}
 
-    /** The calls in spoken order, at most {@link #MAX_CALLS}; empty when the model called none. */
-    record Decision(List<Call> calls) {
+    /**
+     * Tokens the provider counted for one call, for cost measurement only. {@code promptTokens}
+     * is everything sent (instructions, functions, and the request); {@code cachedTokens} is the
+     * part of it the provider served from its cache. {@link #UNKNOWN} means the provider reported
+     * no counts: it is not a measurement of zero.
+     */
+    record Usage(int promptTokens, int completionTokens, int totalTokens, int cachedTokens) {
+        public static final Usage UNKNOWN = new Usage(-1, -1, -1, -1);
+
+        public boolean known() {
+            return promptTokens >= 0;
+        }
+    }
+
+    /**
+     * The calls in spoken order, at most {@link #MAX_CALLS}; empty when the model called none.
+     * {@code usage} is what the call cost, or {@link Usage#UNKNOWN}.
+     */
+    record Decision(List<Call> calls, Usage usage) {
         public Decision {
             calls = List.copyOf(calls.size() > MAX_CALLS ? calls.subList(0, MAX_CALLS) : calls);
+            usage = usage == null ? Usage.UNKNOWN : usage;
+        }
+
+        public Decision(List<Call> calls) {
+            this(calls, Usage.UNKNOWN);
         }
 
         public static Decision none() {

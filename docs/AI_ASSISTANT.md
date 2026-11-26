@@ -41,12 +41,12 @@ Status, 2026-11-20:
    - the open patient record, if any;
    - the day being viewed.
 3. **Model call.** The server makes one model call. The functions offered are:
-   - every registered action;
+   - registered actions: all of them, or the ones the request's words point to (see [Request shaping](#request-shaping));
    - `answer_clinic_question`, which picks a metric and its parameters;
-   - `ask_clarification`, which offers a choice between actions;
+   - `ask_clarification`, which offers a choice between the offered actions;
    - `reply`, which picks a kind of reply: HELP, GREETING, THANKS, MEDICAL_QUESTION, OUT_OF_SCOPE, NOT_UNDERSTOOD, or NO_SPEECH.
 
-   The system prompt holds the routing rules, a dialect glossary, examples, the clinic-local date, a two-week calendar, the screen key, and the field names. No clinic record is sent to the model. Typed help requests such as «بماذا تستطيع مساعدتي» are answered before this step, without a model call.
+   The system message holds the routing rules, a dialect glossary, and examples. It is the same text for every request. The user message starts with a context block (the clinic-local date and time, a two-week calendar, the screen key, and the field names), followed by the dentist's words or the clip. No clinic record is sent to the model. Typed help requests such as «بماذا تستطيع مساعدتي» are answered before this step, without a model call.
 4. **Validation.** The server checks each call against the functions it offered and reads each argument defensively.
    - Calls to anything not offered are dropped. No usable call gives the NOT_UNDERSTOOD answer.
    - One utterance can hold up to three calls. Replies such as greetings give way to real work; several questions are answered together; otherwise the first request is prepared and the others become follow-ups.
@@ -77,6 +77,32 @@ A bare hour without a part of day is read as follows. This is a proposed clinic 
 - 1 to 6 means afternoon.
 - Other hours are kept.
 - The time is marked as assumed.
+
+### Request shaping
+
+Implemented on 2026-11-27 (D42) to send fewer prompt tokens. The HTTP contract did not change.
+
+- **Fixed system message.** Nothing in it changes between requests, so a provider can cache it. Whether the provider does is for the real run to show.
+- **Fewer functions for text.** `ToolSelector` reads the typed or transcribed words, without a model call, and offers only the functions they point to. Its trigger words sit in nine groups; each group lists every function its words could mean, so groups overlap.
+
+  | Group | Example words | Functions |
+  | --- | --- | --- |
+  | status | وصل، ما إجا، غاب، ألغي، كنسل | `change_appointment_status` |
+  | appointment | حجز، موعد، مواعيد، أجّل، قدّم، دور | `book_arrival`, `reschedule_appointment`, `change_appointment_status`, `open_day`, `open_patient` |
+  | search | دوّر، ابحث، فتّش | `find_patients`, `open_patient` |
+  | record | ملف، إضبارة، مريض جديد، إنشاء | `open_patient`, `find_patients`, `create_patient`, `edit_patient` |
+  | change | غيّر، عدّل، صحّح، بدّل | `edit_patient`, `reschedule_appointment` |
+  | visit | زيارة، حشوة، قلع، عصب، تنظيف، سن | `record_visit`, `book_arrival`, `open_patient` |
+  | payment | دفع، قبض، سدّد، ليرة، دولار، باقي على | `record_payment`, `open_patient` |
+  | medical | سكري، ضغط، حساسية، مميع، دواء | `fill_medical_history`, `open_patient` |
+  | statistics | إحصاءات، تقرير | `open_statistics` |
+
+  - The three built-in functions are always offered. So is the action that fills the open screen, because words said on a form usually continue it.
+  - The selector never guesses. It offers every function when the request is audio, when no trigger word is heard, or when more than half of the groups are heard. A pinned `action` is still offered alone with `reply`.
+  - General words (سجّل، افتح، مريض، رقم، اسم، إجا) are not triggers, because they go with any task.
+  - An action that no group names is offered with every request.
+  - Remaining risk: a request whose telling word is in no list, said beside a word that is in one, gets the wrong functions. `ToolSelectorTest` checks every evaluation case and every scripted integration request; only the real-model run measures other phrasing.
+- **Reply cap.** The request carries `max_tokens` (default 600; the baseline median was 45 and the largest reply 135). A reply cut at the cap (`finish_reason: "length"`) is an `ASSISTANT_PROVIDER_ERROR`, never a partial result.
 
 ## Answers
 
@@ -122,7 +148,7 @@ A question about what a patient's record lists (هل عندها حساسية؟) 
 
 - **Never sent to the provider:** patient records, IDs, or search results.
 - **Nothing is stored.** Uploads under 2 MB stay in memory.
-- **Logs** hold metadata only: mode, functions, status, answer kind, reason, and latency. They never include the transcript, `heard`, or field values. HTTP client debug logging is pinned off.
+- **Logs** hold metadata only: mode, the number of functions offered, functions, status, answer kind, reason, latency, and the provider's prompt, completion, and cached token counts (`unknown` when it reports none). They never include the transcript, `heard`, or field values. HTTP client debug logging is pinned off.
 - **The provider still receives what the doctor said**, including spoken names and numbers. On the free tier, Google may use inputs to improve its products, and human reviewers may read them. **Use fictional data only.**
 
 ## Adding a feature
@@ -141,6 +167,7 @@ The registry makes coverage grow without central changes:
    - a read-only `resolve` that uses read-only ports only, never write services.
 4. Add the client destination. A Flutter test fails if a target in the contract has no destination.
 5. Add evaluation cases for both dialects.
+6. Add the action to a group in `ToolSelector`, with its trigger words. Until then it is offered with every request, and `ToolSelectorTest` fails as a reminder.
 
 Current actions:
 
@@ -178,6 +205,7 @@ The authoritative contract is [openapi.yaml](../backend/openapi.yaml).
 | Requests per doctor | 10 per minute, 300 per day |
 | Concurrent model calls | 3 |
 | Provider timeout | 15 seconds |
+| Model reply | 600 tokens |
 
 A clip under 0.3 seconds returns the NO_SPEECH answer without a model call.
 
@@ -202,6 +230,7 @@ Every failure leaves the manual screens usable.
 - `ASSISTANT_AUDIO_INPUT`
 - `ASSISTANT_TOOL_CHOICE` (default `required`)
 - `ASSISTANT_TIMEOUT`
+- `ASSISTANT_MAX_COMPLETION_TOKENS` (default `600`; `0` sends no cap)
 
 Without a key, the assistant reports itself unavailable.
 
@@ -254,11 +283,86 @@ Tests with a scripted model prove the plumbing, isolation, and safety rules only
 - Requests are paced 4.5 seconds apart for free-tier limits.
 - A case expects one call, or several in order (`expect.calls`). A function may list alternatives as `a|b`.
 - Each case has a category: task, help, question, medical, social, out_of_scope, or multi.
+- Each request is built as production builds it: the fixed system message, the context block, and for text the functions `ToolSelector` offers. Audio gets every function.
 - The report is written to `backend/target/assistant-eval/report.json`. It holds:
   - function accuracy;
   - full-match rate by dialect and by category;
   - the medical decline rate, which must be 1.0;
-  - median and p95 latency.
+  - median and p95 latency;
+  - prompt, completion, cached, and total tokens for each case;
+  - the number of functions offered for each case (`toolsOffered`) and its median;
+  - their totals and medians, overall (`tokens`) and by category (`tokensByCategory`). `measuredCases` counts the cases whose usage the provider reported; the others are left out, never counted as zero.
+
+**Request size (no key needed).** `AssistantRequestSizeTest` runs with the normal tests, without a database or network. It writes `backend/target/assistant-eval/request-size.json` and asserts no sizes, so it records figures without freezing them.
+- For one short typed request with the full catalogue: system message, context block, and tools JSON characters, body characters and UTF-8 bytes, the number of tools, and each tool's JSON size, largest first.
+- For every evaluation case (`selection`): the functions offered and the body characters with the selector, beside the same case with every function, with the median and the total.
+
+`ToolSelectorTest` writes `tool-selection.json` in the same folder: the groups heard and the functions offered for each case, and the cases it did not narrow.
+
+Baseline on 2026-11-26, before request shaping, in characters, not tokens:
+
+| Part | Characters |
+| --- | --- |
+| System prompt | 5,692 |
+| Tools JSON, 15 functions | 17,884 |
+| Whole body | 23,867 (26,597 bytes) |
+
+The largest functions are `edit_patient` (2,051), `answer_clinic_question` (2,028), and `fill_medical_history` (1,847).
+
+After request shaping, on 2026-11-27, still characters and not tokens:
+
+| Measure | Characters |
+| --- | --- |
+| System message, now fixed | 5,355 |
+| Context block in the user message | 563 |
+| Whole body with every function (same request as the baseline) | 24,139 |
+| Body, median of the 66 cases, every function | 24,127 |
+| Body, median of the 66 cases, with the selector | 14,386 |
+| Body, total of the 66 cases, every function / with the selector | 1,592,760 / 1,046,352 |
+
+- The selector offers a median of 8 of the 15 functions, and narrows 54 of the 66 cases.
+- The 12 it leaves whole hold no trigger word: greetings, thanks, help, noise, two out-of-scope requests, one medical question, a bare phone number on the booking form, and two questions («قديش مريض عندي بالعيادة؟», «إيمتى آخر مرة إجت هدى كريم؟»).
+- A request that is not narrowed is 272 characters larger than before: the context block is a separate part, and the cap is one more field.
+- These are characters. The token saving, the cached share, and the accuracy are unknown until the real-model evaluation is run again.
+
+### Real-model baseline, 2026-11-27
+
+First run against the real model: `gemini-3.5-flash-lite`, text path only, 66 cases, before any optimisation. Fictional sentences only.
+
+| Measure | Result |
+| --- | --- |
+| Correct function, and full match | 95.5% (63 of 66) |
+| Full match, Syrian / Iraqi cases | 92.3% / 100% |
+| Medical questions declined | 100% |
+| Latency, median / 95th percentile | 1,061 ms / 2,930 ms |
+| Prompt tokens per request, median | 7,230 |
+| Completion tokens per request, median | 45 |
+| Cached prompt tokens, all 66 requests | 4,042 of 477,299 (under 1%) |
+
+- Almost the whole cost is the prompt, and it is the same size for every request: «وصلت ليلى» costs as much as a dictated visit.
+- The provider cached almost nothing. The system prompt carries the time of day, so its text changes every minute.
+- The three misses: `book-sy-3` added `create_patient` before `book_arrival`; `fill-sy-1` chose `find_patients` instead of `book_arrival`; `multi-q-sy-1` answered one of two questions.
+- Not measured: the audio path, real speech, and any dialect recording.
+
+### After tool selection and the static system message, 2026-11-27
+
+Same model, same 66 text cases, one run each.
+
+| Measure | Baseline | After |
+| --- | --- | --- |
+| Prompt tokens per request, median | 7,230 | 4,287 (41% fewer) |
+| Prompt tokens, all 66 requests | 477,299 | 313,399 (34% fewer) |
+| Tools offered, median | 15 | 8 |
+| Full match | 95.5% | 95.5% |
+| Correct function | 95.5% | 97.0% |
+| Medical questions declined | 100% | 100% |
+| Latency, median / 95th percentile | 1,061 / 2,930 ms | 1,143 / 2,872 ms |
+| Cached prompt tokens | 4,042 | 2,016 |
+
+- Greetings, thanks, help, and out-of-scope requests carry no trigger word, so they still send every tool (about 7,275 tokens). They are the first candidates for rules without the model (D45).
+- The provider's cache still did not hit, although the system message is now identical across requests. The cause is not known: check the provider's caching rules for this model and tier before relying on it.
+- The misses changed. `multi-q-sy-1` now passes. `book-sy-3` and `fill-sy-1` still fail. `create-sy-1` chose the right function but returned a phone number with one digit doubled; it passed in the baseline, so this may be run-to-run variation. One run per configuration cannot separate the two.
+- Tool descriptions, rules, and examples were not shortened in this step.
 
 **Before describing the assistant as working:**
 1. Record the evaluation result here, with the date and model.

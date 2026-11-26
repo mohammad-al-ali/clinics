@@ -17,6 +17,8 @@ public record AssistantProperties(
         @DefaultValue("true") boolean audioInput,
         @DefaultValue("required") String toolChoice,
         @DefaultValue("15s") Duration timeout,
+        /** Most tokens the model may write in one reply; zero or less sends no cap. */
+        @DefaultValue("600") int maxCompletionTokens,
         @DefaultValue("3") int maxConcurrent,
         @DefaultValue("10") int perDoctorPerMinute,
         @DefaultValue("300") int perDoctorPerDay) {

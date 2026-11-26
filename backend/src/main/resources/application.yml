@@ -45,6 +45,7 @@ assistant:
   audio-input: ${ASSISTANT_AUDIO_INPUT:true}
   tool-choice: ${ASSISTANT_TOOL_CHOICE:required}
   timeout: ${ASSISTANT_TIMEOUT:15s}
+  max-completion-tokens: ${ASSISTANT_MAX_COMPLETION_TOKENS:600}
   max-concurrent: 3
   per-doctor-per-minute: 10
   per-doctor-per-day: 300

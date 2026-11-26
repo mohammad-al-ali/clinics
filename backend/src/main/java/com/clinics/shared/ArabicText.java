@@ -10,6 +10,7 @@ public final class ArabicText {
     // Harakat, superscript alef, Quranic annotation marks, and tatweel.
     private static final Pattern MARKS = Pattern.compile("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]");
     private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern NOT_WORDS = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     private ArabicText() {}
 
@@ -37,6 +38,14 @@ public final class ArabicText {
             });
         }
         return folded.toString();
+    }
+
+    /**
+     * The folded words of a sentence, separated by single spaces: {@link #foldName} with every
+     * run of punctuation or symbols turned into one space. For finding words in what was said.
+     */
+    public static String foldWords(String value) {
+        return NOT_WORDS.matcher(foldName(value)).replaceAll(" ").strip();
     }
 
     /** ASCII digits only. Arabic-Indic and Extended Arabic-Indic digits are converted. */

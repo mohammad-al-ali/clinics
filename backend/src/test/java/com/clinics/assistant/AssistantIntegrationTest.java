@@ -139,13 +139,15 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.draft.assumedFields").isEmpty());
 
         AssistantModel.Request sent = lastRequest();
-        String everything = sent.system() + json.writeValueAsString(sent.tools());
+        String everything = sent.system() + sent.context() + json.writeValueAsString(sent.tools());
         assertThat(everything).doesNotContain("0944000001", "سامي", "0933777888", leila);
+        // A typed booking is offered the appointment functions and the three built-in ones, not the whole catalogue.
         assertThat(sent.tools()).extracting(AssistantModel.Tool::name).containsExactlyInAnyOrder("book_arrival",
-                "change_appointment_status", "create_patient", "edit_patient", "fill_medical_history", "find_patients",
-                "open_day", "open_patient", "open_statistics", "record_payment", "record_visit", "reschedule_appointment", "answer_clinic_question",
+                "change_appointment_status", "open_day", "open_patient", "reschedule_appointment", "answer_clinic_question",
                 "ask_clarification", "reply");
-        assertThat(sent.system()).contains(today().toString(), "Current screen: TODAY", ZONE);
+        // The instructions never change; the date and the screen travel with the request.
+        assertThat(sent.system()).isEqualTo(AssistantPrompt.SYSTEM).doesNotContain(today().toString(), ZONE);
+        assertThat(sent.context()).contains(today().toString(), "Current screen: TODAY", ZONE);
     }
 
     @Test
@@ -419,7 +421,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.draft.patientId").value(patient))
                 .andExpect(jsonPath("$.draft.fields.phone").value("0933000000"))
                 .andExpect(jsonPath("$.draft.fields.name").doesNotExist());
-        assertThat(lastRequest().system()).contains("A patient record is open: yes").doesNotContain("هدى");
+        assertThat(lastRequest().context()).contains("A patient record is open: yes").doesNotContain("هدى");
     }
 
     @Test
@@ -474,6 +476,8 @@ class AssistantIntegrationTest {
         AssistantModel.Request sent = lastRequest();
         assertThat(sent.wav()).hasSize(44 + 32_000);
         assertThat(sent.transcript()).isNull();
+        // The words of a clip are unknown before the model hears it, so every function is offered.
+        assertThat(sent.tools()).hasSize(15);
 
         audio(doctor, WavClipTest.wav(16_000, 1, 16, 0.1, false))
                 .andExpect(jsonPath("$.status").value("ANSWER"))

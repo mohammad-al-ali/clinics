@@ -41,8 +41,11 @@ class AssistantModelEvaluationTest {
     private static final ZoneId ZONE = ZoneId.of("Asia/Damascus");
     private final ObjectMapper json = new JsonMapper();
 
-    private record Run(String id, String dialect, String category, String mode, boolean functionOk,
-                       boolean argumentsOk, long millis, String expected, String actual, List<String> mismatches) {}
+    /** Token counts are null when the provider reported none or the call failed. */
+    private record Run(String id, String dialect, String category, String mode, int toolsOffered, boolean functionOk,
+                       boolean argumentsOk, long millis, Integer promptTokens, Integer completionTokens,
+                       Integer cachedTokens, Integer totalTokens, String expected, String actual,
+                       List<String> mismatches) {}
 
     @Test
     void measureTheConfiguredModel() throws Exception {
@@ -51,12 +54,14 @@ class AssistantModelEvaluationTest {
         var properties = new AssistantProperties(true,
                 env("ASSISTANT_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
                 env("ASSISTANT_MODEL", "gemini-3.5-flash-lite"), key, true, env("ASSISTANT_TOOL_CHOICE", "required"),
-                Duration.ofSeconds(30), 1, Integer.MAX_VALUE, Integer.MAX_VALUE);
+                Duration.ofSeconds(30), Integer.parseInt(env("ASSISTANT_MAX_COMPLETION_TOKENS", "600")), 1,
+                Integer.MAX_VALUE, Integer.MAX_VALUE);
         var model = new OpenAiCompatibleModel(properties, json);
-        // Only names, descriptions and schemas are used here; resolution is not exercised.
-        var catalog = new AssistantCatalog(List.of(new OpenDayAction(), new FindPatientsAction(),
-                new OpenPatientAction(null), new CreatePatientAction(null), new EditPatientAction(null),
-                new BookArrivalAction(null)), json);
+        // The request production sends: the fixed instructions, and for text only the functions the
+        // selector offers; audio gets every function. Only names, descriptions and schemas are used
+        // here; resolution is not exercised.
+        var catalog = ProductionCatalog.build(json);
+        var selector = new ToolSelector(catalog);
         long pause = Long.parseLong(env("ASSISTANT_EVAL_DELAY_MS", "4500"));
         String audioFolder = System.getenv("ASSISTANT_EVAL_AUDIO_DIR");
         ZonedDateTime now = ZonedDateTime.now(ZONE);
@@ -68,15 +73,17 @@ class AssistantModelEvaluationTest {
             test.path("filled").forEach(field -> filled.add(AssistantField.valueOf(field.asString())));
             var context = new AssistantDtos.Context(AssistantScreen.valueOf(test.path("screen").asString()), filled,
                     open ? UUID.randomUUID() : null, null);
-            String system = AssistantPrompt.system(now, context, open);
-            runs.add(score(test, "text", now.toLocalDate(), () -> model.decide(
-                    new AssistantModel.Request(system, catalog.allTools(), test.path("text").asString(), null))));
+            String text = test.path("text").asString();
+            List<AssistantModel.Tool> offered = selector.select(text, context.screen());
+            runs.add(score(test, "text", offered.size(), now.toLocalDate(), () -> model.decide(
+                    AssistantService.modelRequest(offered, now, context, open, text, null))));
             Thread.sleep(pause);
             Path clip = audioFolder == null ? null : Path.of(audioFolder, test.path("id").asString() + ".wav");
             if (clip != null && Files.isRegularFile(clip)) {
                 byte[] wav = WavClip.parse(Files.readAllBytes(clip)).bytes();
-                runs.add(score(test, "audio", now.toLocalDate(), () -> model.decide(
-                        new AssistantModel.Request(system, catalog.allTools(), null, wav))));
+                List<AssistantModel.Tool> everything = selector.select(null, context.screen());
+                runs.add(score(test, "audio", everything.size(), now.toLocalDate(), () -> model.decide(
+                        AssistantService.modelRequest(everything, now, context, open, null, wav))));
                 Thread.sleep(pause);
             }
         }
@@ -87,7 +94,8 @@ class AssistantModelEvaluationTest {
      * A case expects either one call ({@code expect.function} and {@code expect.args}) or several in
      * order ({@code expect.calls}). A function may list alternatives as {@code a|b}.
      */
-    private Run score(JsonNode test, String mode, LocalDate today, java.util.function.Supplier<AssistantModel.Decision> call) {
+    private Run score(JsonNode test, String mode, int toolsOffered, LocalDate today,
+                      java.util.function.Supplier<AssistantModel.Decision> call) {
         JsonNode expect = test.path("expect");
         var expectedCalls = new ArrayList<JsonNode>();
         if (expect.has("calls")) expect.path("calls").forEach(expectedCalls::add); else expectedCalls.add(expect);
@@ -120,8 +128,13 @@ class AssistantModelEvaluationTest {
                 .collect(java.util.stream.Collectors.joining("+"));
         String actual = decision.calls().stream().map(made -> made.function() + kind(made))
                 .collect(java.util.stream.Collectors.joining("+"));
+        AssistantModel.Usage usage = decision.usage();
+        boolean counted = usage.known();
         return new Run(test.path("id").asString(), test.path("dialect").asString(),
-                test.path("category").asString("task"), mode, functionOk, functionOk && mismatches.isEmpty(), millis,
+                test.path("category").asString("task"), mode, toolsOffered, functionOk,
+                functionOk && mismatches.isEmpty(), millis,
+                counted ? usage.promptTokens() : null, counted ? usage.completionTokens() : null,
+                counted ? usage.cachedTokens() : null, counted ? usage.totalTokens() : null,
                 expected, actual, mismatches);
     }
 
@@ -193,6 +206,12 @@ class AssistantModelEvaluationTest {
             long[] latency = selected.stream().mapToLong(Run::millis).sorted().toArray();
             group.put("medianMillis", latency[latency.length / 2]);
             group.put("p95Millis", latency[Math.min(latency.length - 1, (int) Math.ceil(latency.length * 0.95) - 1)]);
+            int[] offered = selected.stream().mapToInt(Run::toolsOffered).sorted().toArray();
+            group.put("medianToolsOffered", offered[offered.length / 2]);
+            group.set("tokens", tokens(selected));
+            ObjectNode tokensByCategory = group.putObject("tokensByCategory");
+            selected.stream().map(Run::category).distinct().sorted().forEach(category -> tokensByCategory.set(category,
+                    tokens(selected.stream().filter(run -> run.category().equals(category)).toList())));
         }
         summary.set("runs", json.valueToTree(runs));
         Path output = Path.of("target", "assistant-eval", "report.json");
@@ -202,6 +221,27 @@ class AssistantModelEvaluationTest {
                 "audio", String.valueOf(summary.path("audio"))) + "\nDetails: " + output.toAbsolutePath());
         runs.stream().filter(run -> !run.argumentsOk()).forEach(run -> System.out.println(
                 "  " + run.mode() + " " + run.id() + ": expected " + run.expected() + " got " + run.actual() + " " + run.mismatches()));
+    }
+
+    /**
+     * Token totals and medians over the runs whose usage the provider reported. {@code measuredCases}
+     * says how many that is; runs without usage are left out, never counted as zero.
+     */
+    private ObjectNode tokens(List<Run> runs) {
+        var measured = runs.stream().filter(run -> run.promptTokens() != null).toList();
+        ObjectNode node = json.createObjectNode();
+        node.put("measuredCases", measured.size());
+        if (measured.isEmpty()) return node;
+        Map<String, Function<Run, Integer>> counts = new java.util.LinkedHashMap<>();
+        counts.put("promptTokens", Run::promptTokens);
+        counts.put("completionTokens", Run::completionTokens);
+        counts.put("cachedTokens", Run::cachedTokens);
+        counts.put("totalTokens", Run::totalTokens);
+        counts.forEach((name, count) -> {
+            long[] values = measured.stream().mapToLong(count::apply).sorted().toArray();
+            node.putObject(name).put("total", Arrays.stream(values).sum()).put("median", values[values.length / 2]);
+        });
+        return node;
     }
 
     private static double ratio(List<Run> runs, Function<Run, Boolean> passed) {
