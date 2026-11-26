@@ -28,9 +28,9 @@ import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 
 /**
- * Interprets one request: one model call that picks registered functions, then read-only
- * resolution against the doctor's clinic. Returns a draft, a question for the doctor, or an
- * answer written by the server. Never writes, stores, or logs the request content.
+ * Interprets one request: a fixed rule or one model call picks registered functions, then
+ * read-only resolution against the doctor's clinic. Returns a draft, a question for the doctor, or
+ * an answer written by the server. Never writes, stores, or logs the request content.
  */
 @Service
 public class AssistantService {
@@ -91,31 +91,41 @@ public class AssistantService {
                 : patients.get(clinic.id(), context.patientId().toString());
         ZonedDateTime now = ZonedDateTime.now(ZoneId.of(clinic.timezone()));
         var resolution = new Resolution(clinic, now.toLocalDate(), context, current);
-        if (hint == null && transcript != null && HelpShortcut.matches(transcript)) {
-            log.info("Assistant request mode=text function=help-shortcut status=ANSWER kind=HELP ms=0");
-            return Result.answered(requestId, transcript, AssistantAnswers.help(catalog.help()));
-        }
-        // A pinned action is offered alone. Otherwise the words decide which functions are worth
-        // offering; audio has no words yet, so it gets them all.
-        List<AssistantModel.Tool> tools = hint == null ? selector.select(transcript, context.screen())
-                : catalog.toolsFor(hint).orElseThrow(() -> ApiException.invalid("Unknown assistant action."));
-        Set<String> offered = tools.stream().map(AssistantModel.Tool::name).collect(Collectors.toSet());
-        AssistantModel.Request request = modelRequest(tools, now, context, current != null, transcript, wav);
-
         long started = System.nanoTime();
-        AssistantModel.Decision decision;
-        try (var permit = limits.acquire(clinic.doctorId())) {
-            decision = model.decide(request);
+        // Words that a fixed rule reads with certainty need no model call and no model quota (D45).
+        // A pinned action and audio always go to the model. The rule's call is then run exactly as
+        // a model's call is, below.
+        Optional<Call> rule = hint == null && transcript != null
+                ? RuleRouter.route(transcript, resolution.today()).filter(call -> catalog.known(call.function()))
+                : Optional.empty();
+        List<Call> calls;
+        Object offeredCount = "none";
+        AssistantModel.Usage usage = AssistantModel.Usage.UNKNOWN;
+        if (rule.isPresent()) {
+            calls = List.of(rule.get());
+        } else {
+            // A pinned action is offered alone. Otherwise the words decide which functions are worth
+            // offering; audio has no words yet, so it gets them all.
+            List<AssistantModel.Tool> tools = hint == null ? selector.select(transcript, context.screen())
+                    : catalog.toolsFor(hint).orElseThrow(() -> ApiException.invalid("Unknown assistant action."));
+            Set<String> offered = tools.stream().map(AssistantModel.Tool::name).collect(Collectors.toSet());
+            AssistantModel.Request request = modelRequest(tools, now, context, current != null, transcript, wav);
+            AssistantModel.Decision decision;
+            try (var permit = limits.acquire(clinic.doctorId())) {
+                decision = model.decide(request);
+            }
+            // Functions that were not offered are dropped: the model cannot reach anything else.
+            calls = decision.calls().stream().filter(call -> offered.contains(call.function())).toList();
+            offeredCount = tools.size();
+            usage = decision.usage();
         }
-        // Functions that were not offered are dropped: the model cannot reach anything else.
-        List<Call> calls = decision.calls().stream().filter(call -> offered.contains(call.function())).toList();
         String heard = transcript != null ? transcript : heard(calls);
         Result result = respond(requestId, heard, calls, resolution);
-        // Metadata only: never the transcript, the heard text, or any field value.
-        AssistantModel.Usage usage = decision.usage();
+        // Metadata only: never the transcript, the heard text, or any field value. A rule offers no
+        // functions and spends no tokens, so those fields say "none" and "unknown", never zero.
         log.info("Assistant request mode={} tools={} function={} status={} kind={} reason={} ms={} promptTokens={} "
-                        + "completionTokens={} cachedTokens={}", wav == null ? "text" : "audio", tools.size(),
-                calls.isEmpty() ? "none" : calls.stream().map(Call::function).collect(Collectors.joining("+")),
+                        + "completionTokens={} cachedTokens={}", rule.isPresent() ? "rule" : wav == null ? "text" : "audio",
+                offeredCount, calls.isEmpty() ? "none" : calls.stream().map(Call::function).collect(Collectors.joining("+")),
                 result.status(), result.answer() == null ? null : result.answer().kind(), result.reason(),
                 (System.nanoTime() - started) / 1_000_000, tokens(usage, usage.promptTokens()),
                 tokens(usage, usage.completionTokens()), tokens(usage, usage.cachedTokens()));

@@ -208,7 +208,9 @@ class AssistantIntegrationTest {
 
         ask(owner, "احجزله بكرا", Map.of("screen", "PATIENT_RECORD", "patientId", foreign))
                 .andExpect(status().isNotFound());
-        verify(model, times(3)).decide(any());
+        // «افتح ملف <الاسم>» is answered by a rule (D45), through the same matching; only the phone
+        // request reached the model.
+        verify(model, times(1)).decide(any());
     }
 
     @Test
@@ -398,8 +400,9 @@ class AssistantIntegrationTest {
         ask(doctor, "فرجيني إحصاءات الشهر الماضي", Map.of("screen", "TODAY", "viewedDate", today().toString()))
                 .andExpect(jsonPath("$.draft.target").value("STATISTICS"))
                 .andExpect(jsonPath("$.draft.fields.period").value("LAST_MONTH"));
-        modelCalls("open_statistics", "{\"heard\": \"افتح الإحصاءات\", \"period\": \"DAY\"}");
-        ask(doctor, "افتح الإحصاءات", Map.of("screen", "TODAY", "viewedDate", today().toString()))
+        // A day is not a period the screen offers. These words are not a rule, so the model's DAY is what is ignored.
+        modelCalls("open_statistics", "{\"heard\": \"افتح إحصاءات يوم الخميس\", \"period\": \"DAY\"}");
+        ask(doctor, "افتح إحصاءات يوم الخميس", Map.of("screen", "TODAY", "viewedDate", today().toString()))
                 .andExpect(jsonPath("$.draft.target").value("STATISTICS"))
                 .andExpect(jsonPath("$.draft.fields.period").doesNotExist());
     }
@@ -497,16 +500,22 @@ class AssistantIntegrationTest {
     @Test
     void providerFailuresKeepStableCodesAndTheRateLimitApplies() throws Exception {
         Doctor doctor = doctor("limits@example.test");
+        // A named weekday is not a rule, so these requests reach the model and count against the limit.
         when(model.decide(any())).thenThrow(AssistantErrors.timeout());
-        ask(doctor, "مواعيد اليوم", on("TODAY"))
+        ask(doctor, "اعرض مواعيد الخميس", on("TODAY"))
                 .andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.code").value("ASSISTANT_TIMEOUT"));
-        doReturn(AssistantModel.Decision.of("open_day", json.readTree("{\"heard\": \"مواعيد اليوم\"}")))
+        doReturn(AssistantModel.Decision.of("open_day", json.readTree("{\"heard\": \"اعرض مواعيد الخميس\"}")))
                 .when(model).decide(any());
         for (int request = 0; request < 5; request++) {
-            ask(doctor, "مواعيد اليوم", on("TODAY")).andExpect(status().isOk());
+            ask(doctor, "اعرض مواعيد الخميس", on("TODAY")).andExpect(status().isOk());
         }
-        ask(doctor, "مواعيد اليوم", on("TODAY"))
+        ask(doctor, "اعرض مواعيد الخميس", on("TODAY"))
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("ASSISTANT_RATE_LIMITED"));
+        // A request a rule answers calls no model, so it neither counts against the limit nor is stopped by it.
+        ask(doctor, "مواعيد اليوم", on("TODAY")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.draft.target").value("TODAY"))
+                .andExpect(jsonPath("$.draft.fields.date").value(today().toString()));
+        verify(model, times(6)).decide(any());
     }
 
     @Test

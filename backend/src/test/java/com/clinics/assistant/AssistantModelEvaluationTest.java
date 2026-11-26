@@ -34,6 +34,9 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Optional ASSISTANT_EVAL_AUDIO_DIR points at a git-ignored folder of recordings named
  * {@code <case id>.wav} (16-bit mono PCM, fictional details only); they are scored the same way.
+ *
+ * <p>As in production, a typed case goes to {@link RuleRouter} first. A case a rule answers costs
+ * no model call; it is scored the same way and reported as mode {@code rule}, apart from the model.
  */
 @Tag("model-eval")
 @EnabledIfEnvironmentVariable(named = "ASSISTANT_EVAL", matches = "true")
@@ -74,10 +77,17 @@ class AssistantModelEvaluationTest {
             var context = new AssistantDtos.Context(AssistantScreen.valueOf(test.path("screen").asString()), filled,
                     open ? UUID.randomUUID() : null, null);
             String text = test.path("text").asString();
-            List<AssistantModel.Tool> offered = selector.select(text, context.screen());
-            runs.add(score(test, "text", offered.size(), now.toLocalDate(), () -> model.decide(
-                    AssistantService.modelRequest(offered, now, context, open, text, null))));
-            Thread.sleep(pause);
+            // The rules come first, as in the service; only what they leave reaches the model.
+            var rule = RuleRouter.route(text, now.toLocalDate()).filter(call -> catalog.known(call.function()));
+            if (rule.isPresent()) {
+                runs.add(score(test, "rule", 0, now.toLocalDate(),
+                        () -> new AssistantModel.Decision(List.of(rule.get()))));
+            } else {
+                List<AssistantModel.Tool> offered = selector.select(text, context.screen());
+                runs.add(score(test, "text", offered.size(), now.toLocalDate(), () -> model.decide(
+                        AssistantService.modelRequest(offered, now, context, open, text, null))));
+                Thread.sleep(pause);
+            }
             Path clip = audioFolder == null ? null : Path.of(audioFolder, test.path("id").asString() + ".wav");
             if (clip != null && Files.isRegularFile(clip)) {
                 byte[] wav = WavClip.parse(Files.readAllBytes(clip)).bytes();
@@ -144,7 +154,8 @@ class AssistantModelEvaluationTest {
         return !kind.isEmpty() ? "(" + kind + ")" : !metric.isEmpty() ? "(" + metric + ")" : "";
     }
 
-    private static boolean matches(String key, String expected, JsonNode arguments, LocalDate today) {
+    /** Also scores the rules in {@code RuleRouterTest}, so a rule and the model are held to one standard. */
+    static boolean matches(String key, String expected, JsonNode arguments, LocalDate today) {
         JsonNode value = arguments.get(key);
         // asString("") keeps Jackson 2's lenient result for an array or object instead of throwing.
         boolean absent = value == null || value.isNull() || value.asString("").isBlank();
@@ -186,13 +197,33 @@ class AssistantModelEvaluationTest {
         summary.put("model", properties.model());
         summary.put("baseUrl", properties.baseUrl());
         summary.put("date", LocalDate.now(ZONE).toString());
-        for (String mode : List.of("text", "audio")) {
+        // Typed cases as the doctor meets them: the ones a rule answered together with the model's.
+        var typed = runs.stream().filter(run -> !run.mode().equals("audio")).toList();
+        if (!typed.isEmpty()) {
+            ObjectNode together = summary.putObject("textWithRules");
+            together.put("cases", typed.size());
+            together.put("answeredByRules", typed.stream().filter(run -> run.mode().equals("rule")).count());
+            together.put("functionAccuracy", ratio(typed, Run::functionOk));
+            together.put("fullMatch", ratio(typed, Run::argumentsOk));
+        }
+        // "rule" holds the cases answered without the model; "text" and "audio" hold the model's only.
+        for (String mode : List.of("rule", "text", "audio")) {
             var selected = runs.stream().filter(run -> run.mode().equals(mode)).toList();
             if (selected.isEmpty()) continue;
             ObjectNode group = summary.putObject(mode);
             group.put("cases", selected.size());
             group.put("functionAccuracy", ratio(selected, Run::functionOk));
             group.put("fullMatch", ratio(selected, Run::argumentsOk));
+            if (mode.equals("rule")) {
+                // No latency, functions offered or tokens: no request was sent for these.
+                ObjectNode counts = group.putObject("casesByCategory");
+                selected.stream().map(Run::category).distinct().sorted().forEach(category -> counts.put(category,
+                        selected.stream().filter(run -> run.category().equals(category)).count()));
+                ObjectNode matched = group.putObject("fullMatchByCategory");
+                selected.stream().map(Run::category).distinct().sorted().forEach(category -> matched.put(category,
+                        ratio(selected.stream().filter(run -> run.category().equals(category)).toList(), Run::argumentsOk)));
+                continue;
+            }
             for (String dialect : List.of("SY", "IQ")) {
                 var byDialect = selected.stream().filter(run -> run.dialect().equals(dialect)).toList();
                 if (!byDialect.isEmpty()) group.put("fullMatch" + dialect, ratio(byDialect, Run::argumentsOk));
@@ -217,8 +248,9 @@ class AssistantModelEvaluationTest {
         Path output = Path.of("target", "assistant-eval", "report.json");
         Files.createDirectories(output.getParent());
         json.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), summary);
-        System.out.println("Assistant evaluation " + Map.of("text", String.valueOf(summary.path("text")),
-                "audio", String.valueOf(summary.path("audio"))) + "\nDetails: " + output.toAbsolutePath());
+        System.out.println("Assistant evaluation " + Map.of("rule", String.valueOf(summary.path("rule")),
+                "text", String.valueOf(summary.path("text")), "audio", String.valueOf(summary.path("audio")),
+                "textWithRules", String.valueOf(summary.path("textWithRules"))) + "\nDetails: " + output.toAbsolutePath());
         runs.stream().filter(run -> !run.argumentsOk()).forEach(run -> System.out.println(
                 "  " + run.mode() + " " + run.id() + ": expected " + run.expected() + " got " + run.actual() + " " + run.mismatches()));
     }

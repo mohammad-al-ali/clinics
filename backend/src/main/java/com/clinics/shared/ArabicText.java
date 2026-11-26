@@ -1,5 +1,6 @@
 package com.clinics.shared;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -46,6 +47,16 @@ public final class ArabicText {
      */
     public static String foldWords(String value) {
         return NOT_WORDS.matcher(foldName(value)).replaceAll(" ").strip();
+    }
+
+    /**
+     * The words of a sentence as written, without diacritics, split where {@link #foldWords}
+     * splits. Word {@code i} folds ({@link #foldName}) to word {@code i} of {@link #foldWords}, so
+     * a caller can match on the folded words and still quote the spelling that was used.
+     */
+    public static List<String> words(String value) {
+        String text = NOT_WORDS.matcher(clean(value)).replaceAll(" ").strip();
+        return text.isEmpty() ? List.of() : List.of(text.split(" "));
     }
 
     /** ASCII digits only. Arabic-Indic and Extended Arabic-Indic digits are converted. */

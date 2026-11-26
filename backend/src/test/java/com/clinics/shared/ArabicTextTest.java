@@ -15,6 +15,16 @@ class ArabicTextTest {
     }
 
     @Test
+    void splitsASentenceIntoWordsThatLineUpWithTheirFoldedForms() {
+        String said = "افتحْلي ملفّ «فاطمة  على»، لو سمحت!";
+        assertThat(ArabicText.words(said)).containsExactly("افتحلي", "ملف", "فاطمة", "على", "لو", "سمحت");
+        assertThat(String.join(" ", ArabicText.words(said).stream().map(ArabicText::foldName).toList()))
+                .isEqualTo(ArabicText.foldWords(said)).isEqualTo("افتحلي ملف فاطمه علي لو سمحت");
+        assertThat(ArabicText.words(" ؟… ")).isEmpty();
+        assertThat(ArabicText.words(null)).isEmpty();
+    }
+
+    @Test
     void comparesPhonesByDigitsAcrossScriptsAndPrefixes() {
         assertThat(ArabicText.digits("٠٩٤٤-١٢٣ ٤٥٦")).isEqualTo("0944123456");
         assertThat(ArabicText.digits("۰۹۴۴")).isEqualTo("0944");

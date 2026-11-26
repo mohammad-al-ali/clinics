@@ -22,9 +22,10 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Measures the size of a model request, serialised as the adapter sends it: first one request
  * with the full production catalogue, then every evaluation case with the functions the selector
- * offers for it, beside the same case with every function. No database, network, or API key. It
- * writes target/assistant-eval/request-size.json and deliberately asserts no sizes, so changing
- * the prompt, a function or a trigger word does not need a change here.
+ * offers for it, beside the same case with every function, and beside what is left once the
+ * rules have answered the cases they can (those send nothing). No database, network, or API key.
+ * It writes target/assistant-eval/request-size.json and deliberately asserts no sizes, so changing
+ * the prompt, a function, a trigger word or a rule does not need a change here.
  */
 class AssistantRequestSizeTest {
     private static final List<String> ACTIONS = List.of("book_arrival", "change_appointment_status", "create_patient",
@@ -69,8 +70,12 @@ class AssistantRequestSizeTest {
         report.set("tools", json.valueToTree(sizes));
 
         // Each evaluation case as production would send it, with every function and with the selector.
+        // "WithRules" is what is sent once the rules have answered what they can: such a case sends
+        // nothing, so it counts as 0 characters. The other two columns ignore the rules, as before.
         var all = new ArrayList<Integer>();
         var selected = new ArrayList<Integer>();
+        var withRules = new ArrayList<Integer>();
+        var modelOnly = new ArrayList<Integer>();
         var offeredCounts = new ArrayList<Integer>();
         ArrayNode cases = json.createArrayNode();
         for (JsonNode test : json.readTree(Path.of("src/test/resources/assistant-eval/cases.json").toFile())) {
@@ -83,17 +88,26 @@ class AssistantRequestSizeTest {
             List<AssistantModel.Tool> offered = selector.select(text, screen.screen());
             int allChars = chars(adapter, AssistantService.modelRequest(catalog.allTools(), now, screen, open, text, null));
             int selectedChars = chars(adapter, AssistantService.modelRequest(offered, now, screen, open, text, null));
+            // As the service decides: a typed request with no pinned action goes to the rules first.
+            boolean rule = RuleRouter.route(text, now.toLocalDate()).filter(call -> catalog.known(call.function()))
+                    .isPresent();
             all.add(allChars);
             selected.add(selectedChars);
+            withRules.add(rule ? 0 : selectedChars);
+            if (!rule) modelOnly.add(selectedChars);
             offeredCounts.add(offered.size());
             cases.addObject().put("id", test.path("id").asString()).put("toolsOffered", offered.size())
-                    .put("bodyCharsAllTools", allChars).put("bodyCharsSelected", selectedChars);
+                    .put("bodyCharsAllTools", allChars).put("bodyCharsSelected", selectedChars)
+                    .put("answeredByRule", rule).put("bodyCharsWithRules", rule ? 0 : selectedChars);
         }
         ObjectNode selection = report.putObject("selection");
         selection.put("caseCount", cases.size());
         selection.put("medianToolsOffered", median(offeredCounts));
+        selection.put("casesAnsweredByRules", cases.size() - modelOnly.size());
         selection.putObject("bodyCharsAllTools").put("median", median(all)).put("total", total(all));
         selection.putObject("bodyCharsSelected").put("median", median(selected)).put("total", total(selected));
+        selection.putObject("bodyCharsWithRules").put("median", median(withRules)).put("total", total(withRules))
+                .put("medianOfCasesSentToTheModel", median(modelOnly));
         selection.set("cases", cases);
 
         Path output = Path.of("target", "assistant-eval", "request-size.json");
@@ -108,6 +122,12 @@ class AssistantRequestSizeTest {
         assertThat(written.path("selection").path("cases")).isNotEmpty();
         assertThat(written.path("selection").path("bodyCharsSelected").path("total").asInt())
                 .isBetween(1, written.path("selection").path("bodyCharsAllTools").path("total").asInt());
+        // The rules can only take requests away from the model, never add to what is sent.
+        assertThat(written.path("selection").path("bodyCharsWithRules").path("total").asInt())
+                .isBetween(1, written.path("selection").path("bodyCharsSelected").path("total").asInt());
+        System.out.println("Request size over " + cases.size() + " cases: with the selector median " + median(selected)
+                + " total " + total(selected) + "; with the rules too median " + median(withRules) + " total "
+                + total(withRules) + " (" + (cases.size() - modelOnly.size()) + " cases answered by rules).");
     }
 
     private int chars(OpenAiCompatibleModel adapter, AssistantModel.Request request) {

@@ -77,7 +77,8 @@ class AssistantRequestShapeTest {
         var clinic = new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية", "Asia/Damascus");
         var today = new AssistantDtos.Context(AssistantScreen.TODAY, List.of(), null, null);
 
-        service.fromText(clinic, new AssistantDtos.TextRequest(UUID.randomUUID(), "ليلى حسن وصلت", today, null));
+        // «ليلى حسن وصلت» alone is answered by a rule and sends nothing; a word after the verb goes to the model.
+        service.fromText(clinic, new AssistantDtos.TextRequest(UUID.randomUUID(), "ليلى حسن وصلت متأخرة", today, null));
         assertThat(names(sent.get(0))).containsExactly("change_appointment_status", "open_day",
                 AssistantCatalog.QUESTION, AssistantCatalog.ASK_CLARIFICATION, AssistantCatalog.REPLY);
 
