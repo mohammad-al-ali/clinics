@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تطبيق العيادة بالنظام الزجاجي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script src="theme.js"></script>
+<style>
+  body { margin: 0; font-family: var(--font); color: var(--ink); background: color-mix(in oklch, var(--bg) 86%, var(--ink)); }
+  .board { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 20px; margin-bottom: 24px; }
+  .bar > .g-grow { flex-basis: 280px; }
+  .deskwrap { overflow-x: auto; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; cursor: pointer; border: 2px solid var(--stroke); background: oklch(0.70 0.11 var(--h)); }
+  .sw[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .phones { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-bottom: 32px; }
+  .caption { margin: 0 0 8px; text-align: center; font-size: 14px; color: var(--ink-2); }
+  .phone { position: relative; width: 376px; height: 780px; border: 8px solid #0b111c; border-radius: 46px; overflow: hidden; }
+  .screen { height: 100%; overflow: auto; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen > * { flex: none; }
+  .dock { position: absolute; inset-inline: 12px; bottom: 12px; }
+  .fab { width: 52px; height: 52px; min-height: 0; padding: 0; margin-top: -4px; }
+  .art { position: absolute; inset-inline-end: 6px; bottom: -14px; width: 104px; height: 124px; z-index: 0; opacity: .96;
+         filter: drop-shadow(0 10px 14px rgb(0 0 0 / .22)); }
+  .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .arch { display: block; width: 100%; max-width: 300px; margin: 0 auto; direction: ltr; }
+  .arch .t { cursor: pointer; fill: var(--glass-strong); stroke: var(--stroke-2); stroke-width: 1.2; transition: stroke var(--dur) var(--ease); }
+  .arch .t.done { fill: var(--ok); stroke: transparent; }
+  .arch .t.planned { fill: var(--brand); stroke: transparent; }
+  .arch .t.active { fill: var(--warn); stroke: transparent; }
+  .arch .t.missing { fill: transparent; stroke: var(--ink-3); stroke-dasharray: 3 3; }
+  .arch .t.sel { stroke: var(--ink); stroke-width: 2.6; filter: drop-shadow(0 0 6px var(--brand)); }
+  .arch text { font: 400 11px var(--font); fill: var(--ink-2); text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+  .arch .side { font-size: 11.5px; fill: var(--ink-3); }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .desk { min-width: 1160px; height: 730px; border: 8px solid #0b111c; border-radius: 28px; overflow: hidden; display: grid; grid-template-columns: 228px 1fr 348px; gap: 16px; padding: 16px; }
+  .desk > * { min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="tooth-g" cx="34%" cy="22%" r="85%">
+      <stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f1f8fa"/><stop offset="1" stop-color="#bfd9e2"/>
+    </radialGradient>
+  </defs>
+  <symbol id="art-tooth" viewBox="0 0 100 120">
+    <path fill="url(#tooth-g)" d="M50 12C34 6 14 14 14 38c0 18 8 24 11 44 2 14 5 28 12 28s6-24 13-24 6 24 13 24 10-14 12-28c3-20 11-26 11-44C86 14 66 6 50 12z"/>
+    <ellipse cx="33" cy="34" rx="8" ry="14" fill="#fff" opacity=".85" transform="rotate(-22 33 34)"/>
+  </symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.500c2 .8 3.200 2.600 3.500 5.500"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="M4 4l16 16M7 18a4 4 0 0 1-1-7.900A6 6 0 0 1 9 6.500M12 6a6 6 0 0 1 5.700 4.100A4 4 0 0 1 19.500 17"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+</svg>
+
+<div class="board">
+  <header class="bar g-glass g-app" style="background:var(--glass)">
+    <div class="g-grow">
+      <h1 class="g-title">تطبيق العيادة بالنظام الزجاجي</h1>
+      <p class="g-cap">الشاشات نفسها بالمكونات العامة. بدّل اللون والوضع، واضغط على أي سن في المخطط.</p>
+    </div>
+    <button class="sw" style="--h:188" data-set-hue="188" aria-label="فيروزي"></button>
+    <button class="sw" style="--h:250" data-set-hue="250" aria-label="أزرق"></button>
+    <button class="sw" style="--h:295" data-set-hue="295" aria-label="بنفسجي"></button>
+    <button class="sw" style="--h:150" data-set-hue="150" aria-label="أخضر"></button>
+    <button class="g-btn g-btn--glass g-btn--sm" data-toggle-theme aria-pressed="false"><svg class="g-i"><use href="#i-moon"/></svg>الوضع الداكن</button>
+    <a class="g-btn g-btn--ghost g-btn--sm" href="index.html">النظام العام</a>
+  </header>
+
+  <div class="phones">
+    <!-- 1: today -->
+    <div>
+      <p class="caption">الهاتف: مواعيد اليوم</p>
+      <div class="phone g-app"><div class="screen">
+        <div class="g-line">
+          <span class="g-avatar">س</span>
+          <div class="g-grow"><p class="g-cap">صباح الخير</p><p class="g-h2">د. سامر</p></div>
+          <button class="g-iconbtn" aria-label="بحث عن مريض"><svg class="g-i"><use href="#i-search"/></svg></button>
+        </div>
+        <div class="g-line" style="gap:8px">
+          <span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-off"/></svg>دون إنترنت</span>
+          <span class="g-tag"><svg class="g-i"><use href="#i-up"/></svg>تغييران بانتظار الرفع</span>
+        </div>
+        <div class="g-hero">
+          <svg class="art" aria-hidden="true"><use href="#art-tooth"/></svg>
+          <p class="g-cap">الموعد التالي</p>
+          <p class="g-title">ليلى حداد</p>
+          <p class="g-cap" style="margin-bottom:12px"><span class="g-num">11:00</span>، حشوة</p>
+          <button class="g-btn g-btn--on-hero g-btn--sm"><svg class="g-i"><use href="#i-check"/></svg>وصلت</button>
+        </div>
+        <div class="g-line" style="gap:8px">
+          <button class="g-stat" aria-pressed="true"><b class="g-num">5</b><span>الكل</span></button>
+          <button class="g-stat"><b class="g-num">3</b><span>بالانتظار</span></button>
+          <button class="g-stat"><b class="g-num">1</b><span>وصلوا</span></button>
+          <button class="g-stat"><b class="g-num">1</b><span>لم يحضروا</span></button>
+        </div>
+        <div><h2 class="g-h2">مواعيد اليوم</h2><p class="g-cap">الخميس، 26 تشرين الثاني 2026</p></div>
+        <ul class="g-list g-glass">
+          <li class="g-row"><span class="g-time g-num">09:30</span><span class="g-grow"><span class="g-row__title">نور سالم</span> <span class="g-cap">تنظيف</span><br><span class="g-tag g-tag--ok"><svg class="g-i"><use href="#i-check"/></svg>وصلت</span> <span class="g-tag g-tag--danger"><svg class="g-i"><use href="#i-alert"/></svg>حساسية البنسلين</span></span></li>
+          <li class="g-row"><span class="g-time g-num">10:15</span><span class="g-grow"><span class="g-row__title">عمر عادل</span> <span class="g-cap">فحص</span><br><span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-file"/></svg>ملف ناقص</span></span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+          <li class="g-row is-selected"><span class="g-time g-num">11:00</span><span class="g-grow"><span class="g-row__title">ليلى حداد</span> <span class="g-cap">حشوة</span></span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+          <li class="g-row is-muted"><span class="g-time g-num">12:30</span><span class="g-grow"><span class="g-row__title">سامر خوري</span> <span class="g-cap">علاج عصب</span><br><span class="g-tag"><svg class="g-i"><use href="#i-x"/></svg>لم يحضر</span></span></li>
+          <li class="g-row"><span class="g-time g-num">13:15</span><span class="g-grow"><span class="g-row__title">رنا يوسف</span> <span class="g-cap">متابعة تقويم</span></span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+        </ul>
+      </div>
+      <nav class="g-nav g-glass g-glass--strong dock" aria-label="التنقل">
+        <a href="#" aria-current="page"><svg class="g-i"><use href="#i-cal"/></svg>المواعيد</a>
+        <a href="#"><svg class="g-i"><use href="#i-users"/></svg>المرضى</a>
+        <button class="g-btn fab" aria-label="موعد جديد"><svg class="g-i"><use href="#i-plus"/></svg></button>
+        <a href="#"><svg class="g-i"><use href="#i-more"/></svg>المزيد</a>
+      </nav></div>
+    </div>
+
+    <!-- 2: patient record, teeth -->
+    <div>
+      <p class="caption">الهاتف: ملف المريض، الأسنان</p>
+      <div class="phone g-app"><div class="screen" style="padding-bottom:24px">
+        <div class="g-line">
+          <button class="g-iconbtn" aria-label="رجوع"><svg class="g-i"><use href="#i-back"/></svg></button>
+          <h2 class="g-h2 g-grow" style="text-align:center">ملف المريض</h2>
+          <button class="g-iconbtn" aria-label="خيارات"><svg class="g-i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="g-glass g-pad g-stack" style="gap:10px">
+          <div class="g-line">
+            <span class="g-avatar g-avatar--lg">ن</span>
+            <div class="g-grow"><p class="g-h2">نور سالم</p><p class="g-cap">34 سنة، أنثى</p></div>
+            <a class="g-iconbtn" href="#" aria-label="اتصال 0944 000 101"><svg class="g-i"><use href="#i-phone"/></svg></a>
+          </div>
+          <div class="g-line" style="gap:8px">
+            <span class="g-tag g-tag--danger"><svg class="g-i"><use href="#i-alert"/></svg>حساسية البنسلين</span>
+            <span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-alert"/></svg>ربو</span>
+          </div>
+        </div>
+        <div class="g-seg" role="tablist">
+          <button role="tab" aria-selected="false">ملخص</button>
+          <button role="tab" aria-selected="true">الأسنان</button>
+          <button role="tab" aria-selected="false">الزيارات</button>
+          <button role="tab" aria-selected="false">الحساب</button>
+        </div>
+        <div class="g-glass g-pad g-stack">
+          <svg class="arch" id="arch" viewBox="0 0 300 340" role="group" aria-label="مخطط الأسنان الدائمة"></svg>
+          <div class="g-line" style="gap:6px;flex-wrap:wrap;justify-content:center">
+            <span class="g-tag"><i class="dot" style="background:var(--ok)"></i>منجز</span>
+            <span class="g-tag"><i class="dot" style="background:var(--brand)"></i>مخطط</span>
+            <span class="g-tag"><i class="dot" style="background:var(--warn)"></i>قيد العلاج</span>
+            <span class="g-tag"><i class="dot" style="border:1.5px dashed var(--ink-3)"></i>مفقود</span>
+          </div>
+          <div class="g-sunken g-pad g-line" aria-live="polite">
+            <div class="g-grow"><p class="g-h2" id="tooth-title">السن 46</p><p class="g-cap" id="tooth-note">مخطط: تاج خزفي، 150 $</p></div>
+            <button class="g-btn g-btn--sm"><svg class="g-i"><use href="#i-plus"/></svg>إضافة إجراء</button>
+          </div>
+        </div>
+        <div><h2 class="g-h2">خطة العلاج</h2></div>
+        <ul class="g-list g-glass">
+          <li class="g-row"><span class="g-avatar g-num">46</span><span class="g-grow"><span class="g-row__title">تاج خزفي</span><br><span class="g-cap g-num">150 $</span></span><span class="g-tag g-tag--brand"><svg class="g-i"><use href="#i-clock"/></svg>مخطط</span></li>
+          <li class="g-row"><span class="g-avatar g-num">27</span><span class="g-grow"><span class="g-row__title">علاج عصب</span><br><span class="g-cap">الجلسة 2 من 3</span></span><span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-clock"/></svg>قيد العلاج</span></li>
+          <li class="g-row"><span class="g-avatar g-num">36</span><span class="g-grow"><span class="g-row__title">حشوة كومبوزيت</span></span><span class="g-tag g-tag--ok"><svg class="g-i"><use href="#i-check"/></svg>منجز</span></li>
+        </ul>
+      </div></div>
+    </div>
+
+    <!-- 3: booking -->
+    <div>
+      <p class="caption">الهاتف: موعد جديد</p>
+      <div class="phone g-app"><div class="screen" style="padding-bottom:150px">
+        <div class="g-line">
+          <button class="g-iconbtn" aria-label="إغلاق"><svg class="g-i"><use href="#i-x"/></svg></button>
+          <h2 class="g-h2 g-grow" style="text-align:center">موعد جديد</h2>
+          <span style="width:44px"></span>
+        </div>
+        <div class="g-glass g-pad g-line">
+          <span class="g-avatar">ن</span>
+          <div class="g-grow"><p class="g-row__title">نور سالم</p><p class="g-cap g-num">0944 000 101</p></div>
+          <button class="g-btn g-btn--ghost g-btn--sm">تغيير</button>
+        </div>
+        <div><span class="g-label">اليوم</span>
+          <div class="g-chips">
+            <button class="g-chip is-on">اليوم</button><button class="g-chip">غدًا</button>
+            <button class="g-chip">السبت <span class="g-num">28</span></button><button class="g-chip">الأحد <span class="g-num">29</span></button>
+          </div>
+        </div>
+        <div><span class="g-label">وقت الوصول</span>
+          <div class="times">
+            <button class="g-chip g-num">09:00</button><button class="g-chip g-num">09:30</button><button class="g-chip g-num">10:00</button>
+            <button class="g-chip g-num">10:30</button><button class="g-chip g-num">11:00</button><button class="g-chip g-num is-on">11:30</button>
+            <button class="g-chip g-num">12:00</button><button class="g-chip g-num">12:30</button><button class="g-chip g-num">13:00</button>
+          </div>
+        </div>
+        <div><span class="g-label">السبب (اختياري)</span>
+          <div class="g-chips">
+            <button class="g-chip">فحص</button><button class="g-chip">تنظيف</button><button class="g-chip">حشوة</button>
+            <button class="g-chip">خلع</button><button class="g-chip">علاج عصب</button><button class="g-chip is-on">متابعة</button>
+          </div>
+        </div>
+        <label><span class="g-label">ملاحظة (اختيارية)</span>
+          <span class="g-field"><input placeholder="اكتب ملاحظة قصيرة"></span></label>
+      </div>
+      <div class="dock g-glass g-glass--strong g-stack" style="gap:6px;padding:10px">
+        <p class="g-cap" style="text-align:center">نور سالم، اليوم <span class="g-num">11:30</span>، متابعة</p>
+        <button class="g-btn g-btn--block">حفظ الموعد</button>
+      </div></div>
+    </div>
+  </div>
+
+  <p class="caption">الحاسوب: مواعيد اليوم مع تفاصيل الموعد المحدد</p>
+  <div class="deskwrap"><div class="desk g-app">
+    <aside class="g-glass col" style="padding:8px">
+      <div class="g-line" style="padding:12px 12px 4px"><svg width="30" height="36" aria-hidden="true"><use href="#art-tooth"/></svg><b>عيادة الشام</b></div>
+      <nav class="g-rail" style="padding:8px" aria-label="التنقل">
+        <a href="#" aria-current="page"><svg class="g-i"><use href="#i-cal"/></svg>المواعيد</a>
+        <a href="#"><svg class="g-i"><use href="#i-users"/></svg>المرضى</a>
+        <a href="#"><svg class="g-i"><use href="#i-more"/></svg>المزيد</a>
+      </nav>
+      <div class="g-grow"></div>
+      <div class="g-stack" style="padding:12px;gap:6px;align-items:flex-start">
+        <span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-off"/></svg>دون إنترنت</span>
+        <span class="g-tag"><svg class="g-i"><use href="#i-up"/></svg>تغييران بانتظار الرفع</span>
+      </div>
+    </aside>
+    <main class="col">
+      <div class="g-line">
+        <div class="g-grow"><h2 class="g-display">مواعيد اليوم</h2><p class="g-cap">الخميس، 26 تشرين الثاني 2026</p></div>
+        <span class="g-field" style="width:240px"><svg class="g-i"><use href="#i-search"/></svg><input placeholder="ابحث عن مريض" aria-label="ابحث عن مريض"></span>
+        <button class="g-btn"><svg class="g-i"><use href="#i-plus"/></svg>موعد جديد</button>
+      </div>
+      <div class="g-line" style="gap:10px">
+        <button class="g-stat" aria-pressed="true"><b class="g-num">5</b><span>الكل</span></button>
+        <button class="g-stat"><b class="g-num">3</b><span>بالانتظار</span></button>
+        <button class="g-stat"><b class="g-num">1</b><span>وصلوا</span></button>
+        <button class="g-stat"><b class="g-num">1</b><span>لم يحضروا</span></button>
+      </div>
+      <ul class="g-list g-glass">
+        <li class="g-row"><span class="g-time g-num">09:30</span><span class="g-avatar">ن</span><span class="g-grow"><span class="g-row__title">نور سالم</span><br><span class="g-cap">تنظيف</span></span><span class="g-tag g-tag--danger"><svg class="g-i"><use href="#i-alert"/></svg>حساسية البنسلين</span><span class="g-tag g-tag--ok"><svg class="g-i"><use href="#i-check"/></svg>وصلت</span></li>
+        <li class="g-row"><span class="g-time g-num">10:15</span><span class="g-avatar">ع</span><span class="g-grow"><span class="g-row__title">عمر عادل</span><br><span class="g-cap">فحص</span></span><span class="g-tag g-tag--warn"><svg class="g-i"><use href="#i-file"/></svg>ملف ناقص</span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+        <li class="g-row is-selected"><span class="g-time g-num">11:00</span><span class="g-avatar">ل</span><span class="g-grow"><span class="g-row__title">ليلى حداد</span><br><span class="g-cap">حشوة</span></span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+        <li class="g-row is-muted"><span class="g-time g-num">12:30</span><span class="g-avatar">س</span><span class="g-grow"><span class="g-row__title">سامر خوري</span><br><span class="g-cap">علاج عصب</span></span><span class="g-tag"><svg class="g-i"><use href="#i-x"/></svg>لم يحضر</span></li>
+        <li class="g-row"><span class="g-time g-num">13:15</span><span class="g-avatar">ر</span><span class="g-grow"><span class="g-row__title">رنا يوسف</span><br><span class="g-cap">متابعة تقويم</span></span><button class="g-btn g-btn--glass g-btn--sm">وصل</button></li>
+      </ul>
+    </main>
+    <aside class="col">
+      <div class="g-hero">
+        <svg class="art" aria-hidden="true"><use href="#art-tooth"/></svg>
+        <p class="g-cap">الموعد المحدد</p>
+        <p class="g-title">ليلى حداد</p>
+        <p class="g-cap" style="margin-bottom:12px"><span class="g-num">11:00</span>، حشوة، بالانتظار</p>
+        <button class="g-btn g-btn--on-hero g-btn--sm"><svg class="g-i"><use href="#i-check"/></svg>وصلت</button>
+      </div>
+      <div class="g-line">
+        <button class="g-btn g-btn--glass g-btn--sm g-grow"><svg class="g-i"><use href="#i-clock"/></svg>تغيير الوقت</button>
+        <button class="g-btn g-btn--glass g-btn--sm g-grow"><svg class="g-i"><use href="#i-file"/></svg>فتح الملف</button>
+      </div>
+      <div class="g-glass g-pad g-stack">
+        <h2 class="g-h2">آخر زيارة</h2>
+        <p class="g-cap">12 تشرين الأول 2026، فحص</p>
+        <p>نخر في السن <span class="g-num">25</span>، تقرر إجراء حشوة.</p>
+      </div>
+      <div class="g-glass g-pad g-stack">
+        <h2 class="g-h2">هذا الشهر</h2>
+        <div class="g-line">
+          <span class="g-ringwrap"><span class="g-ring" style="--value:80"></span><b class="g-num">80%</b></span>
+          <div class="g-grow"><p class="g-row__title">نسبة الحضور</p><p class="g-cap">حضر 48 من 60 موعدًا</p></div>
+        </div>
+      </div>
+    </aside>
+  </div></div>
+</div>
+
+<script>
+// Occlusal chart: the patient's right is on the viewer's left and is never mirrored.
+(function () {
+  var svg = document.getElementById('arch'), NS = 'http://www.w3.org/2000/svg';
+  var upper = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
+  var lower = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+  var state = { 36: 'done', 46: 'planned', 27: 'active', 18: 'missing' };
+  var notes = { 36: 'منجز: حشوة كومبوزيت', 46: 'مخطط: تاج خزفي، 150 $', 27: 'قيد العلاج: علاج عصب، الجلسة 2 من 3', 18: 'مفقود' };
+  var width = [21,21,21,18,18,16,15,15,15,15,16,18,18,21,21,21];
+  function add(tag, attrs, text) {
+    var el = document.createElementNS(NS, tag);
+    for (var key in attrs) el.setAttribute(key, attrs[key]);
+    if (text) el.textContent = text;
+    svg.appendChild(el); return el;
+  }
+  function select(number, el) {
+    svg.querySelectorAll('.sel').forEach(function (t) { t.classList.remove('sel'); });
+    el.classList.add('sel');
+    document.getElementById('tooth-title').textContent = 'السن ' + number;
+    document.getElementById('tooth-note').textContent = notes[number] || 'سليم، لا إجراءات مسجلة';
+  }
+  function row(numbers, cy, sign) {
+    numbers.forEach(function (number, i) {
+      var a = Math.PI - (i + 0.5) * Math.PI / 16;
+      var dx = Math.cos(a), dy = -sign * Math.sin(a);
+      var x = 150 + 108 * dx, y = cy + 104 * dy;
+      var deg = Math.atan2(104 * dy, 108 * dx) * 180 / Math.PI + 90;
+      var w = width[i], h = 22;
+      var tooth = add('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 6, tabindex: 0, role: 'button',
+        'aria-label': 'السن ' + number, transform: 'rotate(' + deg + ' ' + x + ' ' + y + ')',
+        'class': 't ' + (state[number] || '') });
+      add('text', { x: 150 + 130 * dx, y: cy + 126 * dy }, String(number));
+      tooth.addEventListener('click', function () { select(number, tooth); });
+      tooth.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(number, tooth); } });
+      if (number === 46) tooth.classList.add('sel');
+    });
+  }
+  row(upper, 142, 1);
+  row(lower, 198, -1);
+  add('text', { x: 150, y: 170, 'class': 'side' }, 'يمين المريض ← → يساره');
+})();
+</script>
+</body>
+</html>
