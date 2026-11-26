@@ -1,14 +1,14 @@
 # Decision register
 
-Updated: 2026-11-20. Confirmed means chosen by the owner; proposed means an
+Updated: 2026-11-26. Confirmed means chosen by the owner; proposed means an
 engineering recommendation; pending means no choice has been made.
 
 ## Confirmed
 | ID | Decision |
 | --- | --- |
 | D01 | Start with dental clinics; validate with two dentists before expanding specialties. |
-| D02 | Pilot countries: Iraq and Syria. |
-| D03 | One clinic per doctor, doctor-only operation, online-only first release. |
+| D02 | Superseded by D32. Originally: pilot countries Iraq and Syria. |
+| D03 | Superseded by D33 and D34. Originally: one clinic per doctor, doctor-only operation, online-only first release. |
 | D04 | iPhone-oriented web experience first; native iOS is deferred. |
 | D05 | Arabic-first UI; English Markdown documentation for agents. |
 | D06 | Booking may precede a complete patient profile; use a minimal patient record. |
@@ -24,7 +24,7 @@ engineering recommendation; pending means no choice has been made.
 | D16 | Expand the dental backend with patient edits, clinical amendments that preserve the original, audit, backup/restore, revocable sharing, statistics, tooth state and treatment tracking, and document issuance/sharing. See [Backend expansion](BACKEND_EXPANSION.md) for pending details. |
 | D17 | Issue visit summaries, treatment plans, invoices/receipts, and prescriptions as PDFs. Doctors download and share the files manually. No patient login, verification code, or hosted share link is required for document delivery. |
 | D18 | Use an app-wide press-and-hold microphone. Transcribe on the device when an on-device Arabic recognizer is installed; otherwise upload the short clip to the backend, which sends it to a model that accepts audio (amended 2026-11-20). The backend returns a draft for the doctor to review and save. See [Voice assistant](AI_ASSISTANT.md). |
-| D19 | Default visual design follows the blue dental reference supplied on 2026-11-19: royal-blue curved header, white body and cards, coral accent. Token values are proposed in [Design system](DESIGN_SYSTEM.md). This supersedes the palettes in FLUTTER_UX_PLAN and the current Flutter theme. |
+| D19 | Superseded by D39. Originally: the blue dental reference of 2026-11-19 with a royal-blue curved header, white cards, and a coral accent. |
 | D20 | The client must be responsive across phones, tablets, and desktop web. The owner named this the most important UI requirement. Breakpoints and layouts are proposed in [Design system](DESIGN_SYSTEM.md). |
 | D21 | The voice assistant covers every app feature through registration: each feature adds one backend action and one client destination. It searches clinic data before preparing a draft, asks when a request is incomplete or ambiguous, and never saves. The model sits behind a replaceable adapter; development starts on free tiers and paid tiers follow real use. |
 | D22 | First assistant platforms: the web app on all devices (server audio path) and an Android app (on-device recognition when available). Native iOS waits for macOS build access and an Apple Developer Program account. This adds an Android native client to D04; the web experience stays iPhone-oriented. |
@@ -37,10 +37,22 @@ engineering recommendation; pending means no choice has been made.
 | D29 | New screens and deferrals. <ul><li>The app gains screens for dental visits (procedures with FDI tooth codes, and notes), attachments, and statistics.</li><li>Treatment plans and a drawn tooth chart move to a separate plan after visits are in use.</li><li>Visit form (implemented): a date and time that default to now and cannot be in the future; one-tap procedure chips (فحص، تنظيف، حشوة، علاج عصب، خلع، تاج، جسر، طقم، تقويم، أشعة، استشارة) plus a free-text procedure; each procedure may carry an FDI tooth chosen in a picker; notes. A confirmation says a saved visit cannot be edited or deleted. A save with an uncertain result locks the form and tells the doctor to check the visit list first, since a retry would record another visit.</li><li>Tooth picker: permanent or primary teeth, four quadrants drawn as the dentist faces the patient (the patient's upper right at the top left, never mirrored by RTL), then that quadrant's teeth as 44 px buttons, a typed number, and «بدون سن».</li><li>Statistics screen (implemented): in المزيد, over clinic-local days. It reports appointments by status, completed visits, new patients, and the money collected per currency (payments net of reversals, by entry date). The assistant can open it at a period (<code>open_statistics</code>).</li><li>The record shows the latest visits. The assistant can fill the form (<code>record_visit</code>) and open the record at a section (<code>open_patient</code> with a section); a tooth that is not a valid FDI number is left empty for the doctor to pick.</li></ul> |
 | D30 | The assistant also answers. <ul><li>It lists its capabilities, built from the action registry.</li><li>It answers questions about the clinic's own records with values the server computes.</li><li>It replies to medical questions with a fixed message that it gives no medical advice. The Gemini API Additional Terms, effective 2026-03-23, bar medical advice and use in clinical practice.</li><li>Task requests still open their screen directly. Answers, questions, and errors appear in a popup.</li><li>Requests can also be typed.</li></ul> See [Voice assistant](AI_ASSISTANT.md). |
 | D31 | Android distribution and updates (see [RELEASES](RELEASES.md)). <ul><li>Every push to `main` builds a signed release APK and publishes it, with `version.json` and a download page, to GitLab Pages. Zero cost.</li><li>One stable address and one QR code that never change; the page always holds the newest APK.</li><li>The app checks `version.json` and offers an optional update (postponable) or blocks on a required one. Required is set only by editing `mobile/update-policy.json`. A failed check never blocks.</li><li>One release key, kept outside the repository, in protected CI variables and backed up by the owner. Losing it prevents all updates.</li><li>The APK connects to a server address set later by a CI variable; until then it is the in-memory demo. Hosting the server is a separate task.</li></ul> |
+| D32 | Market (owner, 2026-11-26): Syria only. Currencies stay SYP and USD (D28). Supersedes D02. |
+| D33 | Staff and tenancy. <ul><li>First usable version: one clinic with a doctor and a secretary on separate accounts.</li><li>The schema must be ready for several doctors per clinic and several branches. Their screens come later (D37).</li><li>The secretary uses appointments and basic patient data, and reads the medical record and visits.</li><li>The secretary does not see payments, balances, financial reports, inventory, or lab orders.</li><li>Pending: whether the secretary records visits or only reads them. Read-only until the owner confirms.</li></ul> Supersedes the doctor-only, one-clinic part of D03. |
+| D34 | Offline operation. <ul><li>Appointments, patients, visits, treatment plans, and payments work without internet and sync to the online database when it returns.</li><li>Attachments, reports, and the voice assistant stay online-only.</li><li>The design is proposed, not confirmed: a local database with an outbox that replays the existing server operations. It will be specified in `OFFLINE_SYNC.md` for the owner's review.</li></ul> Supersedes the online-only part of D03. |
+| D35 | Platforms. Android by APK. iPhone and desktop through a web app installed from the browser. No App Store release and no Windows build, because the budget is zero and there is no Mac. D04 and D22 otherwise stand. |
+| D36 | One permanent QR code and address for every platform and every version. The page offers what suits the device. Extends D31. |
+| D37 | Scope and order after the foundation (roles, then offline). <ol><li>Tooth chart, treatment plans, and prescriptions.</li><li>Price list, invoices, expenses, and financial reports.</li><li>Inventory and dental-lab orders.</li><li>A WhatsApp reminder button that opens a prefilled chat. Nothing is sent automatically.</li><li>Several doctors, then branches.</li></ol> Each item starts with a specification the owner approves. This ends the deferral of inventory and reminders in PRODUCT and of treatment plans in D29. |
+| D38 | Visual design. The owner chooses the design himself. He rejected three mockups on 2026-11-26 and chose D39 from his own references. |
+| D39 | Glass design system (owner, 2026-11-26). <ul><li>Light theme: frosted glass on a soft teal-mint background. Dark theme: glass on deep navy with a glow.</li><li>The brand colour is dynamic; teal-mint is the default.</li><li>The system must be reusable in any app, then applied to this one. It lives in `design-system/`.</li><li>Old design files were removed: the three mockups and `FLUTTER_UX_PLAN.md`. The old Flutter theme is replaced when the system is ported.</li></ul> Supersedes D19. Token values and screen layouts are proposals until the owner approves the web reference. |
+| D40 | Teeth are shown with an interactive 3D model that helps the dentist, not a static image. A free model is preferred. Pending: a model whose licence allows commercial use, a renderer that works offline on web and Android, and a performance check on a low-end phone. |
+| D41 | Typeface (owner, 2026-11-26): Amiri for the interface. He rejected the modern sans faces and chose it from the Ruqaa and handwriting set. It replaces Noto Sans Arabic in the app when the design system is ported; the font files must be bundled for offline use. |
+| D42 | Assistant improvements (owner, 2026-11-26). <ul><li>Goals: fewer model tokens per request and a more capable assistant, measured against the real model before and after.</li><li>Several commands in one sentence: the screens open one after another for review; the assistant still never saves.</li><li>More questions about the clinic's own records, with values the server computes. A secretary gets no financial answers (D33).</li><li>Dictated visit notes arranged into the visit fields for review.</li><li>Medical questions stay refused with the fixed reply (D30).</li></ul> |
+| D43 | Assistant provider (owner, 2026-11-26). Gemini stays the development provider. The provider, API key, and model must be changeable later from an admin app, without a new build. Pending: where the admin app lives and who may use it, how the key is stored and protected, and a provider whose terms cover Syria (D23). |
 
-D03 supersedes earlier discussion of staff, offline synchronization, and multiple
-clinics in the first release. D04 supersedes native iOS-first discussion. The
-earlier clinic dropdown is deferred with multiple clinics. Specific AWS services
+D32 to D43 (2026-11-26) replace D02, D03, and D19. Staff, offline synchronization, and
+several doctors and branches are now in scope in the order D37 gives. D04
+supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes
 D04 only by adding an Android client for the assistant.
 
@@ -100,6 +112,9 @@ See [Hosting](HOSTING.md) for limitations.
 6. Real-data model provider and tier, coverage for the Syrian clinic, retention, and measured accuracy/latency of the development model with human recordings.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
 8. Pilot duration, numeric usability/accuracy targets, and commercial pricing.
+9. A stable HTTPS origin shared by the web app and the API, needed before the installable web app (D34, D35). Changing it later orphans unsynced data on devices. GitLab Pages cannot serve the connected app. AWS availability for Syria is not verified.
+10. Protection of offline data on the device (D34): a PIN to open the app offline is proposed. Android can encrypt the local database; the web app has no dependable encryption.
+11. Whether the secretary records visits (D33).
 
 ## Documentation map
 - [Product](PRODUCT.md): confirmed scope and intended outcomes.

@@ -1,14 +1,25 @@
 # Product
 
-Status: confirmed direction; detailed specification in progress. Updated: 2026-11-20.
+Status: confirmed direction; detailed specification in progress. Updated: 2026-11-26.
 
 ## Goal and pilot
-Deliver a simple dental clinic management product that doctors use daily and
-eventually pay for. Two dentists in Iraq and Syria have expressed willingness to
-try and promote it. This is interest, not validated adoption or revenue.
+Deliver a complete, simple dental clinic management product that clinics use
+daily and eventually pay for. The market is Syria only (D32). Earlier interest
+from two dentists is interest, not validated adoption or revenue.
+
+## Scope change of 2026-11-26
+The owner widened the product (D32 to D38). Where this section and the list
+below disagree, this section wins.
+- A doctor and a secretary on separate accounts; several doctors and branches later (D33).
+- The daily basics work offline and sync when the internet returns (D34).
+- Android by APK; iPhone and desktop through an installed web app (D35); one permanent QR code (D36).
+- Then, in order: tooth chart, treatment plans, and prescriptions; price list,
+  invoices, expenses, and financial reports; inventory and lab orders; a
+  WhatsApp reminder button (D37).
+- The owner chooses the visual design from presented options (D38).
 
 ## Confirmed first release
-- One clinic per doctor, doctor-only access, online operation.
+- Superseded by D33 and D34: one clinic per doctor, doctor-only access, online operation.
 - Flutter web experience optimized for iPhone; native iOS distribution is deferred.
 - Arabic-first, RTL, clear labels, few steps, and a calm interface.
 - Quick patient search and reliable records.
@@ -39,9 +50,9 @@ treatment tracking, and document issuance. See [Backend expansion](BACKEND_EXPAN
 for implementation order and decisions that are still open.
 
 ## Deferred
-Multiple clinics per doctor, staff roles, offline writes/synchronization, other
-specialties, inventory, patient reminders, native apps, and continuous voice
-conversation. Preserve extensibility without implementing these now.
+Other specialties, App Store and Windows releases, automatic reminder sending,
+and continuous voice conversation. Staff roles, offline synchronization,
+inventory, and reminders left this list on 2026-11-26 (D33, D34, D37).
 
 ## Success and limits
 Measure completed real workflows, doctor corrections, time to find a record/book
