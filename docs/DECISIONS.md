@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-11-26. Confirmed means chosen by the owner; proposed means an
+Updated: 2026-11-30. Confirmed means chosen by the owner; proposed means an
 engineering recommendation; pending means no choice has been made.
 
 ## Confirmed
@@ -51,8 +51,16 @@ engineering recommendation; pending means no choice has been made.
 | D43 | Assistant provider (owner, 2026-11-26). Gemini stays the development provider. The provider, API key, and model must be changeable later from an admin app, without a new build. Pending: where the admin app lives and who may use it, how the key is stored and protected, and a provider whose terms cover Syria (D23). |
 | D44 | Admin app (owner, 2026-11-26). A separate application used only by the owner as super admin. He signs in with a username and a password stored in the database. It is where the assistant provider, API key, and model are changed (D43). Pending: how the password and the API key are protected at rest, whether it shares the clinic backend or runs as its own service, and what else it manages. |
 | D45 | Assistant without the model (owner, 2026-11-26). Requests that fixed rules can understand with certainty may be handled on the server without a model call, to save tokens. Anything the rules do not match exactly still goes to the model; a rule never guesses. |
+| D46 | Sellable product (owner, 2026-11-30). <ul><li>The goal is a product sold to dental clinics in Syria. Dentists first; other specialties later.</li><li>Ten features must exist before the first sale: patient files and appointments; reminders 24 hours before; a shareable medical record; statistics with each doctor's percentage share; staff accounts with permissions the owner sets; an interactive tooth chart; diagnosis forms customisable by specialty; prescriptions and invoices shared by WhatsApp or QR; a private link per patient; and public online booking per clinic and per doctor.</li><li>Offline operation (D34) moves to after the first sale. Do not block it in the design.</li><li>Diagnosis is built as configurable form templates, with a dental set first.</li></ul> Amends the order in D37. |
+| D47 | Reminders. The base product has a daily list of tomorrow's appointments with one-tap sending through WhatsApp. Automatic sending is a paid add-on enabled per clinic; its provider is pending. Amends item 4 of D37. |
+| D48 | Selling. A subscription per clinic that the owner activates and extends by hand from the admin app (D44). Only the owner creates clinics; public self-registration closes. An expired clinic becomes read-only. |
+| D49 | Tooth chart: an interactive 2D chart first (each tooth, its surfaces, states, and history; permanent and primary). The 3D viewer of D40 is a later, separate feature. |
+| D50 | Documents (invoice, prescription, treatment plan) are web pages behind a secret link. WhatsApp sends the link, a QR code opens it, and printing or saving as PDF is done by the browser. The doctor can revoke a link. Revises the "no hosted share link" part of D17. |
+| D51 | Public pages. <ul><li>Patient link: an unguessable link plus a verification question (last four phone digits or birth year), revocable by the doctor. It shows the treatment plan, appointments, and payments only.</li><li>Online booking: a link per clinic and per doctor. A request never creates a patient until the doctor accepts; the doctor accepts, rejects, or reschedules.</li></ul> |
+| D52 | Hosting. Free services first (Render for the server), paid hosting before any real patient data. This replaces AWS (D10). The database host is pending: MySQL stays the default (D12); Supabase would mean moving the backend to PostgreSQL. |
+| D53 | Design. The owner rejected the glass colours and effect and found the app lifeless: no illustrations, charts, real tooth chart, or motion. A new design is built in Figma first, in light and dark, approved there, then implemented. Supersedes the visual part of D39; the token architecture of `packages/glass_ui` is kept and re-skinned. Amiri (D41) stays, to be re-tested at small sizes. |
 
-D32 to D45 (2026-11-26) replace D02, D03, and D19. Staff, offline synchronization, and
+D32 to D53 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
 several doctors and branches are now in scope in the order D37 gives. D04
 supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes
@@ -114,6 +122,11 @@ See [Hosting](HOSTING.md) for limitations.
 6. Real-data model provider and tier, coverage for the Syrian clinic, retention, and measured accuracy/latency of the development model with human recordings.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
 8. Pilot duration, numeric usability/accuracy targets, and commercial pricing.
+12. The free web and database hosts, then the paid host and how to pay for it from Syria (D52).
+13. The preset permissions of each staff role (D33, D46).
+14. A dentist's review of tooth states and the dental diagnosis questions (D46, D49).
+15. The provider and per-message cost of automatic reminders (D47).
+16. Legal review of the privacy policy, terms, and patient consent wording.
 9. A stable HTTPS origin shared by the web app and the API, needed before the installable web app (D34, D35). Changing it later orphans unsynced data on devices. GitLab Pages cannot serve the connected app. AWS availability for Syria is not verified.
 10. Protection of offline data on the device (D34): a PIN to open the app offline is proposed. Android can encrypt the local database; the web app has no dependable encryption.
 11. Whether the secretary records visits (D33).

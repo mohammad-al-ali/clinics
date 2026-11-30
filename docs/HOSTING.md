@@ -1,6 +1,10 @@
-# AWS hosting and zero-budget constraint
+# Hosting
 
-Status: AWS selected; free-plan balance and remaining days observed in an owner-supplied screenshot. Services remain unverified.
+Status on 2026-11-30: AWS is no longer the plan. The owner chose free services first (Render for the server) and paid hosting before real patient data (D52). The database host is pending, and nothing is provisioned. The AWS notes below are kept as history only.
+
+## Earlier AWS notes (superseded)
+
+Earlier status: AWS selected; free-plan balance and remaining days observed in an owner-supplied screenshot. Services remain unverified.
 Sources checked: 2026-11-03.
 
 ## Account snapshot supplied by owner

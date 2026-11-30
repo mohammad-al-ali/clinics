@@ -4,19 +4,42 @@ Status: owner requested backend-first implementation on 2026-11-04. Current
 backend scope is [BACKEND_MILESTONE](BACKEND_MILESTONE.md). The owner chose to
 continue [backend expansion](BACKEND_EXPANSION.md) while Flutter setup is pending.
 
-## Current order (owner, 2026-11-26)
-This order replaces the stages below where they disagree. See D32 to D38.
-1. Design options; the owner chooses one (D38).
-2. Apply the chosen design and simplify the existing screens.
-3. Staff foundation: accounts, memberships with roles, branches in the schema,
-   server-side permissions, the secretary account, and durable sessions (D33).
-4. Offline foundation: client-generated ids and idempotent writes, a change
-   feed, a local database, an outbox, and the installable web app (D34, D35).
-5. One permanent QR code for every platform (D36).
-6. Features in the order D37 gives. Each starts with an approved specification.
+## Current order (owner, 2026-11-30)
+This order replaces every stage below. See D46 to D53. Sizes: S, M, L; no dates.
 
-Open before step 4 completes: the stable origin and on-device data protection
-(DECISIONS, pending 9 and 10). Deployment stays a separate task.
+**Phase 0, operations.** 0.1 record the decisions (S). 0.2 CI runs backend and
+Flutter tests on every push (S). 0.3 Dockerfile, health endpoint, and a free
+staging deployment (M).
+
+**Design track, alongside Phase 1.** Verify Figma write access; a new visual
+direction for approval; variables, components, shell, and existing screens;
+re-skin the app once after approval; then frames for each feature before its UI.
+
+**Phase 1, foundations.** 1.1 accounts, memberships, permissions (L). 1.2 staff
+management (M). 1.3 several doctors (M). 1.4 security hardening and closing
+public registration (L). 1.5 subscription, super admin, read-only enforcement,
+run-time assistant settings, admin app (L + M). 1.6 off-site backups, restore,
+export, monitoring (M).
+
+**Phase 2, clinical.** 2.1 procedure catalogue and price list (M). 2.2 tooth
+states and chart API (M). 2.3 interactive 2D chart (L). 2.4 treatment plans (L).
+2.5 diagnosis template engine with the dental set (L). 2.6 prescriptions (M).
+
+**Phase 3, money.** 3.1 doctor share on each ledger entry (M). 3.2 invoices and
+receipts with gap-free numbers (M). 3.3 charts and the doctor-share report (M).
+
+**Phase 4, sharing and public pages.** 4.1 Syrian phone normalisation and
+WhatsApp messages (S). 4.2 tomorrow list with one-tap reminders (M). 4.3
+document pages (M). 4.4 secret-link service and public-page protection (L). 4.5
+patient link (M). 4.6 document links and QR (S). 4.7 online booking and its
+inbox (L). 4.8 automatic reminder scheduler behind a provider adapter (M).
+
+**Phase 5, sellable.** Clinic settings, legal pages and consent, icons, signing,
+versioning, web install, the permanent QR (D36), device checks, paid hosting,
+and a timed restore drill.
+
+**After the first sale.** Offline operation (D34), the 3D viewer (D40), other
+specialties, branches, inventory, and lab orders.
 
 ## 0. Make the next milestone executable
 Working stack: Flutter web, Spring Boot, MySQL. Confirm AWS account constraints
