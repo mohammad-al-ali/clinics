@@ -2,6 +2,24 @@
 
 Status on 2026-11-30: AWS is no longer the plan. The owner chose free services first (Render for the server) and paid hosting before real patient data (D52). The database host is pending, and nothing is provisioned. The AWS notes below are kept as history only.
 
+## Free options checked on 2026-11-30
+
+Facts read from each provider's own pages on that date. Prices and terms change; re-check before acting. Whether sign-up or payment works from Syria was not stated anywhere and is untested.
+
+| Service | What the page says |
+| --- | --- |
+| Render free web service | 0.1 CPU and 512 MB. Sleeps after 15 minutes without traffic and takes about a minute to wake. 750 free hours a month. Custom domain and TLS included. No persistent disk. Paid from USD 7 a month. |
+| **Render terms, section 1.7** | **The user must not be a citizen or resident of, or located in, Cuba, Iran, North Korea, or Syria. A breach ends the account at once.** |
+| Aiven free MySQL | Retired. No new free MySQL services since 2026-11-06. MySQL from USD 5 a month. |
+| TiDB Cloud Starter | Free: 5 GiB and 50 million request units a month, no card. MySQL-compatible, with differences: CHECK constraints off by default, no triggers or `SKIP LOCKED`, default collation `utf8mb4_bin`, non-sequential AUTO_INCREMENT. TLS required. Daily backup kept one day. Terms name no country. |
+| Supabase free | PostgreSQL only. 500 MB, paused after a week without use, no backups. Paid from USD 25 a month. Terms name no country. |
+| Hostinger VPS (KVM 1) | Not free: 1 vCPU, 4 GB RAM, 50 GB disk, Docker supported. USD 6.49 a month with 24 months prepaid, renewing at USD 11.99. Its sanctions clause does not name Syria. |
+
+Open points:
+- 512 MB is small for Spring Boot. It needs a small heap and will start slowly on 0.1 CPU. Not measured.
+- TiDB has not been tried with this schema or with Flyway. The migrations use CHECK constraints, and the booking code uses `SELECT ... FOR UPDATE`.
+- No free option keeps backups worth relying on. Free hosting is for demonstration with fictional data only.
+
 ## Earlier AWS notes (superseded)
 
 Earlier status: AWS selected; free-plan balance and remaining days observed in an owner-supplied screenshot. Services remain unverified.
