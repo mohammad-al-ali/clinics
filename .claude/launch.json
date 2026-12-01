@@ -12,6 +12,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "design-system"],
       "port": 8766
+    },
+    {
+      "name": "kit-spike",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "mobile/build/web-spike"],
+      "port": 8767
     }
   ]
 }
