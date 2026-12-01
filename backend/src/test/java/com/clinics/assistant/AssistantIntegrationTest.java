@@ -43,7 +43,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Permission;
 import com.clinics.identity.RegistrationService;
+import com.clinics.identity.Role;
+import com.clinics.identity.StaffService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -62,6 +66,8 @@ class AssistantIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired RegistrationService registrations;
+    @Autowired StaffService staff;
+    @Autowired ClinicContext clinics;
     @MockitoBean AssistantModel model;
 
     private record Doctor(String clinic, String email, MockHttpSession session) {}
@@ -73,7 +79,7 @@ class AssistantIntegrationTest {
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
         for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments", "dental_visit_procedures",
                 "dental_visits", "patient_medical_history_revisions", "patient_medical_histories", "patients",
-                "clinics", "doctors")) {
+                "membership_permissions", "clinic_memberships", "clinics", "accounts")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);
@@ -89,8 +95,21 @@ class AssistantIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/assistant/drafts").session(doctor.session()).contentType(APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/assistant/drafts").with(user(doctor.email()).roles("STAFF")).with(csrf())
+        // What a caller may do comes from the membership: a secretary whose ASSISTANT_USE was removed is refused.
+        var owner = clinics.find(doctor.email()).orElseThrow();
+        var member = staff.addMember(owner, new StaffService.NewMember("guard-staff@example.test", PASSWORD,
+                Role.SECRETARY, null, false));
+        var permissions = new java.util.HashSet<>(Role.SECRETARY.preset());
+        permissions.remove(Permission.ASSISTANT_USE);
+        staff.setPermissions(owner, member.id(), permissions);
+        var secretary = (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf())
+                .param("email", "guard-staff@example.test").param("password", PASSWORD))
+                .andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
+        mvc.perform(post("/api/assistant/drafts").session(secretary).with(csrf())
                 .contentType(APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/assistant/capabilities").session(secretary)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/assistant/drafts").with(user("nobody@example.test").roles("DOCTOR")).with(csrf())
+                .contentType(APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/assistant/capabilities")).andExpect(status().isUnauthorized());
         verify(model, never()).decide(any());
     }

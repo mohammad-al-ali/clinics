@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import com.clinics.identity.Actor;
 import com.clinics.identity.ClinicContext;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -33,9 +34,9 @@ public class AttachmentController {
     @ResponseStatus(HttpStatus.CREATED)
     public AttachmentService.Metadata upload(Authentication auth, @PathVariable UUID id,
             @RequestPart("file") MultipartFile file) throws IOException {
-        String clinic = clinics.current(auth).id();
+        Actor actor = clinics.current(auth);
         try (var stream = file.getInputStream()) {
-            return attachments.upload(clinic, id, file.getOriginalFilename(), stream);
+            return attachments.upload(actor, id, file.getOriginalFilename(), stream);
         }
     }
 
@@ -43,12 +44,12 @@ public class AttachmentController {
     public List<AttachmentService.Metadata> list(Authentication auth, @PathVariable UUID id,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return attachments.list(clinics.current(auth).id(), id, page, size);
+        return attachments.list(clinics.current(auth), id, page, size);
     }
 
     @GetMapping("/{attachmentId}")
     public ResponseEntity<byte[]> download(Authentication auth, @PathVariable UUID id, @PathVariable UUID attachmentId) {
-        var file = attachments.download(clinics.current(auth).id(), id, attachmentId);
+        var file = attachments.download(clinics.current(auth), id, attachmentId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .contentType(MediaType.APPLICATION_OCTET_STREAM).contentLength(file.content().length)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -30,7 +31,12 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.clinics.appointments.AppointmentService;
+import com.clinics.identity.Actor;
+import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Permission;
 import com.clinics.identity.RegistrationService;
+import com.clinics.identity.Role;
+import com.clinics.identity.StaffService;
 import com.clinics.patients.PatientService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -43,13 +49,15 @@ class BackendIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired RegistrationService registrations;
+    @Autowired StaffService staff;
+    @Autowired ClinicContext clinics;
     @Autowired AppointmentService bookings;
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
     @LocalServerPort int port;
 
     private static final String PASSWORD = "Synthetic-test-only-123!";
-    private record Doctor(String clinic, MockHttpSession session) {}
+    private record Doctor(String clinic, String email, MockHttpSession session) {}
 
     @BeforeEach
     void clearDisposableDatabase() {
@@ -66,8 +74,10 @@ class BackendIntegrationTest {
         jdbc.update("DELETE FROM patient_medical_history_revisions");
         jdbc.update("DELETE FROM patient_medical_histories");
         jdbc.update("DELETE FROM patients");
+        jdbc.update("DELETE FROM membership_permissions");
+        jdbc.update("DELETE FROM clinic_memberships");
         jdbc.update("DELETE FROM clinics");
-        jdbc.update("DELETE FROM doctors");
+        jdbc.update("DELETE FROM accounts");
     }
 
     @Test
@@ -93,8 +103,12 @@ class BackendIntegrationTest {
                 """;
         mvc.perform(put(path).session(owner.session()).contentType(MediaType.APPLICATION_JSON).content(change))
                 .andExpect(status().isForbidden());
-        mvc.perform(put(path).with(user("edit-owner@example.test").roles("STAFF")).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(change)).andExpect(status().isForbidden());
+        // What a caller may do comes from the membership, not from a role in the session.
+        mvc.perform(put(path).session(secretaryWithout(owner, "edit-staff@example.test", Permission.PATIENTS_WRITE))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(put(path).with(user("nobody@example.test").roles("DOCTOR")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(change)).andExpect(status().isUnauthorized());
         mvc.perform(put(path).session(other.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
                 .andExpect(status().isNotFound());
         mvc.perform(put(path).session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(change))
@@ -107,10 +121,12 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/appointments/" + booking).session(owner.session()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.patientId").value(id))
                 .andExpect(jsonPath("$.patientPhone").value("001"));
-        assertThat(count("audit_events")).isEqualTo(1);
+        // Adding the secretary above is audited too; of the patient's edits only the successful one is.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action = 'PATIENT_UPDATED'", Long.class))
+                .isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM audit_events e JOIN clinics c
-                  ON e.clinic_id = c.id AND e.actor_doctor_id = c.doctor_id
+                  ON e.clinic_id = c.id AND e.actor_account_id = c.doctor_id
                 WHERE e.clinic_id = ? AND e.target_id = ? AND e.target_version = 1
                   AND e.action = 'PATIENT_UPDATED'
                 """, Long.class, owner.clinic(), id)).isEqualTo(1);
@@ -194,7 +210,7 @@ class BackendIntegrationTest {
                 {"occurredAt":"2025-04-09T07:00:00Z","notes":"Synthetic note"}
                 """;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        mvc.perform(get(path).with(user("visit-owner@example.test").roles("STAFF")))
+        mvc.perform(get(path).session(secretaryWithout(owner, "visit-staff@example.test", Permission.VISITS_READ)))
                 .andExpect(status().isForbidden());
         mvc.perform(post(path).session(owner.session()).contentType(MediaType.APPLICATION_JSON).content(data))
                 .andExpect(status().isForbidden());
@@ -257,7 +273,7 @@ class BackendIntegrationTest {
         mvc.perform(get(download).session(other.session())).andExpect(status().isNotFound());
         mvc.perform(get("/api/patients/" + sibling + "/attachments/" + attachmentId).session(owner.session()))
                 .andExpect(status().isNotFound());
-        mvc.perform(get(download).with(user("owner@example.test").roles("STAFF")))
+        mvc.perform(get(download).session(secretaryWithout(owner, "files-staff@example.test", Permission.FILES_READ)))
                 .andExpect(status().isForbidden());
         mvc.perform(get(download)).andExpect(status().isUnauthorized());
         assertThat(count("patient_attachments")).isEqualTo(1);
@@ -340,7 +356,7 @@ class BackendIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(registration("doctor@example.test", "Asia/Damascus")))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.clinic.timezone").value("Asia/Damascus"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(PASSWORD))));
-        String hash = jdbc.queryForObject("SELECT password_hash FROM doctors", String.class);
+        String hash = jdbc.queryForObject("SELECT password_hash FROM accounts", String.class);
         assertThat(hash).isNotEqualTo(PASSWORD);
         assertThat(passwords.matches(PASSWORD, hash)).isTrue();
         String oldSessionId = anonymous.getId();
@@ -369,7 +385,7 @@ class BackendIntegrationTest {
         doctor("doctor@example.test");
         mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(registration("DOCTOR@example.test", "Asia/Baghdad"))).andExpect(status().isConflict());
-        assertThat(count("doctors")).isEqualTo(1);
+        assertThat(count("accounts")).isEqualTo(1);
         assertThat(count("clinics")).isEqualTo(1);
     }
 
@@ -689,7 +705,7 @@ class BackendIntegrationTest {
         var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Synthetic", "000"),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
         assertThatThrownBy(() -> new TransactionTemplate(transactions).execute(status -> {
-            bookings.book(doctor.clinic(), UUID.randomUUID(), request);
+            bookings.book(actor(doctor), UUID.randomUUID(), request);
             throw new IllegalStateException("Simulated transaction failure");
         })).isInstanceOf(IllegalStateException.class);
         assertThat(count("patients")).isZero();
@@ -702,11 +718,12 @@ class BackendIntegrationTest {
         UUID key = UUID.randomUUID();
         var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Concurrent synthetic", "000"),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
+        Actor actor = actor(doctor);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(4)) {
             var futures = java.util.stream.IntStream.range(0, 4).mapToObj(index -> executor.submit(() -> {
                 start.await();
-                return bookings.book(doctor.clinic(), key, request).id();
+                return bookings.book(actor, key, request).id();
             })).toList();
             start.countDown();
             var ids = new java.util.ArrayList<String>();
@@ -834,7 +851,21 @@ class BackendIntegrationTest {
         var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", "Asia/Baghdad"));
         var result = mvc.perform(post("/api/auth/login").with(csrf()).param("email", email).param("password", PASSWORD))
                 .andExpect(status().isNoContent()).andReturn();
-        return new Doctor(registered.clinic().id(), (MockHttpSession) result.getRequest().getSession(false));
+        return new Doctor(registered.clinic().id(), email, (MockHttpSession) result.getRequest().getSession(false));
+    }
+
+    private Actor actor(Doctor doctor) {
+        return clinics.find(doctor.email()).orElseThrow();
+    }
+
+    /** A signed-in secretary of the doctor's clinic holding the preset except one permission. */
+    private MockHttpSession secretaryWithout(Doctor doctor, String email, Permission missing) throws Exception {
+        var member = staff.addMember(actor(doctor), new StaffService.NewMember(email, PASSWORD, Role.SECRETARY, null, false));
+        var permissions = new java.util.HashSet<>(Role.SECRETARY.preset());
+        permissions.remove(missing);
+        staff.setPermissions(actor(doctor), member.id(), Set.copyOf(permissions));
+        return (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf()).param("email", email)
+                .param("password", PASSWORD)).andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
     }
 
     private JsonNode patient(Doctor doctor, String name, String phone) throws Exception {

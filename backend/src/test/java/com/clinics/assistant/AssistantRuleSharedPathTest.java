@@ -30,7 +30,9 @@ import com.clinics.assistant.AssistantDtos.Status;
 import com.clinics.assistant.AssistantDtos.TextRequest;
 import com.clinics.assistant.AssistantModel.Call;
 import com.clinics.assistant.AssistantModel.Decision;
+import com.clinics.identity.Actor;
 import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Role;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService.Patient;
 import tools.jackson.databind.ObjectMapper;
@@ -44,8 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class AssistantRuleSharedPathTest {
     private static final ZoneId ZONE = ZoneId.of("Asia/Damascus");
-    private static final ClinicContext.Clinic CLINIC = new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية",
-            ZONE.getId());
+    /** The clinic's doctor, who holds every permission. */
+    private static final Actor CLINIC = new Actor(new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية",
+            ZONE.getId()), "doctor", Role.DOCTOR, null, java.util.Set.of());
     private static final Context TODAY_SCREEN = new Context(AssistantScreen.TODAY, List.of(), null, null);
     private static final Patient LEILA = new Patient("patient-1", "ليلى حسن", "0944000001", null, null, false, null,
             null, null, null, Instant.EPOCH, 0, List.of(), false);
@@ -66,7 +69,7 @@ class AssistantRuleSharedPathTest {
         when(limits.acquire(any())).thenReturn(() -> { });
         // The read-only transaction is Spring's; here it only has to run the work it is given.
         when(resolver.read(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
-        when(patients.matchName(eq(CLINIC.id()), eq("ليلى حسن"), anyInt())).thenReturn(List.of(LEILA));
+        when(patients.matchName(eq(CLINIC), eq("ليلى حسن"), anyInt())).thenReturn(List.of(LEILA));
         when(appointments.forDay(eq(CLINIC), any())).thenReturn(List.of(new Appointment("appointment-1", LEILA.id(),
                 LEILA.name(), LEILA.phone(), Instant.EPOCH, ArrivalStatus.BOOKED, 0, List.of(), true, null, null, null,
                 false)));
@@ -137,7 +140,7 @@ class AssistantRuleSharedPathTest {
         var sent = ArgumentCaptor.forClass(AssistantModel.Request.class);
         verify(model, times(1)).decide(sent.capture());
         assertThat(sent.getValue().transcript()).isEqualTo("ليلى حسن وصلت متأخرة");
-        verify(limits, times(1)).acquire(CLINIC.doctorId());
+        verify(limits, times(1)).acquire(CLINIC.accountId());
     }
 
     /**
@@ -171,7 +174,7 @@ class AssistantRuleSharedPathTest {
 
             assertThat(byRule).as(request[0]).isEqualTo(byModel);
         }
-        verify(limits, times(requests.length)).acquire(CLINIC.doctorId());
+        verify(limits, times(requests.length)).acquire(CLINIC.accountId());
     }
 
     @Test
@@ -184,14 +187,14 @@ class AssistantRuleSharedPathTest {
         service.fromAudio(CLINIC, new AssistantDtos.AudioRequest(UUID.randomUUID(), TODAY_SCREEN, null),
                 WavClipTest.wav(16_000, 1, 16, 1.0, false));
         verify(model, times(2)).decide(any());
-        verify(limits, times(2)).acquire(CLINIC.doctorId());
+        verify(limits, times(2)).acquire(CLINIC.accountId());
     }
 
     /** A rule still needs the assistant switched on, and still checks that the open record is the clinic's. */
     @Test
     void aRuleDoesNotBypassAvailabilityOrTheOpenRecordCheck() {
         var open = new Context(AssistantScreen.PATIENT_RECORD, List.of(), UUID.randomUUID(), null);
-        when(patients.get(CLINIC.id(), open.patientId().toString())).thenThrow(com.clinics.shared.ApiException.notFound());
+        when(patients.get(CLINIC, open.patientId().toString())).thenThrow(com.clinics.shared.ApiException.notFound());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.fromText(CLINIC,
                 new TextRequest(UUID.randomUUID(), "مواعيد اليوم", open, null)))
                 .isInstanceOf(com.clinics.shared.ApiException.class);

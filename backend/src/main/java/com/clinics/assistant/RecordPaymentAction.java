@@ -2,6 +2,7 @@ package com.clinics.assistant;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -10,6 +11,7 @@ import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.finance.Currency;
 import com.clinics.finance.PaymentMethod;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /** Fills the payment form with the amount, currency, and method the dentist says (D28). Never saves. */
@@ -24,6 +26,7 @@ class RecordPaymentAction implements AssistantAction {
     @Override public String name() { return "record_payment"; }
     @Override public String label() { return "تسجيل دفعة"; }
     @Override public AssistantScreen target() { return AssistantScreen.PAYMENT_CREATE; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.FINANCE_WRITE, Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -70,7 +73,7 @@ class RecordPaymentAction implements AssistantAction {
             }
             return Outcome.ready(draft(resolution.currentPatient().id(), fields, missing));
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> Outcome.ready(draft(patient.id(), fields, missing));
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS,
                     new Draft(target(), null, null, fields, missing, null), patients.stream().map(Choice::patient).toList());

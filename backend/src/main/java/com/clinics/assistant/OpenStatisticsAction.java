@@ -5,6 +5,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /** Opens the statistics screen at the period the dentist names. Nothing to resolve or save. */
@@ -16,6 +17,7 @@ class OpenStatisticsAction implements AssistantAction {
     @Override public String name() { return "open_statistics"; }
     @Override public String label() { return "فتح الإحصاءات"; }
     @Override public AssistantScreen target() { return AssistantScreen.STATISTICS; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.STATISTICS_READ); }
 
     @Override
     public Help help() {

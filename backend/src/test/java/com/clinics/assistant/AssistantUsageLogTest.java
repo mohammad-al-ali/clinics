@@ -13,7 +13,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import com.clinics.assistant.AssistantModel.Call;
 import com.clinics.assistant.AssistantModel.Decision;
 import com.clinics.assistant.AssistantModel.Usage;
+import com.clinics.identity.Actor;
 import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Role;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,8 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 class AssistantUsageLogTest {
     private static final String SAID = "مرحبا دكتور، شو الأخبار";
     private static final String RULE = "مرحبا دكتور";
-    private static final ClinicContext.Clinic CLINIC = new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية",
-            "Asia/Damascus");
+    private static final Actor CLINIC = new Actor(new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية",
+            "Asia/Damascus"), "doctor", Role.DOCTOR, null, java.util.Set.of());
     private static final AssistantDtos.Context CONTEXT = new AssistantDtos.Context(AssistantScreen.TODAY, List.of(),
             null, null);
     private final ObjectMapper json = new JsonMapper();

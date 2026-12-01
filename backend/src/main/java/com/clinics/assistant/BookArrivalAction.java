@@ -5,12 +5,14 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 @Component
@@ -24,6 +26,7 @@ class BookArrivalAction implements AssistantAction {
     @Override public String name() { return "book_arrival"; }
     @Override public String label() { return "حجز موعد"; }
     @Override public AssistantScreen target() { return AssistantScreen.BOOKING_CREATE; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.APPOINTMENTS_WRITE, Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -83,7 +86,7 @@ class BookArrivalAction implements AssistantAction {
             return Outcome.ready(new Draft(target(), patient == null ? null : patient.id(),
                     patient == null ? null : PatientMatch.EXISTING, fields, missing, assumed));
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) ->
                     Outcome.ready(new Draft(target(), patient.id(), PatientMatch.EXISTING, fields, missing, assumed));
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS,

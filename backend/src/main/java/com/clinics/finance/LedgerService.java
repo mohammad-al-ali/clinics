@@ -14,7 +14,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import com.clinics.audit.AuditService;
-import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import jakarta.validation.constraints.NotNull;
@@ -31,6 +32,10 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * A patient's account in Syrian pounds and dollars (D28). Entries only ever get added: a charge
  * (what is owed) or a payment (what was paid), and a reversing entry to correct a mistake.
+ *
+ * <p>Money leaves this service only for a caller with FINANCE_READ. Recording needs FINANCE_WRITE;
+ * the entry returned to the writer repeats the writer's own request. A reversal copies a stored
+ * amount, so it needs both.
  */
 @Service
 public class LedgerService implements LedgerLookup {
@@ -79,32 +84,36 @@ public class LedgerService implements LedgerLookup {
     }
 
     @Transactional
-    public Entry recordPayment(ClinicContext.Clinic clinic, UUID patient, UUID key, PaymentInput input) {
+    public Entry recordPayment(Actor actor, UUID patient, UUID key, PaymentInput input) {
+        actor.require(Permission.FINANCE_WRITE);
         PaymentMethod method = input.method() == null ? PaymentMethod.CASH : input.method();
-        return add(clinic, patient, key, Kind.PAYMENT, input.amount(), input.currency(), method, input.date(),
+        return add(actor, patient, key, Kind.PAYMENT, input.amount(), input.currency(), method, input.date(),
                 input.note(), null, AuditService.Action.PAYMENT_RECORDED);
     }
 
     @Transactional
-    public Entry addCharge(ClinicContext.Clinic clinic, UUID patient, UUID key, ChargeInput input) {
-        return add(clinic, patient, key, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
+    public Entry addCharge(Actor actor, UUID patient, UUID key, ChargeInput input) {
+        actor.require(Permission.FINANCE_WRITE);
+        return add(actor, patient, key, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
                 input.note(), null, AuditService.Action.CHARGE_ADDED);
     }
 
     /** The fee of a visit, added in the visit's own transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void chargeVisit(ClinicContext.Clinic clinic, UUID patient, String visitId, Money fee, Instant occurredAt) {
-        LocalDate date = occurredAt.atZone(ZoneId.of(clinic.timezone())).toLocalDate();
-        add(clinic, patient, null, Kind.CHARGE, fee.amount(), fee.currency(), null, date, null, visitId,
+    public void chargeVisit(Actor actor, UUID patient, String visitId, Money fee, Instant occurredAt) {
+        actor.require(Permission.FINANCE_WRITE);
+        LocalDate date = occurredAt.atZone(ZoneId.of(actor.clinic().timezone())).toLocalDate();
+        add(actor, patient, null, Kind.CHARGE, fee.amount(), fee.currency(), null, date, null, visitId,
                 AuditService.Action.CHARGE_ADDED);
     }
 
-    private Entry add(ClinicContext.Clinic clinic, UUID patient, UUID key, Kind kind, String amountText,
+    private Entry add(Actor actor, UUID patient, UUID key, Kind kind, String amountText,
             Currency currency, PaymentMethod method, LocalDate date, String note, String visitId,
             AuditService.Action action) {
-        patients.get(clinic.id(), patient.toString());
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         BigDecimal amount = amount(amountText);
-        LocalDate today = LocalDate.now(ZoneId.of(clinic.timezone()));
+        LocalDate today = LocalDate.now(ZoneId.of(actor.clinic().timezone()));
         LocalDate day = date == null ? today : date;
         if (day.isAfter(today) || day.getYear() < 2000) {
             throw ApiException.invalid("The date must be between the year 2000 and today.");
@@ -114,7 +123,7 @@ public class LedgerService implements LedgerLookup {
                 method, day, cleanNote));
         if (key != null) {
             var existing = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.idempotency_key = :key")
-                    .param("clinic", clinic.id()).param("key", key.toString())
+                    .param("clinic", clinic).param("key", key.toString())
                     .query((rs, row) -> new Existing(MAPPER.mapRow(rs, row), rs.getString("request_hash"))).optional();
             if (existing.isPresent()) {
                 // The same key with another request must never return the first entry as if it matched.
@@ -131,21 +140,23 @@ public class LedgerService implements LedgerLookup {
                 VALUES (:id, :clinic, :patient, :kind, :amount, :currency, :day, :method, :visit, :note, :key, :hash,
                     :at, :by)
                 """)
-                .param("id", id).param("clinic", clinic.id()).param("patient", patient.toString())
+                .param("id", id).param("clinic", clinic).param("patient", patient.toString())
                 .param("kind", kind.name()).param("amount", amount).param("currency", currency.name())
                 .param("day", day).param("method", method == null ? null : method.name()).param("visit", visitId)
                 .param("note", cleanNote).param("key", key == null ? null : key.toString()).param("hash", hash)
-                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", clinic.doctorId()).update();
-        audit.record(clinic, action, id, 0);
-        return get(clinic.id(), patient, id);
+                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", actor.accountId()).update();
+        audit.record(actor, action, id, 0);
+        return get(clinic, patient, id);
     }
 
     /** Copies the entry with today's date and a reason; the original stays, and the balance nets to zero. */
     @Transactional
-    public Entry reverse(ClinicContext.Clinic clinic, UUID patient, UUID entryId, ReversalInput input) {
-        patients.get(clinic.id(), patient.toString());
+    public Entry reverse(Actor actor, UUID patient, UUID entryId, ReversalInput input) {
+        actor.require(Permission.FINANCE_WRITE, Permission.FINANCE_READ);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         Entry original = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id FOR UPDATE")
-                .param("clinic", clinic.id()).param("patient", patient.toString()).param("id", entryId.toString())
+                .param("clinic", clinic).param("patient", patient.toString()).param("id", entryId.toString())
                 .query(MAPPER).optional().orElseThrow(ApiException::notFound);
         if (original.reversesId() != null) throw ApiException.invalid("A reversal cannot be reversed.");
         if (original.reversed()) throw ApiException.conflict("ALREADY_REVERSED", "This entry was already reversed.");
@@ -156,20 +167,22 @@ public class LedgerService implements LedgerLookup {
                     reverses_id, note, created_at, created_by)
                 VALUES (:id, :clinic, :patient, :kind, :amount, :currency, :day, :method, :reverses, :note, :at, :by)
                 """)
-                .param("id", id).param("clinic", clinic.id()).param("patient", patient.toString())
+                .param("id", id).param("clinic", clinic).param("patient", patient.toString())
                 .param("kind", original.kind().name()).param("amount", new BigDecimal(original.amount()))
                 .param("currency", original.currency().name())
-                .param("day", LocalDate.now(ZoneId.of(clinic.timezone())))
+                .param("day", LocalDate.now(ZoneId.of(actor.clinic().timezone())))
                 .param("method", original.method() == null ? null : original.method().name())
                 .param("reverses", original.id()).param("note", reason)
-                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", clinic.doctorId()).update();
-        audit.record(clinic, AuditService.Action.LEDGER_ENTRY_REVERSED, id, 0);
-        return get(clinic.id(), patient, id);
+                .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", actor.accountId()).update();
+        audit.record(actor, AuditService.Action.LEDGER_ENTRY_REVERSED, id, 0);
+        return get(clinic, patient, id);
     }
 
     @Transactional(readOnly = true)
-    public List<Entry> entries(String clinic, UUID patient, int page, int size) {
-        patients.get(clinic, patient.toString());
+    public List<Entry> entries(Actor actor, UUID patient, int page, int size) {
+        actor.require(Permission.FINANCE_READ);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient "
                         + "ORDER BY e.created_at DESC, e.id DESC LIMIT :size OFFSET :offset")
                 .param("clinic", clinic).param("patient", patient.toString())
@@ -179,8 +192,10 @@ public class LedgerService implements LedgerLookup {
     /** Owed minus paid, per currency; a reversal counts against the entry it reverses. Positive means the patient owes. */
     @Override
     @Transactional(readOnly = true)
-    public List<Balance> balance(String clinic, UUID patient) {
-        patients.get(clinic, patient.toString());
+    public List<Balance> balance(Actor actor, UUID patient) {
+        actor.require(Permission.FINANCE_READ);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
         for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
         jdbc.sql("""
@@ -199,7 +214,9 @@ public class LedgerService implements LedgerLookup {
 
     /** Payments received on the clinic-local days from..to, net of reversals, per currency. */
     @Transactional(readOnly = true)
-    public List<Balance> collected(String clinic, LocalDate from, LocalDate to) {
+    public List<Balance> collected(Actor actor, LocalDate from, LocalDate to) {
+        actor.require(Permission.FINANCE_READ);
+        String clinic = actor.clinicId();
         var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
         for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
         jdbc.sql("""

@@ -1,9 +1,11 @@
 package com.clinics.assistant;
 
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 @Component
@@ -11,6 +13,7 @@ class FindPatientsAction implements AssistantAction {
     @Override public String name() { return "find_patients"; }
     @Override public String label() { return "البحث عن مريض"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_SEARCH; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {

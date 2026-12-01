@@ -28,6 +28,6 @@ public class PatientAppointmentsController {
     @GetMapping
     public List<AppointmentService.Appointment> list(Authentication auth, @PathVariable UUID id,
                                                      @RequestParam(defaultValue = "UPCOMING") When when) {
-        return appointments.forPatient(clinics.current(auth).id(), id.toString(), when == When.UPCOMING);
+        return appointments.forPatient(clinics.current(auth), id.toString(), when == When.UPCOMING);
     }
 }

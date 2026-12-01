@@ -3,8 +3,10 @@ package com.clinics.assistant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -13,9 +15,13 @@ import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.dental.VisitProcedure;
 import com.clinics.shared.ArabicText;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
-/** Fills the visit form with the procedures, teeth, and notes the dentist says (D29). Never saves. */
+/**
+ * Fills the visit form with the procedures, teeth, and notes the dentist says (D29). Never saves.
+ * The fee is offered to the model, and kept in the draft, only for a caller with FINANCE_WRITE.
+ */
 @Component
 class RecordVisitAction implements AssistantAction {
     private static final Pattern TOOTH = Pattern.compile("[1-4][1-8]|[5-8][1-5]");
@@ -29,6 +35,12 @@ class RecordVisitAction implements AssistantAction {
     @Override public String name() { return "record_visit"; }
     @Override public String label() { return "تسجيل زيارة"; }
     @Override public AssistantScreen target() { return AssistantScreen.VISIT_CREATE; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.VISITS_WRITE, Permission.PATIENTS_READ); }
+
+    @Override
+    public Map<String, Permission> restrictedParameters() {
+        return Map.of("fee_amount", Permission.FINANCE_WRITE, "fee_currency", Permission.FINANCE_WRITE);
+    }
 
     @Override
     public Help help() {
@@ -61,10 +73,12 @@ class RecordVisitAction implements AssistantAction {
     @Override
     public Outcome resolve(Resolution resolution, JsonNode arguments) {
         Fields fields = Fields.NONE.with(AssistantField.PROCEDURES, procedures(arguments))
-                .with(AssistantField.NOTES, Slots.freeText(arguments, "notes", 1000).orElse(null))
-                .with(AssistantField.AMOUNT, Slots.amount(arguments, "fee_amount").orElse(null))
-                .with(AssistantField.CURRENCY, Slots.enumValue(arguments, "fee_currency", com.clinics.finance.Currency.class)
-                        .map(Enum::name).orElse(null));
+                .with(AssistantField.NOTES, Slots.freeText(arguments, "notes", 1000).orElse(null));
+        if (resolution.actor().can(Permission.FINANCE_WRITE)) {
+            fields = fields.with(AssistantField.AMOUNT, Slots.amount(arguments, "fee_amount").orElse(null))
+                    .with(AssistantField.CURRENCY, Slots.enumValue(arguments, "fee_currency",
+                            com.clinics.finance.Currency.class).map(Enum::name).orElse(null));
+        }
         String name = Slots.text(arguments, "patient_name", 160).orElse(null);
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);
         if (name == null && phone == null) {
@@ -73,7 +87,7 @@ class RecordVisitAction implements AssistantAction {
             }
             return Outcome.ready(draft(resolution.currentPatient().id(), fields));
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> Outcome.ready(draft(patient.id(), fields));
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS, Draft.of(target(), fields),
                     patients.stream().map(Choice::patient).toList());

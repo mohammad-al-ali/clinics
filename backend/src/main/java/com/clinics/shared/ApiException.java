@@ -19,6 +19,16 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found.");
     }
 
+    /** The caller lacks the permission. The same answer whether or not the record exists. */
+    public static ApiException denied() {
+        return new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You do not have permission for this action.");
+    }
+
+    /** No signed-in account with an active clinic membership. */
+    public static ApiException unauthenticated() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Sign in to continue.");
+    }
+
     public static ApiException invalid(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", message);
     }

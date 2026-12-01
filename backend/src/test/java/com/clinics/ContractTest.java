@@ -67,6 +67,8 @@ class ContractTest {
                 Map.entry("MedicalCondition", MedicalCondition.class),
                 Map.entry("AppointmentReason", AppointmentReason.class),
                 Map.entry("VisitProcedure", com.clinics.dental.VisitProcedure.class),
+                Map.entry("Permission", com.clinics.identity.Permission.class),
+                Map.entry("Role", com.clinics.identity.Role.class),
                 Map.entry("Currency", com.clinics.finance.Currency.class),
                 Map.entry("PaymentMethod", com.clinics.finance.PaymentMethod.class));
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)

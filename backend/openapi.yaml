@@ -3,8 +3,12 @@ info:
   title: Clinics API
   version: 0.1.0
   description: |
-    Single-doctor/clinic pilot. Session authentication, server-side tenant isolation,
-    and CSRF protection. Appointments are arrival times, not treatment intervals.
+    One clinic per signed-in account: the clinic's doctor, or a secretary the doctor added.
+    Session authentication, server-side tenant isolation, and CSRF protection. Every
+    operation names the permission it needs (schema Permission); the clinic's doctor holds
+    all of them. A missing permission answers 403 ACCESS_DENIED, and a record of another
+    clinic answers 404 to a caller who holds the permission. A member who was disabled
+    gets 401 on the next request. Appointments are arrival times, not treatment intervals.
     Fetch /api/auth/csrf before writes and again after login/logout. Send its token
     in the returned headerName; preserve JSESSIONID cookies. Login uses form data.
     Errors carry stable code values for client localization. Examples are synthetic.
@@ -44,7 +48,7 @@ paths:
       operationId: registerDoctor
       tags: [Identity]
       security: []
-      description: Requires CSRF. Creates one doctor and clinic atomically. Does not log in.
+      description: Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
       requestBody:
         required: true
         content:
@@ -67,7 +71,7 @@ paths:
                 type: object
                 required: [doctorId, email, clinic]
                 properties:
-                  doctorId: {type: string, format: uuid}
+                  doctorId: {type: string, format: uuid, description: The account id of the clinic's doctor.}
                   email: {type: string}
                   clinic: {$ref: '#/components/schemas/Clinic'}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -78,7 +82,9 @@ paths:
       operationId: login
       tags: [Identity]
       security: []
-      description: Requires CSRF. Rotates the session ID; fetch a new CSRF token after login.
+      description: >-
+        Requires CSRF. Rotates the session ID; fetch a new CSRF token after login. An account whose clinic
+        membership is disabled gets the same 401 INVALID_CREDENTIALS as a wrong password.
       requestBody:
         required: true
         content:
@@ -105,19 +111,23 @@ paths:
     get:
       operationId: getCurrentClinic
       tags: [Identity]
+      description: >-
+        The caller's clinic and who the caller is in it. The permission keys let the client hide what the caller
+        cannot do; the server decides on every request. They are read from storage each time, so a change by the
+        doctor shows on the next call.
       responses:
         '200':
-          description: The authenticated doctor's clinic.
+          description: The caller's clinic, role, and permissions.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Clinic'}
+              schema: {$ref: '#/components/schemas/CurrentMember'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/patients:
     get:
       operationId: searchPatients
       tags: [Patients]
       description: >-
-        Own clinic only. Newest first. Matches part of a name, tolerating the spelling variants that typing and
+        Requires PATIENTS_READ. Own clinic only. Newest first. Matches part of a name, tolerating the spelling variants that typing and
         speech produce (ة/ه and ى/ي at word ends, diacritics), or part of a phone number as written. Wildcard
         characters are literal. No automatic deduplication.
       parameters:
@@ -143,7 +153,7 @@ paths:
       operationId: createPatient
       tags: [Patients]
       description: >-
-        Requires CSRF. The full patient form (D24): name, phone, sex, and birth date are required; the rest is
+        Requires PATIENTS_WRITE and CSRF. The full patient form (D24): name, phone, sex, and birth date are required; the rest is
         optional. An age entered instead of a date is sent as an estimated birth date. Duplicates and shared
         family phone numbers are allowed.
       requestBody:
@@ -166,6 +176,7 @@ paths:
     get:
       operationId: getPatient
       tags: [Patients]
+      description: Requires PATIENTS_READ.
       responses:
         '200':
           description: Patient in the caller's clinic.
@@ -178,7 +189,7 @@ paths:
       operationId: updatePatient
       tags: [Patients]
       description: >-
-        Requires DOCTOR, patient ownership, and CSRF. Replaces the record fields with an optimistic version check,
+        Requires PATIENTS_WRITE, a patient of the caller's clinic, and CSRF. Replaces the record fields with an optimistic version check,
         so sex and birth date are required here too. Keeps the same patient ID and linked records; records an
         audit event without copying the patient's details.
       requestBody:
@@ -203,7 +214,7 @@ paths:
     get:
       operationId: getMedicalHistory
       tags: [Patients]
-      description: Requires DOCTOR and patient ownership. Before the first save, recorded is false and version is 0.
+      description: Requires MEDICAL_READ and a patient of the caller's clinic. Before the first save, recorded is false and version is 0.
       responses:
         '200':
           description: The current medical history.
@@ -217,7 +228,7 @@ paths:
       operationId: saveMedicalHistory
       tags: [Patients]
       description: >-
-        Requires DOCTOR, patient ownership, and CSRF. Replaces the history with an optimistic version check (send 0
+        Requires MEDICAL_WRITE, a patient of the caller's clinic, and CSRF. Replaces the history with an optimistic version check (send 0
         for the first save). Every save, including an unchanged one, marks the history reviewed now, keeps a copy
         of this version, and records an audit event without copying medical content. An empty conditions list
         means the doctor confirmed no known conditions.
@@ -241,7 +252,7 @@ paths:
     get:
       operationId: listAppointments
       tags: [Appointments]
-      description: Clinic-local calendar date, default today in clinic timezone. All statuses. Arrival time then ID order; no wait-time or treatment-duration guarantee.
+      description: Requires APPOINTMENTS_READ. Clinic-local calendar date, default today in clinic timezone. All statuses. Arrival time then ID order; no wait-time or treatment-duration guarantee.
       parameters:
         - {in: query, name: date, schema: {type: string, format: date}}
       responses:
@@ -256,7 +267,8 @@ paths:
       operationId: bookArrival
       tags: [Appointments]
       description: |
-        Requires CSRF and a UUID Idempotency-Key. Supply exactly one of patientId
+        Requires APPOINTMENTS_WRITE, CSRF, and a UUID Idempotency-Key; booking a
+        newPatient also requires PATIENTS_WRITE. Supply exactly one of patientId
         or newPatient. New patient and booking commit together. Arrival requires
         an explicit UTC offset; no end time or overlap constraint. Equal arrival
         times are allowed. Same key and normalized request return the existing
@@ -304,7 +316,7 @@ paths:
     get:
       operationId: listPatientAppointments
       tags: [Appointments]
-      description: Patient in the caller's clinic. UPCOMING lists arrivals from now, soonest first; PAST lists earlier ones, latest first. At most 50.
+      description: Requires APPOINTMENTS_READ. Patient in the caller's clinic. UPCOMING lists arrivals from now, soonest first; PAST lists earlier ones, latest first. At most 50.
       parameters:
         - {in: query, name: when, schema: {type: string, enum: [UPCOMING, PAST], default: UPCOMING}}
       responses:
@@ -322,6 +334,7 @@ paths:
     get:
       operationId: getAppointment
       tags: [Appointments]
+      description: Requires APPOINTMENTS_READ.
       responses:
         '200':
           description: Booking in own clinic; includes minimal patient details.
@@ -336,7 +349,7 @@ paths:
     put:
       operationId: rescheduleArrival
       tags: [Appointments]
-      description: Requires CSRF and current version. BOOKED arrivals only; a stale version or another status gives 409. Records an audit event.
+      description: Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED arrivals only; a stale version or another status gives 409. Records an audit event.
       requestBody:
         required: true
         content:
@@ -362,7 +375,7 @@ paths:
       operationId: changeArrivalStatus
       tags: [Appointments]
       description: >-
-        Requires CSRF and current version. BOOKED becomes ARRIVED, CANCELLED, or NO_SHOW; NO_SHOW becomes ARRIVED
+        Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED becomes ARRIVED, CANCELLED, or NO_SHOW; NO_SHOW becomes ARRIVED
         for a late patient; BOOKED again undoes any change. ARRIVED and NO_SHOW need the arrival's clinic-local
         day to have come. Anything else gives 409 INVALID_STATUS_TRANSITION. statusNote keeps an optional reason
         for a cancellation and is cleared by other changes. Records an audit event.
@@ -391,7 +404,7 @@ paths:
     post:
       operationId: uploadPatientAttachment
       tags: [Attachments]
-      description: Requires DOCTOR, patient ownership, and CSRF. Upload one file up to 5 MiB with a PDF, JPEG, or PNG signature.
+      description: Requires FILES_WRITE, a patient of the caller's clinic, and CSRF. Upload one file up to 5 MiB with a PDF, JPEG, or PNG signature.
       requestBody:
         required: true
         content:
@@ -416,7 +429,7 @@ paths:
     get:
       operationId: listPatientAttachments
       tags: [Attachments]
-      description: Requires DOCTOR and patient ownership. Returns metadata only, newest first.
+      description: Requires FILES_READ and a patient of the caller's clinic. Returns metadata only, newest first.
       parameters:
         - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
         - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -434,7 +447,7 @@ paths:
     get:
       operationId: downloadPatientAttachment
       tags: [Attachments]
-      description: Requires DOCTOR and ownership of the patient and attachment.
+      description: Requires FILES_READ and a patient and attachment of the caller's clinic.
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {in: path, name: attachmentId, required: true, schema: {type: string, format: uuid}}
@@ -457,7 +470,10 @@ paths:
     post:
       operationId: recordDentalVisit
       tags: [Dental visits]
-      description: Requires DOCTOR, patient ownership, and CSRF. Atomically records a completed visit, its procedures, and an optional fee charge. No automatic retry; another POST creates another visit.
+      description: >-
+        Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF; a request with a fee also requires
+        FINANCE_WRITE and is refused whole without it. Atomically records a completed visit, its procedures, and
+        an optional fee charge. No automatic retry; another POST creates another visit.
       requestBody:
         required: true
         content:
@@ -482,7 +498,9 @@ paths:
     get:
       operationId: listDentalVisits
       tags: [Dental visits]
-      description: Requires DOCTOR and patient ownership. Visits ordered by occurrence time descending, then ID descending.
+      description: >-
+        Requires VISITS_READ and a patient of the caller's clinic. Visits ordered by occurrence time descending, then
+        ID descending. A visit never carries its fee; the fee is a ledger entry, which needs FINANCE_READ.
       parameters:
         - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
         - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -503,7 +521,7 @@ paths:
       operationId: recordPayment
       tags: [Finance]
       description: >-
-        Requires DOCTOR, patient ownership, CSRF, and a UUID Idempotency-Key. Adds a payment to the patient's
+        Requires FINANCE_WRITE, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key. Adds a payment to the patient's
         account (D28). Repeating the same request with the same key returns the same entry; a different request
         with that key returns 409. Entries are never edited or deleted; correct a mistake with a reversal.
       parameters:
@@ -534,7 +552,7 @@ paths:
     post:
       operationId: addCharge
       tags: [Finance]
-      description: Requires DOCTOR, patient ownership, CSRF, and a UUID Idempotency-Key. Adds an amount the patient owes. Retries behave as for recordPayment.
+      description: Requires FINANCE_WRITE, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key. Adds an amount the patient owes. Retries behave as for recordPayment.
       parameters:
         - in: header
           name: Idempotency-Key
@@ -562,7 +580,7 @@ paths:
     get:
       operationId: listLedgerEntries
       tags: [Finance]
-      description: Requires DOCTOR and patient ownership. Newest first, reversals included.
+      description: Requires FINANCE_READ and a patient of the caller's clinic. Newest first, reversals included.
       parameters:
         - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
         - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -584,7 +602,8 @@ paths:
       operationId: reverseLedgerEntry
       tags: [Finance]
       description: >-
-        Requires DOCTOR, patient ownership, and CSRF. Adds an entry that copies the original with today's date and
+        Requires FINANCE_WRITE and FINANCE_READ (the answer copies a stored amount), a patient of the caller's
+        clinic, and CSRF. Adds an entry that copies the original with today's date and
         the reason, so the balance returns to what it was. The original is kept. Reversing an entry that was already
         reversed returns 409 ALREADY_REVERSED; reversing a reversal returns 400.
       requestBody:
@@ -609,7 +628,7 @@ paths:
     get:
       operationId: getPatientBalance
       tags: [Finance]
-      description: Requires DOCTOR and patient ownership. One balance per currency, with no conversion. Positive means the patient owes the clinic; negative means the patient has paid ahead.
+      description: Requires FINANCE_READ and a patient of the caller's clinic. One balance per currency, with no conversion. Positive means the patient owes the clinic; negative means the patient has paid ahead.
       responses:
         '200':
           description: A balance for each currency.
@@ -624,13 +643,16 @@ paths:
     get:
       operationId: getClinicActivity
       tags: [Statistics]
-      description: Requires DOCTOR. Counts only the caller's clinic over inclusive clinic-local dates (at most 93 days). Appointment counts use current status and scheduled arrival date. Visit counts use the occurrence date, independently of appointments.
+      description: >-
+        Requires STATISTICS_READ. Counts only the caller's clinic over inclusive clinic-local dates (at most 93 days).
+        Appointment counts use current status and scheduled arrival date. Visit counts use the occurrence date,
+        independently of appointments. The money collected is included only for a caller with FINANCE_READ.
       parameters:
         - {in: query, name: from, required: true, schema: {type: string, format: date}}
         - {in: query, name: to, required: true, schema: {type: string, format: date}}
       responses:
         '200':
-          description: Appointment counts by status and completed visit count, including zero counts.
+          description: Appointment counts by status and completed visit count, including zero counts; collected is absent without FINANCE_READ.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicActivity'}
@@ -641,7 +663,10 @@ paths:
     get:
       operationId: getAssistantCapabilities
       tags: [Assistant]
-      description: Requires DOCTOR. Whether the voice assistant can be used now and its limits. Clients hide or disable the assistant when enabled is false; manual screens always work.
+      description: >-
+        Requires ASSISTANT_USE. Whether the voice assistant can be used now and its limits. Clients hide or disable
+        the assistant when enabled is false; manual screens always work. The help lists only what the caller's
+        permissions allow.
       responses:
         '200':
           description: Current assistant availability.
@@ -655,7 +680,10 @@ paths:
       operationId: createAssistantDraft
       tags: [Assistant]
       description: >-
-        Requires DOCTOR and CSRF. Interprets one request that was typed or transcribed on the device. It
+        Requires ASSISTANT_USE and CSRF, and obeys the caller's other permissions: a function the caller may not
+        use (for example a payment or a balance without the finance permissions) is not offered to the model, and
+        a request for it gets ANSWER with kind OUT_OF_SCOPE instead of a draft; a visit draft carries a fee only
+        for a caller with FINANCE_WRITE. Interprets one request that was typed or transcribed on the device. It
         returns a draft for an existing screen, a choice for the doctor, or an answer. Answers cover what the
         assistant can do, questions about the clinic's own records (computed by the server with read-only
         queries), greetings, and fixed replies for medical or out-of-scope questions. Every answer text is
@@ -684,7 +712,8 @@ paths:
       operationId: createAssistantDraftFromAudio
       tags: [Assistant]
       description: >-
-        Requires DOCTOR and CSRF. Fallback when the device cannot transcribe Arabic. The clip goes to the
+        Requires ASSISTANT_USE and CSRF; permissions apply as for createAssistantDraft. Fallback when the device
+        cannot transcribe Arabic. The clip goes to the
         configured model in memory and is discarded after the request; it is never stored or logged.
         Clips shorter than 0.3 seconds return ANSWER with kind NO_SPEECH without calling the model.
       requestBody:
@@ -720,7 +749,8 @@ paths:
       operationId: answerAssistantQuestion
       tags: [Assistant]
       description: >-
-        Requires DOCTOR and CSRF. Answers a clinic-data question again for the patient the doctor picked
+        Requires ASSISTANT_USE, PATIENTS_READ, and CSRF. A metric the caller has no permission for (see
+        AssistantMetric) gets ANSWER with kind OUT_OF_SCOPE. Answers a clinic-data question again for the patient the doctor picked
         after a NEEDS_CLARIFICATION result with reason PATIENT_AMBIGUOUS. Send that result's question
         unchanged. The server checks that the patient belongs to the caller's clinic and computes the answer
         with read-only queries; the model is not called and the request does not count toward the limit.
@@ -743,7 +773,7 @@ components:
   schemas:
     ClinicActivity:
       type: object
-      required: [from, to, timezone, appointments, completedVisits, newPatients, collected]
+      required: [from, to, timezone, appointments, completedVisits, newPatients]
       properties:
         from: {type: string, format: date}
         to: {type: string, format: date}
@@ -760,7 +790,9 @@ components:
         newPatients: {type: integer, format: int64, minimum: 0, description: Patients registered in the range.}
         collected:
           type: array
-          description: Payments received in the range, net of reversals, one total per currency with no conversion (D28).
+          description: >-
+            Payments received in the range, net of reversals, one total per currency with no conversion (D28).
+            Absent, not zero, for a caller without FINANCE_READ.
           items: {$ref: '#/components/schemas/Balance'}
     DentalProcedure:
       type: object
@@ -802,9 +834,37 @@ components:
       required: [id, doctorId, name, timezone]
       properties:
         id: {type: string, format: uuid}
-        doctorId: {type: string, format: uuid}
+        doctorId: {type: string, format: uuid, description: The account of the doctor the clinic belongs to.}
         name: {type: string}
         timezone: {type: string}
+    Permission:
+      type: string
+      description: >-
+        What a clinic member may do. The clinic's doctor holds every key; a secretary holds the keys the doctor
+        granted. PATIENTS_READ: search patients and open basic details. PATIENTS_WRITE: create and edit patient
+        details. APPOINTMENTS_READ: the day list and a patient's appointments. APPOINTMENTS_WRITE: book,
+        reschedule, and change status. MEDICAL_READ: the medical history and alerts. MEDICAL_WRITE: save the
+        medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. FILES_READ: list
+        and open attachments. FILES_WRITE: upload attachments. FINANCE_READ: fees, balances, the ledger, and money
+        in statistics. FINANCE_WRITE: record payments, charges, and reversals. STATISTICS_READ: counts of
+        appointments, visits, and patients. ASSISTANT_USE: use the assistant, whose answers obey the other keys.
+        STAFF_MANAGE: add staff and edit their permissions.
+      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
+    Role:
+      type: string
+      description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.
+      enum: [DOCTOR, SECRETARY]
+    CurrentMember:
+      description: The caller's clinic, then who the caller is in it.
+      allOf:
+        - {$ref: '#/components/schemas/Clinic'}
+        - type: object
+          required: [accountId, role, permissions]
+          properties:
+            accountId: {type: string, format: uuid, description: The signed-in account. Equal to doctorId for the clinic's doctor.}
+            role: {$ref: '#/components/schemas/Role'}
+            jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
+            permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}, description: The keys the caller holds now.}
     Sex:
       type: string
       enum: [MALE, FEMALE]
@@ -914,7 +974,7 @@ components:
         version: {type: integer, format: int64, minimum: 0}
     Patient:
       type: object
-      required: [id, name, phone, birthDateEstimated, profileIncomplete, alerts, medicalHistoryRecorded, createdAt, version]
+      required: [id, name, phone, birthDateEstimated, profileIncomplete, medicalHistoryRecorded, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -927,13 +987,13 @@ components:
         referralSource: {$ref: '#/components/schemas/ReferralSource'}
         notes: {type: string}
         profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking.}
-        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions from the medical history.'}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions from the medical history. Absent for a caller without MEDICAL_READ.'}
         medicalHistoryRecorded: {type: boolean}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64, minimum: 0}
     Appointment:
       type: object
-      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version, patientAlerts, patientProfileIncomplete, visitRecorded]
+      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version, patientProfileIncomplete, visitRecorded]
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
@@ -942,7 +1002,7 @@ components:
         arrivalAt: {type: string, format: date-time}
         status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED, NO_SHOW]}
         version: {type: integer, format: int64, minimum: 0}
-        patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: Absent for a caller without MEDICAL_READ.}
         patientProfileIncomplete: {type: boolean}
         reason: {$ref: '#/components/schemas/AppointmentReason'}
         note: {type: string}
@@ -1160,7 +1220,11 @@ components:
             draft: {$ref: '#/components/schemas/AssistantDraft'}
     AssistantMetric:
       type: string
-      description: Clinic-data questions the assistant answers with read-only queries.
+      description: >-
+        Clinic-data questions the assistant answers with read-only queries. Each needs a permission: APPOINTMENTS
+        and NEXT_APPOINTMENT need APPOINTMENTS_READ (APPOINTMENTS over several days also STATISTICS_READ),
+        LAST_VISIT needs VISITS_READ, VISIT_COUNT and PATIENT_COUNT need STATISTICS_READ, PATIENT_ALERTS needs
+        MEDICAL_READ, and PATIENT_BALANCE needs FINANCE_READ.
       enum: [APPOINTMENTS, NEXT_APPOINTMENT, LAST_VISIT, VISIT_COUNT, PATIENT_COUNT, PATIENT_ALERTS, PATIENT_BALANCE]
     AssistantPeriod:
       type: string
@@ -1200,7 +1264,7 @@ components:
         maxTranscriptLength: {type: integer}
         help:
           type: array
-          description: What the assistant can do, built from the registered actions. The same list answers a HELP request.
+          description: What the assistant can do for this caller, built from the registered actions the caller's permissions allow. The same list answers a HELP request.
           items: {$ref: '#/components/schemas/AssistantAnswerItem'}
     Problem:
       type: object
@@ -1217,10 +1281,10 @@ components:
       description: Invalid fields or format; rejected values are not returned.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Unauthorized:
-      description: Missing session or invalid credentials.
+      description: Missing session, invalid credentials, or a session whose clinic membership was disabled or removed (AUTHENTICATION_REQUIRED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Forbidden:
-      description: Missing/invalid CSRF token or access denied.
+      description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     NotFound:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
@@ -1241,7 +1305,7 @@ components:
       description: The recording is not 16-bit PCM mono WAV (UNSUPPORTED_AUDIO).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     TooManyRequests:
-      description: Too many assistant requests from this doctor (ASSISTANT_RATE_LIMITED). Wait and retry, or continue manually.
+      description: Too many assistant requests from this account (ASSISTANT_RATE_LIMITED). Wait and retry, or continue manually.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     BadGateway:
       description: The model returned an unusable answer (ASSISTANT_PROVIDER_ERROR).

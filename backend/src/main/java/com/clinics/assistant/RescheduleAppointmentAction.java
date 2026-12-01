@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.appointments.AppointmentLookup;
 import com.clinics.assistant.AssistantDtos.Choice;
@@ -14,6 +15,7 @@ import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.patients.PatientService.Patient;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /** Prepares a new day and time for the patient's next booked arrival; the doctor saves it. */
@@ -30,6 +32,7 @@ class RescheduleAppointmentAction implements AssistantAction {
     @Override public String name() { return "reschedule_appointment"; }
     @Override public String label() { return "تغيير وقت موعد"; }
     @Override public AssistantScreen target() { return AssistantScreen.APPOINTMENT_RESCHEDULE; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.APPOINTMENTS_WRITE, Permission.APPOINTMENTS_READ, Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -80,7 +83,7 @@ class RescheduleAppointmentAction implements AssistantAction {
             }
             return forPatient(resolution, resolution.currentPatient(), fields, missing, assumed);
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> forPatient(resolution, patient, fields, missing, assumed);
             // The client takes the chosen patient's next booked arrival; the said day and time stay.
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS,
@@ -91,7 +94,7 @@ class RescheduleAppointmentAction implements AssistantAction {
 
     private Outcome forPatient(Resolution resolution, Patient patient, Fields fields, List<AssistantField> missing,
                                List<AssistantField> assumed) {
-        var next = appointments.nextBooked(resolution.clinic().id(), patient.id(), LocalDateTime.now(ZoneOffset.UTC));
+        var next = appointments.nextBooked(resolution.actor(), patient.id(), LocalDateTime.now(ZoneOffset.UTC));
         if (next.isEmpty()) {
             return Outcome.answered(AssistantAnswers.data("لا يوجد موعد", patient.name() + ": لا يوجد موعد محجوز لتغييره.",
                     List.of(), null));

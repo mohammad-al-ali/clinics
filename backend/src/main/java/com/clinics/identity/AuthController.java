@@ -1,5 +1,7 @@
 package com.clinics.identity;
 
+import java.util.List;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -24,6 +26,13 @@ public class AuthController {
 
     public record CsrfResponse(String token, String headerName) {}
 
+    /**
+     * The caller's clinic, then who the caller is in it. The permission keys let the client hide
+     * what the caller cannot do; the server decides on every request whatever the client shows.
+     */
+    public record Me(String id, String doctorId, String name, String timezone, String accountId, Role role,
+                     @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, List<Permission> permissions) {}
+
     @GetMapping("/csrf")
     public CsrfResponse csrf(CsrfToken token) {
         return new CsrfResponse(token.getToken(), token.getHeaderName());
@@ -36,7 +45,10 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ClinicContext.Clinic me(Authentication authentication) {
-        return clinics.current(authentication);
+    public Me me(Authentication authentication) {
+        Actor actor = clinics.current(authentication);
+        ClinicContext.Clinic clinic = actor.clinic();
+        return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), actor.role(),
+                actor.jobTitle(), List.copyOf(actor.permissions()));
     }
 }

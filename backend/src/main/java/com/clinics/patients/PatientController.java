@@ -32,12 +32,12 @@ public class PatientController {
             @RequestParam(defaultValue="") @Size(max=100) String q,
             @RequestParam(defaultValue="0") @Min(0) int page,
             @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) {
-        return patients.search(clinics.current(auth).id(), q, page, size);
+        return patients.search(clinics.current(auth), q, page, size);
     }
 
     @GetMapping("/{id}")
     public PatientService.Patient get(Authentication auth, @PathVariable UUID id) {
-        return patients.get(clinics.current(auth).id(), id.toString());
+        return patients.get(clinics.current(auth), id.toString());
     }
 
     @PutMapping("/{id}")

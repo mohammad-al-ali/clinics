@@ -17,7 +17,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
-import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -61,12 +62,20 @@ public class PatientService implements PatientLookup {
         }
     }
 
-    /** Empty optional fields are left out of the JSON, as openapi.yaml describes them. */
+    /**
+     * Empty optional fields are left out of the JSON, as openapi.yaml describes them. {@code alerts}
+     * is null, and so left out, for a caller without MEDICAL_READ.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Patient(String id, String name, String phone, Sex sex, LocalDate birthDate,
                           boolean birthDateEstimated, String address, String occupation,
                           ReferralSource referralSource, String notes, Instant createdAt, long version,
                           List<MedicalCondition> alerts, boolean medicalHistoryRecorded) {
+        Patient withoutAlerts() {
+            return new Patient(id, name, phone, sex, birthDate, birthDateEstimated, address, occupation,
+                    referralSource, notes, createdAt, version, null, medicalHistoryRecorded);
+        }
+
         /** Sex or birth date is missing, as after a quick booking. */
         @JsonProperty("profileIncomplete")
         public boolean profileIncomplete() {
@@ -87,8 +96,9 @@ public class PatientService implements PatientLookup {
             MedicalCondition.alerts(MedicalCondition.parse(rs.getString("conditions"))), rs.getString("conditions") != null);
 
     @Transactional
-    public Patient create(ClinicContext.Clinic clinic, PatientInput input) {
-        checkBirthDate(clinic, input.birthDate());
+    public Patient create(Actor actor, PatientInput input) {
+        actor.require(Permission.PATIENTS_WRITE);
+        checkBirthDate(actor, input.birthDate());
         String id = UUID.randomUUID().toString();
         jdbc.sql("""
                 INSERT INTO patients (id, clinic_id, name, phone, sex, birth_date, birth_date_estimated, address,
@@ -96,34 +106,61 @@ public class PatientService implements PatientLookup {
                 VALUES (:id, :clinic, :name, :phone, :sex, :birth, :estimated, :address, :occupation, :referral,
                         :notes, :now)
                 """)
-                .param("id", id).param("clinic", clinic.id()).param("name", input.name().strip())
+                .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
                 .param("phone", input.phone().strip()).param("sex", input.sex().name())
                 .param("birth", input.birthDate()).param("estimated", Boolean.TRUE.equals(input.birthDateEstimated()))
                 .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
                 .param("referral", input.referralSource() == null ? null : input.referralSource().name())
                 .param("notes", optional(input.notes())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
-        return get(clinic.id(), id);
+        return visible(actor, load(actor.clinicId(), id));
     }
 
     /** A patient booked quickly by name and phone. Sex and birth date are completed later. */
     @Transactional
-    public Patient createQuick(String clinicId, NewPatient input) {
+    public Patient createQuick(Actor actor, NewPatient input) {
+        actor.require(Permission.PATIENTS_WRITE);
         String id = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
-                .param("id", id).param("clinic", clinicId).param("name", input.name().strip())
+                .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
                 .param("phone", input.phone().strip()).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
-        return get(clinicId, id);
+        return visible(actor, load(actor.clinicId(), id));
     }
 
-    public Patient get(String clinicId, String id) {
+    @Override
+    public Patient get(Actor actor, String id) {
+        actor.require(Permission.PATIENTS_READ);
+        return visible(actor, load(actor.clinicId(), id));
+    }
+
+    /**
+     * 404 unless the patient belongs to the clinic. It returns nothing, so it needs no permission:
+     * the other services call it after checking their own, to keep another clinic's record a 404.
+     */
+    public void requireExists(String clinicId, String id) {
+        jdbc.sql("SELECT 1 FROM patients WHERE clinic_id = :clinic AND id = :id")
+                .param("clinic", clinicId).param("id", id).query(Integer.class).optional()
+                .orElseThrow(ApiException::notFound);
+    }
+
+    private Patient load(String clinicId, String id) {
         return jdbc.sql(COLUMNS + " WHERE clinic_id = :clinic AND id = :id")
                 .param("clinic", clinicId).param("id", id).query(MAPPER).optional().orElseThrow(ApiException::notFound);
     }
 
+    /** Medical alerts leave the server only for a caller who may read the medical history. */
+    private static Patient visible(Actor actor, Patient patient) {
+        return actor.can(Permission.MEDICAL_READ) ? patient : patient.withoutAlerts();
+    }
+
+    private static List<Patient> visible(Actor actor, List<Patient> patients) {
+        return actor.can(Permission.MEDICAL_READ) ? patients : patients.stream().map(Patient::withoutAlerts).toList();
+    }
+
     @Transactional
-    public Patient update(ClinicContext.Clinic clinic, String id, Update update) {
+    public Patient update(Actor actor, String id, Update update) {
+        actor.require(Permission.PATIENTS_WRITE);
         PatientInput input = update.fields();
-        checkBirthDate(clinic, input.birthDate());
+        checkBirthDate(actor, input.birthDate());
         int changed = jdbc.sql("""
                 UPDATE patients SET name = :name, phone = :phone, sex = :sex, birth_date = :birth,
                     birth_date_estimated = :estimated, address = :address, occupation = :occupation,
@@ -136,20 +173,22 @@ public class PatientService implements PatientLookup {
                 .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
                 .param("referral", input.referralSource() == null ? null : input.referralSource().name())
                 .param("notes", optional(input.notes()))
-                .param("clinic", clinic.id()).param("id", id).param("version", update.version()).update();
-        Patient patient = get(clinic.id(), id);
+                .param("clinic", actor.clinicId()).param("id", id).param("version", update.version()).update();
+        Patient patient = load(actor.clinicId(), id);
         if (changed == 0) {
             throw ApiException.conflict("STALE_VERSION", "Reload the patient before applying changes.");
         }
-        audit.record(clinic, AuditService.Action.PATIENT_UPDATED, id, patient.version());
-        return patient;
+        audit.record(actor, AuditService.Action.PATIENT_UPDATED, id, patient.version());
+        return visible(actor, patient);
     }
 
     /**
      * Newest first. Names match the spelling variants speech and typing produce (ة/ه, ى/ي,
      * diacritics); phones match a typed part as written.
      */
-    public Page search(String clinicId, String query, int page, int size) {
+    public Page search(Actor actor, String query, int page, int size) {
+        actor.require(Permission.PATIENTS_READ);
+        String clinicId = actor.clinicId();
         String escaped = query.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
         String clause = " WHERE clinic_id = :clinic AND (name LIKE :name ESCAPE '!' OR phone LIKE :q ESCAPE '!')";
         var items = jdbc.sql(COLUMNS + clause + " ORDER BY created_at DESC, id DESC LIMIT :size OFFSET :offset")
@@ -158,12 +197,13 @@ public class PatientService implements PatientLookup {
         long total = jdbc.sql("SELECT COUNT(*) FROM patients" + clause)
                 .param("clinic", clinicId).param("name", "%" + namePattern(query) + "%").param("q", "%" + escaped + "%")
                 .query(Long.class).single();
-        return new Page(items, page, size, total);
+        return new Page(visible(actor, items), page, size, total);
     }
 
     /** A birth date from 1900 up to the clinic's today. */
-    private static void checkBirthDate(ClinicContext.Clinic clinic, LocalDate birthDate) {
-        if (birthDate.isBefore(EARLIEST_BIRTH) || birthDate.isAfter(LocalDate.now(ZoneId.of(clinic.timezone())))) {
+    private static void checkBirthDate(Actor actor, LocalDate birthDate) {
+        if (birthDate.isBefore(EARLIEST_BIRTH)
+                || birthDate.isAfter(LocalDate.now(ZoneId.of(actor.clinic().timezone())))) {
             throw ApiException.invalid("Enter a birth date between 1900 and today.");
         }
     }
@@ -173,42 +213,46 @@ public class PatientService implements PatientLookup {
     }
 
     @Override
-    public List<Patient> matchName(String clinicId, String name, int limit) {
+    public List<Patient> matchName(Actor actor, String name, int limit) {
+        actor.require(Permission.PATIENTS_READ);
         String folded = ArabicText.foldName(name);
         if (folded.isEmpty()) return List.of();
         // The SQL pattern only narrows candidates; the folded comparison below decides.
         var candidates = jdbc.sql(COLUMNS + " WHERE clinic_id = :clinic AND name LIKE :q ESCAPE '!'"
                 + " ORDER BY created_at, id LIMIT " + CANDIDATES)
-                .param("clinic", clinicId).param("q", "%" + namePattern(name) + "%").query(MAPPER).list();
-        return candidates.stream()
+                .param("clinic", actor.clinicId()).param("q", "%" + namePattern(name) + "%").query(MAPPER).list();
+        return visible(actor, candidates.stream()
                 .filter(patient -> ArabicText.foldName(patient.name()).contains(folded))
                 .sorted(Comparator.comparing(patient -> !ArabicText.foldName(patient.name()).equals(folded)))
-                .limit(limit).toList();
+                .limit(limit).toList());
     }
 
     @Override
-    public List<Patient> matchPhone(String clinicId, String phone, int limit) {
+    public List<Patient> matchPhone(Actor actor, String phone, int limit) {
+        actor.require(Permission.PATIENTS_READ);
         String digits = ArabicText.digits(phone);
         if (digits.length() < 4) return List.of();
         String tail = digits.substring(digits.length() - 3);
         var candidates = jdbc.sql(COLUMNS + " WHERE clinic_id = :clinic AND (phone LIKE :ascii OR phone LIKE :arabic)"
                 + " ORDER BY created_at, id LIMIT " + CANDIDATES)
-                .param("clinic", clinicId).param("ascii", "%" + tail + "%")
+                .param("clinic", actor.clinicId()).param("ascii", "%" + tail + "%")
                 .param("arabic", "%" + ArabicText.arabicIndic(tail) + "%").query(MAPPER).list();
-        return candidates.stream().filter(patient -> ArabicText.samePhone(patient.phone(), digits))
-                .limit(limit).toList();
+        return visible(actor, candidates.stream().filter(patient -> ArabicText.samePhone(patient.phone(), digits))
+                .limit(limit).toList());
     }
 
     @Override
-    public long count(String clinicId) {
+    public long count(Actor actor) {
+        actor.require(Permission.STATISTICS_READ);
         return jdbc.sql("SELECT COUNT(*) FROM patients WHERE clinic_id = :clinic")
-                .param("clinic", clinicId).query(Long.class).single();
+                .param("clinic", actor.clinicId()).query(Long.class).single();
     }
 
     @Override
-    public long countCreated(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
+    public long countCreated(Actor actor, LocalDateTime startUtc, LocalDateTime endUtc) {
+        actor.require(Permission.STATISTICS_READ);
         return jdbc.sql("SELECT COUNT(*) FROM patients WHERE clinic_id = :clinic AND created_at >= :start AND created_at < :end")
-                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc).query(Long.class).single();
+                .param("clinic", actor.clinicId()).param("start", startUtc).param("end", endUtc).query(Long.class).single();
     }
 
     /**

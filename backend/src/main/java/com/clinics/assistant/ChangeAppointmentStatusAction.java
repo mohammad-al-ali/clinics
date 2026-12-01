@@ -2,6 +2,7 @@ package com.clinics.assistant;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.appointments.AppointmentLookup;
 import com.clinics.appointments.AppointmentService.ArrivalStatus;
@@ -12,6 +13,7 @@ import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.patients.PatientService.Patient;
 import com.clinics.shared.ArabicFormat;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /** Prepares «وصل», «لم يحضر», or «إلغاء» for a patient's arrival on a day; the doctor confirms it. */
@@ -31,6 +33,7 @@ class ChangeAppointmentStatusAction implements AssistantAction {
     @Override public String name() { return "change_appointment_status"; }
     @Override public String label() { return "تسجيل الوصول أو الغياب"; }
     @Override public AssistantScreen target() { return AssistantScreen.APPOINTMENT_STATUS; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.APPOINTMENTS_WRITE, Permission.APPOINTMENTS_READ, Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -72,7 +75,7 @@ class ChangeAppointmentStatusAction implements AssistantAction {
             }
             return forPatient(resolution, resolution.currentPatient(), day, fields, missing);
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> forPatient(resolution, patient, day, fields, missing);
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS,
                     new Draft(target(), null, null, fields, missing, null), patients.stream().map(Choice::patient).toList());
@@ -83,7 +86,7 @@ class ChangeAppointmentStatusAction implements AssistantAction {
     /** The draft names the patient and day; the client finds the arrival in that day's list. */
     private Outcome forPatient(Resolution resolution, Patient patient, LocalDate day, Fields fields,
                                List<AssistantField> missing) {
-        boolean booked = appointments.forDay(resolution.clinic(), day).stream()
+        boolean booked = appointments.forDay(resolution.actor(), day).stream()
                 .anyMatch(appointment -> appointment.patientId().equals(patient.id()));
         if (!booked) {
             return Outcome.answered(AssistantAnswers.data("لا يوجد موعد", patient.name() + ": لا يوجد موعد "

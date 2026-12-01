@@ -1,50 +1,80 @@
 package com.clinics.identity;
 
+import static com.clinics.identity.Permission.*;
+
+import java.util.Arrays;
 import java.util.Locale;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 @Configuration
 public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
+    /**
+     * Only an account with exactly one active clinic membership can sign in, as {@link ClinicContext}
+     * resolves it. A disabled or removed member gets the same answer as an unknown email. The
+     * session carries no roles: what the caller may do is read from the membership on every request.
+     */
     @Bean
     UserDetailsService userDetails(JdbcClient jdbc) {
-        return rawEmail -> jdbc.sql("SELECT email, password_hash FROM doctors WHERE email = :email")
+        return rawEmail -> jdbc.sql("""
+                SELECT a.email, a.password_hash FROM accounts a
+                WHERE a.email = :email AND (SELECT COUNT(*) FROM clinic_memberships m
+                                            WHERE m.account_id = a.id AND m.status = 'ACTIVE') = 1
+                """)
                 .param("email", rawEmail.strip().toLowerCase(Locale.ROOT))
                 .query((rs, row) -> User.withUsername(rs.getString("email"))
-                        .password(rs.getString("password_hash")).roles("DOCTOR").build())
+                        .password(rs.getString("password_hash")).authorities(AuthorityUtils.NO_AUTHORITIES).build())
                 .optional().orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
     }
 
+    /**
+     * The URL rules are a coarse second layer: each area of the API needs one of that area's
+     * permissions. The exact permission of each operation is checked at the entry of its
+     * application service, which is where a new operation must be authorised.
+     */
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ClinicContext clinics) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.GET, "/", "/index.html", "/flutter.js", "/flutter_bootstrap.js",
                             "/flutter_service_worker.js", "/main.dart.js", "/main.dart.wasm", "/main.dart.mjs",
                             "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
                             "/version.json").permitAll()
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/error").permitAll()
-                    .requestMatchers(HttpMethod.PUT, "/api/patients/*").hasRole("DOCTOR")
-                    .requestMatchers("/api/statistics/activity").hasRole("DOCTOR")
-                    .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**",
-                            "/api/patients/*/visits", "/api/patients/*/visits/**",
-                            "/api/patients/*/medical-history", "/api/patients/*/payments", "/api/patients/*/charges",
-                            "/api/patients/*/ledger", "/api/patients/*/ledger/**",
-                            "/api/patients/*/balance").hasRole("DOCTOR")
-                    .requestMatchers("/api/assistant/**").hasRole("DOCTOR")
+                    .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
+                    .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
+                    .requestMatchers("/api/patients/*/payments", "/api/patients/*/charges", "/api/patients/*/ledger",
+                            "/api/patients/*/ledger/**", "/api/patients/*/balance")
+                        .access(anyOf(clinics, FINANCE_READ, FINANCE_WRITE))
+                    .requestMatchers("/api/patients/*/medical-history").access(anyOf(clinics, MEDICAL_READ, MEDICAL_WRITE))
+                    .requestMatchers("/api/patients/*/visits", "/api/patients/*/visits/**")
+                        .access(anyOf(clinics, VISITS_READ, VISITS_WRITE))
+                    .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**")
+                        .access(anyOf(clinics, FILES_READ, FILES_WRITE))
+                    .requestMatchers("/api/appointments", "/api/appointments/**", "/api/patients/*/appointments")
+                        .access(anyOf(clinics, APPOINTMENTS_READ, APPOINTMENTS_WRITE))
+                    .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
+                .addFilterBefore(new ActiveMembershipFilter(clinics), AuthorizationFilter.class)
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
                     .successHandler((req, res, auth) -> res.setStatus(204))
                     .failureHandler((req, res, ex) -> error(res, 401, "INVALID_CREDENTIALS")))
@@ -60,7 +90,19 @@ public class SecurityConfiguration {
         return http.build();
     }
 
-    private static void error(HttpServletResponse response, int status, String code) throws java.io.IOException {
+    /** Grants a signed-in member who holds at least one of the permissions now. */
+    private static AuthorizationManager<RequestAuthorizationContext> anyOf(ClinicContext clinics,
+                                                                           Permission... permissions) {
+        return (authentication, request) -> {
+            Authentication caller = authentication.get();
+            boolean signedIn = caller != null && caller.isAuthenticated()
+                    && !(caller instanceof AnonymousAuthenticationToken);
+            return new AuthorizationDecision(signedIn && clinics.find(caller)
+                    .map(actor -> Arrays.stream(permissions).anyMatch(actor::can)).orElse(false));
+        };
+    }
+
+    static void error(HttpServletResponse response, int status, String code) throws java.io.IOException {
         response.setStatus(status);
         response.setContentType("application/problem+json");
         response.getWriter().write("{\"type\":\"about:blank\",\"status\":" + status + ",\"code\":\"" + code + "\"}");

@@ -3,6 +3,7 @@ package com.clinics.assistant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
@@ -10,6 +11,7 @@ import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
 import com.clinics.patients.MedicalCondition;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /** Fills the medical-history form with what the dentist says the patient has (D25). Never saves. */
@@ -24,6 +26,7 @@ class FillMedicalHistoryAction implements AssistantAction {
     @Override public String name() { return "fill_medical_history"; }
     @Override public String label() { return "تعبئة التاريخ الطبي"; }
     @Override public AssistantScreen target() { return AssistantScreen.MEDICAL_HISTORY_EDIT; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.MEDICAL_WRITE, Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -72,7 +75,7 @@ class FillMedicalHistoryAction implements AssistantAction {
             }
             return Outcome.ready(draft(resolution.currentPatient().id(), fields));
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> Outcome.ready(draft(patient.id(), fields));
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS, Draft.of(target(), fields),
                     patients.stream().map(Choice::patient).toList());

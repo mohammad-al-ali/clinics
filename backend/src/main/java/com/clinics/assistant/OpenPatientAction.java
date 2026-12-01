@@ -1,12 +1,14 @@
 package com.clinics.assistant;
 
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.clinics.assistant.AssistantDtos.Choice;
 import com.clinics.assistant.AssistantDtos.Draft;
 import com.clinics.assistant.AssistantDtos.Fields;
 import com.clinics.assistant.AssistantDtos.PatientMatch;
 import com.clinics.assistant.AssistantDtos.Reason;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 @Component
@@ -20,6 +22,7 @@ class OpenPatientAction implements AssistantAction {
     @Override public String name() { return "open_patient"; }
     @Override public String label() { return "فتح ملف مريض"; }
     @Override public AssistantScreen target() { return AssistantScreen.PATIENT_RECORD; }
+    @Override public Set<Permission> permissions() { return Set.of(Permission.PATIENTS_READ); }
 
     @Override
     public Help help() {
@@ -56,7 +59,7 @@ class OpenPatientAction implements AssistantAction {
             }
             return Outcome.ready(record(resolution.currentPatient().id(), fields));
         }
-        return switch (matcher.find(resolution.clinic().id(), name, phone)) {
+        return switch (matcher.find(resolution.actor(), name, phone)) {
             case PatientMatcher.One(var patient) -> Outcome.ready(record(patient.id(), fields));
             case PatientMatcher.Many(var patients) -> Outcome.choose(Reason.PATIENT_AMBIGUOUS, Draft.of(target(), fields),
                     patients.stream().map(Choice::patient).toList());

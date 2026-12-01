@@ -24,7 +24,7 @@ public class MedicalHistoryController {
 
     @GetMapping
     public MedicalHistoryService.History get(Authentication auth, @PathVariable UUID id) {
-        return histories.get(clinics.current(auth).id(), id.toString());
+        return histories.get(clinics.current(auth), id.toString());
     }
 
     @PutMapping

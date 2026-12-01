@@ -33,6 +33,6 @@ public class DentalVisitController {
     public List<DentalVisitService.Visit> history(Authentication auth, @PathVariable UUID id,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return visits.history(clinics.current(auth).id(), id, page, size);
+        return visits.history(clinics.current(auth), id, page, size);
     }
 }

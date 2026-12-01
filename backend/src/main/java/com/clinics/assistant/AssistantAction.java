@@ -1,6 +1,9 @@
 package com.clinics.assistant;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import com.clinics.identity.Permission;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -11,6 +14,9 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@link #resolve} runs in a read-only transaction and must only read clinic data, through
  * read-only ports such as {@code PatientLookup}. It returns a draft; it never saves anything.
+ *
+ * <p>An action is offered to the model, listed in the help, and resolved only for a caller who
+ * holds every one of its {@link #permissions}. Anyone else gets the fixed "cannot do this" reply.
  */
 public interface AssistantAction {
     /** Function name for the model, lower snake case. */
@@ -26,6 +32,20 @@ public interface AssistantAction {
     String parameters();
 
     AssistantScreen target();
+
+    /**
+     * Every permission the caller needs: the one to save what the action prepares, and those for
+     * the records it reads on the way. There is no default, so a new action must decide.
+     */
+    Set<Permission> permissions();
+
+    /**
+     * Arguments that need one more permission, by name. They are left out of the function offered
+     * to a caller without it, and {@link #resolve} must ignore them for that caller.
+     */
+    default Map<String, Permission> restrictedParameters() {
+        return Map.of();
+    }
 
     /** How the feature is presented when the doctor asks what the assistant can do. */
     Help help();

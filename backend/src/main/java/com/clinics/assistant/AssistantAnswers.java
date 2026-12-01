@@ -39,6 +39,14 @@ final class AssistantAnswers {
         };
     }
 
+    /**
+     * The fixed "cannot do this" reply, for something the caller has no permission for
+     * (docs/STAFF_ACCESS.md). {@code help} lists what the caller can do.
+     */
+    static Answer notPermitted(List<AnswerItem> help) {
+        return reply(ReplyKind.OUT_OF_SCOPE, help);
+    }
+
     static Answer notUnderstood(List<AnswerItem> help) {
         var examples = new ArrayList<String>();
         for (AnswerItem item : help) {

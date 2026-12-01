@@ -25,7 +25,7 @@ public class AppointmentController {
     @ResponseStatus(HttpStatus.CREATED)
     public AppointmentService.Appointment book(Authentication auth,
             @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody AppointmentService.Booking request) {
-        return appointments.book(clinics.current(auth).id(), key, request);
+        return appointments.book(clinics.current(auth), key, request);
     }
 
     @GetMapping
@@ -36,7 +36,7 @@ public class AppointmentController {
 
     @GetMapping("/{id}")
     public AppointmentService.Appointment get(Authentication auth, @PathVariable UUID id) {
-        return appointments.get(clinics.current(auth).id(), id.toString());
+        return appointments.get(clinics.current(auth), id.toString());
     }
 
     @PutMapping("/{id}/schedule")

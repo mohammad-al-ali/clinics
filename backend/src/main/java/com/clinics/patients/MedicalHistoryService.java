@@ -12,7 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
-import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 
 /**
@@ -43,8 +44,13 @@ public class MedicalHistoryService {
     private record Row(String conditions, String medications, String details, LocalDateTime reviewedAt, long version) {}
 
     @Transactional(readOnly = true)
-    public History get(String clinicId, String patientId) {
-        patients.get(clinicId, patientId);
+    public History get(Actor actor, String patientId) {
+        actor.require(Permission.MEDICAL_READ);
+        patients.requireExists(actor.clinicId(), patientId);
+        return load(actor.clinicId(), patientId);
+    }
+
+    private History load(String clinicId, String patientId) {
         return jdbc.sql("""
                 SELECT conditions, medications, details, reviewed_at, version FROM patient_medical_histories
                 WHERE clinic_id = :clinic AND patient_id = :patient
@@ -59,8 +65,9 @@ public class MedicalHistoryService {
     }
 
     @Transactional
-    public History save(ClinicContext.Clinic clinic, String patientId, Input input) {
-        patients.get(clinic.id(), patientId);
+    public History save(Actor actor, String patientId, Input input) {
+        actor.require(Permission.MEDICAL_WRITE);
+        patients.requireExists(actor.clinicId(), patientId);
         String conditions = MedicalCondition.json(input.conditions());
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long version = input.version() + 1;
@@ -71,7 +78,7 @@ public class MedicalHistoryService {
                                                                reviewed_at, version)
                         VALUES (:patient, :clinic, :conditions, :medications, :details, :now, 1)
                         """)
-                        .param("patient", patientId).param("clinic", clinic.id()).param("conditions", conditions)
+                        .param("patient", patientId).param("clinic", actor.clinicId()).param("conditions", conditions)
                         .param("medications", optional(input.medications())).param("details", optional(input.details()))
                         .param("now", now).update();
             } catch (DuplicateKeyException exists) {
@@ -85,20 +92,21 @@ public class MedicalHistoryService {
                     """)
                     .param("conditions", conditions).param("medications", optional(input.medications()))
                     .param("details", optional(input.details())).param("now", now)
-                    .param("clinic", clinic.id()).param("patient", patientId).param("version", input.version()).update();
+                    .param("clinic", actor.clinicId()).param("patient", patientId).param("version", input.version()).update();
             if (changed == 0) throw stale();
         }
         jdbc.sql("""
                 INSERT INTO patient_medical_history_revisions (patient_id, version, clinic_id, conditions, medications,
                                                                details, saved_at, saved_by)
-                VALUES (:patient, :version, :clinic, :conditions, :medications, :details, :now, :doctor)
+                VALUES (:patient, :version, :clinic, :conditions, :medications, :details, :now, :account)
                 """)
-                .param("patient", patientId).param("version", version).param("clinic", clinic.id())
+                .param("patient", patientId).param("version", version).param("clinic", actor.clinicId())
                 .param("conditions", conditions).param("medications", optional(input.medications()))
-                .param("details", optional(input.details())).param("now", now).param("doctor", clinic.doctorId())
+                .param("details", optional(input.details())).param("now", now).param("account", actor.accountId())
                 .update();
-        audit.record(clinic, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
-        return get(clinic.id(), patientId);
+        audit.record(actor, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
+        // What the caller just saved; reading it back here needs no MEDICAL_READ.
+        return load(actor.clinicId(), patientId);
     }
 
     private static ApiException stale() {

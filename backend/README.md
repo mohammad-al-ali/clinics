@@ -9,8 +9,10 @@ with shared infrastructure. Upgrade details: [Spring Boot 4.2 upgrade](../docs/B
 
 The backend manages accounts, minimal patient records, arrival bookings, patient
 attachments, and completed dental visits. It also interprets voice-assistant
-requests into drafts without writing any data. Treatment plans, billing, staff,
-and multi-clinic access are pending. Use this build for local synthetic-data development.
+requests into drafts without writing any data. A clinic's doctor holds every
+permission; staff permissions are checked on the server ([staff access](../docs/STAFF_ACCESS.md)),
+but there is no endpoint to add staff yet. Treatment plans, invoices, and
+multi-clinic access are pending. Use this build for local synthetic-data development.
 
 ## Runtime and database
 Use a supported JDK 21 or 25 and Maven 3.6.3+. Set JAVA_HOME if Java is not in PATH.
@@ -58,7 +60,7 @@ Patient routes support creation, single-record reads, and paged substring search
 Names/phones are trimmed, and phone is required but not unique. Shared family
 numbers and duplicate names are allowed. No automatic merge/normalization occurs.
 PUT /api/patients/{id} updates the name and phone using the last-read version.
-It requires the doctor role and CSRF. A stale version returns 409; the client
+It requires `PATIENTS_WRITE` and CSRF. A stale version returns 409; the client
 should reload and review the latest values. The update and its audit event
 commit together; the audit row contains metadata only.
 
@@ -92,7 +94,7 @@ patient references. Cross-clinic record access returns the same 404 as missing I
 POST /api/patients/{id}/visits records a completed visit with an offset timestamp,
 notes and/or performed procedures. Each procedure can optionally reference one
 permanent or primary FDI tooth. GET on the same path lists visits newest first by
-visit time. Both require the doctor role and ownership; POST also requires CSRF.
+visit time. They require `VISITS_READ` and `VISITS_WRITE` in the same clinic; POST also requires CSRF.
 There is no automatic POST retry, amendment, or delete in this slice. See
 [dental visit rules](../docs/DENTAL_RECORDS.md) before extending it.
 
@@ -105,7 +107,7 @@ count. Both dates are inclusive in the clinic timezone. The maximum range is
 `/api/assistant/drafts` (text) and `/api/assistant/drafts/audio` (16-bit mono WAV,
 15 seconds at most) return a draft for an existing screen; they never write data,
 store the request, or log its content. `GET /api/assistant/capabilities` reports
-whether the assistant is available. Both POST routes require the doctor role and
+whether the assistant is available. Both POST routes require `ASSISTANT_USE` and
 CSRF. Details, privacy, and limits: [Voice assistant](../docs/AI_ASSISTANT.md).
 
 The assistant is off unless the environment enables it. Use fictional data only:

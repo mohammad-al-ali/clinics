@@ -223,6 +223,9 @@ class ToolSelectorTest {
         @Override public String description() { return "Remind a patient."; }
         @Override public String parameters() { return "{\"type\": \"object\", \"properties\": {}}"; }
         @Override public AssistantScreen target() { return AssistantScreen.PATIENT_SEARCH; }
+        @Override public java.util.Set<com.clinics.identity.Permission> permissions() {
+            return java.util.Set.of(com.clinics.identity.Permission.PATIENTS_READ);
+        }
         @Override public Help help() { return new Help(99, "تذكير", "تذكير", List.of("ذكّر ليلى")); }
         @Override public Outcome resolve(Resolution resolution, JsonNode arguments) { throw new UnsupportedOperationException(); }
     }

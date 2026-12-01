@@ -24,6 +24,7 @@ import com.clinics.dental.DentalVisitService.Procedure;
 import com.clinics.dental.VisitLookup;
 import com.clinics.finance.Currency;
 import com.clinics.finance.LedgerLookup;
+import com.clinics.identity.Permission;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.PatientLookup;
 import com.clinics.patients.PatientService.Patient;
@@ -32,9 +33,12 @@ import com.clinics.shared.ArabicFormat;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Answers clinic-data questions with read-only queries scoped to the doctor's clinic. The model
+ * Answers clinic-data questions with read-only queries scoped to the caller's clinic. The model
  * only chose the metric and its parameters; the numbers and the wording come from here, and no
  * record ever reaches the model. Runs inside {@link DraftResolver}'s read-only transaction.
+ *
+ * <p>A question whose metric the caller has no permission for gets the fixed "cannot do this"
+ * reply before any record is read, so a caller without FINANCE_READ never receives a balance.
  */
 @Component
 class ClinicQuestions {
@@ -60,6 +64,7 @@ class ClinicQuestions {
     Outcome answer(Resolution resolution, JsonNode arguments, List<AnswerItem> help) {
         AssistantMetric metric = Slots.enumValue(arguments, "metric", AssistantMetric.class).orElse(null);
         if (metric == null) return Outcome.answered(AssistantAnswers.notUnderstood(help));
+        if (!resolution.actor().can(metric.permission())) return Outcome.answered(AssistantAnswers.notPermitted(help));
         LocalDate date = Slots.date(arguments, "date").orElse(null);
         AssistantPeriod period = date != null ? AssistantPeriod.DAY
                 : Slots.enumValue(arguments, "period", AssistantPeriod.class).orElse(null);
@@ -69,7 +74,7 @@ class ClinicQuestions {
         String phone = Slots.phone(arguments, "patient_phone").orElse(null);
         Patient patient = null;
         if (name != null || phone != null) {
-            switch (matcher.find(resolution.clinic().id(), name, phone)) {
+            switch (matcher.find(resolution.actor(), name, phone)) {
                 case PatientMatcher.One(var found) -> patient = found;
                 case PatientMatcher.Many(var found) -> {
                     return new Outcome.AskPatient(question, found.stream().map(Choice::patient).toList());
@@ -81,15 +86,16 @@ class ClinicQuestions {
         } else if (Slots.flag(arguments, "about_open_record")) {
             patient = resolution.currentPatient();
         }
-        return Outcome.answered(compute(resolution, question, patient));
+        return Outcome.answered(compute(resolution, question, patient, help));
     }
 
     /** Answers a question the client sent back with the patient the doctor picked. */
-    Answer answer(Resolution resolution, Question question, Patient patient) {
+    Answer answer(Resolution resolution, Question question, Patient patient, List<AnswerItem> help) {
+        if (!resolution.actor().can(question.metric().permission())) return AssistantAnswers.notPermitted(help);
         if (question.date() != null && (question.date().getYear() < 1001 || question.date().getYear() > 9998)) {
             throw ApiException.invalid("Date is outside the supported calendar range.");
         }
-        return compute(resolution, normalize(question), patient);
+        return compute(resolution, normalize(question), patient, help);
     }
 
     /** Fills the default period of each metric; a DAY without a date falls back to that default. */
@@ -109,9 +115,9 @@ class ClinicQuestions {
         return new Question(question.metric(), period, date);
     }
 
-    private Answer compute(Resolution resolution, Question question, Patient patient) {
+    private Answer compute(Resolution resolution, Question question, Patient patient, List<AnswerItem> help) {
         return switch (question.metric()) {
-            case APPOINTMENTS -> appointments(resolution, question);
+            case APPOINTMENTS -> appointments(resolution, question, help);
             case NEXT_APPOINTMENT -> next(resolution, patient);
             case LAST_VISIT -> lastVisit(resolution, patient);
             case VISIT_COUNT -> visitCount(resolution, question, patient);
@@ -128,7 +134,7 @@ class ClinicQuestions {
         }
         var action = new AnswerAction("فتح الملف", Draft.record(patient.id()));
         var items = new ArrayList<AnswerItem>();
-        for (var balance : ledger.balance(resolution.clinic().id(), java.util.UUID.fromString(patient.id()))) {
+        for (var balance : ledger.balance(resolution.actor(), java.util.UUID.fromString(patient.id()))) {
             var amount = new java.math.BigDecimal(balance.amount());
             if (amount.signum() == 0) continue;
             Currency currency = balance.currency();
@@ -168,12 +174,16 @@ class ClinicQuestions {
                         condition.level() == MedicalCondition.Level.HIGH ? "خطر عالٍ" : "تنبيه")).toList(), action);
     }
 
-    private Answer appointments(Resolution resolution, Question question) {
+    /** One day is that day's list (APPOINTMENTS_READ); several days are counts, which need STATISTICS_READ. */
+    private Answer appointments(Resolution resolution, Question question, List<AnswerItem> help) {
         LocalDate today = resolution.today();
         AssistantPeriod.Range range = question.period().range(today, question.date());
+        if (!range.singleDay() && !resolution.actor().can(Permission.STATISTICS_READ)) {
+            return AssistantAnswers.notPermitted(help);
+        }
         if (range.singleDay()) {
             LocalDate day = range.from();
-            List<Appointment> list = appointments.forDay(resolution.clinic(), day);
+            List<Appointment> list = appointments.forDay(resolution.actor(), day);
             String words = ArabicFormat.day(day, today);
             String text = list.isEmpty() ? "لا مواعيد " + (isNamedDay(day, today) ? "يوم " : "") + words + "."
                     : words + ": " + ArabicFormat.count(list.size(), ArabicFormat.APPOINTMENTS) + "."
@@ -189,7 +199,7 @@ class ClinicQuestions {
             return AssistantAnswers.data("مواعيد " + noun, text, items, new AnswerAction("عرض مواعيد " + noun,
                     Draft.of(AssistantScreen.TODAY, Fields.NONE.withDate(day.toString()))));
         }
-        var counts = appointments.countArrivals(resolution.clinic().id(), utc(range.from(), resolution),
+        var counts = appointments.countArrivals(resolution.actor(), utc(range.from(), resolution),
                 utc(range.to().plusDays(1), resolution));
         long total = counts.booked() + counts.arrived() + counts.cancelled() + counts.noShow();
         String words = question.period().label(today, question.date());
@@ -200,7 +210,7 @@ class ClinicQuestions {
 
     private Answer next(Resolution resolution, Patient patient) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        var found = appointments.nextBooked(resolution.clinic().id(), patient == null ? null : patient.id(), now);
+        var found = appointments.nextBooked(resolution.actor(), patient == null ? null : patient.id(), now);
         if (found.isEmpty()) {
             return AssistantAnswers.data("الموعد القادم",
                     patient == null ? "لا توجد مواعيد قادمة." : patient.name() + ": لا يوجد موعد قادم.",
@@ -221,7 +231,7 @@ class ClinicQuestions {
             return AssistantAnswers.data("آخر زيارة", "اذكر اسم المريض، مثل: «متى آخر زيارة لليلى حسن؟»", List.of(), null);
         }
         var action = new AnswerAction("فتح الملف", Draft.record(patient.id()));
-        var visit = visits.latest(resolution.clinic().id(), patient.id());
+        var visit = visits.latest(resolution.actor(), patient.id());
         if (visit.isEmpty()) {
             return AssistantAnswers.data("آخر زيارة", patient.name() + ": لا توجد زيارات مسجّلة.", List.of(), action);
         }
@@ -239,7 +249,7 @@ class ClinicQuestions {
 
     private Answer visitCount(Resolution resolution, Question question, Patient patient) {
         AssistantPeriod.Range range = question.period().range(resolution.today(), question.date());
-        long count = visits.countCompleted(resolution.clinic().id(), patient == null ? null : patient.id(),
+        long count = visits.countCompleted(resolution.actor(), patient == null ? null : patient.id(),
                 utc(range.from(), resolution), utc(range.to().plusDays(1), resolution));
         String words = question.period().label(resolution.today(), question.date());
         String text = (patient == null ? "" : patient.name() + " — ") + words + ": "
@@ -250,8 +260,8 @@ class ClinicQuestions {
 
     private Answer patientCount(Resolution resolution, Question question) {
         AssistantPeriod.Range range = question.period().range(resolution.today(), question.date());
-        long total = patients.count(resolution.clinic().id());
-        long added = patients.countCreated(resolution.clinic().id(), utc(range.from(), resolution),
+        long total = patients.count(resolution.actor());
+        long added = patients.countCreated(resolution.actor(), utc(range.from(), resolution),
                 utc(range.to().plusDays(1), resolution));
         String words = question.period().label(resolution.today(), question.date());
         return AssistantAnswers.data("المرضى", "عدد المرضى المسجّلين: " + total + ".\nالمضافون " + words + ": " + added + ".",

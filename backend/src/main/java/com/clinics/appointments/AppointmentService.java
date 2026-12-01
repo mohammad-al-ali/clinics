@@ -18,7 +18,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
-import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.patients.MedicalCondition;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.clinics.patients.PatientService;
@@ -47,11 +48,17 @@ public class AppointmentService implements AppointmentLookup {
     /** BOOKED undoes a change; statusNote is the optional reason for a cancellation. */
     public record StatusChange(@NotNull ArrivalStatus status, @NotNull @Min(0) Long version,
             @Size(max = 120) String statusNote) {}
+    /** {@code patientAlerts} is null, and so left out, for a caller without MEDICAL_READ. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Appointment(String id, String patientId, String patientName, String patientPhone,
             Instant arrivalAt, ArrivalStatus status, long version, List<MedicalCondition> patientAlerts,
             boolean patientProfileIncomplete, AppointmentReason reason, String note, String statusNote,
-            boolean visitRecorded) {}
+            boolean visitRecorded) {
+        Appointment withoutAlerts() {
+            return new Appointment(id, patientId, patientName, patientPhone, arrivalAt, status, version, null,
+                    patientProfileIncomplete, reason, note, statusNote, visitRecorded);
+        }
+    }
     // Reason and note are left out when absent, so bookings stored before they existed keep their hash.
     private record RequestFingerprint(UUID patientId, PatientService.NewPatient newPatient, String arrivalAt,
             @JsonInclude(JsonInclude.Include.NON_NULL) String reason,
@@ -74,11 +81,15 @@ public class AppointmentService implements AppointmentLookup {
             rs.getString("reason") == null ? null : AppointmentReason.valueOf(rs.getString("reason")),
             rs.getString("note"), rs.getString("status_note"), rs.getBoolean("visit_recorded"));
 
+    /** Booking a new patient also creates the patient, so it needs PATIENTS_WRITE as well. */
     @Transactional
-    public Appointment book(String clinicId, UUID idempotencyKey, Booking request) {
+    public Appointment book(Actor actor, UUID idempotencyKey, Booking request) {
+        actor.require(Permission.APPOINTMENTS_WRITE);
+        if (request.newPatient() != null) actor.require(Permission.PATIENTS_WRITE);
         if ((request.patientId() == null) == (request.newPatient() == null)) {
             throw ApiException.invalid("Supply exactly one of patientId or newPatient.");
         }
+        String clinicId = actor.clinicId();
         LocalDateTime arrival = arrival(request.arrivalAt());
         var normalized = request.newPatient() == null ? null
                 : new PatientService.NewPatient(request.newPatient().name().strip(), request.newPatient().phone().strip());
@@ -96,11 +107,16 @@ public class AppointmentService implements AppointmentLookup {
             if (!retry.get().requestHash().equals(hash)) {
                 throw ApiException.conflict("IDEMPOTENCY_CONFLICT", "This key was already used for a different booking.");
             }
-            return get(clinicId, retry.get().id());
+            return visible(actor, load(clinicId, retry.get().id()));
         }
 
-        String patientId = request.patientId() == null ? patients.createQuick(clinicId, normalized).id()
-                : patients.get(clinicId, request.patientId().toString()).id();
+        String patientId;
+        if (request.patientId() == null) {
+            patientId = patients.createQuick(actor, normalized).id();
+        } else {
+            patientId = request.patientId().toString();
+            patients.requireExists(clinicId, patientId);
+        }
         String id = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO appointments (id, clinic_id, patient_id, arrival_at, status, reason, note, idempotency_key, "
                 + "request_hash, created_at) VALUES (:id, :clinic, :patient, :arrival, 'BOOKED', :reason, :note, :key, :hash, :now)")
@@ -108,18 +124,34 @@ public class AppointmentService implements AppointmentLookup {
                 .param("id", id).param("clinic", clinicId).param("patient", patientId).param("arrival", arrival)
                 .param("key", idempotencyKey.toString()).param("hash", hash)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
-        return get(clinicId, id);
+        return visible(actor, load(clinicId, id));
     }
 
-    public Appointment get(String clinicId, String id) {
+    public Appointment get(Actor actor, String id) {
+        actor.require(Permission.APPOINTMENTS_READ);
+        return visible(actor, load(actor.clinicId(), id));
+    }
+
+    private Appointment load(String clinicId, String id) {
         return jdbc.sql(SELECT + "WHERE a.clinic_id = :clinic AND a.id = :id")
                 .param("clinic", clinicId).param("id", id).query(MAPPER).optional().orElseThrow(ApiException::notFound);
+    }
+
+    /** Medical alerts leave the server only for a caller who may read the medical history. */
+    private static Appointment visible(Actor actor, Appointment appointment) {
+        return actor.can(Permission.MEDICAL_READ) ? appointment : appointment.withoutAlerts();
+    }
+
+    private static List<Appointment> visible(Actor actor, List<Appointment> appointments) {
+        return actor.can(Permission.MEDICAL_READ) ? appointments
+                : appointments.stream().map(Appointment::withoutAlerts).toList();
     }
 
     public record Counts(long booked, long arrived, long cancelled, long noShow) {}
 
     @Override
-    public Counts countArrivals(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
+    public Counts countArrivals(Actor actor, LocalDateTime startUtc, LocalDateTime endUtc) {
+        actor.require(Permission.STATISTICS_READ);
         return jdbc.sql("""
                 SELECT COUNT(CASE WHEN status = 'BOOKED' THEN 1 END) AS booked,
                        COUNT(CASE WHEN status = 'ARRIVED' THEN 1 END) AS arrived,
@@ -127,57 +159,62 @@ public class AppointmentService implements AppointmentLookup {
                        COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) AS no_show
                 FROM appointments WHERE clinic_id = :clinic AND arrival_at >= :start AND arrival_at < :end
                 """)
-                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc)
+                .param("clinic", actor.clinicId()).param("start", startUtc).param("end", endUtc)
                 .query((rs, row) -> new Counts(rs.getLong("booked"), rs.getLong("arrived"),
                         rs.getLong("cancelled"), rs.getLong("no_show"))).single();
     }
 
     @Override
-    public Optional<Appointment> nextBooked(String clinicId, String patientId, LocalDateTime fromUtc) {
+    public Optional<Appointment> nextBooked(Actor actor, String patientId, LocalDateTime fromUtc) {
+        actor.require(Permission.APPOINTMENTS_READ);
         var query = jdbc.sql(SELECT + "WHERE a.clinic_id = :clinic AND a.status = 'BOOKED' AND a.arrival_at >= :from "
                         + (patientId == null ? "" : "AND a.patient_id = :patient ") + "ORDER BY a.arrival_at, a.id LIMIT 1")
-                .param("clinic", clinicId).param("from", fromUtc);
+                .param("clinic", actor.clinicId()).param("from", fromUtc);
         if (patientId != null) query = query.param("patient", patientId);
-        return query.query(MAPPER).optional();
+        return query.query(MAPPER).optional().map(appointment -> visible(actor, appointment));
     }
 
     @Override
-    public List<Appointment> forDay(ClinicContext.Clinic clinic, LocalDate requestedDate) {
-        ZoneId zone = ZoneId.of(clinic.timezone());
+    public List<Appointment> forDay(Actor actor, LocalDate requestedDate) {
+        actor.require(Permission.APPOINTMENTS_READ);
+        ZoneId zone = ZoneId.of(actor.clinic().timezone());
         LocalDate date = requestedDate == null ? LocalDate.now(zone) : requestedDate;
         if (date.getYear() < 1001 || date.getYear() > 9998) {
             throw ApiException.invalid("Date is outside the supported calendar range.");
         }
         LocalDateTime from = LocalDateTime.ofInstant(date.atStartOfDay(zone).toInstant(), ZoneOffset.UTC);
         LocalDateTime to = LocalDateTime.ofInstant(date.plusDays(1).atStartOfDay(zone).toInstant(), ZoneOffset.UTC);
-        return jdbc.sql(SELECT_DAY + "WHERE a.clinic_id = :clinic AND a.arrival_at >= :from AND a.arrival_at < :to ORDER BY a.arrival_at, a.id")
-                .param("clinic", clinic.id()).param("from", from).param("to", to).query(MAPPER).list();
+        return visible(actor, jdbc.sql(SELECT_DAY + "WHERE a.clinic_id = :clinic AND a.arrival_at >= :from AND a.arrival_at < :to ORDER BY a.arrival_at, a.id")
+                .param("clinic", actor.clinicId()).param("from", from).param("to", to).query(MAPPER).list());
     }
 
     /** A patient's arrivals from now on (soonest first) or before now (latest first), at most 50. */
     @Transactional(readOnly = true)
-    public List<Appointment> forPatient(String clinicId, String patientId, boolean upcoming) {
-        patients.get(clinicId, patientId);
+    public List<Appointment> forPatient(Actor actor, String patientId, boolean upcoming) {
+        actor.require(Permission.APPOINTMENTS_READ);
+        patients.requireExists(actor.clinicId(), patientId);
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        return jdbc.sql(SELECT + "WHERE a.clinic_id = :clinic AND a.patient_id = :patient AND a.arrival_at "
+        return visible(actor, jdbc.sql(SELECT + "WHERE a.clinic_id = :clinic AND a.patient_id = :patient AND a.arrival_at "
                         + (upcoming ? ">= :now ORDER BY a.arrival_at, a.id" : "< :now ORDER BY a.arrival_at DESC, a.id DESC")
                         + " LIMIT 50")
-                .param("clinic", clinicId).param("patient", patientId).param("now", now).query(MAPPER).list();
+                .param("clinic", actor.clinicId()).param("patient", patientId).param("now", now).query(MAPPER).list());
     }
 
     @Transactional
-    public Appointment reschedule(ClinicContext.Clinic clinic, String id, Schedule request) {
+    public Appointment reschedule(Actor actor, String id, Schedule request) {
+        actor.require(Permission.APPOINTMENTS_WRITE);
+        String clinicId = actor.clinicId();
         LocalDateTime arrival = arrival(request.arrivalAt());
-        lockClinic(clinic.id());
-        Appointment current = get(clinic.id(), id);
+        lockClinic(clinicId);
+        Appointment current = load(clinicId, id);
         checkVersion(current, request.version());
         if (current.status() != ArrivalStatus.BOOKED) {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "Only booked arrivals can be rescheduled.");
         }
         jdbc.sql("UPDATE appointments SET arrival_at = :arrival, version = version + 1 WHERE clinic_id = :clinic AND id = :id")
-                .param("arrival", arrival).param("clinic", clinic.id()).param("id", id).update();
-        audit.record(clinic, AuditService.Action.APPOINTMENT_RESCHEDULED, id, current.version() + 1);
-        return get(clinic.id(), id);
+                .param("arrival", arrival).param("clinic", clinicId).param("id", id).update();
+        audit.record(actor, AuditService.Action.APPOINTMENT_RESCHEDULED, id, current.version() + 1);
+        return visible(actor, load(clinicId, id));
     }
 
     /**
@@ -185,9 +222,11 @@ public class AppointmentService implements AppointmentLookup {
      * BOOKED again undoes any of them. ARRIVED and NO_SHOW need the arrival day to have come.
      */
     @Transactional
-    public Appointment changeStatus(ClinicContext.Clinic clinic, String id, StatusChange request) {
-        lockClinic(clinic.id());
-        Appointment current = get(clinic.id(), id);
+    public Appointment changeStatus(Actor actor, String id, StatusChange request) {
+        actor.require(Permission.APPOINTMENTS_WRITE);
+        String clinicId = actor.clinicId();
+        lockClinic(clinicId);
+        Appointment current = load(clinicId, id);
         checkVersion(current, request.version());
         ArrivalStatus target = request.status();
         Set<ArrivalStatus> allowed = switch (current.status()) {
@@ -198,7 +237,7 @@ public class AppointmentService implements AppointmentLookup {
         if (!allowed.contains(target)) {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "This status change is not allowed.");
         }
-        ZoneId zone = ZoneId.of(clinic.timezone());
+        ZoneId zone = ZoneId.of(actor.clinic().timezone());
         if ((target == ArrivalStatus.ARRIVED || target == ArrivalStatus.NO_SHOW)
                 && current.arrivalAt().atZone(zone).toLocalDate().isAfter(LocalDate.now(zone))) {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "This arrival has not come yet.");
@@ -207,9 +246,9 @@ public class AppointmentService implements AppointmentLookup {
                 ? null : request.statusNote().strip();
         jdbc.sql("UPDATE appointments SET status = :status, status_note = :note, version = version + 1 "
                         + "WHERE clinic_id = :clinic AND id = :id")
-                .param("status", target.name()).param("note", note).param("clinic", clinic.id()).param("id", id).update();
-        audit.record(clinic, AuditService.Action.APPOINTMENT_STATUS_CHANGED, id, current.version() + 1);
-        return get(clinic.id(), id);
+                .param("status", target.name()).param("note", note).param("clinic", clinicId).param("id", id).update();
+        audit.record(actor, AuditService.Action.APPOINTMENT_STATUS_CHANGED, id, current.version() + 1);
+        return visible(actor, load(clinicId, id));
     }
 
     private void lockClinic(String clinicId) {

@@ -9,6 +9,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import org.springframework.http.HttpStatus;
@@ -38,8 +40,10 @@ public class AttachmentService {
     public record Download(String filename, byte[] content) {}
 
     @Transactional
-    public Metadata upload(String clinic, UUID patient, String suppliedName, InputStream stream) throws IOException {
-        patients.get(clinic, patient.toString());
+    public Metadata upload(Actor actor, UUID patient, String suppliedName, InputStream stream) throws IOException {
+        actor.require(Permission.FILES_WRITE);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         String filename = safeFilename(suppliedName);
         byte[] content = stream.readNBytes(MAX_BYTES + 1);
         if (content.length == 0) throw ApiException.invalid("Choose a non-empty file.");
@@ -59,16 +63,19 @@ public class AttachmentService {
         return new Metadata(id, filename, type, content.length, created.toInstant(ZoneOffset.UTC));
     }
 
-    public List<Metadata> list(String clinic, UUID patient, int page, int size) {
-        patients.get(clinic, patient.toString());
+    public List<Metadata> list(Actor actor, UUID patient, int page, int size) {
+        actor.require(Permission.FILES_READ);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         return jdbc.sql("SELECT " + METADATA + SCOPED + " ORDER BY created_at DESC, id DESC LIMIT :size OFFSET :offset")
                 .param("clinic", clinic).param("patient", patient.toString()).param("size", size)
                 .param("offset", (long) page * size).query(MAPPER).list();
     }
 
-    public Download download(String clinic, UUID patient, UUID id) {
+    public Download download(Actor actor, UUID patient, UUID id) {
+        actor.require(Permission.FILES_READ);
         return jdbc.sql("SELECT filename, content" + SCOPED + " AND id = :id")
-                .param("clinic", clinic).param("patient", patient.toString()).param("id", id.toString())
+                .param("clinic", actor.clinicId()).param("patient", patient.toString()).param("id", id.toString())
                 .query((rs, row) -> new Download(rs.getString("filename"), rs.getBytes("content")))
                 .optional().orElseThrow(ApiException::notFound);
     }

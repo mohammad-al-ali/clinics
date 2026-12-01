@@ -25,8 +25,8 @@ public class AssistantController {
     }
 
     @GetMapping("/capabilities")
-    public AssistantDtos.Capabilities capabilities() {
-        return assistant.capabilities();
+    public AssistantDtos.Capabilities capabilities(Authentication auth) {
+        return assistant.capabilities(clinics.current(auth));
     }
 
     @PostMapping(path = "/drafts", consumes = MediaType.APPLICATION_JSON_VALUE)

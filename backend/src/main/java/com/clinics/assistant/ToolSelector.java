@@ -1,10 +1,12 @@
 package com.clinics.assistant;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.stereotype.Component;
+import com.clinics.identity.Permission;
 import com.clinics.shared.ArabicText;
 
 /**
@@ -77,13 +79,19 @@ public final class ToolSelector {
         }
     }
 
-    /**
-     * The functions to offer for a request made on {@code screen}. A null transcript is an audio
-     * request, whose words are unknown here, so it gets every function.
-     */
+    /** {@link #select(String, AssistantScreen, Set)} over the whole catalogue, as the clinic's doctor is offered it. */
     public List<AssistantModel.Tool> select(String transcript, AssistantScreen screen) {
+        return select(transcript, screen, EnumSet.allOf(Permission.class));
+    }
+
+    /**
+     * The functions to offer for a request made on {@code screen} by a caller holding {@code held}.
+     * A null transcript is an audio request, whose words are unknown here, so it gets every
+     * function. Whatever the words, a function the caller may not use is never among them.
+     */
+    public List<AssistantModel.Tool> select(String transcript, AssistantScreen screen, Set<Permission> held) {
         List<String> heard = transcript == null ? List.of() : groupsHeard(transcript);
-        if (heard.isEmpty() || heard.size() * 2 > GROUPS.size()) return catalog.allTools();
+        if (heard.isEmpty() || heard.size() * 2 > GROUPS.size()) return catalog.allTools(held);
         var names = new TreeSet<>(ungrouped);
         for (Group group : GROUPS) {
             if (heard.contains(group.name())) names.addAll(group.actions());
@@ -91,7 +99,7 @@ public final class ToolSelector {
         for (AssistantAction action : catalog.actions()) {
             if (action.target() == screen) names.add(action.name());
         }
-        return catalog.toolsWith(names);
+        return catalog.toolsWith(names, held);
     }
 
     /** The names of the groups whose words are in the request, in the order declared. */

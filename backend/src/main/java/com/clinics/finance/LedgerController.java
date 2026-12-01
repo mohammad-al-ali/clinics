@@ -46,11 +46,11 @@ public class LedgerController {
     public List<LedgerService.Entry> entries(Authentication auth, @PathVariable UUID id,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return ledger.entries(clinics.current(auth).id(), id, page, size);
+        return ledger.entries(clinics.current(auth), id, page, size);
     }
 
     @GetMapping("/balance")
     public List<LedgerService.Balance> balance(Authentication auth, @PathVariable UUID id) {
-        return ledger.balance(clinics.current(auth).id(), id);
+        return ledger.balance(clinics.current(auth), id);
     }
 }

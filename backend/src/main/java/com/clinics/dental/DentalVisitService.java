@@ -14,7 +14,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.clinics.finance.LedgerService;
-import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import jakarta.validation.constraints.NotNull;
@@ -40,7 +41,10 @@ public class DentalVisitService implements VisitLookup {
         this.ledger = ledger;
     }
 
-    /** {@code fee} adds a charge to the patient's account in the same transaction (D28). */
+    /**
+     * {@code fee} adds a charge to the patient's account in the same transaction (D28). The visit
+     * itself never carries the fee back: it is read from the ledger, which needs FINANCE_READ.
+     */
     public record Input(@NotNull JsonNode occurredAt, JsonNode notes,
                         @Size(max = 50) List<@NotNull ProcedureInput> procedures,
                         @jakarta.validation.Valid LedgerService.Money fee) {}
@@ -48,10 +52,13 @@ public class DentalVisitService implements VisitLookup {
     public record Procedure(String description, String toothCode) {}
     public record Visit(String id, Instant occurredAt, Instant createdAt, String notes, List<Procedure> procedures) {}
 
+    /** A visit with a fee also adds a charge, so it needs FINANCE_WRITE as well. */
     @Transactional
-    public Visit record(ClinicContext.Clinic clinicContext, UUID patient, Input request) {
-        String clinic = clinicContext.id();
-        patients.get(clinic, patient.toString());
+    public Visit record(Actor actor, UUID patient, Input request) {
+        actor.require(Permission.VISITS_WRITE);
+        if (request.fee() != null) actor.require(Permission.FINANCE_WRITE);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         Instant now = Instant.now();
         Instant occurred = occurrence(request.occurredAt(), now);
         Instant created = now.truncatedTo(ChronoUnit.MICROS);
@@ -80,13 +87,15 @@ public class DentalVisitService implements VisitLookup {
                     .param("visit", id).param("position", index)
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
-        if (request.fee() != null) ledger.chargeVisit(clinicContext, patient, id, request.fee(), occurred);
+        if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.fee(), occurred);
         return new Visit(id, occurred, created, notes, procedures);
     }
 
     @Transactional(readOnly = true)
-    public List<Visit> history(String clinic, UUID patient, int page, int size) {
-        patients.get(clinic, patient.toString());
+    public List<Visit> history(Actor actor, UUID patient, int page, int size) {
+        actor.require(Permission.VISITS_READ);
+        String clinic = actor.clinicId();
+        patients.requireExists(clinic, patient.toString());
         var visits = jdbc.sql("""
                 SELECT id, occurred_at, created_at, notes FROM dental_visits
                 WHERE clinic_id = :clinic AND patient_id = :patient
@@ -113,24 +122,22 @@ public class DentalVisitService implements VisitLookup {
                 visit.notes(), List.copyOf(procedures.getOrDefault(visit.id(), List.of())))).toList();
     }
 
-    public long countCompleted(String clinicId, LocalDateTime startUtc, LocalDateTime endUtc) {
-        return countCompleted(clinicId, null, startUtc, endUtc);
-    }
-
     @Override
-    public long countCompleted(String clinicId, String patientId, LocalDateTime startUtc, LocalDateTime endUtc) {
+    public long countCompleted(Actor actor, String patientId, LocalDateTime startUtc, LocalDateTime endUtc) {
+        actor.require(Permission.STATISTICS_READ);
         var query = jdbc.sql("""
                 SELECT COUNT(*) FROM dental_visits
                 WHERE clinic_id = :clinic AND occurred_at >= :start AND occurred_at < :end
                 """ + (patientId == null ? "" : " AND patient_id = :patient"))
-                .param("clinic", clinicId).param("start", startUtc).param("end", endUtc);
+                .param("clinic", actor.clinicId()).param("start", startUtc).param("end", endUtc);
         if (patientId != null) query = query.param("patient", patientId);
         return query.query(Long.class).single();
     }
 
     @Override
-    public Optional<Visit> latest(String clinicId, String patientId) {
-        return history(clinicId, UUID.fromString(patientId), 0, 1).stream().findFirst();
+    public Optional<Visit> latest(Actor actor, String patientId) {
+        actor.require(Permission.VISITS_READ);
+        return history(actor, UUID.fromString(patientId), 0, 1).stream().findFirst();
     }
 
     private static Instant occurrence(JsonNode value, Instant now) {

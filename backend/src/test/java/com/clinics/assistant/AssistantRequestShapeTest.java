@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Test;
 import com.clinics.assistant.AssistantModel.Call;
 import com.clinics.assistant.AssistantModel.Decision;
 import com.clinics.assistant.AssistantModel.Request;
+import com.clinics.identity.Actor;
 import com.clinics.identity.ClinicContext;
+import com.clinics.identity.Role;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -74,7 +76,8 @@ class AssistantRequestShapeTest {
     @Test
     void aTypedRequestIsOfferedTheSelectedFunctionsAPinnedOneItsActionAndAudioEverything() {
         var service = service();
-        var clinic = new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية", "Asia/Damascus");
+        var clinic = new Actor(new ClinicContext.Clinic("clinic", "doctor", "عيادة تجريبية", "Asia/Damascus"),
+                "doctor", Role.DOCTOR, null, java.util.Set.of());
         var today = new AssistantDtos.Context(AssistantScreen.TODAY, List.of(), null, null);
 
         // «ليلى حسن وصلت» alone is answered by a rule and sends nothing; a word after the verb goes to the model.
