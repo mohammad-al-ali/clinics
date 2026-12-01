@@ -145,6 +145,8 @@ try {
     $env:DB_USERNAME = 'clinics_try'
     $env:DB_PASSWORD = $env:MYSQL_PWD
     $env:SESSION_COOKIE_SECURE = 'false'
+    # Public registration is closed by default; the browser try-out signs up its own clinic.
+    $env:CLINICS_REGISTRATION_ENABLED = 'true'
     $env:ASSISTANT_ENABLED = 'true'
     $env:ASSISTANT_API_KEY = $key
     $env:ASSISTANT_MODEL = $Model

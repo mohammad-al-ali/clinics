@@ -42,7 +42,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties={"server.servlet.session.cookie.secure=false"})
+        properties={"server.servlet.session.cookie.secure=false", "clinics.registration.enabled=true"})
 @AutoConfigureMockMvc
 class BackendIntegrationTest {
     @Autowired MockMvc mvc;
@@ -65,6 +65,7 @@ class BackendIntegrationTest {
         assertThat(database).as("Tests must never target an application database")
                 .startsWith("clinics_test_");
         jdbc.update("DELETE FROM appointments");
+        jdbc.update("DELETE FROM login_throttle");
         jdbc.update("DELETE FROM audit_events");
         jdbc.update("DELETE FROM patient_attachments");
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");

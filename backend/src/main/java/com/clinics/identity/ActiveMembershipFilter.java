@@ -29,7 +29,8 @@ final class ActiveMembershipFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !path.startsWith("/api/") || path.equals("/api/auth/csrf") || path.equals("/api/auth/register");
+        return !path.startsWith("/api/") || path.equals("/api/auth/csrf") || path.equals("/api/auth/register")
+                || path.equals("/api/health");
     }
 
     @Override

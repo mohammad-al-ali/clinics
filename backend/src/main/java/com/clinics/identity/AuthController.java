@@ -2,7 +2,10 @@ package com.clinics.identity;
 
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -18,13 +21,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final RegistrationService registrations;
     private final ClinicContext clinics;
+    private final PasswordService passwords;
 
-    public AuthController(RegistrationService registrations, ClinicContext clinics) {
+    public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords) {
         this.registrations = registrations;
         this.clinics = clinics;
+        this.passwords = passwords;
     }
 
     public record CsrfResponse(String token, String headerName) {}
+
+    /** Both passwords are kept out of {@link #toString()} so a log line never carries them. */
+    public record PasswordChange(@NotBlank @Size(max = 72) String currentPassword,
+                                 @NotBlank @Size(min = 12, max = 72) String newPassword) {
+        @Override
+        public String toString() {
+            return "PasswordChange[]";
+        }
+    }
 
     /**
      * The caller's clinic, then who the caller is in it. The permission keys let the client hide
@@ -42,6 +56,15 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public RegistrationService.RegisteredDoctor register(@Valid @RequestBody RegistrationService.Registration request) {
         return registrations.register(request);
+    }
+
+    /** Needs a signed-in session and no permission: everyone may change their own password. */
+    @PostMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(Authentication authentication, HttpServletRequest http,
+                               @Valid @RequestBody PasswordChange request) {
+        passwords.change(clinics.current(authentication), authentication.getName(), http.getRemoteAddr(),
+                http.getSession(false), request.currentPassword(), request.newPassword());
     }
 
     @GetMapping("/me")

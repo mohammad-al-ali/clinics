@@ -43,11 +43,14 @@ public class MedicalHistoryService {
 
     private record Row(String conditions, String medications, String details, LocalDateTime reviewedAt, long version) {}
 
-    @Transactional(readOnly = true)
+    /** Reading the medical history is recorded as a view of the patient, so this transaction can write. */
+    @Transactional
     public History get(Actor actor, String patientId) {
         actor.require(Permission.MEDICAL_READ);
         patients.requireExists(actor.clinicId(), patientId);
-        return load(actor.clinicId(), patientId);
+        History history = load(actor.clinicId(), patientId);
+        audit.record(actor, AuditService.Action.PATIENT_VIEWED, patientId, 0);
+        return history;
     }
 
     private History load(String clinicId, String patientId) {

@@ -163,6 +163,7 @@ connected_browser:
     DB_USERNAME: clinics_test
     DB_PASSWORD: disposable-ci-only
     SESSION_COOKIE_SECURE: "false"
+    CLINICS_REGISTRATION_ENABLED: "true"
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends openjdk-21-jdk-headless maven

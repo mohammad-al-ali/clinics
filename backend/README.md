@@ -31,6 +31,7 @@ $env:DB_URL = 'jdbc:mysql://127.0.0.1:3306/clinics?connectionTimeZone=UTC&forceC
 $env:DB_USERNAME = 'clinics'
 # Set DB_PASSWORD securely in your local shell; do not paste it into source files.
 $env:SESSION_COOKIE_SECURE = 'false' # Loopback HTTP development only.
+$env:CLINICS_REGISTRATION_ENABLED = 'true' # Only to sign up a clinic locally; see Security below.
 mvn spring-boot:run
 ```
 
@@ -51,7 +52,8 @@ same-origin setup. It does not deploy infrastructure or authorize real data.
 it into Postman for exploration. No Postman workspace publication is needed.
 
 1. GET /api/auth/csrf, keep cookies, and capture token/headerName.
-2. POST /api/auth/register JSON with email, password, clinicName, timezone.
+2. POST /api/auth/register JSON with email, password, clinicName, timezone. It answers 403
+   `REGISTRATION_CLOSED` unless the server was started with `CLINICS_REGISTRATION_ENABLED=true`.
 3. POST /api/auth/login with form-encoded email/password and CSRF header.
 4. Fetch a fresh CSRF token after login, then send it on all write requests.
 5. GET /api/auth/me for current clinic; POST /api/auth/logout to end the session.
@@ -176,8 +178,47 @@ arrival-date conversion, retry concurrency, stale writes, and transaction rollba
 ContractTest parses the OpenAPI document and checks local references; it is not a
 complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILESTONE.md) for actual outcomes.
 
+## Security (increment 1.4)
+- **Registration is closed by default.** A clinic is created by the super admin (a later increment).
+  `POST /api/auth/register` answers 403 `REGISTRATION_CLOSED` before doing any work, until the server is
+  started with `clinics.registration.enabled=true` (environment `CLINICS_REGISTRATION_ENABLED=true`). Turn it
+  on only for local development and the CI browser job; `GET /api/auth/csrf` stays open either way.
+  Locally, in PowerShell: `$env:CLINICS_REGISTRATION_ENABLED = 'true'` before `mvn spring-boot:run`.
+- **Sign-in throttling** is durable (table `login_throttle`, so a restart does not reset it). Every failed
+  sign-in, and every wrong current password in `POST /api/auth/password`, counts against the SHA-256 of the
+  lower-cased email (whether or not it exists) and, separately, against the client address as
+  `request.getRemoteAddr()` reports it. After 5 failures for an email, or 30 for an address, within 15
+  minutes the key is locked for 15 minutes: 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, and the password
+  is not checked. A successful sign-in clears the email's count. Properties `clinics.security.max-failures-per-email`,
+  `max-failures-per-ip`, `failure-window`, and `lock-duration` change the limits. Rows hold digests only; to
+  lift a lock by hand, delete its row.
+- **Passwords** are 12 to 72 UTF-8 bytes, not the email or its local part, and not on a short built-in list
+  (`PasswordPolicy`), at registration, when staff are added, when the doctor resets one, and when a person
+  changes their own (`POST /api/auth/password`, which ends the account's other sessions). Refusals answer 400
+  `WEAK_PASSWORD` with a generic `reason`. A password shorter than 12 characters is reported by the request
+  validation as `VALIDATION_FAILED`.
+- **Headers** on every response: `Content-Security-Policy` (for the Flutter web app served from the same
+  origin; replace it without a rebuild with `CLINICS_CONTENT_SECURITY_POLICY`), `X-Content-Type-Options`,
+  `Referrer-Policy: no-referrer`, `Permissions-Policy`, and `X-Frame-Options: DENY`. `Strict-Transport-Security`
+  is sent only when the request is secure. The policy has not been tried against a real Flutter bundle:
+  check the browser console when a new client build is served.
+- **Behind a reverse proxy** (`server.forward-headers-strategy: framework`) the scheme, host, secure flag, and
+  client address come from `X-Forwarded-*`. This trusts those headers from anyone who can reach the application,
+  so it is safe only when the application is reachable through the proxy alone (bind it to loopback or a private
+  network) and the proxy replaces any `X-Forwarded-*` header the client sent. Otherwise a client could
+  choose its own address and escape the per-address limit.
+- **Audit trail**: signing in and out, creating and opening a patient (and their medical history), booking, recording
+  a visit, uploading and downloading a file, and changing a password are recorded, with the ones from 1.1 to 1.3.
+  Events hold the acting account, the record's id, and the time, never patient data or search text. The doctor
+  reads them at `GET /api/audit?limit=&before=` (newest first, at most 100). Failed sign-ins are counters, not events.
+- **Health and shutdown**: `GET /api/health` (no session) answers `{"status":"UP"}`, or 503 `{"status":"DOWN"}` when
+  the database does not answer within 5 seconds. Shutdown is graceful with a 20 second phase timeout. The
+  connection pool holds `DB_POOL_MAX` connections (default 10).
+- **Sessions are still held in one server's memory**, so a restart signs everyone out; durable sessions need a
+  new dependency and are not built.
+
 ## Before a real-data deployment
-Account verification/recovery, login/registration abuse controls, audit trails,
-operational monitoring, backup/restore, deployment cost/expiry review, and data
+Account verification and email-based recovery (there is no email sender), a super admin who creates
+clinics, durable sessions, operational monitoring, backup/restore, deployment cost/expiry review, and data
 handling arrangements still need implementation/validation. Cloud deployment
 and production readiness are not claimed by this local milestone.

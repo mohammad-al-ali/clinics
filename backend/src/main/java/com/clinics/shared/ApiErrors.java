@@ -3,8 +3,10 @@ package com.clinics.shared;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -19,8 +21,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
-    ProblemDetail domain(ApiException error) {
-        return problem(error.status(), error.code(), error.getMessage());
+    ResponseEntity<ProblemDetail> domain(ApiException error) {
+        ProblemDetail problem = problem(error.status(), error.code(), error.getMessage());
+        error.properties().forEach(problem::setProperty);
+        var response = ResponseEntity.status(error.status());
+        if (error.retryAfterSeconds() != null) response.header(HttpHeaders.RETRY_AFTER, error.retryAfterSeconds().toString());
+        return response.body(problem);
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class,

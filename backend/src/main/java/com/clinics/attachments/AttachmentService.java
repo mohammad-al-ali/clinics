@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
@@ -30,10 +31,12 @@ public class AttachmentService {
 
     private final JdbcClient jdbc;
     private final PatientService patients;
+    private final AuditService audit;
 
-    public AttachmentService(JdbcClient jdbc, PatientService patients) {
+    public AttachmentService(JdbcClient jdbc, PatientService patients, AuditService audit) {
         this.jdbc = jdbc;
         this.patients = patients;
+        this.audit = audit;
     }
 
     public record Metadata(String id, String filename, String mediaType, int sizeBytes, Instant createdAt) {}
@@ -60,6 +63,7 @@ public class AttachmentService {
                 .param("id", id).param("clinic", clinic).param("patient", patient.toString())
                 .param("name", filename).param("type", type).param("size", content.length)
                 .param("content", content).param("created", created).update();
+        audit.record(actor, AuditService.Action.ATTACHMENT_UPLOADED, id, 0);
         return new Metadata(id, filename, type, content.length, created.toInstant(ZoneOffset.UTC));
     }
 
@@ -72,12 +76,16 @@ public class AttachmentService {
                 .param("offset", (long) page * size).query(MAPPER).list();
     }
 
+    /** Opening a file is audited, so this transaction can write; the event holds the attachment's id only. */
+    @Transactional
     public Download download(Actor actor, UUID patient, UUID id) {
         actor.require(Permission.FILES_READ);
-        return jdbc.sql("SELECT filename, content" + SCOPED + " AND id = :id")
+        Download file = jdbc.sql("SELECT filename, content" + SCOPED + " AND id = :id")
                 .param("clinic", actor.clinicId()).param("patient", patient.toString()).param("id", id.toString())
                 .query((rs, row) -> new Download(rs.getString("filename"), rs.getBytes("content")))
                 .optional().orElseThrow(ApiException::notFound);
+        audit.record(actor, AuditService.Action.ATTACHMENT_DOWNLOADED, id.toString(), 0);
+        return file;
     }
 
     private static String safeFilename(String supplied) {

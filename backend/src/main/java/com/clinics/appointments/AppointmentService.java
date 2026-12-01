@@ -124,6 +124,8 @@ public class AppointmentService implements AppointmentLookup {
                 .param("id", id).param("clinic", clinicId).param("patient", patientId).param("arrival", arrival)
                 .param("key", idempotencyKey.toString()).param("hash", hash)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        // Only a new booking is audited; a retry with the same key returned earlier.
+        audit.record(actor, AuditService.Action.APPOINTMENT_BOOKED, id, 0);
         return visible(actor, load(clinicId, id));
     }
 

@@ -112,6 +112,7 @@ public class PatientService implements PatientLookup {
                 .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
                 .param("referral", input.referralSource() == null ? null : input.referralSource().name())
                 .param("notes", optional(input.notes())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
     }
 
@@ -123,6 +124,7 @@ public class PatientService implements PatientLookup {
         jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
                 .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
                 .param("phone", input.phone().strip()).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
     }
 
@@ -130,6 +132,17 @@ public class PatientService implements PatientLookup {
     public Patient get(Actor actor, String id) {
         actor.require(Permission.PATIENTS_READ);
         return visible(actor, load(actor.clinicId(), id));
+    }
+
+    /**
+     * Opens one patient's record for a person (GET /api/patients/{id}) and records that they did.
+     * {@link #get} stays free of writes for the assistant, which only prepares drafts.
+     */
+    @Transactional
+    public Patient view(Actor actor, String id) {
+        Patient patient = get(actor, id);
+        audit.record(actor, AuditService.Action.PATIENT_VIEWED, id, 0);
+        return patient;
     }
 
     /**

@@ -6,14 +6,17 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 
 /**
  * Ties a session to the password it was opened with. Signing in stores a SHA-256 digest of the
  * account's stored password hash in the session; {@link ActiveMembershipFilter} compares it with the
- * stored hash on every request. A password changed by the doctor (docs/STAFF_ACCESS.md) produces a
- * new salted hash, so every older session stops on its next request. The password itself is never
- * kept; the session holds only a digest of the hash, on the server.
+ * stored hash on every request. A password changed by the doctor (docs/STAFF_ACCESS.md) or by the
+ * person produces a new salted hash, so every older session stops on its next request; the person's
+ * own session calls {@link #remember} again and keeps working. The password itself is never kept;
+ * the session holds only a digest of the hash, on the server.
  */
+@Component
 final class SessionStamp {
     private static final String ATTRIBUTE = SessionStamp.class.getName();
 

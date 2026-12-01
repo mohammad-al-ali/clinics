@@ -73,6 +73,12 @@ class MigrationIntegrationTest {
                     + "AND table_name = 'doctors'", Integer.class)).isZero();
             assertThat(counts(jdbc, List.copyOf(before.keySet()))).as("No clinic record is lost or added").isEqualTo(before);
 
+            // V13 (increment 1.4) adds the sign-in counters and the audit read index, and touches no data.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM login_throttle", Integer.class)).isZero();
+            assertThat(jdbc.queryForList("SELECT DISTINCT index_name FROM information_schema.statistics WHERE "
+                    + "table_schema = DATABASE() AND table_name = 'audit_events'", String.class))
+                    .contains("ix_audit_clinic_target", "ix_audit_clinic_time");
+
             // One active DOCTOR membership per clinic, for the clinic's doctor, with no stored keys.
             assertThat(jdbc.queryForList("SELECT clinic_id, account_id, role, status, treats_patients, "
                     + "CAST(created_at AS CHAR) AS created_at FROM clinic_memberships ORDER BY clinic_id"))

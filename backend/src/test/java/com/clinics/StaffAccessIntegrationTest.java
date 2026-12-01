@@ -82,7 +82,8 @@ import tools.jackson.databind.ObjectMapper;
  * a change by the doctor applies on the member's next request, and that clinics stay isolated for
  * every kind of caller. The assistant's model is scripted.
  */
-@SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "assistant.per-doctor-per-minute=200"})
+@SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "assistant.per-doctor-per-minute=200",
+        "clinics.registration.enabled=true"})
 @AutoConfigureMockMvc
 class StaffAccessIntegrationTest {
     private static final String PASSWORD = "Synthetic-test-only-123!";
@@ -145,7 +146,7 @@ class StaffAccessIntegrationTest {
         for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments",
                 "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
                 "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
-                "accounts")) {
+                "accounts", "login_throttle")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);
@@ -172,6 +173,12 @@ class StaffAccessIntegrationTest {
         matrix.put("POST /api/auth/logout", new Operation(204, EVERYONE,
                 f -> post("/api/auth/logout").session(login(f.caller().email())).with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
+        // The new password is the same text, so the later requests of the matrix can still sign in. The caller's own
+        // session survives the change; only the account's other sessions end.
+        matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
+                Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD))));
+        matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
+        matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
         matrix.put("GET /api/patients", new Operation(200, EVERYONE, f -> get("/api/patients").session(f.caller().session())));
         matrix.put("POST /api/patients", new Operation(201, EVERYONE, f -> write(post("/api/patients"), f,

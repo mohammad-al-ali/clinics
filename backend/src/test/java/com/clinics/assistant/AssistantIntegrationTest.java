@@ -79,7 +79,7 @@ class AssistantIntegrationTest {
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
         for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments", "dental_visit_procedures",
                 "dental_visits", "patient_medical_history_revisions", "patient_medical_histories", "patients",
-                "membership_permissions", "clinic_memberships", "clinics", "accounts")) {
+                "membership_permissions", "clinic_memberships", "clinics", "accounts", "login_throttle")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);

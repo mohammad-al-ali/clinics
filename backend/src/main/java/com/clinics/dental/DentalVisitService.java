@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.clinics.audit.AuditService;
 import com.clinics.finance.LedgerService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
@@ -34,11 +35,13 @@ public class DentalVisitService implements VisitLookup {
     private final JdbcClient jdbc;
     private final PatientService patients;
     private final LedgerService ledger;
+    private final AuditService audit;
 
-    public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger) {
+    public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit) {
         this.jdbc = jdbc;
         this.patients = patients;
         this.ledger = ledger;
+        this.audit = audit;
     }
 
     /**
@@ -88,6 +91,7 @@ public class DentalVisitService implements VisitLookup {
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
         if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.fee(), occurred);
+        audit.record(actor, AuditService.Action.VISIT_RECORDED, id, 0);
         return new Visit(id, occurred, created, notes, procedures);
     }
 

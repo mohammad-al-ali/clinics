@@ -1,20 +1,35 @@
 package com.clinics.audit;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * The audit trail: who did what, to which record, when. Metadata only: an event never holds a
+ * patient's name, a phone number, a note, a search text, or a password.
+ */
 @Service
 public class AuditService {
     public enum Action { PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED,
         PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED,
-        STAFF_ENABLED, STAFF_PASSWORD_SET }
+        STAFF_ENABLED, STAFF_PASSWORD_SET,
+        // Added in increment 1.4. Failed sign-ins are not events: they are the counters of LoginThrottle.
+        LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED,
+        ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED }
+
+    public static final int MAX_PAGE = 100;
+
+    /** One event as the clinic's doctor reads it. */
+    public record Event(Action action, String actorAccountId, String actorEmail, String targetId, Instant occurredAt) {}
 
     private final JdbcClient jdbc;
 
@@ -22,9 +37,22 @@ public class AuditService {
         this.jdbc = jdbc;
     }
 
-    /** Records who did it: the acting account, in the clinic it acted in. Metadata only. */
+    /**
+     * Records who did it: the acting account, in the clinic it acted in. Metadata only. It joins the
+     * transaction of the action it describes, so the two commit or roll back together.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(Actor actor, Action action, String targetId, long targetVersion) {
+        insert(actor, action, targetId, targetVersion);
+    }
+
+    /** For an event that has no other write to commit with, such as signing in or out. Opens its own transaction. */
+    @Transactional
+    public void recordAlone(Actor actor, Action action, String targetId) {
+        insert(actor, action, targetId, 0);
+    }
+
+    private void insert(Actor actor, Action action, String targetId, long targetVersion) {
         jdbc.sql("""
                 INSERT INTO audit_events (id, clinic_id, actor_account_id, action, target_id, target_version, occurred_at)
                 VALUES (:id, :clinic, :actor, :action, :target, :version, :at)
@@ -33,5 +61,28 @@ public class AuditService {
                 .param("actor", actor.accountId()).param("action", action.name())
                 .param("target", targetId).param("version", targetVersion)
                 .param("at", LocalDateTime.now(ZoneOffset.UTC)).update();
+    }
+
+    /**
+     * The caller's clinic's events, newest first, at most {@code limit} (1 to {@value #MAX_PAGE}).
+     * {@code before} pages backwards: the events that happened strictly before that instant, which
+     * is the {@code occurredAt} of the last event of the previous page.
+     */
+    @Transactional(readOnly = true)
+    public List<Event> list(Actor actor, int limit, Instant before) {
+        actor.require(Permission.STAFF_MANAGE);
+        int size = Math.max(1, Math.min(limit, MAX_PAGE));
+        var query = jdbc.sql("""
+                SELECT e.action, e.actor_account_id, a.email, e.target_id, e.occurred_at
+                FROM audit_events e JOIN accounts a ON a.id = e.actor_account_id
+                WHERE e.clinic_id = :clinic
+                """ + (before == null ? "" : " AND e.occurred_at < :before") + """
+                 ORDER BY e.occurred_at DESC, e.id DESC LIMIT :size
+                """)
+                .param("clinic", actor.clinicId()).param("size", size);
+        if (before != null) query = query.param("before", LocalDateTime.ofInstant(before, ZoneOffset.UTC));
+        return query.query((rs, row) -> new Event(Action.valueOf(rs.getString("action")),
+                rs.getString("actor_account_id"), rs.getString("email"), rs.getString("target_id"),
+                rs.getObject("occurred_at", LocalDateTime.class).toInstant(ZoneOffset.UTC))).list();
     }
 }

@@ -13,6 +13,12 @@ info:
     Fetch /api/auth/csrf before writes and again after login/logout. Send its token
     in the returned headerName; preserve JSESSIONID cookies. Login uses form data.
     Errors carry stable code values for client localization. Examples are synthetic.
+    Failed sign-ins are counted durably by email and by client address; a locked key answers 429
+    TOO_MANY_ATTEMPTS with Retry-After, and an unknown email is counted and answered like a wrong password.
+    Every response carries Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and
+    X-Frame-Options; Strict-Transport-Security is added when the request is secure (behind a proxy, as
+    X-Forwarded-Proto says). Public registration is closed unless the server enables it. Passwords follow one
+    policy everywhere they are chosen (WEAK_PASSWORD).
     Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
 servers:
   - url: http://localhost:8080
@@ -28,6 +34,8 @@ tags:
   - name: Statistics
   - name: Assistant
   - name: Staff
+  - name: Audit
+  - name: Operations
 paths:
   /api/auth/csrf:
     get:
@@ -50,7 +58,12 @@ paths:
       operationId: registerDoctor
       tags: [Identity]
       security: []
-      description: Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
+      description: >-
+        Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
+        Closed unless the server sets clinics.registration.enabled (CLINICS_REGISTRATION_ENABLED): then it answers
+        403 REGISTRATION_CLOSED before anything else, even before the CSRF check, and creates nothing. A clinic is
+        otherwise created by the super admin (a later increment). 400 WEAK_PASSWORD when the password breaks the
+        policy (see the Problem schema); the response never repeats it.
       requestBody:
         required: true
         content:
@@ -86,7 +99,11 @@ paths:
       security: []
       description: >-
         Requires CSRF. Rotates the session ID; fetch a new CSRF token after login. An account whose clinic
-        membership is disabled gets the same 401 INVALID_CREDENTIALS as a wrong password.
+        membership is disabled, and an email nobody has, get the same 401 INVALID_CREDENTIALS as a wrong password.
+        Every failure counts against the lower-cased email and against the client address. After 5 failures for
+        one email, or 30 for one address, inside 15 minutes that key is locked for 15 minutes: the answer is 429
+        TOO_MANY_ATTEMPTS with a Retry-After header (seconds), and the password is not checked, even when it is
+        right. A successful sign-in clears the email's count and records an audit event (LOGIN).
       requestBody:
         required: true
         content:
@@ -101,14 +118,44 @@ paths:
         '204': {description: Logged in; retain the session cookie.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /api/auth/logout:
     post:
       operationId: logout
       tags: [Identity]
-      description: Requires CSRF. Invalidates session and expires session cookie.
+      description: Requires CSRF. Invalidates session and expires session cookie. Records an audit event (LOGOUT).
       responses:
         '204': {description: Session invalidated.}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/password:
+    post:
+      operationId: changeOwnPassword
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session, and no permission: everyone changes their own password. The
+        current password is checked first, under the same counters and locks as signing in: a wrong one answers
+        400 INVALID_CURRENT_PASSWORD and counts as a failed sign-in, and a locked caller gets 429 TOO_MANY_ATTEMPTS
+        without the password being checked. The new password follows the password policy (400 WEAK_PASSWORD).
+        After the change every other session of the account ends on its next request (401
+        AUTHENTICATION_REQUIRED); the calling session keeps working. Records an audit event (PASSWORD_CHANGED)
+        that holds no password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, format: password, maxLength: 72}
+                newPassword: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes. A shorter one answers VALIDATION_FAILED.}
+      responses:
+        '204': {description: The password was replaced.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /api/auth/me:
     get:
       operationId: getCurrentClinic
@@ -158,6 +205,7 @@ paths:
         Requires PATIENTS_WRITE and CSRF. The full patient form (D24): name, phone, sex, and birth date are required; the rest is
         optional. An age entered instead of a date is sent as an estimated birth date. Duplicates and shared
         family phone numbers are allowed.
+        Records an audit event (PATIENT_CREATED) in the same transaction.
       requestBody:
         required: true
         content:
@@ -178,7 +226,7 @@ paths:
     get:
       operationId: getPatient
       tags: [Patients]
-      description: Requires PATIENTS_READ.
+      description: Requires PATIENTS_READ. Records an audit event (PATIENT_VIEWED) with the patient's id only.
       responses:
         '200':
           description: Patient in the caller's clinic.
@@ -216,7 +264,9 @@ paths:
     get:
       operationId: getMedicalHistory
       tags: [Patients]
-      description: Requires MEDICAL_READ and a patient of the caller's clinic. Before the first save, recorded is false and version is 0.
+      description: >-
+        Requires MEDICAL_READ and a patient of the caller's clinic. Before the first save, recorded is false and version is 0.
+        Records an audit event (PATIENT_VIEWED) with the patient's id only.
       responses:
         '200':
           description: The current medical history.
@@ -277,6 +327,8 @@ paths:
         booking's current state with 201; changed request returns 409. Keys are
         retained with bookings. Never retry a timed-out booking with a new key.
         Reason and note are optional and are part of the compared request.
+        A new booking records audit events (APPOINTMENT_BOOKED, and PATIENT_CREATED for a new patient); a replay
+        records none.
       parameters:
         - in: header
           name: Idempotency-Key
@@ -406,7 +458,9 @@ paths:
     post:
       operationId: uploadPatientAttachment
       tags: [Attachments]
-      description: Requires FILES_WRITE, a patient of the caller's clinic, and CSRF. Upload one file up to 5 MiB with a PDF, JPEG, or PNG signature.
+      description: >-
+        Requires FILES_WRITE, a patient of the caller's clinic, and CSRF. Upload one file up to 5 MiB with a PDF, JPEG, or PNG signature.
+        Records an audit event (ATTACHMENT_UPLOADED) with the attachment's id only.
       requestBody:
         required: true
         content:
@@ -449,7 +503,9 @@ paths:
     get:
       operationId: downloadPatientAttachment
       tags: [Attachments]
-      description: Requires FILES_READ and a patient and attachment of the caller's clinic.
+      description: >-
+        Requires FILES_READ and a patient and attachment of the caller's clinic. Records an audit event
+        (ATTACHMENT_DOWNLOADED) with the attachment's id only.
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {in: path, name: attachmentId, required: true, schema: {type: string, format: uuid}}
@@ -476,6 +532,7 @@ paths:
         Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF; a request with a fee also requires
         FINANCE_WRITE and is refused whole without it. Atomically records a completed visit, its procedures, and
         an optional fee charge. No automatic retry; another POST creates another visit.
+        Records an audit event (VISIT_RECORDED) with the visit's id only.
       requestBody:
         required: true
         content:
@@ -791,6 +848,7 @@ paths:
         400 PERMISSION_NOT_GRANTABLE when permissions includes STAFF_MANAGE, 400 UNKNOWN_PERMISSION for a key
         outside the catalogue, 409 EMAIL_TAKEN when the email already has an account (a disabled member's
         included); nothing else about that account is disclosed.
+        400 WEAK_PASSWORD when the temporary password breaks the password policy.
       requestBody:
         required: true
         content:
@@ -846,6 +904,7 @@ paths:
         working, and every session opened with it ends on its next request (401 AUTHENTICATION_REQUIRED).
         Records an audit event (STAFF_PASSWORD_SET) that holds no password. 404 for a member of another clinic;
         409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor.
+        400 WEAK_PASSWORD when the new password breaks the password policy.
       requestBody:
         required: true
         content:
@@ -863,12 +922,80 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/audit:
+    get:
+      operationId: listAuditEvents
+      tags: [Audit]
+      description: >-
+        Requires STAFF_MANAGE, so only the clinic's doctor; a secretary gets 403 whatever other keys she has.
+        The caller's own clinic only, newest first, at most 100 per page. Page backwards with before, the
+        occurredAt of the last event of the previous page (events at the very same microsecond can be missed at
+        a page boundary). Events are metadata only: the action, who did it, the id of the record it touched, and
+        when. They never hold a patient name, a phone number, a note, a search text, or a password. Failed
+        sign-ins are not events. Reading the trail is not itself an event.
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {in: query, name: before, schema: {type: string, format: date-time}, description: Only events strictly before this instant.}
+      responses:
+        '200':
+          description: The events, newest first.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}, maxItems: 100}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/health:
+    get:
+      operationId: getHealth
+      tags: [Operations]
+      security: []
+      description: >-
+        For a load balancer or an uptime monitor. No session and no CSRF. 200 when the database answers a trivial
+        query, 503 when it does not. Never cached, and it reveals nothing else: no version, address, or error text.
+      responses:
+        '200':
+          description: The database answers.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+              example: {status: UP}
+        '503':
+          description: The database does not answer.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+              example: {status: DOWN}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
   parameters:
     Id: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
   schemas:
+    AuditAction:
+      type: string
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED]
+    AuditEvent:
+      type: object
+      required: [action, actorAccountId, actorEmail, targetId, occurredAt]
+      properties:
+        action: {$ref: '#/components/schemas/AuditAction'}
+        actorAccountId: {type: string, format: uuid, description: The account that acted, in this clinic.}
+        actorEmail: {type: string}
+        targetId: {type: string, format: uuid, description: The record the action touched (a patient, appointment, visit, attachment, ledger entry, staff membership, or the account itself for LOGIN, LOGOUT, and PASSWORD_CHANGED).}
+        occurredAt: {type: string, format: date-time}
+    WeakPasswordReason:
+      type: string
+      enum: [TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL]
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [UP, DOWN]}
     ClinicActivity:
       type: object
       required: [from, to, timezone, appointments, completedVisits, newPatients]
@@ -1411,7 +1538,10 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, UNKNOWN_PERMISSION, PERMISSION_NOT_GRANTABLE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, PERMISSION_NOT_GRANTABLE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+        reason:
+          allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
+          description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.
   responses:
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.
@@ -1419,10 +1549,10 @@ components:
     Unauthorized:
       description: >-
         Missing session, invalid credentials, or a session whose clinic membership was disabled or removed, or
-        whose account password the doctor replaced after the session was opened (AUTHENTICATION_REQUIRED).
+        whose account password was replaced (by the doctor, or by the person from another session) after the session was opened (AUTHENTICATION_REQUIRED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Forbidden:
-      description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED).
+      description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED), or public registration is closed (REGISTRATION_CLOSED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     NotFound:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
@@ -1441,6 +1571,14 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     UnsupportedMediaType:
       description: The recording is not 16-bit PCM mono WAV (UNSUPPORTED_AUDIO).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    TooManyAttempts:
+      description: >-
+        Too many failed sign-ins for this email or this client address (TOO_MANY_ATTEMPTS). The key stays locked for
+        15 minutes after its fifth (email) or thirtieth (address) failure in 15 minutes; Retry-After says how many
+        seconds are left. The password is not checked while locked.
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     TooManyRequests:
       description: Too many assistant requests from this account (ASSISTANT_RATE_LIMITED). Wait and retry, or continue manually.

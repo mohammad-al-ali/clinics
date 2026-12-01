@@ -37,7 +37,7 @@ public class PatientController {
 
     @GetMapping("/{id}")
     public PatientService.Patient get(Authentication auth, @PathVariable UUID id) {
-        return patients.get(clinics.current(auth), id.toString());
+        return patients.view(clinics.current(auth), id.toString());
     }
 
     @PutMapping("/{id}")

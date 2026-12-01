@@ -6,10 +6,15 @@ spring:
     username: ${DB_USERNAME:clinics}
     password: ${DB_PASSWORD}
     hikari:
-      maximum-pool-size: 5
+      maximum-pool-size: ${DB_POOL_MAX:10}
       minimum-idle: 1
+      # A health check must answer 503 within seconds when the database is down, not after 30.
+      connection-timeout: 5000
   flyway:
     enabled: true
+  lifecycle:
+    # With server.shutdown=graceful: let running requests finish before the application stops.
+    timeout-per-shutdown-phase: 20s
   servlet:
     multipart:
       max-file-size: 5MB
@@ -27,6 +32,10 @@ spring:
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${PORT:8080}
+  shutdown: graceful
+  # Behind a reverse proxy the scheme, host, and client address come from X-Forwarded-* headers.
+  # Trusted-proxy assumption: the application must not be reachable except through that proxy (README).
+  forward-headers-strategy: framework
   servlet:
     session:
       timeout: 30m
@@ -53,3 +62,18 @@ logging:
   level:
     # DEBUG on the HTTP client would log request bodies, which contain the doctor's words.
     org.springframework.web.client: INFO
+clinics:
+  registration:
+    # A clinic is created by the super admin (a later increment). Open public registration only for
+    # local development and the browser test: CLINICS_REGISTRATION_ENABLED=true.
+    enabled: ${CLINICS_REGISTRATION_ENABLED:false}
+  security:
+    # After this many failed sign-ins for one email, or for one client address, inside the window,
+    # that key is locked for the lock duration (answer 429 TOO_MANY_ATTEMPTS with Retry-After).
+    max-failures-per-email: 5
+    max-failures-per-ip: 30
+    failure-window: 15m
+    lock-duration: 15m
+    # Blank means the default policy for the Flutter web app served from the same origin
+    # (SecurityProperties.DEFAULT_CSP). Set CLINICS_CONTENT_SECURITY_POLICY to relax it without a rebuild.
+    content-security-policy: ${CLINICS_CONTENT_SECURITY_POLICY:}

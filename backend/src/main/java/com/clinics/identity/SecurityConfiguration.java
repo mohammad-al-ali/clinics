@@ -9,6 +9,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import com.clinics.audit.AuditService;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -25,6 +31,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 @Configuration
+@EnableConfigurationProperties({SecurityProperties.class, RegistrationProperties.class})
 public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
@@ -53,17 +60,27 @@ public class SecurityConfiguration {
      * application service, which is where a new operation must be authorised.
      */
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, JdbcClient jdbc) throws Exception {
-        var stamps = new SessionStamp(jdbc);
-        http.authorizeHttpRequests(auth -> auth
+    SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, SessionStamp stamps, LoginThrottle throttle,
+                                 AuditService audit, SecurityProperties security,
+                                 RegistrationProperties registration) throws Exception {
+        http.headers(headers -> headers
+                    // On every response. Strict-Transport-Security is written by Spring Security only when
+                    // the request is secure, which behind a proxy comes from X-Forwarded-Proto.
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(security.policy()))
+                    .contentTypeOptions(Customizer.withDefaults())
+                    .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                    .permissionsPolicyHeader(policy -> policy.policy("camera=(self), microphone=(self), geolocation=()"))
+                    .frameOptions(frames -> frames.deny())
+                    .httpStrictTransportSecurity(hsts -> hsts.maxAgeInSeconds(31_536_000).includeSubDomains(false)))
+                .authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.GET, "/", "/index.html", "/flutter.js", "/flutter_bootstrap.js",
                             "/flutter_service_worker.js", "/main.dart.js", "/main.dart.wasm", "/main.dart.mjs",
                             "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
                             "/version.json").permitAll()
-                    .requestMatchers("/api/auth/csrf", "/api/auth/register", "/error").permitAll()
+                    .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/health", "/error").permitAll()
                     .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
                     .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
-                    .requestMatchers("/api/staff", "/api/staff/**").access(anyOf(clinics, STAFF_MANAGE))
+                    .requestMatchers("/api/staff", "/api/staff/**", "/api/audit").access(anyOf(clinics, STAFF_MANAGE))
                     .requestMatchers("/api/patients/*/payments", "/api/patients/*/charges", "/api/patients/*/ledger",
                             "/api/patients/*/ledger/**", "/api/patients/*/balance")
                         .access(anyOf(clinics, FINANCE_READ, FINANCE_WRITE))
@@ -77,16 +94,33 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
                 .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
+                // A closed registration answers before anything else, even before the CSRF check.
+                .addFilterBefore(new RegistrationGate(registration), CsrfFilter.class)
+                // A locked email or address answers 429 before the password is looked at.
+                .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
                     .successHandler((req, res, auth) -> {
                         // The session lives only while the password it was opened with does.
                         stamps.remember(req.getSession(), auth.getName());
+                        throttle.clearEmail(auth.getName());
+                        clinics.find(auth).ifPresent(actor ->
+                                audit.recordAlone(actor, AuditService.Action.LOGIN, actor.accountId()));
                         res.setStatus(204);
                     })
-                    .failureHandler((req, res, ex) -> error(res, 401, "INVALID_CREDENTIALS")))
+                    .failureHandler((req, res, ex) -> {
+                        // Unknown email, wrong password, and a disabled member count and answer alike.
+                        throttle.recordFailure(req.getParameter("email"), req.getRemoteAddr());
+                        error(res, 401, "INVALID_CREDENTIALS");
+                    }))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
                     .deleteCookies("JSESSIONID")
-                    .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
+                    .logoutSuccessHandler((req, res, auth) -> {
+                        if (auth != null) {
+                            clinics.find(auth).ifPresent(actor ->
+                                    audit.recordAlone(actor, AuditService.Action.LOGOUT, actor.accountId()));
+                        }
+                        res.setStatus(204);
+                    }))
                 .exceptionHandling(errors -> errors
                     .authenticationEntryPoint((req, res, ex) -> error(res, 401, "AUTHENTICATION_REQUIRED"))
                     .accessDeniedHandler((req, res, ex) -> error(res, 403, "ACCESS_DENIED")))

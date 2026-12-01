@@ -199,5 +199,39 @@ Server side only; the screens come later from approved Figma frames (D53).
   accepted as grantable) each failed the suite and were removed. Not verified: MySQL
   8.4 and any screen.
 - Unresolved: whether a clinic is limited to one secretary for now (still not capped).
-  No self-service password change exists yet, so the doctor resets a lost or temporary
-  password.
+  No self-service password change existed yet, so the doctor reset a lost or temporary
+  password (a person can now change their own: see increment 1.4).
+
+### Increment 1.4: security hardening (2026-12-02)
+Server side only. Nothing in the permission catalogue changed.
+
+- **Sign-in throttling**, durable in `login_throttle` (migration `V13`, which also adds the audit read index):
+  5 failures for one email (SHA-256 of the lower-cased email, whether or not the account exists) or 30 for one
+  client address inside 15 minutes lock that key for 15 minutes. A locked key answers 429 `TOO_MANY_ATTEMPTS` with
+  `Retry-After` before any password is checked; an unknown email is counted and answered like a wrong password.
+  A successful sign-in clears the email key. The limits are `clinics.security.*` properties.
+- **`POST /api/auth/password`**: any signed-in person, no permission. A wrong current password is a failure in the
+  same counters (400 `INVALID_CURRENT_PASSWORD`). The other sessions of the account end on their next request through
+  `SessionStamp`; the calling session is stamped again and keeps working. Audited as `PASSWORD_CHANGED`.
+- **Password policy** (`PasswordPolicy`): 12 to 72 bytes, not the email or its local part, not on a built-in list of
+  133 common passwords or one repeated character, at registration, staff creation, the doctor's reset, and the
+  change. 400 `WEAK_PASSWORD` with a generic `reason` (`TOO_SHORT`, `TOO_COMMON`, `SAME_AS_EMAIL`). A request whose
+  password is under 12 characters is still refused by the request validation as `VALIDATION_FAILED`, as before, so
+  `TOO_SHORT` is only seen by code that calls the services directly.
+- **Registration closed** unless `clinics.registration.enabled` is true: 403 `REGISTRATION_CLOSED`, ahead of the CSRF
+  check. The CI `connected_browser` job and the local assistant script turn it on. `GET /api/auth/csrf` stays open.
+- **Headers** (CSP from a property, nosniff, no-referrer, permissions policy, frame options, HSTS on secure requests)
+  and **proxy awareness** (`server.forward-headers-strategy: framework`; the application must be reachable through the
+  proxy only).
+- **Audit**: `LOGIN`, `LOGOUT`, `PATIENT_CREATED`, `APPOINTMENT_BOOKED`, `VISIT_RECORDED`, `ATTACHMENT_UPLOADED`,
+  `ATTACHMENT_DOWNLOADED`, `PATIENT_VIEWED` (one patient, and the medical history), `PASSWORD_CHANGED`. Each is written
+  in the transaction of its action where there is one, with the record's id and no patient data. The assistant's
+  read-only patient lookup writes nothing. `GET /api/audit?limit=&before=` needs `STAFF_MANAGE` and stays in the
+  caller's clinic. A search is not audited.
+- **`GET /api/health`** and graceful shutdown (20 s); `DB_POOL_MAX` sets the pool size (default 10).
+- Not built: durable sessions (they remain in memory), email-based password reset (no email sender).
+- Verified on 2026-12-02 with the whole backend suite on a disposable MySQL 8.0 through
+  `backend/scripts/Test-LocalMySql.ps1`: 518 tests, no failures (471 before). Two faults planted on purpose (the lock
+  check skipped in the sign-in filter, the medical-history read left unaudited) each failed the suite and were removed.
+  Not verified: MySQL 8.4 (the CI service), the Content-Security-Policy against the real Flutter bundle, a real
+  reverse proxy, and a real server restart for the durable counters.
