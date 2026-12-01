@@ -18,6 +18,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "mobile/build/web-spike"],
       "port": 8767
+    },
+    {
+      "name": "tooth-spike",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8768", "--bind", "127.0.0.1", "--directory", "mobile/build/web-tooth"],
+      "port": 8768
     }
   ]
 }
