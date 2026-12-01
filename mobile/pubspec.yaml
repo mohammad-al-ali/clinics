@@ -11,8 +11,6 @@ dependencies:
     sdk: flutter
   glass_ui:
     path: ../packages/glass_ui
-  flutter_localizations:
-    sdk: flutter
   http: 1.6.0
   http_parser: 4.1.2
   image_picker: 1.2.4

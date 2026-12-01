@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:glass_ui/glass_ui.dart';
 
 // Colours, theme, and glass widgets come from the reusable package (docs/DESIGN_SYSTEM.md).

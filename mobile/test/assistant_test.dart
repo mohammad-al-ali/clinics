@@ -9,7 +9,7 @@ import 'package:clinics_mobile/assistant/speech_input.dart';
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final day = DateTime(2026, 11, 6, 9, 30);
