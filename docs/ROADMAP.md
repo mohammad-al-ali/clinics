@@ -7,9 +7,10 @@ continue [backend expansion](BACKEND_EXPANSION.md) while Flutter setup is pendin
 ## Current order (owner, 2026-11-30)
 This order replaces every stage below. See D46 to D53. Sizes: S, M, L; no dates.
 
-**Phase 0, operations.** 0.1 record the decisions (S). 0.2 CI runs backend and
-Flutter tests on every push (S). 0.3 Dockerfile, health endpoint, and a free
-staging deployment (M).
+**Phase 0, operations.** 0.1 record the decisions (done). 0.2 CI runs backend and
+Flutter tests on every push (written; it has not run yet). 0.3 Dockerfile, health
+endpoint, and a staging deployment: postponed by the owner (D57); development
+stays local.
 
 **Design track, alongside Phase 1.** Done: Figma write access, the visual
 direction (D54), and the component kit (D58). Next: move the app to
