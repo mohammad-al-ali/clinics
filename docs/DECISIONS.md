@@ -61,8 +61,10 @@ engineering recommendation; pending means no choice has been made.
 | D53 | Design. The owner rejected the glass colours and effect and found the app lifeless: no illustrations, charts, real tooth chart, or motion. A new design is built in Figma first, in light and dark, approved there, then implemented. Supersedes the visual part of D39; the token architecture of `packages/glass_ui` is kept and re-skinned. Amiri (D41) stays, to be re-tested at small sizes. |
 | D54 | Visual direction (owner, 2026-12-01). The direction in the Figma file "Clinics — Design System" is approved for now: solid surfaces without glass, one brand-filled panel for the next appointment, small charts, and a floating navigation bar. The brand colour is a user setting with presets such as royal blue and emerald green; it is not fixed per clinic. Light and dark both ship. A ready-made component kit is being tried first (`shadcn_ui` over Material, with `fl_chart`); adopting it waits for the owner's review of one screen. |
 | D55 | Roles (owner, 2026-12-01). There is no separate owner role: a doctor has a clinic and holds every permission in it. The doctor has a secretary, later possibly several, and grants each one permissions such as finance and expense management. One doctor managing several clinics comes later; the schema must not block it. Replaces the owner, doctor, and assistant roles proposed in `STAFF_ACCESS.md`. Pending: whether a clinic also has other doctors with percentage shares (D46 includes splitting payments by doctors' percentages). |
+| D56 | No percentage shares (owner, 2026-12-01). Splitting payments by doctors' percentages is cancelled, so statistics cover the clinic's performance only. Amends feature four of D46. Assumed from this and D55, for the owner to correct: a clinic has one doctor, and increment 1.3 (several doctors) moves after the first sale. |
+| D57 | Hosting choice (owner, 2026-12-01). The owner confirms he is in Syria and chooses Render. **Conflict:** Render's terms, section 1.7 (read 2026-11-30), require that the user is not a citizen or resident of, or located in, Syria, and allow immediate termination. Deployment to Render is therefore held: it needs written confirmation from Render, or another host. No deployment may rely on a false statement of residence or on hiding the location. Provider-neutral packaging (Dockerfile, health endpoint) proceeds. |
 
-D32 to D55 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
+D32 to D57 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
 several doctors and branches are now in scope in the order D37 gives. D04
 supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes
@@ -124,9 +126,8 @@ See [Hosting](HOSTING.md) for limitations.
 6. Real-data model provider and tier, coverage for the Syrian clinic, retention, and measured accuracy/latency of the development model with human recordings.
 7. Data handling, access controls, recovery/export, and real-patient pilot readiness.
 8. Pilot duration, numeric usability/accuracy targets, and commercial pricing.
-12. The free web and database hosts, then the paid host and how to pay for it from Syria (D52).
+12. A host whose terms allow a user in Syria, or Render's written confirmation (D57); then the database host and how to pay from Syria (D52).
 13. The secretary's starting permissions (D55); proposed in `STAFF_ACCESS.md`.
-17. Whether a clinic has other doctors with percentage shares besides the clinic's doctor (D46, D55).
 14. A dentist's review of tooth states and the dental diagnosis questions (D46, D49).
 15. The provider and per-message cost of automatic reminders (D47).
 16. Legal review of the privacy policy, terms, and patient consent wording.

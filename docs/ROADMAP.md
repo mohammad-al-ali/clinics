@@ -16,7 +16,7 @@ direction for approval; variables, components, shell, and existing screens;
 re-skin the app once after approval; then frames for each feature before its UI.
 
 **Phase 1, foundations.** 1.1 accounts, memberships, permissions (L). 1.2 staff
-management (M). 1.3 several doctors (M). 1.4 security hardening and closing
+management (M). 1.3 several doctors: moved after the first sale (D56). 1.4 security hardening and closing
 public registration (L). 1.5 subscription, super admin, read-only enforcement,
 run-time assistant settings, admin app (L + M). 1.6 off-site backups, restore,
 export, monitoring (M).
@@ -25,8 +25,8 @@ export, monitoring (M).
 states and chart API (M). 2.3 interactive 2D chart (L). 2.4 treatment plans (L).
 2.5 diagnosis template engine with the dental set (L). 2.6 prescriptions (M).
 
-**Phase 3, money.** 3.1 doctor share on each ledger entry (M). 3.2 invoices and
-receipts with gap-free numbers (M). 3.3 charts and the doctor-share report (M).
+**Phase 3, money.** 3.1 cancelled: no doctor shares (D56). 3.2 invoices and
+receipts with gap-free numbers (M). 3.3 statistics charts (M).
 3.4 clinic expenses with their permissions (M, D55).
 
 **Phase 4, sharing and public pages.** 4.1 Syrian phone normalisation and

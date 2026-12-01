@@ -15,6 +15,8 @@ Facts read from each provider's own pages on that date. Prices and terms change;
 | Supabase free | PostgreSQL only. 500 MB, paused after a week without use, no backups. Paid from USD 25 a month. Terms name no country. |
 | Hostinger VPS (KVM 1) | Not free: 1 vCPU, 4 GB RAM, 50 GB disk, Docker supported. USD 6.49 a month with 24 months prepaid, renewing at USD 11.99. Its sanctions clause does not name Syria. |
 
+The owner chose Render on 2026-12-01 while confirming he is in Syria, which section 1.7 forbids. Nothing is deployed there. See D57.
+
 Open points:
 - 512 MB is small for Spring Boot. It needs a small heap and will start slowly on 0.1 CPU. Not measured.
 - TiDB has not been tried with this schema or with Flyway. The migrations use CHECK constraints, and the booking code uses `SELECT ... FOR UPDATE`.
