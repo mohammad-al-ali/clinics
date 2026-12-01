@@ -59,8 +59,9 @@ engineering recommendation; pending means no choice has been made.
 | D51 | Public pages. <ul><li>Patient link: an unguessable link plus a verification question (last four phone digits or birth year), revocable by the doctor. It shows the treatment plan, appointments, and payments only.</li><li>Online booking: a link per clinic and per doctor. A request never creates a patient until the doctor accepts; the doctor accepts, rejects, or reschedules.</li></ul> |
 | D52 | Hosting. Free services first (Render for the server), paid hosting before any real patient data. This replaces AWS (D10). The database host is pending: MySQL stays the default (D12); Supabase would mean moving the backend to PostgreSQL. |
 | D53 | Design. The owner rejected the glass colours and effect and found the app lifeless: no illustrations, charts, real tooth chart, or motion. A new design is built in Figma first, in light and dark, approved there, then implemented. Supersedes the visual part of D39; the token architecture of `packages/glass_ui` is kept and re-skinned. Amiri (D41) stays, to be re-tested at small sizes. |
+| D54 | Visual direction (owner, 2026-12-01). The direction in the Figma file "Clinics — Design System" is approved for now: solid surfaces without glass, one brand-filled panel for the next appointment, small charts, and a floating navigation bar. The brand colour is a user setting with presets such as royal blue and emerald green; it is not fixed per clinic. Light and dark both ship. A ready-made component kit is being tried first (`shadcn_ui` over Material, with `fl_chart`); adopting it waits for the owner's review of one screen. |
 
-D32 to D53 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
+D32 to D54 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
 several doctors and branches are now in scope in the order D37 gives. D04
 supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes

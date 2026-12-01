@@ -88,6 +88,56 @@ android_apk:
     paths:
       - mobile/build/app/outputs/flutter-apk/app-debug.apk
 
+# Runs on every push: analysis and tests only. The web builds stay in the manual flutter_web job.
+flutter_tests:
+  extends: flutter_web
+  rules:
+    - when: on_success
+  timeout: 15 minutes
+  script:
+    - cd mobile
+    - flutter pub get
+    - flutter analyze
+    - flutter test
+    - cd ../packages/glass_ui
+    - flutter pub get
+    - flutter test
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - mobile/pubspec.lock
+
+# Runs on every push: the whole backend suite on a disposable MySQL. A failing test fails the pipeline.
+backend_tests:
+  stage: verify
+  image: maven:3.9-eclipse-temurin-21
+  tags: [saas-linux-small-amd64]
+  timeout: 15 minutes
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: clinics_test_ci
+    MYSQL_USER: clinics_test
+    MYSQL_PASSWORD: disposable-ci-only
+    MYSQL_ROOT_PASSWORD: disposable-root-ci-only
+    DB_URL: "jdbc:mysql://mysql:3306/clinics_test_ci?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false"
+    DB_USERNAME: clinics_test
+    DB_PASSWORD: disposable-ci-only
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key: maven
+    paths:
+      - .m2/repository
+  script:
+    - mvn --batch-mode --no-transfer-progress -f backend/pom.xml verify
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
+
 # Disposable MySQL + the actual browser client. No AWS resources or real records.
 connected_browser:
   stage: integration
