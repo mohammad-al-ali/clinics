@@ -123,8 +123,8 @@ pending 11).
   only; the server decides.
 
 ## Out of this increment
-- Screens and endpoints for adding staff and editing permissions (1.2). Until
-  then staff exist only through tests, by the internal `StaffService`.
+- Screens for adding staff and editing permissions. The endpoints exist since 1.2;
+  see [Implemented](#implemented).
 - Further doctors in a clinic and treating-doctor attribution (1.3, after the first sale, D56).
 - A doctor with several clinics, and choosing between them.
 - Expenses and their permission keys.
@@ -169,3 +169,35 @@ Server side, 2026-12-01 (no screens or staff endpoints; those are 1.2).
 - Not verified: MySQL 8.4 (the CI service), the Flutter client against the new
   `/api/auth/me` fields, and a secretary using the screens. The client is
   unchanged and still assumes a doctor.
+
+### Increment 1.2: staff endpoints (2026-12-01)
+Server side only; the screens come later from approved Figma frames (D53).
+
+- `GET /api/staff`, `POST /api/staff`, `PATCH /api/staff/{id}`, and
+  `POST /api/staff/{id}/password`, all needing `STAFF_MANAGE`, which only the clinic's
+  doctor holds. The URL rule and `StaffService` both enforce it, so a secretary gets
+  403 `ACCESS_DENIED` whatever other keys she holds.
+- `STAFF_MANAGE` is never granted: a request that includes it answers 400
+  `PERMISSION_NOT_GRANTABLE`, and the service refuses it too. Unknown keys answer 400
+  `UNKNOWN_PERMISSION`. The clinic's doctor cannot be edited, disabled, or given a
+  password: 409 `CLINIC_DOCTOR_PROTECTED`. A taken email answers 409 `EMAIL_TAKEN`,
+  a disabled member's email included. Another clinic's member answers 404.
+- Disabling is the removal; nothing is deleted, and re-enabling restores the member
+  with the keys stored.
+- A new temporary password replaces the hash. Signing in stores a SHA-256 digest of the
+  account's password hash in the session (`SessionStamp`), and `ActiveMembershipFilter`
+  compares it on every API request, so every session opened with the old password
+  answers 401 on its next request. No schema change. Sessions open before this
+  increment lack the digest and are asked to sign in again once.
+- Audit actions `STAFF_ADDED`, `STAFF_UPDATED`, `STAFF_DISABLED`, `STAFF_ENABLED`, and
+  `STAFF_PASSWORD_SET` (these replace the 1.1 `MEMBER_*` names, which no endpoint ever
+  wrote) record the acting account and the membership id, written only when something
+  changed. `audit_events` has no metadata column, so changed key names are not stored.
+- Verified on 2026-12-01 with the whole backend suite on a disposable MySQL 8.0
+  through `backend/scripts/Test-LocalMySql.ps1`: 471 tests, no failures (466 before).
+  Two faults planted on purpose (the password digest check skipped, `STAFF_MANAGE`
+  accepted as grantable) each failed the suite and were removed. Not verified: MySQL
+  8.4 and any screen.
+- Unresolved: whether a clinic is limited to one secretary for now (still not capped).
+  No self-service password change exists yet, so the doctor resets a lost or temporary
+  password.

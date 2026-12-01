@@ -44,7 +44,7 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(32);
+        assertThat(operationIds).hasSize(36);
         resolveReferences(specification, specification);
     }
 

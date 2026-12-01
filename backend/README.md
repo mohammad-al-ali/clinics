@@ -11,7 +11,7 @@ The backend manages accounts, minimal patient records, arrival bookings, patient
 attachments, and completed dental visits. It also interprets voice-assistant
 requests into drafts without writing any data. A clinic's doctor holds every
 permission; staff permissions are checked on the server ([staff access](../docs/STAFF_ACCESS.md)),
-but there is no endpoint to add staff yet. Treatment plans, invoices, and
+and the doctor adds and manages staff through `/api/staff`. Treatment plans, invoices, and
 multi-clinic access are pending. Use this build for local synthetic-data development.
 
 ## Runtime and database

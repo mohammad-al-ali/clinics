@@ -42,4 +42,17 @@ class Accounts {
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
         return new Created(id, email);
     }
+
+    /**
+     * Replaces the account's password with a hash of the new one, under the same policy as
+     * {@link #create}. The old hash is gone, so the old password no longer signs in, and a session
+     * opened with it stops on its next request (see {@link SessionStamp}).
+     */
+    void changePassword(String accountId, String password) {
+        if (password == null || password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw ApiException.invalid("The password must be 12 characters to 72 UTF-8 bytes.");
+        }
+        jdbc.sql("UPDATE accounts SET password_hash = :hash WHERE id = :id")
+                .param("hash", passwords.encode(password)).param("id", accountId).update();
+    }
 }

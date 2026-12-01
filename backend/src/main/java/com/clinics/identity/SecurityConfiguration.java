@@ -53,7 +53,8 @@ public class SecurityConfiguration {
      * application service, which is where a new operation must be authorised.
      */
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ClinicContext clinics) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, JdbcClient jdbc) throws Exception {
+        var stamps = new SessionStamp(jdbc);
         http.authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.GET, "/", "/index.html", "/flutter.js", "/flutter_bootstrap.js",
                             "/flutter_service_worker.js", "/main.dart.js", "/main.dart.wasm", "/main.dart.mjs",
@@ -62,6 +63,7 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/error").permitAll()
                     .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
                     .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
+                    .requestMatchers("/api/staff", "/api/staff/**").access(anyOf(clinics, STAFF_MANAGE))
                     .requestMatchers("/api/patients/*/payments", "/api/patients/*/charges", "/api/patients/*/ledger",
                             "/api/patients/*/ledger/**", "/api/patients/*/balance")
                         .access(anyOf(clinics, FINANCE_READ, FINANCE_WRITE))
@@ -74,9 +76,13 @@ public class SecurityConfiguration {
                         .access(anyOf(clinics, APPOINTMENTS_READ, APPOINTMENTS_WRITE))
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
-                .addFilterBefore(new ActiveMembershipFilter(clinics), AuthorizationFilter.class)
+                .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
-                    .successHandler((req, res, auth) -> res.setStatus(204))
+                    .successHandler((req, res, auth) -> {
+                        // The session lives only while the password it was opened with does.
+                        stamps.remember(req.getSession(), auth.getName());
+                        res.setStatus(204);
+                    })
                     .failureHandler((req, res, ex) -> error(res, 401, "INVALID_CREDENTIALS")))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
                     .deleteCookies("JSESSIONID")

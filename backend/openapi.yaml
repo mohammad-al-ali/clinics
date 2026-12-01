@@ -7,8 +7,9 @@ info:
     Session authentication, server-side tenant isolation, and CSRF protection. Every
     operation names the permission it needs (schema Permission); the clinic's doctor holds
     all of them. A missing permission answers 403 ACCESS_DENIED, and a record of another
-    clinic answers 404 to a caller who holds the permission. A member who was disabled
-    gets 401 on the next request. Appointments are arrival times, not treatment intervals.
+    clinic answers 404 to a caller who holds the permission. A member who was disabled, or
+    whose password the doctor replaced, gets 401 on the next request. The doctor manages staff
+    under /api/staff; nobody else holds STAFF_MANAGE. Appointments are arrival times, not treatment intervals.
     Fetch /api/auth/csrf before writes and again after login/logout. Send its token
     in the returned headerName; preserve JSESSIONID cookies. Login uses form data.
     Errors carry stable code values for client localization. Examples are synthetic.
@@ -26,6 +27,7 @@ tags:
   - name: Finance
   - name: Statistics
   - name: Assistant
+  - name: Staff
 paths:
   /api/auth/csrf:
     get:
@@ -765,6 +767,102 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/staff:
+    get:
+      operationId: listStaff
+      tags: [Staff]
+      description: >-
+        Requires STAFF_MANAGE, which only the clinic's doctor holds; a secretary gets 403 whatever other keys
+        she has. The clinic's members, the doctor first, disabled members included. Own clinic only.
+      responses:
+        '200':
+          description: The members of the caller's clinic.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/StaffMember'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addStaffMember
+      tags: [Staff]
+      description: >-
+        Requires STAFF_MANAGE and CSRF. Creates a SECRETARY: the account and the membership in one transaction.
+        The member can sign in with the temporary password at once. Records an audit event (STAFF_ADDED).
+        400 PERMISSION_NOT_GRANTABLE when permissions includes STAFF_MANAGE, 400 UNKNOWN_PERMISSION for a key
+        outside the catalogue, 409 EMAIL_TAKEN when the email already has an account (a disabled member's
+        included); nothing else about that account is disclosed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewStaffMember'}
+      responses:
+        '201':
+          description: The new member; the password is never returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/staff/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    patch:
+      operationId: changeStaffMember
+      tags: [Staff]
+      description: >-
+        Requires STAFF_MANAGE and CSRF. Changes the job title, replaces the permissions, and/or sets the status,
+        together or not at all. A change applies on the member's next request; a disabled member is signed out
+        by it. There is no delete: disabling is the removal, and the member keeps the audit trail. Records audit
+        events only for what changed (STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED). 404 for a member of another
+        clinic. 409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor. 400 PERMISSION_NOT_GRANTABLE for
+        STAFF_MANAGE, 400 UNKNOWN_PERMISSION for an unknown key. No version is needed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffChange'}
+      responses:
+        '200':
+          description: The member after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/staff/{id}/password:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: setStaffPassword
+      tags: [Staff]
+      description: >-
+        Requires STAFF_MANAGE and CSRF. Sets a new temporary password for the member. The old password stops
+        working, and every session opened with it ends on its next request (401 AUTHENTICATION_REQUIRED).
+        Records an audit event (STAFF_PASSWORD_SET) that holds no password. 404 for a member of another clinic;
+        409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes.}
+      responses:
+        '204': {description: The password was replaced.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -854,6 +952,44 @@ components:
       type: string
       description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.
       enum: [DOCTOR, SECRETARY]
+    StaffMember:
+      type: object
+      required: [id, email, role, status, permissions, isClinicDoctor]
+      properties:
+        id: {type: string, format: uuid, description: The membership id, used in the staff routes.}
+        email: {type: string, description: The account's sign-in email, lowercase. A disabled member keeps it.}
+        role: {$ref: '#/components/schemas/Role'}
+        jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+          description: The keys the member holds now, in catalogue order. Every key for the clinic's doctor.
+        isClinicDoctor: {type: boolean, description: True for the doctor the clinic belongs to, who cannot be changed through the staff routes.}
+    NewStaffMember:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {type: string, maxLength: 254, description: ASCII email; trimmed and stored lowercase.}
+        password: {type: string, format: password, minLength: 12, maxLength: 72, description: The temporary password the doctor chose; at most 72 UTF-8 bytes. Never returned.}
+        jobTitle: {type: string, maxLength: 80}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+          description: Omit to give the SECRETARY preset. STAFF_MANAGE is refused.
+    StaffChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Send any of the fields; a field that is absent stays as it is.
+      properties:
+        jobTitle: {type: string, nullable: true, maxLength: 80, description: Null or blank clears the title.}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+          description: The full set the member holds afterwards; it replaces the old one. STAFF_MANAGE is refused.
+        status: {type: string, enum: [ACTIVE, DISABLED], description: DISABLED is the removal; ACTIVE restores a disabled member.}
     CurrentMember:
       description: The caller's clinic, then who the caller is in it.
       allOf:
@@ -1275,13 +1411,15 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, UNKNOWN_PERMISSION, PERMISSION_NOT_GRANTABLE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
   responses:
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Unauthorized:
-      description: Missing session, invalid credentials, or a session whose clinic membership was disabled or removed (AUTHENTICATION_REQUIRED).
+      description: >-
+        Missing session, invalid credentials, or a session whose clinic membership was disabled or removed, or
+        whose account password the doctor replaced after the session was opened (AUTHENTICATION_REQUIRED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Forbidden:
       description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED).
@@ -1290,7 +1428,7 @@ components:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Conflict:
-      description: Duplicate account, changed idempotency request, stale update, or disallowed status transition.
+      description: Duplicate account (DATA_CONFLICT, or EMAIL_TAKEN when staff are added), the clinic's doctor addressed through the staff routes (CLINIC_DOCTOR_PROTECTED), changed idempotency request, stale update, or disallowed status transition.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     AppointmentUpdated:
       description: Updated booking; use returned version for the next change.
