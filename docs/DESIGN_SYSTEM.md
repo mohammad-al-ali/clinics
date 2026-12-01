@@ -4,6 +4,8 @@ Status: on 2026-11-26 the owner chose a glass visual direction (D39) from his
 own references and asked for a system that any app can reuse. This replaces
 the blue curved-header design (D19) and every earlier palette and mockup.
 
+**Change on 2026-12-01 (D53, D54, D58):** the glass look below is superseded. The new direction is in the Figma file "Clinics — Design System" (solid surfaces, a user-selected brand colour, light and dark), built with `shadcn_ui` and `fl_chart` over Material. It is tried in `mobile/lib/spike`; the app still shows the glass theme until the re-skin. The rest of this document describes the current app.
+
 The system lives in [design-system](../design-system/README.md). That folder
 is the single source for tokens and components. This document records only how
 the clinic app applies it.

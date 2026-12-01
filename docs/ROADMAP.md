@@ -11,9 +11,12 @@ This order replaces every stage below. See D46 to D53. Sizes: S, M, L; no dates.
 Flutter tests on every push (S). 0.3 Dockerfile, health endpoint, and a free
 staging deployment (M).
 
-**Design track, alongside Phase 1.** Verify Figma write access; a new visual
-direction for approval; variables, components, shell, and existing screens;
-re-skin the app once after approval; then frames for each feature before its UI.
+**Design track, alongside Phase 1.** Done: Figma write access, the visual
+direction (D54), and the component kit (D58). Next: move the app to
+`material_ui`; a shared theme for the kit with the user's brand colour,
+persisted; Figma frames for the shell and existing screens; re-skin the app
+once; then frames for each feature before its UI. The trial in
+`mobile/lib/spike` is removed after the re-skin.
 
 **Phase 1, foundations.** 1.1 accounts, memberships, permissions (L). 1.2 staff
 management (M). 1.3 several doctors: moved after the first sale (D56). 1.4 security hardening and closing
