@@ -27,22 +27,19 @@ public class RegistrationService {
      * At least one of {@code email} and {@code phone} is required; the doctor signs in with either.
      * {@code password} is the doctor's eight-digit PIN (D61). Its shape is checked by {@link PinPolicy},
      * not by the request validation, so a wrong one answers 400 WEAK_PASSWORD PIN_FORMAT. It is kept out
-     * of {@link #toString()} so a log line never carries it.
+     * of {@link #toString()} so a log line never carries it. {@code name} is the doctor's display name and
+     * is required (D63): 1 to 80 characters after trimming, checked again by {@link Accounts} for callers
+     * that do not come through the request validation.
      */
     public record Registration(@Email @Size(max=254) String email,
             @Size(max=40) String phone,
             @NotBlank @Size(max=72) String password,
             @NotBlank @Size(max=160) String clinicName,
             @NotBlank @Size(max=80) String timezone,
-            @Size(max=80) String name) {
-        /** By email, with an optional name. */
+            @NotBlank @Size(max=80) String name) {
+        /** By email. */
         public Registration(String email, String password, String clinicName, String timezone, String name) {
             this(email, null, password, clinicName, timezone, name);
-        }
-
-        /** By email and without a name; the doctor is then shown by the local part of the email. */
-        public Registration(String email, String password, String clinicName, String timezone) {
-            this(email, null, password, clinicName, timezone, null);
         }
 
         @Override

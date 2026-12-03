@@ -110,7 +110,7 @@ class PhoneSignInIntegrationTest {
 
     @Test
     void aDisabledSecretaryAndAnAccountWithTwoClinicsCannotSignInByPhoneEither() throws Exception {
-        Doctor doctor = doctor("disabled", null);
+        Doctor doctor = doctor("disabled", "الدكتورة تجريبية");
         String member = addSecretary(doctor, "0933456789", PIN);
         MockHttpSession session = signIn("0933456789", PIN, "10.7.2.1");
         expect(200, get("/api/patients").session(session));
@@ -126,7 +126,7 @@ class PhoneSignInIntegrationTest {
 
     @Test
     void fiveFailuresLockAPhoneInEverySpellingAndAnUnknownPhoneIsLockedAndAnsweredTheSame() throws Exception {
-        Doctor doctor = doctor("lock", null);
+        Doctor doctor = doctor("lock", "الدكتورة تجريبية");
         addSecretary(doctor, "0933456789", PIN);
         String known = PHONE;
         String unknown = "+963955000111";
@@ -184,7 +184,7 @@ class PhoneSignInIntegrationTest {
 
     @Test
     void aSecretarysPasswordIsAnEightDigitPinWhoeverSetsIt() throws Exception {
-        Doctor doctor = doctor("policy", null);
+        Doctor doctor = doctor("policy", "الدكتورة تجريبية");
         long accounts = count("accounts");
         // Creating her: the format, the obvious ones, her own number, and a strong password that is no PIN.
         var refusals = new LinkedHashMap<String, String>();
@@ -229,7 +229,7 @@ class PhoneSignInIntegrationTest {
 
     @Test
     void aSecretaryChangingHerOwnPinEndsHerOtherSessionsAndMustChooseAPin() throws Exception {
-        Doctor doctor = doctor("own-pin", null);
+        Doctor doctor = doctor("own-pin", "الدكتورة تجريبية");
         addSecretary(doctor, "0933456789", PIN);
         MockHttpSession phoneSession = signIn("0933456789", PIN, "10.9.1.1");
         MockHttpSession otherSession = signIn("00963933456789", PIN, "10.9.1.2");
@@ -271,7 +271,7 @@ class PhoneSignInIntegrationTest {
     /** An account created before D60 has an email and a long password; it is a secretary all the same. */
     @Test
     void aSecretaryWhoSignsInByEmailIsStillAskedForAPinWhenShePicksANewPassword() throws Exception {
-        Doctor doctor = doctor("legacy", null);
+        Doctor doctor = doctor("legacy", "الدكتورة تجريبية");
         String clinic = jdbc.queryForObject("SELECT id FROM clinics", String.class);
         String account = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO accounts (id, email, password_hash, created_at) VALUES (?, 'legacy-secretary@example.test', ?, NOW(6))",
@@ -300,8 +300,8 @@ class PhoneSignInIntegrationTest {
 
     @Test
     void aPhoneAnswersPhoneTakenInAnySpellingAcrossClinicsWithoutSayingWhoHasIt() throws Exception {
-        Doctor first = doctor("taken-a", null);
-        Doctor second = doctor("taken-b", null);
+        Doctor first = doctor("taken-a", "الدكتورة تجريبية");
+        Doctor second = doctor("taken-b", "الدكتورة تجريبية");
         addSecretary(first, "0933456789", PIN);
         long accounts = count("accounts");
 

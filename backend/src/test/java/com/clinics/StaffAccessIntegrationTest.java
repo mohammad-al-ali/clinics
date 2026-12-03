@@ -88,6 +88,8 @@ import tools.jackson.databind.ObjectMapper;
 class StaffAccessIntegrationTest {
     private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
     private static final String ZONE = "Asia/Damascus";
+    /** The name every doctor of these tests registers with; it is required since D63. */
+    private static final String DOCTOR_NAME = "الدكتورة تجريبية";
     private static final String DOCTOR = "doctor";
     private static final String SECRETARY = "secretary";
     private static final String SECRETARY_WITH_FINANCE = "secretary with finance";
@@ -169,7 +171,7 @@ class StaffAccessIntegrationTest {
         matrix.put("GET /api/auth/csrf", new Operation(200, EVERYONE, f -> get("/api/auth/csrf").session(f.caller().session())));
         matrix.put("POST /api/auth/register", new Operation(201, EVERYONE, f -> post("/api/auth/register")
                 .session(f.caller().session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(body(Map.of("email", UUID.randomUUID() + "@example.test", "password", PASSWORD,
+                .content(body(Map.of("name", "طبيبة أخرى", "email", UUID.randomUUID() + "@example.test", "password", PASSWORD,
                         "clinicName", "عيادة أخرى", "timezone", ZONE)))));
         matrix.put("POST /api/auth/login", new Operation(204, EVERYONE, f -> post("/api/auth/login").with(csrf())
                 .param("identifier", f.caller().identifier()).param("password", f.caller().password())));
@@ -881,8 +883,8 @@ class StaffAccessIntegrationTest {
         assertThat(members).hasSize(3);
         assertThat(members.get(0).path("isClinicDoctor").asBoolean()).isTrue();
         assertThat(members.get(0).path("role").asString()).isEqualTo("DOCTOR");
-        // The doctor registered without a name is shown by the local part of her email, and has no phone.
-        assertThat(members.get(0).path("name").asString()).isEqualTo("api-doctor");
+        // The doctor is shown by the name she registered with (D63), and has no phone.
+        assertThat(members.get(0).path("name").asString()).isEqualTo(DOCTOR_NAME);
         assertThat(members.get(0).path("email").asString()).isEqualTo("api-doctor@example.test");
         assertThat(members.get(0).path("phone").isNull()).isTrue();
         assertThat(members.get(2).path("name").asString()).isEqualTo("ممرضة API");
@@ -1158,7 +1160,8 @@ class StaffAccessIntegrationTest {
     private Team team(String tag) throws Exception {
         String doctorEmail = tag + "-doctor@example.test";
         String secretaryPhone = TestAccounts.phone(tag + "-secretary");
-        var registered = registrations.register(new RegistrationService.Registration(doctorEmail, PASSWORD, "عيادة " + tag, ZONE));
+        var registered = registrations.register(new RegistrationService.Registration(doctorEmail, PASSWORD, "عيادة " + tag, ZONE,
+                DOCTOR_NAME));
         var member = staff.addMember(TestAccounts.find(clinics, jdbc, doctorEmail).orElseThrow(),
                 TestAccounts.secretary(tag + "-secretary"));
         return new Team(registered.clinic().id(),

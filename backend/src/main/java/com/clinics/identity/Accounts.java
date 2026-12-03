@@ -34,7 +34,7 @@ class Accounts {
     /**
      * Stores the account of a clinic's doctor. At least one of the email (lowercase ASCII) and the phone
      * (any spelling {@link PhoneNumbers} reads, else 400 INVALID_PHONE) is required; a blank one counts as
-     * absent. {@code name} is optional. A taken phone answers 409 PHONE_TAKEN; a duplicate email fails
+     * absent. {@code name} is required (D63), so no new doctor is listed by a phone or an email. A taken phone answers 409 PHONE_TAKEN; a duplicate email fails
      * with a data conflict. Call it inside the transaction that also stores the membership, so the two
      * commit together.
      */
@@ -47,7 +47,7 @@ class Accounts {
         String phone = rawPhone == null || rawPhone.isBlank() ? null : PhoneNumbers.normalise(rawPhone).orElseThrow(() ->
                 new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a Syrian mobile number."));
         if (email == null && phone == null) throw ApiException.invalid("An email or a phone number is required.");
-        String shown = displayName(name, false);
+        String shown = displayName(name);
         try {
             return insert(email, phone, shown, pin);
         } catch (DuplicateKeyException taken) {
@@ -63,7 +63,7 @@ class Accounts {
      * fails with a data conflict. Same transaction rule as above.
      */
     Created createStaff(String name, String phone, String pin) {
-        return insert(null, phone, displayName(name, true), pin);
+        return insert(null, phone, displayName(name), pin);
     }
 
     /** The PIN must meet the {@link PinPolicy}; it is hashed as its Western digits and kept nowhere else. */
@@ -102,13 +102,10 @@ class Accounts {
                 .query(String.class).optional().orElseThrow(ApiException::notFound);
     }
 
-    /** A trimmed name of 1 to {@value #NAME_MAX} characters; when optional, blank or null is no name. */
-    static String displayName(String raw, boolean required) {
+    /** A trimmed name of 1 to {@value #NAME_MAX} characters; null or blank answers 400 VALIDATION_FAILED. */
+    static String displayName(String raw) {
         String name = raw == null ? "" : raw.strip();
-        if (name.isEmpty()) {
-            if (required) throw ApiException.invalid("The name is required.");
-            return null;
-        }
+        if (name.isEmpty()) throw ApiException.invalid("The name is required.");
         if (name.length() > NAME_MAX) throw ApiException.invalid("The name is too long.");
         return name;
     }

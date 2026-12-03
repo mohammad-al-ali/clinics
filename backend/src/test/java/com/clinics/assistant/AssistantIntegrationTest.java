@@ -747,7 +747,7 @@ class AssistantIntegrationTest {
     }
 
     private Doctor doctor(String email) throws Exception {
-        var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", ZONE));
+        var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", ZONE, "الدكتورة تجريبية"));
         var login = mvc.perform(post("/api/auth/login").with(csrf()).param("email", email).param("password", PASSWORD))
                 .andExpect(status().isNoContent()).andReturn();
         return new Doctor(registered.clinic().id(), email, (MockHttpSession) login.getRequest().getSession(false));

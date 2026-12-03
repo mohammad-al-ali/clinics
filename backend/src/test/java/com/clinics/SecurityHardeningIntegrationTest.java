@@ -57,6 +57,8 @@ class SecurityHardeningIntegrationTest {
     private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
     private static final String NEW_PASSWORD = "50627183";
     private static final String ZONE = "Asia/Damascus";
+    /** The name every doctor of these tests registers with; it is required since D63. */
+    private static final String DOCTOR_NAME = "الدكتورة تجريبية";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -339,7 +341,7 @@ class SecurityHardeningIntegrationTest {
         // A secretary's PIN is tested in PhoneSignInIntegrationTest, a doctor's phone in DoctorPinIntegrationTest.
         for (Weak rule : weak) {
             check(failures, rule, "register", post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                    .content(json.writeValueAsBytes(Map.of("email", "policy-register-user@example.test",
+                    .content(json.writeValueAsBytes(Map.of("name", "الدكتورة تجريبية", "email", "policy-register-user@example.test",
                             "password", rule.password(), "clinicName", "عيادة", "timezone", ZONE))), rule.password());
             check(failures, rule, "change own password", passwordChange(doctor.session(), PASSWORD, rule.password(),
                     "10.4.0.1"), rule.password());
@@ -353,7 +355,8 @@ class SecurityHardeningIntegrationTest {
 
         // A PIN that follows the policy is accepted by both.
         assertThat(mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "policy-register-ok@example.test", "password", NEW_PASSWORD,
+                .content(json.writeValueAsBytes(Map.of("name", "الدكتورة تجريبية", "email", "policy-register-ok@example.test",
+                        "password", NEW_PASSWORD,
                         "clinicName", "عيادة", "timezone", ZONE)))).andReturn().getResponse().getStatus()).isEqualTo(201);
         assertThat(mvc.perform(passwordChange(doctor.session(), PASSWORD, NEW_PASSWORD, "10.4.0.1")).andReturn().getResponse()
                 .getStatus()).isEqualTo(204);
@@ -376,7 +379,7 @@ class SecurityHardeningIntegrationTest {
 
     @Test
     void registrationWorksWhenTheServerEnablesItAndStillNeedsACsrfToken() throws Exception {
-        var request = json.writeValueAsBytes(Map.of("email", "open@example.test", "password", PASSWORD,
+        var request = json.writeValueAsBytes(Map.of("name", "الدكتورة تجريبية", "email", "open@example.test", "password", PASSWORD,
                 "clinicName", "عيادة", "timezone", ZONE));
         MvcResult noToken = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(request))
                 .andReturn();
@@ -525,8 +528,8 @@ class SecurityHardeningIntegrationTest {
                         "occurredAt", "targetId");
                 assertThat(event.path("actorAccountId").asString()).isEqualTo(accountA);
                 assertThat(event.path("actorEmail").asString()).isEqualTo(first.email());
-                // A doctor registered without a name is shown by the local part of her email; she has no phone.
-                assertThat(event.path("actorName").asString()).isEqualTo("trail-a");
+                // She is shown by the name she registered with (D63); she has no phone.
+                assertThat(event.path("actorName").asString()).isEqualTo(DOCTOR_NAME);
                 assertThat(event.path("actorPhone").isNull()).isTrue();
                 paged.add(event.path("action").asString() + "|" + event.path("targetId").asString());
             }
@@ -649,7 +652,7 @@ class SecurityHardeningIntegrationTest {
     /** A clinic's doctor, registered through the service (the super admin's path) and signed in. */
     private Person doctor(String tag) throws Exception {
         String email = tag + "@example.test";
-        registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة " + tag, ZONE));
+        registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة " + tag, ZONE, DOCTOR_NAME));
         return new Person(email, signIn(email, PASSWORD, "127.0.0.1"));
     }
 

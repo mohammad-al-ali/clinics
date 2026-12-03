@@ -1,6 +1,7 @@
 package com.clinics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.clinics.identity.RegistrationService;
+import com.clinics.shared.ApiException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -35,7 +37,8 @@ import tools.jackson.databind.ObjectMapper;
  * D61 on real MySQL: the clinic's doctor has an eight-digit PIN like the secretary. She registers by
  * email, by phone, or by both, and signs in with either; what is not an acceptable PIN is refused with
  * the same reasons as a secretary's; a doctor who still has a long password from before D61 keeps
- * signing in and must choose a PIN at her next change; and the sign-in lock counts her phone.
+ * signing in and must choose a PIN at her next change; and the sign-in lock counts her phone. D63: the
+ * doctor's name is required, so a new doctor is listed by it and never by her phone.
  */
 @SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "clinics.registration.enabled=true"})
 @AutoConfigureMockMvc
@@ -45,6 +48,8 @@ class DoctorPinIntegrationTest {
     /** What a doctor registered before D61 still has. */
     private static final String OLD_PASSWORD = "Synthetic-test-only-123!";
     private static final String ZONE = "Asia/Damascus";
+    /** The name every doctor of these tests registers with; it is required since D63. */
+    private static final String DOCTOR_NAME = "الدكتورة تجريبية";
     private static final String PHONE = "+963933456789";
     /** The last eight digits of {@link #PHONE}. */
     private static final String PHONE_AS_PIN = "33456789";
@@ -53,6 +58,7 @@ class DoctorPinIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder encoder;
+    @Autowired RegistrationService registrations;
 
     @BeforeEach
     void clearDisposableDatabase() {
@@ -80,8 +86,8 @@ class DoctorPinIntegrationTest {
         JsonNode emailMe = me(signIn("by-email@example.test", PIN, "10.11.0.1"));
         assertThat(emailMe.path("role").asString()).isEqualTo("DOCTOR");
 
-        // By phone alone, in any spelling, the PIN typed in Arabic-Indic digits; no email and no name.
-        MvcResult byPhone = register(Map.of("phone", "٠٩٣٣ ٤٥٦ ٧٨٩", "password", "٦٠٤٨٢٧١٥"));
+        // By phone alone, in any spelling, the PIN typed in Arabic-Indic digits; no email.
+        MvcResult byPhone = register(Map.of("phone", "٠٩٣٣ ٤٥٦ ٧٨٩", "password", "٦٠٤٨٢٧١٥", "name", "الدكتورة هالة"));
         assertThat(byPhone.getResponse().getStatus()).isEqualTo(201);
         assertThat(json.readTree(text(byPhone)).path("phone").asString()).isEqualTo(PHONE);
         assertThat(json.readTree(text(byPhone)).path("email").isNull()).isTrue();
@@ -95,16 +101,22 @@ class DoctorPinIntegrationTest {
             assertThat(phoneMe.path("role").asString()).isEqualTo("DOCTOR");
             assertThat(names(phoneMe.path("permissions"))).contains("STAFF_MANAGE", "FINANCE_READ", "FINANCE_WRITE");
         }
-        // She holds every permission; without a name or an email she is shown by her phone.
+        // She holds every permission and is shown by her name, not by her phone (D63).
         MockHttpSession phoneSession = signIn("0933456789", PIN, "10.11.0.2");
         JsonNode staff = json.readTree(text(expect(200, get("/api/staff").session(phoneSession))));
         assertThat(staff).hasSize(1);
-        assertThat(staff.get(0).path("name").asString()).isEqualTo(PHONE);
+        assertThat(staff.get(0).path("name").asString()).isEqualTo("الدكتورة هالة");
         assertThat(staff.get(0).path("phone").asString()).isEqualTo(PHONE);
         assertThat(staff.get(0).path("email").isNull()).isTrue();
         assertThat(staff.get(0).path("isClinicDoctor").asBoolean()).isTrue();
         JsonNode trail = json.readTree(text(expect(200, get("/api/audit").session(phoneSession))));
-        assertThat(trail.get(0).path("actorName").asString()).isEqualTo(PHONE);
+        assertThat(trail.get(0).path("actorName").asString()).isEqualTo("الدكتورة هالة");
+        // A phone-only account from before D63 has no name; it is still shown by its phone.
+        jdbc.update("UPDATE accounts SET display_name = NULL WHERE id = ?", phoneAccount);
+        assertThat(json.readTree(text(expect(200, get("/api/staff").session(phoneSession)))).get(0).path("name").asString())
+                .isEqualTo(PHONE);
+        assertThat(json.readTree(text(expect(200, get("/api/audit").session(phoneSession)))).get(0).path("actorName").asString())
+                .isEqualTo(PHONE);
 
         // By both: one account, reached by its email and by its phone, with the name it gave.
         MvcResult byBoth = register(Map.of("email", "by-both@example.test", "phone", "0944000101", "password", PIN,
@@ -193,8 +205,60 @@ class DoctorPinIntegrationTest {
         assertThat(register(Map.of("email", "other@example.test", "password", PHONE_AS_PIN)).getResponse().getStatus())
                 .isEqualTo(201);
         // Nothing that could be logged carries the PIN.
-        assertThat(new RegistrationService.Registration("a@example.test", "0933456789", PIN, "عيادة", ZONE, null).toString())
+        assertThat(new RegistrationService.Registration("a@example.test", "0933456789", PIN, "عيادة", ZONE, DOCTOR_NAME).toString())
                 .doesNotContain(PIN);
+    }
+
+    /** D63: nobody new is listed by a phone number or an email, so registration needs the doctor's name. */
+    @Test
+    void registrationNeedsTheDoctorsNameAndListsHerByIt() throws Exception {
+        var refused = new LinkedHashMap<String, Map<String, Object>>();
+        for (Map<String, Object> identity : List.<Map<String, Object>>of(Map.of("phone", "0933456789"),
+                Map.of("email", "nameless@example.test"), Map.of("email", "nameless@example.test", "phone", "0933456789"))) {
+            var body = new LinkedHashMap<String, Object>(identity);
+            body.put("password", PIN);
+            body.put("clinicName", "عيادة تجريبية");
+            body.put("timezone", ZONE);
+            refused.put("no name with " + identity.keySet(), new LinkedHashMap<>(body));
+            for (var name : Map.of("a null name", "null", "an empty name", "", "a name of spaces", "   ",
+                    "a name of 81 characters", "ن".repeat(81)).entrySet()) {
+                var named = new LinkedHashMap<String, Object>(body);
+                named.put("name", "null".equals(name.getValue()) ? null : name.getValue());
+                refused.put(name.getKey() + " with " + identity.keySet(), named);
+            }
+        }
+        for (var entry : refused.entrySet()) {
+            MvcResult result = send(entry.getValue());
+            assertThat(result.getResponse().getStatus()).as(entry.getKey()).isEqualTo(400);
+            assertThat(json.readTree(text(result)).path("code").asString()).as(entry.getKey()).isEqualTo("VALIDATION_FAILED");
+        }
+        // The service is what the super admin will call; it does not rely on the request validation.
+        for (String name : new String[] {null, "", " \t "}) {
+            assertThatThrownBy(() -> registrations.register(new RegistrationService.Registration(
+                    "service@example.test", PIN, "عيادة", ZONE, name))).as("service with name [" + name + "]")
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("VALIDATION_FAILED"));
+        }
+        assertThat(count("accounts")).as("a refused registration creates nothing").isZero();
+        assertThat(count("clinics")).isZero();
+        assertThat(count("clinic_memberships")).isZero();
+
+        // With a name she is listed by it, trimmed, in the staff list and the audit trail; 80 characters fit.
+        assertThat(register(Map.of("phone", "0933456789", "password", PIN, "name", "  الدكتورة سلمى  "))
+                .getResponse().getStatus()).isEqualTo(201);
+        MockHttpSession session = signIn("0933456789", PIN, "10.15.0.1");
+        JsonNode listed = json.readTree(text(expect(200, get("/api/staff").session(session)))).get(0);
+        assertThat(listed.path("name").asString()).isEqualTo("الدكتورة سلمى");
+        assertThat(listed.path("phone").asString()).isEqualTo(PHONE);
+        assertThat(listed.path("isClinicDoctor").asBoolean()).isTrue();
+        assertThat(json.readTree(text(expect(200, get("/api/audit").session(session)))).get(0).path("actorName").asString())
+                .isEqualTo("الدكتورة سلمى");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM accounts WHERE phone = ?", String.class, PHONE))
+                .isEqualTo("الدكتورة سلمى");
+        String longest = "ن".repeat(80);
+        assertThat(register(Map.of("email", "longest@example.test", "password", PIN, "name", longest))
+                .getResponse().getStatus()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT display_name FROM accounts WHERE email = 'longest@example.test'", String.class))
+                .isEqualTo(longest);
     }
 
     @Test
@@ -250,7 +314,11 @@ class DoctorPinIntegrationTest {
         MockHttpSession session = signIn("old-doctor@example.test", OLD_PASSWORD, "10.13.0.1");
         MockHttpSession other = signIn("OLD-DOCTOR@example.test", OLD_PASSWORD, "10.13.0.2");
         assertThat(me(session).path("role").asString()).isEqualTo("DOCTOR");
-        expect(200, get("/api/staff").session(session));
+        // She has no name (it became required with D63, for new accounts only): the local part of her email stands in.
+        assertThat(json.readTree(text(expect(200, get("/api/staff").session(session)))).get(0).path("name").asString())
+                .isEqualTo("old-doctor");
+        assertThat(json.readTree(text(expect(200, get("/api/audit").session(session)))).get(0).path("actorName").asString())
+                .isEqualTo("old-doctor");
         String hash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE id = ?", String.class, account);
 
         // Her next password must be a PIN: another long password is refused, and so is an obvious PIN.
@@ -327,11 +395,17 @@ class DoctorPinIntegrationTest {
 
     // ---- Helpers ----
 
-    /** Registers through the public route; the body gets a clinic name and a timezone when it has none. */
+    /** Registers through the public route; the body gets a name, a clinic name, and a timezone when it has none. */
     private MvcResult register(Map<String, ?> fields) throws Exception {
         var body = new LinkedHashMap<String, Object>(fields);
+        body.putIfAbsent("name", DOCTOR_NAME);
         body.putIfAbsent("clinicName", "عيادة تجريبية");
         body.putIfAbsent("timezone", ZONE);
+        return send(body);
+    }
+
+    /** Posts the body to the public route exactly as it is. */
+    private MvcResult send(Map<String, Object> body) throws Exception {
         return mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(body))).andReturn();
     }

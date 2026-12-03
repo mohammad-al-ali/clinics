@@ -107,8 +107,10 @@ class ContractTest {
         var properties = (Map<String, Map<String, Object>>) request.get("properties");
         assertThat(properties.keySet()).containsExactlyInAnyOrder(components(RegistrationService.Registration.class));
         assertThat((List<String>) request.get("required")).as("an email or a phone, so neither is required by the schema")
-                .containsExactlyInAnyOrder("password", "clinicName", "timezone");
+                .containsExactlyInAnyOrder("name", "password", "clinicName", "timezone");
         assertThat(properties.get("password")).doesNotContainKey("minLength").containsEntry("maxLength", 72);
+        assertThat(properties.get("name")).as("D63: required, 1 to 80 characters").containsEntry("minLength", 1)
+                .containsEntry("maxLength", 80);
         var created = (Map<String, Object>) ((Map<String, Object>) operation.get("responses")).get("201");
         Map<String, Object> response = jsonSchema(created);
         assertThat(((Map<String, Object>) response.get("properties")).keySet())

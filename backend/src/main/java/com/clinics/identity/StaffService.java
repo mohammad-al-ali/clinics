@@ -71,7 +71,7 @@ public class StaffService {
 
     /**
      * {@code name} falls back to the local part of the email, then to the phone, when the account has no
-     * display name (a doctor who registered without one).
+     * display name (a doctor registered before D63, when the name was optional).
      * {@code permissions} are the keys held now; for the clinic's doctor, all of them.
      */
     public record Member(String id, String accountId, String name, String phone, String email, Role role,
@@ -128,7 +128,7 @@ public class StaffService {
     public Member addMember(Actor actor, NewMember input) {
         actor.require(Permission.STAFF_MANAGE);
         if (input.role() != Role.SECRETARY) throw ApiException.invalid("Only a secretary can be added.");
-        String name = Accounts.displayName(input.name(), true);
+        String name = Accounts.displayName(input.name());
         String phone = PhoneNumbers.normalise(input.phone()).orElseThrow(() ->
                 new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a Syrian mobile number."));
         boolean customKeys = input.permissions() != null;
@@ -167,7 +167,7 @@ public class StaffService {
         actor.require(Permission.STAFF_MANAGE);
         Member member = editable(actor, membershipId);
         String title = change.changesJobTitle() ? title(change.jobTitle()) : member.jobTitle();
-        String name = change.name() == null ? member.name() : Accounts.displayName(change.name(), true);
+        String name = change.name() == null ? member.name() : Accounts.displayName(change.name());
         Set<Permission> permissions = change.permissions() == null ? null : grantable(actor, change.permissions());
 
         boolean updated = false;

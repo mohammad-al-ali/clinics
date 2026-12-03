@@ -52,7 +52,7 @@ class ClosedRegistrationIntegrationTest {
 
     @Test
     void registrationAnswers403RegistrationClosedBeforeAnyWorkAndCreatesNothing() throws Exception {
-        byte[] valid = json.writeValueAsBytes(Map.of("email", "closed@example.test", "password", PASSWORD,
+        byte[] valid = json.writeValueAsBytes(Map.of("name", "الدكتورة تجريبية", "email", "closed@example.test", "password", PASSWORD,
                 "clinicName", "عيادة", "timezone", "Asia/Damascus"));
         var requests = List.of(
                 // With a token, without one, with a body that would fail validation, and with no body at all.
@@ -75,7 +75,8 @@ class ClosedRegistrationIntegrationTest {
     void theCsrfEndpointAndSigningInStayOpenAndTheServiceStillCreatesClinics() throws Exception {
         assertThat(mvc.perform(get("/api/auth/csrf")).andReturn().getResponse().getStatus()).isEqualTo(200);
         // What the super admin will call: the service is not behind the public route.
-        registrations.register(new RegistrationService.Registration("created@example.test", PASSWORD, "عيادة", "Asia/Damascus"));
+        registrations.register(new RegistrationService.Registration("created@example.test", PASSWORD, "عيادة", "Asia/Damascus",
+                "الدكتورة تجريبية"));
         MvcResult login = mvc.perform(post("/api/auth/login").with(csrf()).param("email", "created@example.test")
                 .param("password", PASSWORD)).andReturn();
         assertThat(login.getResponse().getStatus()).isEqualTo(204);

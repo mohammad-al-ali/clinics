@@ -68,7 +68,8 @@ paths:
         Closed unless the server sets clinics.registration.enabled (CLINICS_REGISTRATION_ENABLED): then it answers
         403 REGISTRATION_CLOSED before anything else, even before the CSRF check, and creates nothing. A clinic is
         otherwise created by the super admin (a later increment). The doctor signs in by email or by phone:
-        send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
+        send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. The doctor's name is
+        required (D63): a missing or blank one answers 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
         phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
         included), 409 DATA_CONFLICT for a taken email. The password is the doctor's PIN (D61): 400 WEAK_PASSWORD
         with reason PIN_FORMAT when it is not exactly eight digits, or PIN_OBVIOUS when it is one digit repeated,
@@ -81,10 +82,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [password, clinicName, timezone]
+              required: [name, password, clinicName, timezone]
               description: At least one of email and phone is required; a blank one counts as absent.
               properties:
-                name: {type: string, maxLength: 80, description: 'The doctor''s display name; optional. Without one the doctor is shown by the local part of the email, or by the phone when there is no email.'}
+                name: {type: string, minLength: 1, maxLength: 80, description: 'The doctor''s display name, required (D63): 1 to 80 characters after trimming; a blank one answers 400 VALIDATION_FAILED. The staff list and the audit trail show the doctor by it.'}
                 email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase. Optional when phone is sent.}
                 phone: {type: string, maxLength: 40, description: 'A Syrian mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Optional when email is sent.'}
                 password: {type: string, format: password, maxLength: 72, description: 'The PIN: exactly eight digits, not obvious (400 WEAK_PASSWORD with PIN_FORMAT or PIN_OBVIOUS). Arabic-Indic and Persian digits are read as Western digits. Never returned.'}
@@ -1137,7 +1138,7 @@ components:
       required: [id, name, phone, email, role, status, permissions, isClinicDoctor]
       properties:
         id: {type: string, format: uuid, description: The membership id, used in the staff routes.}
-        name: {type: string, maxLength: 80, description: 'The display name; for an account without one (the clinic''s doctor registered without a name), the local part of the email, or the phone when there is no email.'}
+        name: {type: string, maxLength: 80, description: 'The display name; for an account without one (a doctor registered before D63, when the name was optional), the local part of the email, or the phone when there is no email.'}
         phone: {type: string, nullable: true, description: 'The sign-in phone as +9639XXXXXXXX; null when the account has none (a doctor who registered by email only). A disabled member keeps it.'}
         email: {type: string, nullable: true, description: 'The account''s sign-in email, lowercase; null for staff, who sign in by phone, and for a doctor who registered by phone only.'}
         role: {$ref: '#/components/schemas/Role'}

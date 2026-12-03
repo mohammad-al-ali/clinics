@@ -849,7 +849,7 @@ class BackendIntegrationTest {
     }
 
     private Doctor doctor(String email) throws Exception {
-        var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", "Asia/Baghdad"));
+        var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", "Asia/Baghdad", "الدكتورة تجريبية"));
         var result = mvc.perform(post("/api/auth/login").with(csrf()).param("email", email).param("password", PASSWORD))
                 .andExpect(status().isNoContent()).andReturn();
         return new Doctor(registered.clinic().id(), email, (MockHttpSession) result.getRequest().getSession(false));
@@ -888,7 +888,7 @@ class BackendIntegrationTest {
     }
 
     private String registration(String email, String timezone) throws Exception {
-        return json.writeValueAsString(Map.of("email", email, "password", PASSWORD, "clinicName", "عيادة تجريبية", "timezone", timezone));
+        return json.writeValueAsString(Map.of("name", "الدكتورة تجريبية", "email", email, "password", PASSWORD, "clinicName", "عيادة تجريبية", "timezone", timezone));
     }
 
     /**

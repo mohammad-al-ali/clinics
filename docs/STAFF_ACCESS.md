@@ -203,6 +203,8 @@ Server side only; the screens come later from approved Figma frames (D53).
   password (a person can now change their own: see increment 1.4).
 
 ### D60: sign-in by phone, PINs, and permission templates (2026-12-02)
+Update 2026-12-03 (D63): the doctor's `name` is required at `POST /api/auth/register` (1 to 80 characters after trimming; missing or blank: 400 `VALIDATION_FAILED`). This replaces "Registration takes an optional `name`" and the phone-only fallback notes below; the email local part and phone fallbacks remain only for accounts created earlier without a name.
+
 Server side only; the Flutter client has not been changed. Details of the decision are in DECISIONS (D60).
 
 - Migration `V14`: `accounts.display_name` and `accounts.phone` (unique), `accounts.email` optional (an account

@@ -53,7 +53,7 @@ it into Postman for exploration. No Postman workspace publication is needed.
 
 1. GET /api/auth/csrf, keep cookies, and capture token/headerName.
 2. POST /api/auth/register JSON with email and/or phone (at least one), password (the doctor's eight-digit PIN),
-   clinicName, timezone, and an optional name. It answers 403 `REGISTRATION_CLOSED` unless the server was started
+   clinicName, timezone, and name (the doctor's, required). It answers 403 `REGISTRATION_CLOSED` unless the server was started
    with `CLINICS_REGISTRATION_ENABLED=true`.
 3. POST /api/auth/login with form-encoded identifier/password and CSRF header. The identifier is a phone
    (a Syrian mobile number in any spelling: `0944000101`, `944000101`, `+963944000101`, `00963944000101`,
