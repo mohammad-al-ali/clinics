@@ -16,7 +16,12 @@ import 'codes.dart';
 /// The doctor-facing message for a server error code, or null for a code without its own.
 /// The demo store uses the same messages.
 String? apiMessage(String code) => switch (code) {
-  'INVALID_CREDENTIALS' => 'البريد أو كلمة المرور غير صحيحة.',
+  'INVALID_CREDENTIALS' => 'رقم الهاتف أو رمز الدخول غير صحيح.',
+  'WEAK_PASSWORD' => 'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.',
+  'INVALID_PHONE' => 'أدخل رقم موبايل سوري، مثل 0944000000.',
+  'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
+  'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
+  'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
   'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
   'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
