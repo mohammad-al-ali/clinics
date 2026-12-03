@@ -86,7 +86,7 @@ import tools.jackson.databind.ObjectMapper;
         "clinics.registration.enabled=true"})
 @AutoConfigureMockMvc
 class StaffAccessIntegrationTest {
-    private static final String PASSWORD = "Synthetic-test-only-123!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
     private static final String ZONE = "Asia/Damascus";
     private static final String DOCTOR = "doctor";
     private static final String SECRETARY = "secretary";
@@ -114,7 +114,7 @@ class StaffAccessIntegrationTest {
 
     /**
      * One signed-in person. {@code kind} is the matrix column the person is tested as; {@code identifier} is
-     * the email of a doctor or the phone of a secretary, and {@code password} the password or PIN that goes with it.
+     * the email of a doctor or the phone of a secretary, and {@code password} the PIN that goes with it.
      */
     private record Caller(String kind, String identifier, String password, MockHttpSession session) {
         Caller as(String otherKind) {
@@ -177,7 +177,7 @@ class StaffAccessIntegrationTest {
                 f -> post("/api/auth/logout").session(login(f.caller())).with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
         // The new password is the same text, so the later requests of the matrix can still sign in. The caller's own
-        // session survives the change; only the account's other sessions end. A doctor's is a password, a secretary's a PIN.
+        // session survives the change; only the account's other sessions end. A doctor's is a PIN like a secretary's (D61).
         matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
                 Map.of("currentPassword", f.caller().password(), "newPassword", f.caller().password()))));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
@@ -1144,7 +1144,7 @@ class StaffAccessIntegrationTest {
                 + result.getRequest().getRequestURI()).isEqualTo(code);
     }
 
-    /** A clinic whose doctor signs in by email and password and whose secretary signs in by phone and PIN. */
+    /** A clinic whose doctor signs in by email and PIN and whose secretary signs in by phone and PIN. */
     /** A valid new-staff body for this seed (its own phone, the shared PIN), with the given fields replaced or added. */
     private static Map<String, Object> newStaff(String seed, Object... replaced) {
         var body = new LinkedHashMap<String, Object>();

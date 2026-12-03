@@ -225,6 +225,38 @@ Server side only; the Flutter client has not been changed. Details of the decisi
 - Not verified: MySQL 8.4 and any screen. An account created before D60 with an email and a long password keeps
   working, and must choose a PIN when she next changes her password.
 
+### Implemented (D61): the doctor's eight-digit PIN (2026-12-03)
+Server side only; the Flutter client and the CI browser script have not been changed. Details of the decision are in
+DECISIONS (D61). This replaces "Doctors keep the 12-character policy" in the D60 note above and the doctor's
+password rule in the increment 1.4 note below.
+
+- One policy for every clinic account: `PinPolicy` (exactly eight digits after reading Arabic-Indic and Persian digits
+  as Western ones; one repeated digit, plain runs, and the last eight digits of the account's own phone are refused)
+  applies at registration, when a person changes their own password, and on the staff paths. Nothing chooses a policy
+  by role any more. `PasswordPolicy` is called by no clinic route and is kept, with its unit test, for the super-admin
+  accounts of increment 1.5.
+- `POST /api/auth/register` takes `email`, `phone`, or both (neither: 400 `VALIDATION_FAILED`; 400 `INVALID_PHONE`;
+  409 `PHONE_TAKEN`; a taken email stays 409 `DATA_CONFLICT`). The field `password` keeps its name and holds the PIN. The
+  answer carries `email` and `phone`, each null when not sent. The doctor signs in by either.
+- A PIN of the wrong shape answers 400 `WEAK_PASSWORD` with reason `PIN_FORMAT` on every entry point: registration,
+  `POST /api/auth/password`, `POST /api/staff`, and `POST /api/staff/{id}/password`. Only a missing password or one over
+  72 characters is `VALIDATION_FAILED`. In `POST /api/auth/password` the current password is still checked first, so a
+  wrong current password answers `INVALID_CURRENT_PASSWORD` whatever the new one is.
+- Existing accounts are not migrated. A doctor with a long password from before D61 keeps signing in, because sign-in
+  only compares the stored hash, and must choose a PIN at the next change. The sign-in lock is unchanged.
+- A doctor who registers by phone with no email and no name is shown by her phone in the staff list and the audit
+  trail (`name`, `actorName`), where the local part of the email was the only fallback before.
+- Recorded risk, as in D61 and the backend README: the doctor's account now has the same weaker secret while holding
+  every permission; the lock is the online protection, and a leaked database would let eight-digit PINs be recovered
+  far faster than long passwords.
+- Verified on 2026-12-03 with the whole backend suite on a disposable MySQL 8.0 through
+  `backend/scripts/Test-LocalMySql.ps1`: 625 tests, no failures (619 before). Two faults planted on purpose (the phone
+  not passed to the PIN check at creation, the PIN check skipped at a password change) failed three of the five new
+  tests and were removed.
+- Not verified: MySQL 8.4 and any screen. The Flutter sign-up form still demands 12 characters and
+  `scripts/test_connected_browser.py` registers with a long password, so the CI `connected_browser` job is expected to
+  fail until both follow.
+
 ### Increment 1.4: security hardening (2026-12-02)
 Server side only. Nothing in the permission catalogue changed.
 

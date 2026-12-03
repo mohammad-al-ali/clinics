@@ -70,7 +70,8 @@ public class StaffService {
     }
 
     /**
-     * {@code name} falls back to the local part of the email when the account has no display name.
+     * {@code name} falls back to the local part of the email, then to the phone, when the account has no
+     * display name (a doctor who registered without one).
      * {@code permissions} are the keys held now; for the clinic's doctor, all of them.
      */
     public record Member(String id, String accountId, String name, String phone, String email, Role role,
@@ -83,7 +84,7 @@ public class StaffService {
     private record Key(String membershipId, String permission) {}
 
     private static final String MEMBER_COLUMNS = """
-            SELECT m.id, m.account_id, COALESCE(a.display_name, SUBSTRING_INDEX(a.email, '@', 1)) AS name,
+            SELECT m.id, m.account_id, COALESCE(a.display_name, SUBSTRING_INDEX(a.email, '@', 1), a.phone) AS name,
                    a.phone, a.email, m.role, m.job_title, m.treats_patients, m.status
             FROM clinic_memberships m JOIN accounts a ON a.id = m.account_id
             """;
@@ -213,7 +214,7 @@ public class StaffService {
     }
 
     /**
-     * Sets a new PIN for a secretary (a new password for any other member). The old one stops working
+     * Sets a new PIN for a member. The old one stops working
      * at once, and the sessions opened with it stop on their next request (see {@link SessionStamp}).
      * It is hashed by the account store and appears nowhere else: not in the audit row, not in a message.
      */

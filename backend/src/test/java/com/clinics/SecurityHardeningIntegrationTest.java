@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,16 +46,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Increment 1.4 on real MySQL: durable sign-in throttling, changing one's own password, the password
- * policy, the audit trail and its read endpoint, health, and the security headers. The address limit is
+ * Increment 1.4 on real MySQL: durable sign-in throttling, changing one's own password, the PIN
+ * policy of D61, the audit trail and its read endpoint, health, and the security headers. The address limit is
  * lowered to 8 so that locking an address needs few bcrypt checks; every test uses addresses of its own.
  */
 @SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "clinics.registration.enabled=true",
         "clinics.security.max-failures-per-ip=8"})
 @AutoConfigureMockMvc
 class SecurityHardeningIntegrationTest {
-    private static final String PASSWORD = "Synthetic-test-only-123!";
-    private static final String NEW_PASSWORD = "Brand-new-secret-456!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
+    private static final String NEW_PASSWORD = "50627183";
     private static final String ZONE = "Asia/Damascus";
 
     @Autowired MockMvc mvc;
@@ -298,7 +297,6 @@ class SecurityHardeningIntegrationTest {
         assertThat(noCsrf.getResponse().getStatus()).isEqualTo(403);
 
         for (Map<String, ?> body : List.of(Map.of("currentPassword", PASSWORD), Map.of("newPassword", NEW_PASSWORD),
-                Map.of("currentPassword", PASSWORD, "newPassword", "Short-1"),
                 Map.of("currentPassword", PASSWORD, "newPassword", "x".repeat(73)),
                 Map.of("currentPassword", "", "newPassword", NEW_PASSWORD))) {
             MvcResult invalid = mvc.perform(post("/api/auth/password").session(doctor.session()).with(csrf()).with(from(ip))
@@ -306,55 +304,59 @@ class SecurityHardeningIntegrationTest {
             assertThat(invalid.getResponse().getStatus()).as(body.toString()).isEqualTo(400);
             assertThat(code(invalid)).isEqualTo("VALIDATION_FAILED");
         }
+        // A new password of the wrong shape is not malformed: the PIN policy answers it (D61).
+        MvcResult shaped = mvc.perform(passwordChange(doctor.session(), PASSWORD, "Short-1", ip)).andReturn();
+        assertThat(shaped.getResponse().getStatus()).isEqualTo(400);
+        assertThat(code(shaped)).isEqualTo("WEAK_PASSWORD");
+        assertThat(json.readTree(text(shaped)).path("reason").asString()).isEqualTo("PIN_FORMAT");
         assertThat(failures("EMAIL", doctor.email())).as("a malformed request is not a failed sign-in").isZero();
         assertThat(attempt(doctor.email(), PASSWORD, ip).getResponse().getStatus()).isEqualTo(204);
     }
 
     // ---- The password policy ----
 
-    private record Weak(String label, Function<String, String> password, String reason) {}
+    private record Weak(String label, String password, String reason) {}
 
+    /** D61: a doctor's secret is an eight-digit PIN, at registration and when she changes her own. */
     @Test
-    void thePasswordPolicyHoldsWhereverAPasswordIsChosen() throws Exception {
+    void thePinPolicyHoldsWhereverADoctorChoosesAPassword() throws Exception {
         List<Weak> weak = List.of(
-                new Weak("a common password", email -> "Password1234", "TOO_COMMON"),
-                new Weak("a keyboard walk", email -> "1q2w3e4r5t6y", "TOO_COMMON"),
-                new Weak("one repeated character", email -> "kkkkkkkkkkkkkk", "TOO_COMMON"),
-                new Weak("the email's local part", email -> email.substring(0, email.indexOf('@')), "SAME_AS_EMAIL"),
-                new Weak("the email in capitals", email -> email.toUpperCase(Locale.ROOT), "SAME_AS_EMAIL"));
+                new Weak("a long password", "correct horse battery staple", "PIN_FORMAT"),
+                new Weak("a common password", "Password1234", "PIN_FORMAT"),
+                new Weak("seven digits", "7391826", "PIN_FORMAT"),
+                new Weak("nine digits", "739182645", "PIN_FORMAT"),
+                new Weak("a letter among the digits", "7391826a", "PIN_FORMAT"),
+                new Weak("one repeated digit", "44444444", "PIN_OBVIOUS"),
+                new Weak("an ascending run", "12345678", "PIN_OBVIOUS"),
+                new Weak("a descending run in Arabic-Indic digits", "٨٧٦٥٤٣٢١", "PIN_OBVIOUS"));
 
         Person doctor = doctor("policy-change");
         long accounts = count("accounts");
+        long clinicsBefore = count("clinics");
         String doctorHash = hashOf(doctor.email());
         var failures = new ArrayList<String>();
 
-        // The strong policy applies to a doctor: registering, and changing her own password. A secretary's
-        // PIN policy is tested in PhoneSignInIntegrationTest.
+        // A secretary's PIN is tested in PhoneSignInIntegrationTest, a doctor's phone in DoctorPinIntegrationTest.
         for (Weak rule : weak) {
-            String registered = "policy-register-user@example.test";
             check(failures, rule, "register", post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                    .content(json.writeValueAsBytes(Map.of("email", registered, "password", rule.password().apply(registered),
-                            "clinicName", "عيادة", "timezone", ZONE))), rule.password().apply(registered));
-            check(failures, rule, "change own password", passwordChange(doctor.session(), PASSWORD,
-                    rule.password().apply(doctor.email()), "10.4.0.1"), rule.password().apply(doctor.email()));
+                    .content(json.writeValueAsBytes(Map.of("email", "policy-register-user@example.test",
+                            "password", rule.password(), "clinicName", "عيادة", "timezone", ZONE))), rule.password());
+            check(failures, rule, "change own password", passwordChange(doctor.session(), PASSWORD, rule.password(),
+                    "10.4.0.1"), rule.password());
         }
         assertThat(failures).isEmpty();
         assertThat(count("accounts")).as("a refused password creates nothing").isEqualTo(accounts);
+        assertThat(count("clinics")).isEqualTo(clinicsBefore);
         assertThat(hashOf(doctor.email())).isEqualTo(doctorHash);
         assertThat(status(get("/api/auth/me").session(doctor.session()))).as("a refused change ends no session").isEqualTo(200);
         assertThat(failures("EMAIL", doctor.email())).as("a weak new password is not a failed sign-in").isZero();
 
-        // An eight-digit PIN is not a password for a doctor, and a password that follows the policy is accepted.
+        // A PIN that follows the policy is accepted by both.
         assertThat(mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "policy-pin-doctor@example.test", "password", "73918264",
-                        "clinicName", "عيادة", "timezone", ZONE)))).andReturn().getResponse().getStatus()).isEqualTo(400);
-        assertThat(status(passwordChange(doctor.session(), PASSWORD, "73918264", "10.4.0.1"))).isEqualTo(400);
-        String good = "correct horse battery staple";
-        assertThat(mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "policy-register-ok@example.test", "password", good,
+                .content(json.writeValueAsBytes(Map.of("email", "policy-register-ok@example.test", "password", NEW_PASSWORD,
                         "clinicName", "عيادة", "timezone", ZONE)))).andReturn().getResponse().getStatus()).isEqualTo(201);
-        assertThat(mvc.perform(passwordChange(doctor.session(), PASSWORD, good, "10.4.0.1")).andReturn().getResponse().getStatus())
-                .isEqualTo(204);
+        assertThat(mvc.perform(passwordChange(doctor.session(), PASSWORD, NEW_PASSWORD, "10.4.0.1")).andReturn().getResponse()
+                .getStatus()).isEqualTo(204);
     }
 
     private void check(List<String> failures, Weak rule, String endpoint, RequestBuilder request, String password)

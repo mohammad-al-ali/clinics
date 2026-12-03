@@ -10,8 +10,9 @@ import org.springframework.http.HttpStatus;
 import com.clinics.shared.ApiException;
 
 /**
- * The password rules, applied wherever a password is chosen: registration, adding staff, a staff
- * password reset, and a person changing their own. At least 12 characters and at most 72 UTF-8
+ * Reserved for the super-admin accounts of increment 1.5: no clinic flow calls it since D61, because
+ * every clinic account (doctor and staff) chooses an eight-digit PIN ({@link PinPolicy}). Only
+ * {@link Reason} is shared with the PIN rule. The rules: at least 12 characters and at most 72 UTF-8
  * bytes (the limit of bcrypt), not the email or its local part, and not a common password.
  * A refusal says only that the password is weak and gives a generic {@link Reason}; it never
  * repeats the password or says which list matched.
@@ -20,7 +21,7 @@ public final class PasswordPolicy {
     public static final int MIN_LENGTH = 12;
     public static final int MAX_BYTES = 72;
 
-    /** The first three are for passwords, the last two for a secretary's PIN ({@link PinPolicy}). */
+    /** The first three are for passwords, the last two for the PIN of a clinic account ({@link PinPolicy}). */
     public enum Reason { TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL, PIN_FORMAT, PIN_OBVIOUS }
 
     /**

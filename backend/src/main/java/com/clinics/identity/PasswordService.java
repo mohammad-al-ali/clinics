@@ -19,7 +19,9 @@ import com.clinics.shared.ApiException;
  * request (see {@link SessionStamp}), and the calling session is stamped again so it keeps working.
  * The failure is counted outside the change's transaction so that refusing the request keeps it.
  * The counters are keyed by the name the account signs in with: its phone, or its email when it has none.
- * What counts as an acceptable new password follows the account's role (a PIN for a secretary).
+ * The new password must be an eight-digit PIN ({@link PinPolicy}) for every clinic account; the current
+ * one is only compared with the stored hash, so an account that still has a long password from before
+ * D61 can make the change.
  */
 @Service
 public class PasswordService {

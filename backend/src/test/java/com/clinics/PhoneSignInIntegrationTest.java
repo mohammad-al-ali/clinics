@@ -35,14 +35,16 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * D60 on real MySQL: a secretary signs in by phone with an eight-digit PIN, a doctor by email or phone,
- * the sign-in lock counts phone identifiers without revealing whether a phone has an account, the
- * password policy follows the role of the account, and the templates, names, and phones the staff
- * endpoints and the audit trail show.
+ * the sign-in lock counts phone identifiers without revealing whether a phone has an account, a
+ * secretary's password is a PIN whoever sets it, and the templates, names, and phones the staff
+ * endpoints and the audit trail show. The doctor's own PIN (D61) is in DoctorPinIntegrationTest.
  */
 @SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "clinics.registration.enabled=true"})
 @AutoConfigureMockMvc
 class PhoneSignInIntegrationTest {
-    private static final String PASSWORD = "Synthetic-test-only-123!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
+    /** What an account created before D60 still has: a long password, which only signs in. */
+    private static final String OLD_PASSWORD = "Synthetic-test-only-123!";
     private static final String ZONE = "Asia/Damascus";
     private static final String PHONE = "+963933456789";
     private static final String PIN = TestAccounts.PIN;
@@ -178,7 +180,7 @@ class PhoneSignInIntegrationTest {
         assertThat(locked.getResponse().getStatus()).isEqualTo(429);
     }
 
-    // ---- The password policy follows the role ----
+    // ---- A secretary's password is a PIN ----
 
     @Test
     void aSecretarysPasswordIsAnEightDigitPinWhoeverSetsIt() throws Exception {
@@ -223,17 +225,6 @@ class PhoneSignInIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT password_hash FROM accounts WHERE phone = ?", String.class, PHONE))
                 .as("a refused PIN changes nothing").isEqualTo(hash);
-
-        // A doctor's registration and her own password change keep the strong policy: a PIN is not enough.
-        assertThat(status(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(
-                json.writeValueAsBytes(Map.of("email", "pin-doctor@example.test", "password", "73918264",
-                        "clinicName", "عيادة", "timezone", ZONE))))).isEqualTo(400);
-        assertThat(status(passwordChange(doctor.session(), PASSWORD, "73918264", "10.9.0.1"))).isEqualTo(400);
-        MvcResult weakDoctor = mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "weak-doctor@example.test", "password", "Password1234",
-                        "clinicName", "عيادة", "timezone", ZONE)))).andReturn();
-        assertThat(weakDoctor.getResponse().getStatus()).isEqualTo(400);
-        assertThat(json.readTree(text(weakDoctor)).path("reason").asString()).isEqualTo("TOO_COMMON");
     }
 
     @Test
@@ -284,14 +275,14 @@ class PhoneSignInIntegrationTest {
         String clinic = jdbc.queryForObject("SELECT id FROM clinics", String.class);
         String account = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO accounts (id, email, password_hash, created_at) VALUES (?, 'legacy-secretary@example.test', ?, NOW(6))",
-                account, encoder.encode(PASSWORD));
+                account, encoder.encode(OLD_PASSWORD));
         String membership = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO clinic_memberships (id, clinic_id, account_id, role, status, created_at) "
                 + "VALUES (?, ?, ?, 'SECRETARY', 'ACTIVE', NOW(6))", membership, clinic, account);
         jdbc.update("INSERT INTO membership_permissions (clinic_id, membership_id, permission) VALUES (?, ?, 'PATIENTS_READ')",
                 clinic, membership);
 
-        MockHttpSession session = signIn("legacy-secretary@example.test", PASSWORD, "10.9.2.1");
+        MockHttpSession session = signIn("legacy-secretary@example.test", OLD_PASSWORD, "10.9.2.1");
         expect(200, get("/api/patients").session(session));
         MvcResult list = expect(200, get("/api/staff").session(doctor.session()));
         JsonNode legacy = json.readTree(text(list)).get(1);
@@ -299,10 +290,10 @@ class PhoneSignInIntegrationTest {
         assertThat(legacy.path("email").asString()).isEqualTo("legacy-secretary@example.test");
         assertThat(legacy.path("phone").isNull()).isTrue();
 
-        assertThat(status(passwordChange(session, PASSWORD, "Another-long-password-9", "10.9.2.1"))).isEqualTo(400);
-        assertThat(status(passwordChange(session, PASSWORD, NEW_PIN, "10.9.2.1"))).isEqualTo(204);
+        assertThat(status(passwordChange(session, OLD_PASSWORD, "Another-long-password-9", "10.9.2.1"))).isEqualTo(400);
+        assertThat(status(passwordChange(session, OLD_PASSWORD, NEW_PIN, "10.9.2.1"))).isEqualTo(204);
         assertThat(status(login("identifier", "legacy-secretary@example.test", NEW_PIN, "10.9.2.2"))).isEqualTo(204);
-        assertThat(status(login("identifier", "legacy-secretary@example.test", PASSWORD, "10.9.2.2"))).isEqualTo(401);
+        assertThat(status(login("identifier", "legacy-secretary@example.test", OLD_PASSWORD, "10.9.2.2"))).isEqualTo(401);
     }
 
     // ---- Phones belong to one account ----

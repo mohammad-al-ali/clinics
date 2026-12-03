@@ -11,12 +11,18 @@ import com.clinics.identity.Role;
 import com.clinics.identity.StaffService;
 
 /**
- * Test helpers for the accounts of D60. A secretary signs in by phone with a PIN, and a session names
- * the account id, so a test that knows only the email or phone it created finds the caller here.
+ * Test helpers for the accounts of D60 and D61. Every clinic account has an eight-digit PIN: a secretary
+ * signs in by phone, a doctor by email or phone. A session names the account id, so a test that knows
+ * only the email or phone it created finds the caller here.
  */
 public final class TestAccounts {
     /** An acceptable PIN: eight digits, no run, not the end of any phone built by {@link #phone}. */
     public static final String PIN = "73918264";
+    /**
+     * An acceptable PIN for a clinic's doctor (D61). It differs from {@link #PIN} so that a test can tell
+     * a doctor's secret from a secretary's.
+     */
+    public static final String DOCTOR_PIN = "60482715";
 
     private TestAccounts() {}
 

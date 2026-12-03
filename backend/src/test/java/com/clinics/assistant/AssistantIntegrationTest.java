@@ -60,7 +60,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class AssistantIntegrationTest {
-    private static final String PASSWORD = "Synthetic-test-only-123!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
     private static final String ZONE = "Asia/Damascus";
 
     @Autowired MockMvc mvc;

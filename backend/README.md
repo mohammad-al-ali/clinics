@@ -52,8 +52,9 @@ same-origin setup. It does not deploy infrastructure or authorize real data.
 it into Postman for exploration. No Postman workspace publication is needed.
 
 1. GET /api/auth/csrf, keep cookies, and capture token/headerName.
-2. POST /api/auth/register JSON with email, password, clinicName, timezone, and an optional name. It answers 403
-   `REGISTRATION_CLOSED` unless the server was started with `CLINICS_REGISTRATION_ENABLED=true`.
+2. POST /api/auth/register JSON with email and/or phone (at least one), password (the doctor's eight-digit PIN),
+   clinicName, timezone, and an optional name. It answers 403 `REGISTRATION_CLOSED` unless the server was started
+   with `CLINICS_REGISTRATION_ENABLED=true`.
 3. POST /api/auth/login with form-encoded identifier/password and CSRF header. The identifier is a phone
    (a Syrian mobile number in any spelling: `0944000101`, `944000101`, `+963944000101`, `00963944000101`,
    with spaces or dashes, in Western, Arabic-Indic, or Persian digits) or an email. The old `email` field still
@@ -196,27 +197,35 @@ complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILEST
   `Retry-After`, and the password is not checked. An unknown phone is counted, locked, and answered exactly
   like a known one, so the answer does not reveal whether a phone has an account. A successful sign-in clears
   the identifier's count. The table still names the kind `EMAIL`.
-- **A secretary's PIN (D60).** A secretary signs in by phone with a permanent PIN of exactly eight digits
-  (Arabic-Indic and Persian digits are read as Western ones). The owner accepted that this is weaker than the
-  twelve-character password kept for doctors: eight digits are 100 million combinations and, unlike a long
-  password, are easy to learn for someone close to her. What makes it acceptable online is the lock above:
-  at most 5 guesses per phone number per 15 minutes (and 30 per address), so guessing the whole space is not
-  practical. It is no protection against someone who sees her type it, and a leaked hash is cracked at once;
-  that is the price the owner accepted. Obvious PINs are refused (one digit repeated, plain ascending or
-  descending runs such as 12345678 or 87654321, and the last eight digits of her own phone number):
-  400 `WEAK_PASSWORD` with reason `PIN_FORMAT` or `PIN_OBVIOUS`. The policy follows the role of the account whose
-  password is set: when she changes her own, when the doctor creates her, and when the doctor sets a new one
+- **The PIN of every clinic account (D60, D61).** The doctor and the staff alike have a permanent PIN of exactly
+  eight digits (Arabic-Indic and Persian digits are read as Western ones). A secretary signs in by phone; the
+  doctor by email or phone. Eight digits are 100 million combinations and, unlike a long password, are easy to
+  learn for someone close to the person. What makes it acceptable online is the lock above: at most 5 guesses
+  per identifier per 15 minutes (and 30 per address), so guessing the whole space is not practical.
+  Since D61 the doctor's account has this same weaker secret while holding every permission, money and staff
+  management included, so a PIN that is seen, learned, or guessed opens the whole clinic. The lock is the
+  online protection and does nothing against someone who watches it being typed. If the database leaked,
+  eight-digit PINs would be recovered from their hashes far faster than long passwords: the whole space is
+  small enough to try offline, where the lock does not apply. The owner accepted this for one sign-in rule
+  across roles. Obvious PINs are refused (one digit repeated, plain ascending or descending runs such as
+  12345678 or 87654321, and the last eight digits of the account's own phone number when it has one):
+  400 `WEAK_PASSWORD` with reason `PIN_FORMAT` or `PIN_OBVIOUS`. The same policy (`PinPolicy`) applies wherever a
+  clinic account's password is chosen: registration (`POST /api/auth/register`, field `password`, with an
+  `email`, a `phone`, or both; 400 `INVALID_PHONE`, 409 `PHONE_TAKEN`), a person changing their own
+  (`POST /api/auth/password`), the doctor creating a secretary, and the doctor setting a new one
   (`POST /api/staff/{id}/password`, body field `pin`).
 - **Permission templates** (`SECRETARY`, `NURSE`, `ACCOUNTANT`) are defined once in `PermissionTemplate` and served by
   `GET /api/staff/templates`; `POST /api/staff` takes a `template` id and/or `permissions` (which win). The template
   used is not stored. Properties `clinics.security.max-failures-per-email`,
   `max-failures-per-ip`, `failure-window`, and `lock-duration` change the limits. Rows hold digests only; to
   lift a lock by hand, delete its row.
-- **Passwords** of doctors are 12 to 72 UTF-8 bytes, not the email or its local part, and not on a short built-in
-  list (`PasswordPolicy`), at registration and when a doctor changes her own (`POST /api/auth/password`, which ends
-  the account's other sessions, for a secretary too). A secretary's is the PIN above. Refusals answer 400
-  `WEAK_PASSWORD` with a generic `reason`. A password shorter than 12 characters is reported by the request
-  validation as `VALIDATION_FAILED`.
+- **Older long passwords.** Accounts are not migrated: an account created before D61 (a doctor) or before D60
+  (a secretary) keeps signing in with the long password it has, because sign-in only compares the stored hash.
+  The next time that password is changed, the new one must be a PIN. `POST /api/auth/password` ends the account's
+  other sessions, as before. The twelve-character rule (`PasswordPolicy`: 12 to 72 UTF-8 bytes, not the email, not
+  on a short built-in list) is called by no clinic route any more; the class is kept for the super-admin accounts
+  of increment 1.5. A new password of the wrong shape answers `WEAK_PASSWORD` `PIN_FORMAT`, not `VALIDATION_FAILED`;
+  only a missing one, or one over 72 characters, is a malformed request.
 - **Headers** on every response: `Content-Security-Policy` (for the Flutter web app served from the same
   origin; replace it without a rebuild with `CLINICS_CONTENT_SECURITY_POLICY`), `X-Content-Type-Options`,
   `Referrer-Policy: no-referrer`, `Permissions-Policy`, and `X-Frame-Options: DENY`. `Strict-Transport-Security`

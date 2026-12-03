@@ -8,9 +8,9 @@ import com.clinics.identity.PasswordPolicy.Reason;
 import com.clinics.shared.ApiException;
 
 /**
- * The password rule for a secretary (D60): a permanent PIN of exactly eight digits. The owner
- * accepted that this is weaker than the twelve-character rule kept for doctors; what makes it
- * acceptable online is the sign-in lock ({@link LoginThrottle}). Arabic-Indic and Persian digits are
+ * The password rule for every clinic account, the doctor's and the staff's alike (D60, D61): a
+ * permanent PIN of exactly eight digits. The owner accepted that this is weaker than a long password;
+ * what makes it acceptable online is the sign-in lock ({@link LoginThrottle}). Arabic-Indic and Persian digits are
  * read as Western digits. Obvious PINs are refused: one digit repeated, a plain ascending or
  * descending run (12345678, 87654321, 23456789; a run may wrap from 9 to 0), and the last eight
  * digits of the person's own phone number. A refusal gives only a generic {@link Reason}, never the PIN.

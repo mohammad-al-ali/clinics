@@ -18,10 +18,11 @@ info:
     TOO_MANY_ATTEMPTS with Retry-After, and an unknown identifier is counted and answered like a wrong password.
     Every response carries Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and
     X-Frame-Options; Strict-Transport-Security is added when the request is secure (behind a proxy, as
-    X-Forwarded-Proto says). Public registration is closed unless the server enables it. A doctor's password
-    follows one policy everywhere it is chosen (12 to 72 bytes, not common); a secretary's password is a PIN of
-    exactly eight digits, not obvious (D60). Both answer 400 WEAK_PASSWORD with a generic reason, and the policy
-    follows the role of the account whose password is set, whoever sets it. Phone numbers are Syrian mobiles
+    X-Forwarded-Proto says). Public registration is closed unless the server enables it. The password of every
+    clinic account, the doctor's and the staff's alike, is a PIN of exactly eight digits, not obvious (D60, D61),
+    wherever it is chosen and whoever sets it: 400 WEAK_PASSWORD with reason PIN_FORMAT or PIN_OBVIOUS. An
+    account that still has a longer password from before keeps signing in with it and chooses a PIN at its
+    next change. Phone numbers are Syrian mobiles
     only (400 INVALID_PHONE otherwise) and are stored and shown as +9639XXXXXXXX.
     Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
 servers:
@@ -66,8 +67,13 @@ paths:
         Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
         Closed unless the server sets clinics.registration.enabled (CLINICS_REGISTRATION_ENABLED): then it answers
         403 REGISTRATION_CLOSED before anything else, even before the CSRF check, and creates nothing. A clinic is
-        otherwise created by the super admin (a later increment). 400 WEAK_PASSWORD when the password breaks the
-        policy (see the Problem schema); the response never repeats it.
+        otherwise created by the super admin (a later increment). The doctor signs in by email or by phone:
+        send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
+        phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
+        included), 409 DATA_CONFLICT for a taken email. The password is the doctor's PIN (D61): 400 WEAK_PASSWORD
+        with reason PIN_FORMAT when it is not exactly eight digits, or PIN_OBVIOUS when it is one digit repeated,
+        a plain ascending or descending run, or the last eight digits of the phone sent; the response never
+        repeats it.
       requestBody:
         required: true
         content:
@@ -75,11 +81,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [email, password, clinicName, timezone]
+              required: [password, clinicName, timezone]
+              description: At least one of email and phone is required; a blank one counts as absent.
               properties:
-                name: {type: string, maxLength: 80, description: The doctor's display name; optional. Without one the doctor is shown by the local part of the email.}
-                email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase.}
-                password: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes.}
+                name: {type: string, maxLength: 80, description: 'The doctor''s display name; optional. Without one the doctor is shown by the local part of the email, or by the phone when there is no email.'}
+                email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase. Optional when phone is sent.}
+                phone: {type: string, maxLength: 40, description: 'A Syrian mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Optional when email is sent.'}
+                password: {type: string, format: password, maxLength: 72, description: 'The PIN: exactly eight digits, not obvious (400 WEAK_PASSWORD with PIN_FORMAT or PIN_OBVIOUS). Arabic-Indic and Persian digits are read as Western digits. Never returned.'}
                 clinicName: {type: string, minLength: 1, maxLength: 160}
                 timezone: {type: string, example: Asia/Baghdad, description: IANA timezone identifier.}
       responses:
@@ -89,10 +97,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [doctorId, email, clinic]
+                required: [doctorId, email, phone, clinic]
                 properties:
                   doctorId: {type: string, format: uuid, description: The account id of the clinic's doctor.}
-                  email: {type: string}
+                  email: {type: string, nullable: true, description: 'Lowercase; null when none was sent.'}
+                  phone: {type: string, nullable: true, description: 'As +9639XXXXXXXX; null when none was sent.'}
                   clinic: {$ref: '#/components/schemas/Clinic'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -110,12 +119,14 @@ paths:
         identifier. An account whose clinic membership is disabled, an identifier nobody has, and text that is
         neither a phone nor an email get the same 401 INVALID_CREDENTIALS as a wrong password. A password of
         eight digits typed in Arabic-Indic or Persian digits is read as Western digits, as a PIN is stored.
+        The password's shape is not checked here: an account that still has a longer password from before D61
+        signs in with it.
         Every failure counts against the normalised identifier and against the client address. After 5
         failures for one identifier, or 30 for one address, inside 15 minutes that key is locked for 15
         minutes: the answer is 429 TOO_MANY_ATTEMPTS with a Retry-After header (seconds), and the password is
         not checked, even when it is right. A successful sign-in clears the identifier's count and records an
-        audit event (LOGIN). This lock is what makes an eight-digit PIN acceptable online: 100 million
-        combinations, at most 5 guesses per 15 minutes per phone number.
+        audit event (LOGIN). This lock is what makes an eight-digit PIN acceptable online, for the doctor's
+        account as for the staff's: 100 million combinations, at most 5 guesses per 15 minutes per identifier.
       requestBody:
         required: true
         content:
@@ -149,9 +160,10 @@ paths:
         Requires CSRF and a signed-in session, and no permission: everyone changes their own password. The
         current password is checked first, under the same counters and locks as signing in: a wrong one answers
         400 INVALID_CURRENT_PASSWORD and counts as a failed sign-in, and a locked caller gets 429 TOO_MANY_ATTEMPTS
-        without the password being checked. The new password follows the policy of the caller's role (400
-        WEAK_PASSWORD): 12 to 72 bytes for a doctor (a shorter one answers VALIDATION_FAILED), exactly eight
-        digits for a secretary (PIN_FORMAT, PIN_OBVIOUS).
+        without the password being checked. The new password is a PIN for every caller, the doctor included
+        (D61): 400 WEAK_PASSWORD with reason PIN_FORMAT when it is not exactly eight digits, or PIN_OBVIOUS (one
+        digit repeated, a plain run, the last eight digits of the caller's own phone). The current password is
+        only compared, so a longer one from before D61 is accepted there.
         After the change every other session of the account ends on its next request (401
         AUTHENTICATION_REQUIRED); the calling session keeps working. Records an audit event (PASSWORD_CHANGED)
         that holds no password.
@@ -165,7 +177,7 @@ paths:
               required: [currentPassword, newPassword]
               properties:
                 currentPassword: {type: string, format: password, maxLength: 72}
-                newPassword: {type: string, format: password, maxLength: 72, description: 'A doctor''s: 12 to 72 UTF-8 bytes (a shorter one answers VALIDATION_FAILED). A secretary''s: a PIN of exactly eight digits.'}
+                newPassword: {type: string, format: password, maxLength: 72, description: 'A PIN of exactly eight digits, for the doctor and the staff alike; Arabic-Indic and Persian digits are read as Western digits.'}
       responses:
         '204': {description: The password was replaced.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -1023,14 +1035,14 @@ components:
       properties:
         action: {$ref: '#/components/schemas/AuditAction'}
         actorAccountId: {type: string, format: uuid, description: The account that acted, in this clinic.}
-        actorName: {type: string, description: 'The actor''s display name, or the local part of the email when the account has none.'}
+        actorName: {type: string, description: 'The actor''s display name, or the local part of the email, or the phone, when the account has none.'}
         actorPhone: {type: string, nullable: true, description: 'The actor''s phone as +9639XXXXXXXX; null when the account has none.'}
-        actorEmail: {type: string, nullable: true, description: 'The actor''s email; null for staff, who sign in by phone.'}
+        actorEmail: {type: string, nullable: true, description: 'The actor''s email; null for staff, who sign in by phone, and for a doctor who registered by phone only.'}
         targetId: {type: string, format: uuid, description: The record the action touched (a patient, appointment, visit, attachment, ledger entry, staff membership, or the account itself for LOGIN, LOGOUT, and PASSWORD_CHANGED).}
         occurredAt: {type: string, format: date-time}
     WeakPasswordReason:
       type: string
-      description: 'The first three are for passwords, PIN_FORMAT (not exactly eight digits) and PIN_OBVIOUS for a secretary''s PIN.'
+      description: 'PIN_FORMAT (not exactly eight digits) and PIN_OBVIOUS are the reasons a clinic account gets. The first three belong to the long-password rule, which no clinic route applies since D61; it is reserved for the super-admin accounts of a later increment.'
       enum: [TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL, PIN_FORMAT, PIN_OBVIOUS]
     Health:
       type: object
@@ -1125,9 +1137,9 @@ components:
       required: [id, name, phone, email, role, status, permissions, isClinicDoctor]
       properties:
         id: {type: string, format: uuid, description: The membership id, used in the staff routes.}
-        name: {type: string, maxLength: 80, description: 'The display name; for an account without one (the clinic''s doctor registered without a name), the local part of the email.'}
-        phone: {type: string, nullable: true, description: 'The sign-in phone as +9639XXXXXXXX; null when the account has none (the doctor). A disabled member keeps it.'}
-        email: {type: string, nullable: true, description: 'The account''s sign-in email, lowercase; null for staff, who sign in by phone.'}
+        name: {type: string, maxLength: 80, description: 'The display name; for an account without one (the clinic''s doctor registered without a name), the local part of the email, or the phone when there is no email.'}
+        phone: {type: string, nullable: true, description: 'The sign-in phone as +9639XXXXXXXX; null when the account has none (a doctor who registered by email only). A disabled member keeps it.'}
+        email: {type: string, nullable: true, description: 'The account''s sign-in email, lowercase; null for staff, who sign in by phone, and for a doctor who registered by phone only.'}
         role: {$ref: '#/components/schemas/Role'}
         jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
         status: {type: string, enum: [ACTIVE, DISABLED]}
@@ -1618,7 +1630,7 @@ components:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Conflict:
-      description: Duplicate account (DATA_CONFLICT, or PHONE_TAKEN when staff are added), the clinic's doctor addressed through the staff routes (CLINIC_DOCTOR_PROTECTED), changed idempotency request, stale update, or disallowed status transition.
+      description: Duplicate account (DATA_CONFLICT for an email, PHONE_TAKEN for a phone at registration and when staff are added), the clinic's doctor addressed through the staff routes (CLINIC_DOCTOR_PROTECTED), changed idempotency request, stale update, or disallowed status transition.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     AppointmentUpdated:
       description: Updated booking; use returned version for the next change.

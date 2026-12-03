@@ -56,7 +56,7 @@ class BackendIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @LocalServerPort int port;
 
-    private static final String PASSWORD = "Synthetic-test-only-123!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
     private record Doctor(String clinic, String email, MockHttpSession session) {}
 
     @BeforeEach

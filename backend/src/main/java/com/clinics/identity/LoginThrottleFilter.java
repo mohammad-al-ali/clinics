@@ -20,7 +20,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * (a phone or an email) is the one name the rest of the chain sees, taken from the old {@code email}
  * parameter when {@code identifier} is absent so the current client keeps working; and a password of
  * exactly eight digits typed in Arabic-Indic or Persian digits is read as Western digits, as a PIN is
- * stored. A doctor's password has at least 12 characters, so that rewrite never touches one.
+ * stored. Nothing else about the password's shape is checked here: an account that still has a long
+ * password from before D61 signs in with it (those had at least 12 characters, so the rewrite never
+ * touches one).
  */
 final class LoginThrottleFilter extends OncePerRequestFilter {
     static final String IDENTIFIER = "identifier";

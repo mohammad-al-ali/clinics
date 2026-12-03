@@ -17,6 +17,7 @@ import com.clinics.assistant.AssistantField;
 import com.clinics.assistant.AssistantMetric;
 import com.clinics.assistant.AssistantPeriod;
 import com.clinics.assistant.AssistantScreen;
+import com.clinics.identity.RegistrationService;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.ReferralSource;
 import com.clinics.patients.Sex;
@@ -90,6 +91,43 @@ class ContractTest {
         var result = (Map<String, Map<String, Object>>) schemas.get("AssistantResult").get("properties");
         assertThat((List<String>) result.get("status").get("enum")).containsExactly(names(AssistantDtos.Status.class));
         assertThat((List<String>) result.get("reason").get("enum")).containsExactly(names(AssistantDtos.Reason.class));
+    }
+
+    /** D61: an email or a phone, and a PIN whose shape the PIN policy answers, not the schema's length limits. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void registrationMatchesTheJavaRecordsAndLeavesThePinToThePinPolicy() throws Exception {
+        Map<String, Object> specification;
+        try (InputStream input = Files.newInputStream(Path.of("openapi.yaml"))) {
+            specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
+        }
+        var operation = (Map<String, Object>) ((Map<String, Map<String, Object>>) specification.get("paths"))
+                .get("/api/auth/register").get("post");
+        Map<String, Object> request = jsonSchema((Map<String, Object>) operation.get("requestBody"));
+        var properties = (Map<String, Map<String, Object>>) request.get("properties");
+        assertThat(properties.keySet()).containsExactlyInAnyOrder(components(RegistrationService.Registration.class));
+        assertThat((List<String>) request.get("required")).as("an email or a phone, so neither is required by the schema")
+                .containsExactlyInAnyOrder("password", "clinicName", "timezone");
+        assertThat(properties.get("password")).doesNotContainKey("minLength").containsEntry("maxLength", 72);
+        var created = (Map<String, Object>) ((Map<String, Object>) operation.get("responses")).get("201");
+        Map<String, Object> response = jsonSchema(created);
+        assertThat(((Map<String, Object>) response.get("properties")).keySet())
+                .containsExactlyInAnyOrder(components(RegistrationService.RegisteredDoctor.class));
+
+        var change = (Map<String, Map<String, Object>>) jsonSchema((Map<String, Object>) ((Map<String, Object>)
+                ((Map<String, Map<String, Object>>) specification.get("paths")).get("/api/auth/password").get("post"))
+                .get("requestBody")).get("properties");
+        assertThat(change.get("newPassword")).doesNotContainKey("minLength");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> jsonSchema(Map<String, Object> body) {
+        var content = (Map<String, Map<String, Object>>) body.get("content");
+        return (Map<String, Object>) content.get("application/json").get("schema");
+    }
+
+    private static String[] components(Class<? extends Record> type) {
+        return Arrays.stream(type.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toArray(String[]::new);
     }
 
     private static String[] names(Class<? extends Enum<?>> type) {

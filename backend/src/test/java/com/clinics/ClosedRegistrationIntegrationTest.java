@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper;
         "clinics.security.content-security-policy=default-src 'none'"})
 @AutoConfigureMockMvc
 class ClosedRegistrationIntegrationTest {
-    private static final String PASSWORD = "Synthetic-test-only-123!";
+    private static final String PASSWORD = TestAccounts.DOCTOR_PIN;
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

@@ -30,7 +30,7 @@ public class AuditService {
 
     /**
      * One event as the clinic's doctor reads it. The actor is shown by name (the display name, or the
-     * local part of the email when the account has none), phone, and email; the last two are null when
+     * local part of the email, or the phone, when the account has none), phone, and email; the last two are null when
      * the account has none.
      */
     public record Event(Action action, String actorAccountId, String actorName, String actorPhone, String actorEmail,
@@ -78,7 +78,7 @@ public class AuditService {
         actor.require(Permission.STAFF_MANAGE);
         int size = Math.max(1, Math.min(limit, MAX_PAGE));
         var query = jdbc.sql("""
-                SELECT e.action, e.actor_account_id, COALESCE(a.display_name, SUBSTRING_INDEX(a.email, '@', 1)) AS name,
+                SELECT e.action, e.actor_account_id, COALESCE(a.display_name, SUBSTRING_INDEX(a.email, '@', 1), a.phone) AS name,
                        a.phone, a.email, e.target_id, e.occurred_at
                 FROM audit_events e JOIN accounts a ON a.id = e.actor_account_id
                 WHERE e.clinic_id = :clinic

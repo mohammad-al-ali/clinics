@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import com.clinics.shared.ApiException;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -33,8 +32,8 @@ public class AuthController {
     public record CsrfResponse(String token, String headerName) {}
 
     /**
-     * The new password is checked against the policy of the caller's role: twelve characters or more for a
-     * doctor, an eight-digit PIN for a secretary (D60). Both are kept out of {@link #toString()} so a log line never carries them.
+     * The new password is an eight-digit PIN for every clinic account (D60, D61); {@link PinPolicy} checks it,
+     * not the request validation. Both are kept out of {@link #toString()} so a log line never carries them.
      */
     public record PasswordChange(@NotBlank @Size(max = 72) String currentPassword,
                                  @NotBlank @Size(max = 72) String newPassword) {
@@ -67,13 +66,8 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Authentication authentication, HttpServletRequest http,
                                @Valid @RequestBody PasswordChange request) {
-        Actor actor = clinics.current(authentication);
-        // A doctor's password under 12 characters is a malformed request, as it was before PINs existed.
-        if (actor.role() != Role.SECRETARY && request.newPassword().length() < PasswordPolicy.MIN_LENGTH) {
-            throw ApiException.invalid("The password must be 12 characters to 72 UTF-8 bytes.");
-        }
-        passwords.change(actor, http.getRemoteAddr(), http.getSession(false), request.currentPassword(),
-                request.newPassword());
+        passwords.change(clinics.current(authentication), http.getRemoteAddr(), http.getSession(false),
+                request.currentPassword(), request.newPassword());
     }
 
     @GetMapping("/me")
