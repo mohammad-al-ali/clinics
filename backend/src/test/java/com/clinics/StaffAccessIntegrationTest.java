@@ -112,10 +112,13 @@ class StaffAccessIntegrationTest {
     @Autowired AssistantService assistantService;
     @MockitoBean AssistantModel model;
 
-    /** One signed-in person. {@code kind} is the matrix column the person is tested as. */
-    private record Caller(String kind, String email, MockHttpSession session) {
+    /**
+     * One signed-in person. {@code kind} is the matrix column the person is tested as; {@code identifier} is
+     * the email of a doctor or the phone of a secretary, and {@code password} the password or PIN that goes with it.
+     */
+    private record Caller(String kind, String identifier, String password, MockHttpSession session) {
         Caller as(String otherKind) {
-            return new Caller(otherKind, email, session);
+            return new Caller(otherKind, identifier, password, session);
         }
     }
 
@@ -169,14 +172,14 @@ class StaffAccessIntegrationTest {
                 .content(body(Map.of("email", UUID.randomUUID() + "@example.test", "password", PASSWORD,
                         "clinicName", "عيادة أخرى", "timezone", ZONE)))));
         matrix.put("POST /api/auth/login", new Operation(204, EVERYONE, f -> post("/api/auth/login").with(csrf())
-                .param("email", f.caller().email()).param("password", PASSWORD)));
+                .param("identifier", f.caller().identifier()).param("password", f.caller().password())));
         matrix.put("POST /api/auth/logout", new Operation(204, EVERYONE,
-                f -> post("/api/auth/logout").session(login(f.caller().email())).with(csrf())));
+                f -> post("/api/auth/logout").session(login(f.caller())).with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
         // The new password is the same text, so the later requests of the matrix can still sign in. The caller's own
-        // session survives the change; only the account's other sessions end.
+        // session survives the change; only the account's other sessions end. A doctor's is a password, a secretary's a PIN.
         matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
-                Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD))));
+                Map.of("currentPassword", f.caller().password(), "newPassword", f.caller().password()))));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
         matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
@@ -256,12 +259,15 @@ class StaffAccessIntegrationTest {
                         "patientId", f.patient()))));
 
         matrix.put("GET /api/staff", new Operation(200, DOCTOR_ONLY, f -> get("/api/staff").session(f.caller().session())));
+        matrix.put("GET /api/staff/templates", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/staff/templates").session(f.caller().session())));
         matrix.put("POST /api/staff", new Operation(201, DOCTOR_ONLY, f -> write(post("/api/staff"), f,
-                Map.of("email", UUID.randomUUID() + "@example.test", "password", PASSWORD))));
+                Map.of("name", "موظفة جديدة", "phone", TestAccounts.phone(UUID.randomUUID().toString()),
+                        "pin", TestAccounts.PIN))));
         matrix.put("PATCH /api/staff/{id}", new Operation(200, DOCTOR_ONLY,
                 f -> write(patch("/api/staff/" + f.member()), f, Map.of("jobTitle", "مساعدة"))));
         matrix.put("POST /api/staff/{id}/password", new Operation(204, DOCTOR_ONLY,
-                f -> write(post("/api/staff/" + f.member() + "/password"), f, Map.of("password", PASSWORD))));
+                f -> write(post("/api/staff/" + f.member() + "/password"), f, Map.of("pin", TestAccounts.PIN))));
         return matrix;
     }
 
@@ -293,8 +299,7 @@ class StaffAccessIntegrationTest {
             throws Exception {
         Team team = team("matrix");
         // A member the staff operations change, who is nobody the matrix signs in as.
-        String spare = staff.addMember(actor(team.doctor()), new StaffService.NewMember("matrix-spare@example.test",
-                PASSWORD, Role.SECRETARY, null, false)).id();
+        String spare = staff.addMember(actor(team.doctor()), TestAccounts.secretary("matrix-spare")).id();
         var failures = new ArrayList<String>();
         runMatrix(team, spare, team.doctor(), failures);
         runMatrix(team, spare, team.secretary(), failures);
@@ -480,9 +485,9 @@ class StaffAccessIntegrationTest {
         String entry = body(expect(201, write(post("/api/patients/" + leila + "/payments"), secretary,
                 Map.of("amount", "4444", "currency", "SYP")).header("Idempotency-Key", UUID.randomUUID().toString())))
                 .path("id").asString();
-        String secretaryAccount = clinics.find(secretary.email()).orElseThrow().accountId();
+        String secretaryAccount = TestAccounts.find(clinics, jdbc, secretary.identifier()).orElseThrow().accountId();
         assertThat(jdbc.queryForObject("SELECT created_by FROM ledger_entries WHERE id = ?", String.class, entry))
-                .isEqualTo(secretaryAccount).isNotEqualTo(clinics.find(doctor.email()).orElseThrow().accountId());
+                .isEqualTo(secretaryAccount).isNotEqualTo(TestAccounts.find(clinics, jdbc, doctor.identifier()).orElseThrow().accountId());
         assertThat(jdbc.queryForObject("SELECT actor_account_id FROM audit_events WHERE target_id = ? AND action = "
                 + "'PAYMENT_RECORDED'", String.class, entry)).isEqualTo(secretaryAccount);
         modelCalls("record_payment", "{\"heard\": \"ليلى حسن دفعت خمسين ألف ليرة\", \"patient_name\": \"ليلى حسن\", "
@@ -549,8 +554,8 @@ class StaffAccessIntegrationTest {
         MvcResult stopped = expect(401, get("/api/patients/" + patient).session(secretary.session()));
         assertThat(body(stopped).path("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
         assertThat(secretary.session().isInvalid()).isTrue();
-        MvcResult signIn = expect(401, post("/api/auth/login").with(csrf()).param("email", secretary.email())
-                .param("password", PASSWORD));
+        MvcResult signIn = expect(401, post("/api/auth/login").with(csrf()).param("identifier", secretary.identifier())
+                .param("password", secretary.password()));
         assertThat(body(signIn).path("code").asString()).isEqualTo("INVALID_CREDENTIALS");
         expect(200, get("/api/patients/" + patient).session(team.doctor().session()));
 
@@ -581,14 +586,14 @@ class StaffAccessIntegrationTest {
         String extra = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO clinic_memberships (id, clinic_id, account_id, role, status, created_at) "
                 + "VALUES (?, ?, ?, 'SECRETARY', 'ACTIVE', NOW(6))", extra, second.clinicId(), account);
-        assertThat(clinics.find(first.secretary().email())).isEmpty();
+        assertThat(TestAccounts.find(clinics, jdbc, first.secretary().identifier())).isEmpty();
         expect(401, get("/api/patients").session(first.secretary().session()));
-        expect(401, post("/api/auth/login").with(csrf()).param("email", first.secretary().email())
-                .param("password", PASSWORD));
+        expect(401, post("/api/auth/login").with(csrf()).param("identifier", first.secretary().identifier())
+                .param("password", first.secretary().password()));
 
         // A disabled second membership does not count; the account works in its one active clinic again.
         jdbc.update("UPDATE clinic_memberships SET status = 'DISABLED' WHERE id = ?", extra);
-        MockHttpSession again = login(first.secretary().email());
+        MockHttpSession again = login(first.secretary());
         assertThat(body(expect(200, get("/api/auth/me").session(again))).path("id").asString()).isEqualTo(first.clinicId());
     }
 
@@ -788,19 +793,22 @@ class StaffAccessIntegrationTest {
         Team team = team("staff");
         Team other = team("staff-other");
         Actor doctor = actor(team.doctor());
-        var second = new StaffService.NewMember("staff-second@example.test", PASSWORD, Role.SECRETARY, " ممرضة ", true);
+        var second = new StaffService.NewMember("ممرضة ثانية", TestAccounts.phone("staff-second"), TestAccounts.PIN,
+                Role.SECRETARY, " ممرضة ", true);
 
         assertDenied(() -> staff.addMember(actor(team.secretary()), second));
         assertDenied(() -> staff.setPermissions(actor(team.secretary()), team.secretaryMembership(), Role.SECRETARY.preset()));
         assertDenied(() -> staff.disable(actor(team.secretary()), team.secretaryMembership()));
 
-        // Only a secretary can be added for now, with a new email and a real password.
+        // Only a secretary can be added for now, with a new phone, a name, and a real PIN.
         assertStatus(HttpStatus.BAD_REQUEST, () -> staff.addMember(doctor, new StaffService.NewMember(
-                "staff-doctor@example.test", PASSWORD, Role.DOCTOR, null, true)));
+                "طبيب", TestAccounts.phone("staff-doctor"), TestAccounts.PIN, Role.DOCTOR, null, true)));
         assertStatus(HttpStatus.BAD_REQUEST, () -> staff.addMember(doctor, new StaffService.NewMember(
-                "staff-short@example.test", "short", Role.SECRETARY, null, false)));
+                "قصيرة", TestAccounts.phone("staff-short"), "short", Role.SECRETARY, null, false)));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> staff.addMember(doctor, new StaffService.NewMember(
+                "بلا رقم", "0112345678", TestAccounts.PIN, Role.SECRETARY, null, false)));
         assertStatus(HttpStatus.CONFLICT, () -> staff.addMember(doctor, new StaffService.NewMember(
-                team.secretary().email(), PASSWORD, Role.SECRETARY, null, false)));
+                "مكررة", team.secretary().identifier(), TestAccounts.PIN, Role.SECRETARY, null, false)));
         assertThat(count("accounts")).as("a refused member leaves no account behind").isEqualTo(4);
 
         StaffService.Member nurse = staff.addMember(doctor, second);
@@ -849,19 +857,23 @@ class StaffAccessIntegrationTest {
         String patient = patient(doctor, "مريضة", "0944000111");
         String balancePath = "/api/patients/" + patient + "/balance";
 
-        // The email is trimmed and lower-cased as in registration; the preset applies when no keys are sent.
-        MvcResult created = expect(201, write(post("/api/staff"), doctor, Map.of("email", "  Nurse-API@Example.TEST ",
-                "password", PASSWORD, "jobTitle", "ممرضة")));
+        // The name is trimmed and the phone normalised from Arabic-Indic digits; the preset applies when no keys are sent.
+        MvcResult created = expect(201, write(post("/api/staff"), doctor, Map.of("name", "  ممرضة API ",
+                "phone", "٠٩٣٣ ٤٥٦ ٧٨٩", "pin", TestAccounts.PIN, "jobTitle", "ممرضة")));
         JsonNode nurse = body(created);
-        assertThat(nurse.path("email").asString()).isEqualTo("nurse-api@example.test");
+        assertThat(nurse.path("name").asString()).isEqualTo("ممرضة API");
+        assertThat(nurse.path("phone").asString()).isEqualTo("+963933456789");
+        assertThat(nurse.has("email")).isTrue();
+        assertThat(nurse.path("email").isNull()).isTrue();
         assertThat(nurse.path("role").asString()).isEqualTo("SECRETARY");
         assertThat(nurse.path("jobTitle").asString()).isEqualTo("ممرضة");
         assertThat(nurse.path("status").asString()).isEqualTo("ACTIVE");
         assertThat(names(nurse.path("permissions"))).containsExactlyElementsOf(
                 Role.SECRETARY.preset().stream().sorted().map(Enum::name).toList());
-        assertThat(text(created)).contains("\"isClinicDoctor\":false").doesNotContain("\"clinicDoctor\"", "password", PASSWORD);
+        assertThat(text(created)).contains("\"isClinicDoctor\":false").doesNotContain("\"clinicDoctor\"", "password", "\"pin\"",
+                TestAccounts.PIN);
         String id = nurse.path("id").asString();
-        Caller she = new Caller(SECRETARY, "nurse-api@example.test", login("nurse-api@example.test"));
+        Caller she = new Caller(SECRETARY, "0933456789", TestAccounts.PIN, login("0933456789", TestAccounts.PIN));
 
         // The list: the clinic's doctor first with every key, then the members, each with the fields of the contract.
         MvcResult listing = expect(200, get("/api/staff").session(doctor.session()));
@@ -869,9 +881,16 @@ class StaffAccessIntegrationTest {
         assertThat(members).hasSize(3);
         assertThat(members.get(0).path("isClinicDoctor").asBoolean()).isTrue();
         assertThat(members.get(0).path("role").asString()).isEqualTo("DOCTOR");
+        // The doctor registered without a name is shown by the local part of her email, and has no phone.
+        assertThat(members.get(0).path("name").asString()).isEqualTo("api-doctor");
+        assertThat(members.get(0).path("email").asString()).isEqualTo("api-doctor@example.test");
+        assertThat(members.get(0).path("phone").isNull()).isTrue();
+        assertThat(members.get(2).path("name").asString()).isEqualTo("ممرضة API");
+        assertThat(members.get(2).path("phone").asString()).isEqualTo("+963933456789");
+        assertThat(members.get(2).path("email").isNull()).isTrue();
         assertThat(names(members.get(0).path("permissions"))).hasSize(Permission.values().length);
         assertThat(members.get(2).path("id").asString()).isEqualTo(id);
-        assertThat(text(listing)).doesNotContain("password", PASSWORD, "$2");
+        assertThat(text(listing)).doesNotContain("password", "\"pin\"", PASSWORD, TestAccounts.PIN, "$2");
 
         // No finance until the doctor grants it; then the same session can; revoking closes it on her next request.
         expect(403, get(balancePath).session(she.session()));
@@ -897,13 +916,13 @@ class StaffAccessIntegrationTest {
         assertThat(body(expect(401, get("/api/patients").session(she.session()))).path("code").asString())
                 .isEqualTo("AUTHENTICATION_REQUIRED");
         assertThat(she.session().isInvalid()).isTrue();
-        assertThat(body(expect(401, post("/api/auth/login").with(csrf()).param("email", she.email())
-                .param("password", PASSWORD))).path("code").asString()).isEqualTo("INVALID_CREDENTIALS");
+        assertThat(body(expect(401, post("/api/auth/login").with(csrf()).param("identifier", she.identifier())
+                .param("password", she.password()))).path("code").asString()).isEqualTo("INVALID_CREDENTIALS");
         assertThat(body(expect(200, get("/api/staff").session(doctor.session()))).get(2).path("status").asString())
                 .isEqualTo("DISABLED");
         JsonNode enabled = body(expect(200, write(patch("/api/staff/" + id), doctor, Map.of("status", "ACTIVE"))));
         assertThat(enabled.path("status").asString()).isEqualTo("ACTIVE");
-        MockHttpSession again = login(she.email());
+        MockHttpSession again = login(she);
         assertThat(names(body(expect(200, get("/api/auth/me").session(again))).path("permissions")))
                 .containsExactlyElementsOf(Role.SECRETARY.preset().stream().sorted().map(Enum::name).toList());
         expect(403, get("/api/staff").session(again));
@@ -918,13 +937,13 @@ class StaffAccessIntegrationTest {
         Team team = team("reset");
         Caller doctor = team.doctor();
         Caller secretary = team.secretary();
-        MockHttpSession second = login(secretary.email());
-        String fresh = "Temporary-pass-456!";
+        MockHttpSession second = login(secretary);
+        String fresh = "48291736";
         expect(200, get("/api/patients").session(secretary.session()));
         expect(200, get("/api/patients").session(second));
 
         MvcResult reset = expect(204, write(post("/api/staff/" + team.secretaryMembership() + "/password"), doctor,
-                Map.of("password", fresh)));
+                Map.of("pin", fresh)));
         assertThat(text(reset)).isEmpty();
 
         for (MockHttpSession old : List.of(secretary.session(), second)) {
@@ -932,24 +951,26 @@ class StaffAccessIntegrationTest {
                     .isEqualTo("AUTHENTICATION_REQUIRED");
             assertThat(old.isInvalid()).isTrue();
         }
-        assertThat(body(expect(401, post("/api/auth/login").with(csrf()).param("email", secretary.email())
-                .param("password", PASSWORD))).path("code").asString()).isEqualTo("INVALID_CREDENTIALS");
-        MockHttpSession next = login(secretary.email(), fresh);
+        assertThat(body(expect(401, post("/api/auth/login").with(csrf()).param("identifier", secretary.identifier())
+                .param("password", secretary.password()))).path("code").asString()).isEqualTo("INVALID_CREDENTIALS");
+        MockHttpSession next = login(secretary.identifier(), fresh);
         expect(200, get("/api/patients").session(next));
         // Her next password change by the doctor ends that session too; the doctor's own session is untouched.
-        expect(204, write(post("/api/staff/" + team.secretaryMembership() + "/password"), doctor, Map.of("password", PASSWORD)));
+        expect(204, write(post("/api/staff/" + team.secretaryMembership() + "/password"), doctor,
+                Map.of("pin", secretary.password())));
         expect(401, get("/api/patients").session(next));
         expect(200, get("/api/staff").session(doctor.session()));
-        expect(200, get("/api/patients").session(login(secretary.email(), PASSWORD)));
+        expect(200, get("/api/patients").session(login(secretary)));
 
         // The stored hash is a hash, not the password, and the response of a refused request never echoes it.
-        String hash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE email = ?", String.class, secretary.email());
-        assertThat(hash).startsWith("$2").doesNotContain(fresh, PASSWORD);
-        String shortPassword = "Short-pw-9";
+        String hash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE id = ?", String.class,
+                actor(secretary).accountId());
+        assertThat(hash).startsWith("$2").doesNotContain(fresh, secretary.password());
+        String shortPin = "7391826";
         MvcResult tooShort = expect(400, write(post("/api/staff/" + team.secretaryMembership() + "/password"), doctor,
-                Map.of("password", shortPassword)));
-        assertThat(text(tooShort)).doesNotContain(shortPassword);
-        expect(200, get("/api/patients").session(login(secretary.email(), PASSWORD)));
+                Map.of("pin", shortPin)));
+        assertThat(text(tooShort)).doesNotContain(shortPin);
+        expect(200, get("/api/patients").session(login(secretary)));
     }
 
     @Test
@@ -969,15 +990,16 @@ class StaffAccessIntegrationTest {
             problem(404, "NOT_FOUND", write(patch("/api/staff/" + member), mine.doctor(),
                     Map.of("permissions", List.of("FINANCE_READ"))));
             problem(404, "NOT_FOUND", write(post("/api/staff/" + member + "/password"), mine.doctor(),
-                    Map.of("password", "Hijack-attempt-789!")));
+                    Map.of("pin", "48291736")));
+            problem(404, "NOT_FOUND", write(patch("/api/staff/" + member), mine.doctor(), Map.of("name", "اسم")));
         }
         assertThat(checksums()).as("nothing of the other clinic changed").isEqualTo(before);
         expect(200, get("/api/patients").session(theirs.secretary().session()));
-        login(theirs.secretary().email());
+        login(theirs.secretary());
     }
 
     @Test
-    void theDoctorCannotGrantStaffManageOrUnknownKeysOrShortPasswordsOrTakenEmailsOrTouchTheClinicsDoctor() throws Exception {
+    void theDoctorCannotGrantStaffManageOrUnknownKeysOrWeakPinsOrBadOrTakenPhonesOrTouchTheClinicsDoctor() throws Exception {
         Team team = team("refuse");
         Caller doctor = team.doctor();
         String member = team.secretaryMembership();
@@ -985,48 +1007,78 @@ class StaffAccessIntegrationTest {
                 "SELECT id FROM clinic_memberships WHERE clinic_id = ? AND role = 'DOCTOR'", String.class, team.clinicId());
         Map<String, Long> before = checksums();
 
-        problem(400, "PERMISSION_NOT_GRANTABLE", write(post("/api/staff"), doctor, Map.of("email", "grant@example.test",
-                "password", PASSWORD, "permissions", List.of("PATIENTS_READ", "STAFF_MANAGE"))));
+        problem(400, "PERMISSION_NOT_GRANTABLE", write(post("/api/staff"), doctor, newStaff("grant",
+                "permissions", List.of("PATIENTS_READ", "STAFF_MANAGE"))));
         problem(400, "PERMISSION_NOT_GRANTABLE", write(patch("/api/staff/" + member), doctor,
                 Map.of("permissions", List.of("STAFF_MANAGE"))));
-        problem(400, "UNKNOWN_PERMISSION", write(post("/api/staff"), doctor, Map.of("email", "unknown@example.test",
-                "password", PASSWORD, "permissions", List.of("PATIENTS_READ", "NOT_A_KEY"))));
+        problem(400, "UNKNOWN_PERMISSION", write(post("/api/staff"), doctor, newStaff("unknown",
+                "permissions", List.of("PATIENTS_READ", "NOT_A_KEY"))));
         problem(400, "UNKNOWN_PERMISSION", write(patch("/api/staff/" + member), doctor,
                 Map.of("permissions", List.of("NOT_A_KEY"))));
         problem(400, "UNKNOWN_PERMISSION", write(patch("/api/staff/" + member), doctor,
                 Map.of("permissions", List.of("patients_read"))));
-        // Short, too-long, and missing passwords; a title that is too long; fields the contract does not have.
-        problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, Map.of("email", "short@example.test", "password", "Short-1")));
+        problem(400, "UNKNOWN_TEMPLATE", write(post("/api/staff"), doctor, newStaff("template", "template", "DOCTOR")));
+        problem(400, "UNKNOWN_TEMPLATE", write(post("/api/staff"), doctor, newStaff("template", "template", "nurse")));
+        // A PIN that is not eight digits or is obvious is a weak password with a generic reason; a phone that is not a
+        // Syrian mobile number is invalid; a missing, too-long, or unknown field is a malformed request.
+        for (String pin : List.of("7391826", "739182645", "7391826a", "")) {
+            JsonNode refused = body(expect(400, write(post("/api/staff"), doctor, newStaff("pin", "pin", pin))));
+            assertThat(refused.path("code").asString()).as("PIN [" + pin + "]")
+                    .isEqualTo(pin.isEmpty() ? "VALIDATION_FAILED" : "WEAK_PASSWORD");
+            if (!pin.isEmpty()) assertThat(refused.path("reason").asString()).isEqualTo("PIN_FORMAT");
+        }
+        for (String pin : List.of("11111111", "12345678", "87654321", "23456789")) {
+            JsonNode refused = body(expect(400, write(post("/api/staff"), doctor, newStaff("pin", "pin", pin))));
+            assertThat(refused.path("code").asString()).isEqualTo("WEAK_PASSWORD");
+            assertThat(refused.path("reason").asString()).as(pin).isEqualTo("PIN_OBVIOUS");
+            assertThat(refused.toString()).doesNotContain(pin);
+        }
+        problem(400, "WEAK_PASSWORD", write(post("/api/staff"), doctor, Map.of("name", "ن", "phone", "0933123456",
+                "pin", "33123456")));
+        for (String phone : List.of("0112345678", "+966512345678", "12345", "abc")) {
+            problem(400, "INVALID_PHONE", write(post("/api/staff"), doctor, newStaff("phone", "phone", phone)));
+        }
+        problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("long", "pin", "x".repeat(73))));
         problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor,
-                Map.of("email", "long@example.test", "password", "x".repeat(73))));
+                newStaff("title", "jobTitle", "x".repeat(81))));
+        problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("name", "name", " ")));
+        problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("name", "name", "x".repeat(81))));
+        problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("role", "role", "DOCTOR")));
         problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor,
-                Map.of("email", "title@example.test", "password", PASSWORD, "jobTitle", "x".repeat(81))));
+                newStaff("email", "email", "someone@example.test")));
         problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor,
-                Map.of("email", "role@example.test", "password", PASSWORD, "role", "DOCTOR")));
-        problem(400, "VALIDATION_FAILED", write(post("/api/staff/" + member + "/password"), doctor, Map.of("password", "Short-1")));
+                Map.of("name", "بلا هاتف", "pin", TestAccounts.PIN)));
+        problem(400, "WEAK_PASSWORD", write(post("/api/staff/" + member + "/password"), doctor, Map.of("pin", "Short-1")));
+        problem(400, "VALIDATION_FAILED", write(post("/api/staff/" + member + "/password"), doctor,
+                Map.of("password", TestAccounts.PIN)));
         problem(400, "VALIDATION_FAILED", write(post("/api/staff/" + member + "/password"), doctor, Map.of()));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of()));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("colour", "red")));
+        problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("phone", "0933123456")));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("status", "PAUSED")));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("jobTitle", "x".repeat(81))));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("jobTitle", 5)));
+        problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("name", 5)));
+        problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("name", " ")));
+        problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("name", "x".repeat(81))));
         problem(400, "VALIDATION_FAILED", write(patch("/api/staff/" + member), doctor, Map.of("permissions", List.of(5))));
-        // The clinic's own doctor: not edited, disabled, or given a password, by the doctor either.
+        // The clinic's own doctor: not edited, disabled, or given a PIN, by the doctor either.
         problem(409, "CLINIC_DOCTOR_PROTECTED", write(patch("/api/staff/" + doctorMembership), doctor, Map.of("jobTitle", "x")));
+        problem(409, "CLINIC_DOCTOR_PROTECTED", write(patch("/api/staff/" + doctorMembership), doctor, Map.of("name", "x")));
         problem(409, "CLINIC_DOCTOR_PROTECTED", write(patch("/api/staff/" + doctorMembership), doctor, Map.of("status", "DISABLED")));
         problem(409, "CLINIC_DOCTOR_PROTECTED", write(patch("/api/staff/" + doctorMembership), doctor, Map.of("permissions", List.of())));
         problem(409, "CLINIC_DOCTOR_PROTECTED", write(post("/api/staff/" + doctorMembership + "/password"), doctor,
-                Map.of("password", "Hijack-attempt-789!")));
-        // Emails that have an account answer the same, whoever holds them.
-        problem(409, "EMAIL_TAKEN", write(post("/api/staff"), doctor, Map.of("email", team.secretary().email(), "password", PASSWORD)));
-        problem(409, "EMAIL_TAKEN", write(post("/api/staff"), doctor,
-                Map.of("email", " " + team.doctor().email().toUpperCase(java.util.Locale.ROOT), "password", PASSWORD)));
+                Map.of("pin", "48291736")));
+        // A phone that has an account answers PHONE_TAKEN in any spelling, whoever holds it.
+        problem(409, "PHONE_TAKEN", write(post("/api/staff"), doctor, newStaff("taken", "phone", team.secretary().identifier())));
+        problem(409, "PHONE_TAKEN", write(post("/api/staff"), doctor, newStaff("taken", "phone", "  +963 "
+                + team.secretary().identifier().substring(1) + " ")));
         assertThat(checksums()).as("refused requests change nothing").isEqualTo(before);
-        login(doctor.email());
+        login(doctor);
 
-        // A disabled member keeps the email taken, and a refused member leaves no account behind.
+        // A disabled member keeps the phone taken, and a refused member leaves no account behind.
         expect(200, write(patch("/api/staff/" + member), doctor, Map.of("status", "DISABLED")));
-        problem(409, "EMAIL_TAKEN", write(post("/api/staff"), doctor, Map.of("email", team.secretary().email(), "password", PASSWORD)));
+        problem(409, "PHONE_TAKEN", write(post("/api/staff"), doctor, newStaff("taken", "phone", team.secretary().identifier())));
         assertThat(count("accounts")).isEqualTo(2);
 
         // A secretary with every key but STAFF_MANAGE still gets 403 on every staff operation.
@@ -1036,10 +1088,12 @@ class StaffAccessIntegrationTest {
         Caller secretary = team.secretary();
         before = checksums();
         problem(403, "ACCESS_DENIED", get("/api/staff").session(secretary.session()));
-        problem(403, "ACCESS_DENIED", write(post("/api/staff"), secretary, Map.of("email", "by-secretary@example.test", "password", PASSWORD)));
+        problem(403, "ACCESS_DENIED", get("/api/staff/templates").session(secretary.session()));
+        problem(403, "ACCESS_DENIED", write(post("/api/staff"), secretary, newStaff("by-secretary")));
         problem(403, "ACCESS_DENIED", write(patch("/api/staff/" + member), secretary, Map.of("jobTitle", "x")));
+        problem(403, "ACCESS_DENIED", write(patch("/api/staff/" + member), secretary, Map.of("name", "x")));
         problem(403, "ACCESS_DENIED", write(post("/api/staff/" + doctorMembership + "/password"), secretary,
-                Map.of("password", "Hijack-attempt-789!")));
+                Map.of("pin", "48291736")));
         assertThat(checksums()).isEqualTo(before);
     }
 
@@ -1048,10 +1102,10 @@ class StaffAccessIntegrationTest {
         Team team = team("audit");
         Caller doctor = team.doctor();
         String doctorAccount = actor(doctor).accountId();
-        String first = "Audit-first-pass-1!";
-        String second = "Audit-second-pass-2!";
-        String id = body(expect(201, write(post("/api/staff"), doctor, Map.of("email", "audit-member@example.test",
-                "password", first, "permissions", List.of("PATIENTS_READ"))))).path("id").asString();
+        String first = "19283746";
+        String second = "58392017";
+        String id = body(expect(201, write(post("/api/staff"), doctor, Map.of("name", "موظفة التدقيق",
+                "phone", "0933 777 888", "pin", first, "permissions", List.of("PATIENTS_READ"))))).path("id").asString();
         expect(200, write(patch("/api/staff/" + id), doctor, Map.of("jobTitle", "مساعدة", "permissions",
                 List.of("PATIENTS_READ", "FINANCE_READ"))));
         // Saying the same again changes nothing and is not audited.
@@ -1060,7 +1114,7 @@ class StaffAccessIntegrationTest {
         expect(200, write(patch("/api/staff/" + id), doctor, Map.of("status", "DISABLED")));
         expect(200, write(patch("/api/staff/" + id), doctor, Map.of("status", "DISABLED")));
         expect(200, write(patch("/api/staff/" + id), doctor, Map.of("status", "ACTIVE")));
-        expect(204, write(post("/api/staff/" + id + "/password"), doctor, Map.of("password", second)));
+        expect(204, write(post("/api/staff/" + id + "/password"), doctor, Map.of("pin", second)));
 
         assertThat(jdbc.queryForList("SELECT action FROM audit_events WHERE target_id = ?", String.class, id))
                 .containsExactlyInAnyOrder("STAFF_ADDED", "STAFF_UPDATED", "STAFF_DISABLED", "STAFF_ENABLED", "STAFF_PASSWORD_SET");
@@ -1071,12 +1125,14 @@ class StaffAccessIntegrationTest {
         String stored = String.join("\n", jdbc.queryForList("SELECT CONCAT_WS('|', id, clinic_id, actor_account_id, action, "
                 + "target_id, target_version, occurred_at) FROM audit_events", String.class));
         assertThat(stored).isNotBlank().doesNotContain(first, second, PASSWORD);
-        String hash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE email = 'audit-member@example.test'", String.class);
+        String hash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE phone = '+963933777888'", String.class);
         assertThat(hash).startsWith("$2").doesNotContain(first, second);
         // Nothing that could be logged carries the password.
-        assertThat(new StaffService.NewMember("a@example.test", first, Role.SECRETARY, null, false).toString()).doesNotContain(first);
-        assertThat(new com.clinics.identity.StaffController.NewStaff("a@example.test", first, null, null).toString()).doesNotContain(first);
-        assertThat(new com.clinics.identity.StaffController.NewPassword(first).toString()).doesNotContain(first);
+        assertThat(new StaffService.NewMember("a", "0933777888", first, Role.SECRETARY, null, false).toString())
+                .doesNotContain(first);
+        assertThat(new com.clinics.identity.StaffController.NewStaff("a", "0933777888", first, null, null, null).toString())
+                .doesNotContain(first);
+        assertThat(new com.clinics.identity.StaffController.NewPin(first).toString()).doesNotContain(first);
     }
 
     // ---- Helpers ----
@@ -1088,14 +1144,27 @@ class StaffAccessIntegrationTest {
                 + result.getRequest().getRequestURI()).isEqualTo(code);
     }
 
+    /** A clinic whose doctor signs in by email and password and whose secretary signs in by phone and PIN. */
+    /** A valid new-staff body for this seed (its own phone, the shared PIN), with the given fields replaced or added. */
+    private static Map<String, Object> newStaff(String seed, Object... replaced) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("name", "موظفة " + seed);
+        body.put("phone", TestAccounts.phone(seed));
+        body.put("pin", TestAccounts.PIN);
+        for (int i = 0; i < replaced.length; i += 2) body.put((String) replaced[i], replaced[i + 1]);
+        return body;
+    }
+
     private Team team(String tag) throws Exception {
         String doctorEmail = tag + "-doctor@example.test";
-        String secretaryEmail = tag + "-secretary@example.test";
+        String secretaryPhone = TestAccounts.phone(tag + "-secretary");
         var registered = registrations.register(new RegistrationService.Registration(doctorEmail, PASSWORD, "عيادة " + tag, ZONE));
-        var member = staff.addMember(clinics.find(doctorEmail).orElseThrow(),
-                new StaffService.NewMember(secretaryEmail, PASSWORD, Role.SECRETARY, "سكرتيرة", false));
-        return new Team(registered.clinic().id(), new Caller(DOCTOR, doctorEmail, login(doctorEmail)),
-                new Caller(SECRETARY, secretaryEmail, login(secretaryEmail)), member.id());
+        var member = staff.addMember(TestAccounts.find(clinics, jdbc, doctorEmail).orElseThrow(),
+                TestAccounts.secretary(tag + "-secretary"));
+        return new Team(registered.clinic().id(),
+                new Caller(DOCTOR, doctorEmail, PASSWORD, login(doctorEmail, PASSWORD)),
+                new Caller(SECRETARY, secretaryPhone, TestAccounts.PIN, login(secretaryPhone, TestAccounts.PIN)),
+                member.id());
     }
 
     /** The secretary's keys become the preset plus {@code extra}; the doctor does it, as the screen of 1.2 will. */
@@ -1106,17 +1175,17 @@ class StaffAccessIntegrationTest {
     }
 
     private Actor actor(Caller caller) {
-        return clinics.find(caller.email()).orElseThrow();
+        return TestAccounts.find(clinics, jdbc, caller.identifier()).orElseThrow();
     }
 
-    private MockHttpSession login(String email) throws Exception {
-        return login(email, PASSWORD);
+    private MockHttpSession login(Caller caller) throws Exception {
+        return login(caller.identifier(), caller.password());
     }
 
-    private MockHttpSession login(String email, String password) throws Exception {
-        MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).param("email", email).param("password", password))
-                .andReturn();
-        assertThat(result.getResponse().getStatus()).as("login of " + email).isEqualTo(204);
+    private MockHttpSession login(String identifier, String password) throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).param("identifier", identifier)
+                .param("password", password)).andReturn();
+        assertThat(result.getResponse().getStatus()).as("login of " + identifier).isEqualTo(204);
         return (MockHttpSession) result.getRequest().getSession(false);
     }
 

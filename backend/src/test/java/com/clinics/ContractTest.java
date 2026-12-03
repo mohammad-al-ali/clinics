@@ -44,7 +44,7 @@ class ContractTest {
                 assertThat((Map<?, ?>) operation.get("responses")).isNotEmpty();
             }
         }));
-        assertThat(operationIds).hasSize(39);
+        assertThat(operationIds).hasSize(40);
         resolveReferences(specification, specification);
     }
 
@@ -72,6 +72,7 @@ class ContractTest {
                 Map.entry("Currency", com.clinics.finance.Currency.class),
                 Map.entry("PaymentMethod", com.clinics.finance.PaymentMethod.class),
                 Map.entry("AuditAction", com.clinics.audit.AuditService.Action.class),
+                Map.entry("PermissionTemplateId", com.clinics.identity.PermissionTemplate.class),
                 Map.entry("WeakPasswordReason", com.clinics.identity.PasswordPolicy.Reason.class));
         enums.forEach((schema, type) -> assertThat((List<String>) schemas.get(schema).get("enum")).as(schema)
                 .containsExactly(names(type)));

@@ -13,7 +13,8 @@ import com.clinics.shared.ApiException;
 
 /**
  * Resolves who is calling: the signed-in account, the clinic of its active membership, and the
- * permissions that membership holds. This is the only place a clinic is resolved from a session.
+ * permissions that membership holds. This is the only place a clinic is resolved from a session. The
+ * session's principal name is the account id, whichever identifier (phone or email) the person signed in with.
  * It reads the database on every request, so a changed permission or a disabled membership takes
  * effect on the caller's next request without signing in again.
  */
@@ -31,7 +32,7 @@ public class ClinicContext {
     private record Membership(String clinicId, String doctorId, String name, String timezone, String accountId,
                               String membershipId, String role, String jobTitle) {}
 
-    private record Cached(String email, Optional<Actor> actor) {}
+    private record Cached(String accountId, Optional<Actor> actor) {}
 
     /** The caller, or 401 when the account has no single active membership (disabled, removed, or several). */
     public Actor current(Authentication authentication) {
@@ -46,15 +47,15 @@ public class ClinicContext {
         if (authentication == null || !authentication.isAuthenticated() || authentication.getName() == null) {
             return Optional.empty();
         }
-        String email = authentication.getName();
+        String accountId = authentication.getName();
         RequestAttributes request = RequestContextHolder.getRequestAttributes();
-        if (request == null) return find(email);
+        if (request == null) return find(accountId);
         if (request.getAttribute(CACHED, RequestAttributes.SCOPE_REQUEST) instanceof Cached cached
-                && cached.email().equals(email)) {
+                && cached.accountId().equals(accountId)) {
             return cached.actor();
         }
-        Optional<Actor> actor = find(email);
-        request.setAttribute(CACHED, new Cached(email, actor), RequestAttributes.SCOPE_REQUEST);
+        Optional<Actor> actor = find(accountId);
+        request.setAttribute(CACHED, new Cached(accountId, actor), RequestAttributes.SCOPE_REQUEST);
         return actor;
     }
 
@@ -63,16 +64,16 @@ public class ClinicContext {
      * with several active memberships is refused rather than placed in one of them: until the
      * caller can choose a clinic, guessing could write one clinic's records into another.
      */
-    public Optional<Actor> find(String email) {
+    public Optional<Actor> find(String accountId) {
         List<Membership> active = jdbc.sql("""
                 SELECT c.id AS clinic_id, c.doctor_id, c.name, c.timezone, a.id AS account_id,
                        m.id AS membership_id, m.role, m.job_title
                 FROM accounts a
                 JOIN clinic_memberships m ON m.account_id = a.id AND m.status = 'ACTIVE'
                 JOIN clinics c ON c.id = m.clinic_id
-                WHERE a.email = :email LIMIT 2
+                WHERE a.id = :account LIMIT 2
                 """)
-                .param("email", email).query(Membership.class).list();
+                .param("account", accountId).query(Membership.class).list();
         return active.size() == 1 ? Optional.of(actor(active.get(0))) : Optional.empty();
     }
 

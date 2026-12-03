@@ -79,6 +79,24 @@ class MigrationIntegrationTest {
                     + "table_schema = DATABASE() AND table_name = 'audit_events'", String.class))
                     .contains("ix_audit_clinic_target", "ix_audit_clinic_time");
 
+            // V14 (D60) gives accounts an optional name and phone and makes the email optional; no existing
+            // account gets a phone or a name, and every one keeps its email.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accounts WHERE phone IS NULL AND display_name IS NULL "
+                    + "AND email IS NOT NULL", Integer.class)).isEqualTo(2);
+            String staffAccount = UUID.randomUUID().toString();
+            jdbc.update("INSERT INTO accounts (id, display_name, phone, password_hash, created_at) "
+                    + "VALUES (?, 'موظفة', '+963944000101', ?, NOW(6))", staffAccount, hash);
+            jdbc.update("INSERT INTO accounts (id, display_name, phone, password_hash, created_at) "
+                    + "VALUES (?, 'موظفة أخرى', '+963944000102', ?, NOW(6))", UUID.randomUUID().toString(), hash);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accounts WHERE email IS NULL", Integer.class)).isEqualTo(2);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO accounts (id, phone, password_hash, created_at) "
+                    + "VALUES (?, '+963944000101', ?, NOW(6))", UUID.randomUUID().toString(), hash))
+                    .as("a phone belongs to one account").isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO accounts (id, password_hash, created_at) VALUES (?, ?, NOW(6))",
+                    UUID.randomUUID().toString(), hash)).as("an account needs an email or a phone")
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            jdbc.update("DELETE FROM accounts WHERE email IS NULL");
+
             // One active DOCTOR membership per clinic, for the clinic's doctor, with no stored keys.
             assertThat(jdbc.queryForList("SELECT clinic_id, account_id, role, status, treats_patients, "
                     + "CAST(created_at AS CHAR) AS created_at FROM clinic_memberships ORDER BY clinic_id"))
@@ -113,7 +131,7 @@ class MigrationIntegrationTest {
 
             // The upgraded doctor is resolved as the clinic's doctor, holding every permission, and the
             // password that was stored still matches.
-            Actor doctor = new ClinicContext(JdbcClient.create(source)).find("before@example.test").orElseThrow();
+            Actor doctor = new ClinicContext(JdbcClient.create(source)).find(DOCTOR).orElseThrow();
             assertThat(doctor.clinicId()).isEqualTo(CLINIC);
             assertThat(doctor.accountId()).isEqualTo(DOCTOR);
             assertThat(doctor.role()).isEqualTo(Role.DOCTOR);

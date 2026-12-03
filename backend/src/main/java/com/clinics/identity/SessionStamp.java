@@ -27,21 +27,21 @@ final class SessionStamp {
     }
 
     /** Called when the person has just signed in with the current password. */
-    void remember(HttpSession session, String email) {
-        String stamp = current(email);
+    void remember(HttpSession session, String accountId) {
+        String stamp = current(accountId);
         if (stamp != null) session.setAttribute(ATTRIBUTE, stamp);
     }
 
     /** Whether the session was opened with the account's current password. A session without a stamp is not. */
-    boolean matches(HttpSession session, String email) {
+    boolean matches(HttpSession session, String accountId) {
         if (session == null) return false;
         Object remembered = session.getAttribute(ATTRIBUTE);
-        String current = current(email);
+        String current = current(accountId);
         return current != null && current.equals(remembered);
     }
 
-    private String current(String email) {
-        return jdbc.sql("SELECT password_hash FROM accounts WHERE email = :email").param("email", email)
+    private String current(String accountId) {
+        return jdbc.sql("SELECT password_hash FROM accounts WHERE id = :id").param("id", accountId)
                 .query(String.class).optional().map(SessionStamp::digest).orElse(null);
     }
 

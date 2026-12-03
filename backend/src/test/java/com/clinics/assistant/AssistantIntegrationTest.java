@@ -43,6 +43,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import com.clinics.TestAccounts;
 import com.clinics.identity.ClinicContext;
 import com.clinics.identity.Permission;
 import com.clinics.identity.RegistrationService;
@@ -96,14 +97,13 @@ class AssistantIntegrationTest {
         mvc.perform(post("/api/assistant/drafts").session(doctor.session()).contentType(APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
         // What a caller may do comes from the membership: a secretary whose ASSISTANT_USE was removed is refused.
-        var owner = clinics.find(doctor.email()).orElseThrow();
-        var member = staff.addMember(owner, new StaffService.NewMember("guard-staff@example.test", PASSWORD,
-                Role.SECRETARY, null, false));
+        var owner = TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow();
+        var member = staff.addMember(owner, TestAccounts.secretary("guard-staff@example.test"));
         var permissions = new java.util.HashSet<>(Role.SECRETARY.preset());
         permissions.remove(Permission.ASSISTANT_USE);
         staff.setPermissions(owner, member.id(), permissions);
         var secretary = (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf())
-                .param("email", "guard-staff@example.test").param("password", PASSWORD))
+                .param("identifier", TestAccounts.phone("guard-staff@example.test")).param("password", TestAccounts.PIN))
                 .andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
         mvc.perform(post("/api/assistant/drafts").session(secretary).with(csrf())
                 .contentType(APPLICATION_JSON).content(body)).andExpect(status().isForbidden());

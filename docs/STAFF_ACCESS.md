@@ -202,6 +202,29 @@ Server side only; the screens come later from approved Figma frames (D53).
   No self-service password change existed yet, so the doctor reset a lost or temporary
   password (a person can now change their own: see increment 1.4).
 
+### D60: sign-in by phone, PINs, and permission templates (2026-12-02)
+Server side only; the Flutter client has not been changed. Details of the decision are in DECISIONS (D60).
+
+- Migration `V14`: `accounts.display_name` and `accounts.phone` (unique), `accounts.email` optional (an account
+  needs an email or a phone). Existing accounts keep their email and get no phone and no name.
+- `PhoneNumbers` normalises Syrian mobile numbers to `+9639XXXXXXXX` (400 `INVALID_PHONE` otherwise). The sign-in form
+  takes `identifier` (a phone, or an email when it contains an at sign); `email` still works. The session names the
+  account id, and `ClinicContext`, `SessionStamp`, and the membership filter all look the account up by it. The sign-in
+  lock keys by the normalised identifier.
+- A secretary's password is an eight-digit PIN (`PinPolicy`; 400 `WEAK_PASSWORD`, `PIN_FORMAT` or `PIN_OBVIOUS`), checked by
+  the role of the account whose password is set. Doctors keep the 12-character policy. The lock is unchanged and is
+  what makes the PIN acceptable online (see the backend README).
+- `POST /api/staff` takes `name`, `phone`, `pin`, and optional `template`, `permissions`, `jobTitle`; 409 `PHONE_TAKEN`.
+  `POST /api/staff/{id}/password` takes `pin`. `PATCH /api/staff/{id}` may change `name`. The staff list and the audit
+  trail show name, phone, and email (`actorName`, `actorPhone`, `actorEmail`). A doctor without a display name is shown
+  by the local part of her email. Registration takes an optional `name`.
+- `PermissionTemplate` (`SECRETARY`, `NURSE`, `ACCOUNTANT`) is the only definition of the templates, and `Role.SECRETARY`'s
+  preset is the same object as the `SECRETARY` template. `GET /api/staff/templates` needs `STAFF_MANAGE`. `STAFF_MANAGE` is in none.
+- Verified on 2026-12-02 with the whole backend suite on a disposable MySQL 8.0 through
+  `backend/scripts/Test-LocalMySql.ps1`: 619 tests, no failures. No fault was planted on purpose this time.
+- Not verified: MySQL 8.4 and any screen. An account created before D60 with an email and a long password keeps
+  working, and must choose a PIN when she next changes her password.
+
 ### Increment 1.4: security hardening (2026-12-02)
 Server side only. Nothing in the permission catalogue changed.
 

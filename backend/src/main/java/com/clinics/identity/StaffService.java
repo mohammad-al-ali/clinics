@@ -19,11 +19,10 @@ import com.clinics.audit.AuditService;
 import com.clinics.shared.ApiException;
 
 /**
- * Adds a secretary to the caller's clinic and edits what that person may do (docs/STAFF_ACCESS.md);
- * {@link StaffController} exposes it. Every operation needs STAFF_MANAGE and stays inside the
- * caller's clinic. STAFF_MANAGE itself is never handed out: only the clinic's doctor holds it.
- * Nothing here is deleted: disabling a member is the removal, and the account and its audit trail
- * stay.
+ * Adds a secretary (a name, a phone, and a PIN) to the caller's clinic and edits what that person may do
+ * (docs/STAFF_ACCESS.md, D60); {@link StaffController} exposes it. Every operation needs STAFF_MANAGE and
+ * stays inside the caller's clinic. STAFF_MANAGE itself is never handed out: only the clinic's doctor holds
+ * it. Nothing here is deleted: disabling a member is the removal, and the account and its audit trail stay.
  */
 @Service
 public class StaffService {
@@ -40,14 +39,16 @@ public class StaffService {
     }
 
     /**
-     * {@code jobTitle} is free text such as «ممرضة», or null. {@code permissions} null means the
-     * role's preset. The password is a temporary one the doctor chose; it is kept out of
-     * {@link #toString()} so a log line never carries it.
+     * {@code phone} is any spelling {@link PhoneNumbers} reads; {@code pin} is the secretary's password
+     * (see {@link PinPolicy}). The keys are {@code permissions} when given, else the {@code template}'s,
+     * else the SECRETARY template's. {@code jobTitle} is free text such as «ممرضة»; when it is blank it
+     * defaults to the label of the template that was given, or of the SECRETARY template when neither
+     * keys nor template were given. The PIN is kept out of {@link #toString()} so a log line never carries it.
      */
-    public record NewMember(String email, String password, Role role, String jobTitle, boolean treatsPatients,
-                            Set<Permission> permissions) {
-        public NewMember(String email, String password, Role role, String jobTitle, boolean treatsPatients) {
-            this(email, password, role, jobTitle, treatsPatients, null);
+    public record NewMember(String name, String phone, String pin, Role role, String jobTitle, boolean treatsPatients,
+                            Set<Permission> permissions, PermissionTemplate template) {
+        public NewMember(String name, String phone, String pin, Role role, String jobTitle, boolean treatsPatients) {
+            this(name, phone, pin, role, jobTitle, treatsPatients, null, null);
         }
 
         @Override
@@ -58,26 +59,46 @@ public class StaffService {
 
     /**
      * What to change on a member; a null field stays as it is. {@code changesJobTitle} tells an
-     * absent title from one to clear (a null or blank {@code jobTitle} then clears it).
+     * absent title from one to clear (a null or blank {@code jobTitle} then clears it). A null
+     * {@code name} leaves the name as it is; a name cannot be cleared.
      */
-    public record Update(boolean changesJobTitle, String jobTitle, Set<Permission> permissions, Boolean active) {}
+    public record Update(boolean changesJobTitle, String jobTitle, Set<Permission> permissions, Boolean active,
+                         String name) {
+        public Update(boolean changesJobTitle, String jobTitle, Set<Permission> permissions, Boolean active) {
+            this(changesJobTitle, jobTitle, permissions, active, null);
+        }
+    }
 
-    /** {@code permissions} are the keys held now; for the clinic's doctor, all of them. */
-    public record Member(String id, String accountId, String email, Role role, String jobTitle,
-                         boolean treatsPatients, boolean active, Set<Permission> permissions, boolean clinicDoctor) {}
+    /**
+     * {@code name} falls back to the local part of the email when the account has no display name.
+     * {@code permissions} are the keys held now; for the clinic's doctor, all of them.
+     */
+    public record Member(String id, String accountId, String name, String phone, String email, Role role,
+                         String jobTitle, boolean treatsPatients, boolean active, Set<Permission> permissions,
+                         boolean clinicDoctor) {}
 
-    private record Row(String id, String accountId, String email, String role, String jobTitle,
-                       boolean treatsPatients, String status) {}
+    private record Row(String id, String accountId, String name, String phone, String email, String role,
+                       String jobTitle, boolean treatsPatients, String status) {}
 
     private record Key(String membershipId, String permission) {}
+
+    private static final String MEMBER_COLUMNS = """
+            SELECT m.id, m.account_id, COALESCE(a.display_name, SUBSTRING_INDEX(a.email, '@', 1)) AS name,
+                   a.phone, a.email, m.role, m.job_title, m.treats_patients, m.status
+            FROM clinic_memberships m JOIN accounts a ON a.id = m.account_id
+            """;
+
+    /** The ready sets of permissions the doctor picks from; the same for every clinic and every client. */
+    public List<PermissionTemplate> templates(Actor actor) {
+        actor.require(Permission.STAFF_MANAGE);
+        return List.of(PermissionTemplate.values());
+    }
 
     /** Every member of the caller's clinic, the clinic's doctor first, disabled members included. */
     @Transactional(readOnly = true)
     public List<Member> list(Actor actor) {
         actor.require(Permission.STAFF_MANAGE);
-        List<Row> rows = jdbc.sql("""
-                SELECT m.id, m.account_id, a.email, m.role, m.job_title, m.treats_patients, m.status
-                FROM clinic_memberships m JOIN accounts a ON a.id = m.account_id
+        List<Row> rows = jdbc.sql(MEMBER_COLUMNS + """
                 WHERE m.clinic_id = :clinic
                 ORDER BY (m.account_id = :doctor) DESC, m.created_at, m.id
                 """)
@@ -95,22 +116,31 @@ public class StaffService {
     }
 
     /**
-     * Creates the person's account and a membership that starts with the given permissions, or the
-     * role's preset. Only a SECRETARY can be added for now: the clinic's doctor is created with the
-     * clinic, and further doctors come with a later increment. The email must be new, since an
-     * account holds one membership for now; a taken email answers 409 EMAIL_TAKEN whoever holds it.
+     * Creates the person's account and a membership that starts with the requested permissions. Only a
+     * SECRETARY can be added for now: the clinic's doctor is created with the clinic, and further doctors
+     * come with a later increment. The phone is normalised ({@code 400 INVALID_PHONE} when it is not a
+     * Syrian mobile number) and must be new, since an account holds one membership for now; a taken
+     * phone answers 409 PHONE_TAKEN whoever holds it. A PIN that is not eight digits, or is obvious,
+     * answers 400 WEAK_PASSWORD.
      */
     @Transactional
     public Member addMember(Actor actor, NewMember input) {
         actor.require(Permission.STAFF_MANAGE);
         if (input.role() != Role.SECRETARY) throw ApiException.invalid("Only a secretary can be added.");
-        String title = title(input.jobTitle());
-        Set<Permission> permissions = grantable(actor, input.permissions() == null ? input.role().preset() : input.permissions());
+        String name = Accounts.displayName(input.name(), true);
+        String phone = PhoneNumbers.normalise(input.phone()).orElseThrow(() ->
+                new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a Syrian mobile number."));
+        boolean customKeys = input.permissions() != null;
+        PermissionTemplate template = input.template() != null ? input.template()
+                : customKeys ? null : PermissionTemplate.SECRETARY;
+        boolean titled = input.jobTitle() != null && !input.jobTitle().isBlank();
+        String title = title(titled || template == null ? input.jobTitle() : template.label());
+        Set<Permission> permissions = grantable(actor, customKeys ? input.permissions() : template.permissions());
         Accounts.Created account;
         try {
-            account = accounts.create(input.email(), input.password());
+            account = accounts.createStaff(name, phone, input.pin());
         } catch (DuplicateKeyException taken) {
-            throw ApiException.conflict("EMAIL_TAKEN", "This email already has an account.");
+            throw ApiException.conflict("PHONE_TAKEN", "This phone number already has an account.");
         }
         String id = UUID.randomUUID().toString();
         jdbc.sql("""
@@ -128,7 +158,7 @@ public class StaffService {
 
     /**
      * Applies the changes together or none of them. Each change is audited only when it changes
-     * something: the title or the keys (STAFF_UPDATED), and the status (STAFF_DISABLED or
+     * something: the name, the title, or the keys (STAFF_UPDATED), and the status (STAFF_DISABLED or
      * STAFF_ENABLED). The member's next request already obeys them.
      */
     @Transactional
@@ -136,9 +166,15 @@ public class StaffService {
         actor.require(Permission.STAFF_MANAGE);
         Member member = editable(actor, membershipId);
         String title = change.changesJobTitle() ? title(change.jobTitle()) : member.jobTitle();
+        String name = change.name() == null ? member.name() : Accounts.displayName(change.name(), true);
         Set<Permission> permissions = change.permissions() == null ? null : grantable(actor, change.permissions());
 
         boolean updated = false;
+        if (!Objects.equals(name, member.name())) {
+            jdbc.sql("UPDATE accounts SET display_name = :name WHERE id = :id")
+                    .param("name", name).param("id", member.accountId()).update();
+            updated = true;
+        }
         if (!Objects.equals(title, member.jobTitle())) {
             jdbc.sql("UPDATE clinic_memberships SET job_title = :title WHERE clinic_id = :clinic AND id = :id")
                     .param("title", title).param("clinic", actor.clinicId()).param("id", member.id()).update();
@@ -177,15 +213,15 @@ public class StaffService {
     }
 
     /**
-     * Sets a new temporary password for a member. The old password stops working at once, and the
-     * sessions opened with it stop on their next request (see {@link SessionStamp}). The password is
-     * hashed by the account store and appears nowhere else: not in the audit row, not in a message.
+     * Sets a new PIN for a secretary (a new password for any other member). The old one stops working
+     * at once, and the sessions opened with it stop on their next request (see {@link SessionStamp}).
+     * It is hashed by the account store and appears nowhere else: not in the audit row, not in a message.
      */
     @Transactional
-    public void setPassword(Actor actor, String membershipId, String password) {
+    public void setPassword(Actor actor, String membershipId, String pin) {
         actor.require(Permission.STAFF_MANAGE);
         Member member = editable(actor, membershipId);
-        accounts.changePassword(member.accountId(), password);
+        accounts.changePassword(member.accountId(), pin);
         audit.record(actor, AuditService.Action.STAFF_PASSWORD_SET, member.id(), 0);
     }
 
@@ -233,11 +269,7 @@ public class StaffService {
     }
 
     private Member load(Actor actor, String membershipId) {
-        Row row = jdbc.sql("""
-                SELECT m.id, m.account_id, a.email, m.role, m.job_title, m.treats_patients, m.status
-                FROM clinic_memberships m JOIN accounts a ON a.id = m.account_id
-                WHERE m.clinic_id = :clinic AND m.id = :id
-                """)
+        Row row = jdbc.sql(MEMBER_COLUMNS + " WHERE m.clinic_id = :clinic AND m.id = :id")
                 .param("clinic", actor.clinicId()).param("id", membershipId).query(Row.class).optional()
                 .orElseThrow(ApiException::notFound);
         Set<Permission> permissions = EnumSet.noneOf(Permission.class);
@@ -250,8 +282,8 @@ public class StaffService {
     /** The clinic's doctor holds every key and stores none, so every key is what the member shows. */
     private static Member member(Actor actor, Row row, Set<Permission> stored) {
         boolean doctor = row.accountId().equals(actor.clinic().doctorId());
-        return new Member(row.id(), row.accountId(), row.email(), Role.valueOf(row.role()), row.jobTitle(),
-                row.treatsPatients(), row.status().equals("ACTIVE"),
+        return new Member(row.id(), row.accountId(), row.name(), row.phone(), row.email(), Role.valueOf(row.role()),
+                row.jobTitle(), row.treatsPatients(), row.status().equals("ACTIVE"),
                 doctor ? EnumSet.allOf(Permission.class) : stored, doctor);
     }
 }

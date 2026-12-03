@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.clinics.shared.ApiException;
 import tools.jackson.databind.JsonNode;
 
-/** The clinic's doctor manages the staff: list, add a secretary, change one, set a temporary password. */
+/** The clinic's doctor manages the staff: templates, list, add a secretary, change one, set a new PIN. */
 @RestController
 @RequestMapping("/api/staff")
 public class StaffController {
-    private static final Set<String> PATCH_FIELDS = Set.of("jobTitle", "permissions", "status");
+    private static final Set<String> PATCH_FIELDS = Set.of("name", "jobTitle", "permissions", "status");
 
     private final StaffService staff;
     private final ClinicContext clinics;
@@ -37,45 +37,66 @@ public class StaffController {
         this.clinics = clinics;
     }
 
-    /** The password is kept out of {@link #toString()} so a log line never carries it. */
-    public record NewStaff(@NotBlank @Size(max = 254) String email, @NotBlank @Size(min = 12, max = 72) String password,
-                           @Size(max = StaffService.JOB_TITLE_MAX) String jobTitle,
-                           List<@NotNull String> permissions) {
+    /**
+     * A secretary to add (D60). The PIN is checked by the policy of her role, not by the request
+     * validation, so a short one answers 400 WEAK_PASSWORD PIN_FORMAT. It is kept out of
+     * {@link #toString()} so a log line never carries it.
+     */
+    public record NewStaff(@NotBlank @Size(max = 80) String name, @NotBlank @Size(max = 40) String phone,
+                           @NotBlank @Size(max = 72) String pin, @Size(max = 40) String template,
+                           List<@NotNull String> permissions,
+                           @Size(max = StaffService.JOB_TITLE_MAX) String jobTitle) {
         @Override
         public String toString() {
             return "NewStaff[]";
         }
     }
 
-    public record NewPassword(@NotBlank @Size(min = 12, max = 72) String password) {
+    /** The new PIN of a secretary, kept out of {@link #toString()}. */
+    public record NewPin(@NotBlank @Size(max = 72) String pin) {
         @Override
         public String toString() {
-            return "NewPassword[]";
+            return "NewPin[]";
         }
     }
 
-    public record StaffMember(String id, String email, Role role,
+    public record Template(String id, String label, String description, List<Permission> permissions) {}
+
+    /** {@code phone} and {@code email} are null when the person has none: staff have a phone, the doctor an email. */
+    public record StaffMember(String id, String name, String phone, String email, Role role,
                               @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, String status,
                               List<Permission> permissions,
                               @JsonProperty("isClinicDoctor") boolean clinicDoctor) {}
+
+    @GetMapping("/templates")
+    public List<Template> templates(Authentication authentication) {
+        return staff.templates(clinics.current(authentication)).stream().map(template -> new Template(template.id(),
+                template.label(), template.description(), List.copyOf(template.permissions()))).toList();
+    }
 
     @GetMapping
     public List<StaffMember> list(Authentication authentication) {
         return staff.list(clinics.current(authentication)).stream().map(StaffController::view).toList();
     }
 
+    /**
+     * The keys are {@code permissions} when sent, else the {@code template}'s, else the SECRETARY
+     * template's. An unknown template answers 400 UNKNOWN_TEMPLATE.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StaffMember add(Authentication authentication, @Valid @RequestBody NewStaff request) {
         Set<Permission> permissions = request.permissions() == null ? null : parse(request.permissions());
-        return view(staff.addMember(clinics.current(authentication), new StaffService.NewMember(request.email(),
-                request.password(), Role.SECRETARY, request.jobTitle(), false, permissions)));
+        PermissionTemplate template = request.template() == null ? null : PermissionTemplate.find(request.template())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_TEMPLATE", "Unknown permission template."));
+        return view(staff.addMember(clinics.current(authentication), new StaffService.NewMember(request.name(),
+                request.phone(), request.pin(), Role.SECRETARY, request.jobTitle(), false, permissions, template)));
     }
 
     /**
-     * A body of any of jobTitle, permissions, and status; a field that is absent stays as it is, and
-     * a null or blank jobTitle clears the title. Read from the tree because "absent" and "null"
-     * mean different things here.
+     * A body of any of name, jobTitle, permissions, and status; a field that is absent stays as it is,
+     * and a null or blank jobTitle clears the title. Read from the tree because "absent" and "null"
+     * mean different things here. The name cannot be cleared.
      */
     @PatchMapping("/{id}")
     public StaffMember change(Authentication authentication, @PathVariable String id, @RequestBody JsonNode body) {
@@ -83,6 +104,11 @@ public class StaffController {
         body.properties().forEach(field -> {
             if (!PATCH_FIELDS.contains(field.getKey())) throw ApiException.invalid("Check the request fields and formats.");
         });
+        String name = null;
+        if (body.has("name")) {
+            if (!body.get("name").isString()) throw ApiException.invalid("The name must be text.");
+            name = body.get("name").asString();
+        }
         boolean changesTitle = body.has("jobTitle");
         String title = null;
         if (changesTitle && !body.get("jobTitle").isNull()) {
@@ -109,13 +135,14 @@ public class StaffController {
             active = status.equals("ACTIVE");
         }
         return view(staff.update(clinics.current(authentication), id,
-                new StaffService.Update(changesTitle, title, permissions, active)));
+                new StaffService.Update(changesTitle, title, permissions, active, name)));
     }
 
+    /** Sets a new PIN (the member is always a secretary; the clinic's doctor answers 409). */
     @PostMapping("/{id}/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void setPassword(Authentication authentication, @PathVariable String id, @Valid @RequestBody NewPassword request) {
-        staff.setPassword(clinics.current(authentication), id, request.password());
+    public void setPassword(Authentication authentication, @PathVariable String id, @Valid @RequestBody NewPin request) {
+        staff.setPassword(clinics.current(authentication), id, request.pin());
     }
 
     /** Unknown keys answer 400 UNKNOWN_PERMISSION; the rejected text is not echoed back. */
@@ -129,7 +156,7 @@ public class StaffController {
     }
 
     private static StaffMember view(StaffService.Member member) {
-        return new StaffMember(member.id(), member.email(), member.role(), member.jobTitle(),
+        return new StaffMember(member.id(), member.name(), member.phone(), member.email(), member.role(), member.jobTitle(),
                 member.active() ? "ACTIVE" : "DISABLED", List.copyOf(member.permissions()), member.clinicDoctor());
     }
 }

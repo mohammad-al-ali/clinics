@@ -856,17 +856,17 @@ class BackendIntegrationTest {
     }
 
     private Actor actor(Doctor doctor) {
-        return clinics.find(doctor.email()).orElseThrow();
+        return TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow();
     }
 
     /** A signed-in secretary of the doctor's clinic holding the preset except one permission. */
     private MockHttpSession secretaryWithout(Doctor doctor, String email, Permission missing) throws Exception {
-        var member = staff.addMember(actor(doctor), new StaffService.NewMember(email, PASSWORD, Role.SECRETARY, null, false));
+        var member = staff.addMember(actor(doctor), TestAccounts.secretary(email));
         var permissions = new java.util.HashSet<>(Role.SECRETARY.preset());
         permissions.remove(missing);
         staff.setPermissions(actor(doctor), member.id(), Set.copyOf(permissions));
-        return (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf()).param("email", email)
-                .param("password", PASSWORD)).andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
+        return (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf())
+                .param("identifier", TestAccounts.phone(email)).param("password", TestAccounts.PIN)).andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
     }
 
     private JsonNode patient(Doctor doctor, String name, String phone) throws Exception {

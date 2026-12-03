@@ -231,7 +231,7 @@ class SecurityHardeningIntegrationTest {
                 .getResponse().getStatus()).isEqualTo(204);
         assertThat(status(get("/api/auth/me").session(doctor.session()))).isEqualTo(200);
 
-        String account = clinics.find(doctor.email()).orElseThrow().accountId();
+        String account = TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow().accountId();
         assertThat(jdbc.queryForList("SELECT target_id FROM audit_events WHERE action = 'PASSWORD_CHANGED' "
                 + "AND actor_account_id = ?", String.class, account)).containsExactly(account, account);
         String stored = String.join("\n", jdbc.queryForList("SELECT CONCAT_WS('|', id, clinic_id, actor_account_id, action, "
@@ -240,17 +240,18 @@ class SecurityHardeningIntegrationTest {
     }
 
     @Test
-    void aSecretaryChangesHerOwnPasswordWithoutAnyPermission() throws Exception {
+    void aSecretaryChangesHerOwnPinWithoutAnyPermission() throws Exception {
         Person doctor = doctor("own-secretary");
-        staff.addMember(clinics.find(doctor.email()).orElseThrow(),
-                new StaffService.NewMember("own-secretary-staff@example.test", PASSWORD, Role.SECRETARY, null, false,
-                        Set.of()));
-        MockHttpSession secretary = signIn("own-secretary-staff@example.test", PASSWORD, "10.3.1.1");
+        String phone = TestAccounts.phone("own-secretary-staff");
+        staff.addMember(TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow(),
+                new StaffService.NewMember("سكرتيرة", phone, TestAccounts.PIN, Role.SECRETARY, null, false,
+                        Set.of(), null));
+        MockHttpSession secretary = signIn(phone, TestAccounts.PIN, "10.3.1.1");
         assertThat(status(get("/api/patients").session(secretary))).as("she holds no keys").isEqualTo(403);
-        assertThat(mvc.perform(passwordChange(secretary, PASSWORD, NEW_PASSWORD, "10.3.1.1")).andReturn()
+        assertThat(mvc.perform(passwordChange(secretary, TestAccounts.PIN, "19283746", "10.3.1.1")).andReturn()
                 .getResponse().getStatus()).isEqualTo(204);
-        assertThat(attempt("own-secretary-staff@example.test", NEW_PASSWORD, "10.3.1.2").getResponse().getStatus())
-                .isEqualTo(204);
+        assertThat(attempt(phone, "19283746", "10.3.1.2").getResponse().getStatus()).isEqualTo(204);
+        assertThat(attempt(phone, TestAccounts.PIN, "10.3.1.2").getResponse().getStatus()).isEqualTo(401);
     }
 
     @Test
@@ -323,49 +324,35 @@ class SecurityHardeningIntegrationTest {
                 new Weak("the email in capitals", email -> email.toUpperCase(Locale.ROOT), "SAME_AS_EMAIL"));
 
         Person doctor = doctor("policy-change");
-        Person owner = doctor("policy-owner");
-        String member = staff.addMember(clinics.find(owner.email()).orElseThrow(), new StaffService.NewMember(
-                "policy-reset-member@example.test", PASSWORD, Role.SECRETARY, null, false)).id();
         long accounts = count("accounts");
-        String ownerHash = hashOf(doctor.email());
-        String memberHash = hashOf("policy-reset-member@example.test");
+        String doctorHash = hashOf(doctor.email());
         var failures = new ArrayList<String>();
 
+        // The strong policy applies to a doctor: registering, and changing her own password. A secretary's
+        // PIN policy is tested in PhoneSignInIntegrationTest.
         for (Weak rule : weak) {
             String registered = "policy-register-user@example.test";
             check(failures, rule, "register", post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsBytes(Map.of("email", registered, "password", rule.password().apply(registered),
                             "clinicName", "عيادة", "timezone", ZONE))), rule.password().apply(registered));
-            String added = "policy-staff-user@example.test";
-            check(failures, rule, "add staff", post("/api/staff").session(owner.session()).with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(
-                            Map.of("email", added, "password", rule.password().apply(added)))),
-                    rule.password().apply(added));
-            String reset = "policy-reset-member@example.test";
-            check(failures, rule, "reset staff password", post("/api/staff/" + member + "/password").session(owner.session())
-                    .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(
-                            Map.of("password", rule.password().apply(reset)))), rule.password().apply(reset));
             check(failures, rule, "change own password", passwordChange(doctor.session(), PASSWORD,
                     rule.password().apply(doctor.email()), "10.4.0.1"), rule.password().apply(doctor.email()));
         }
         assertThat(failures).isEmpty();
         assertThat(count("accounts")).as("a refused password creates nothing").isEqualTo(accounts);
-        assertThat(hashOf(doctor.email())).isEqualTo(ownerHash);
-        assertThat(hashOf("policy-reset-member@example.test")).isEqualTo(memberHash);
+        assertThat(hashOf(doctor.email())).isEqualTo(doctorHash);
         assertThat(status(get("/api/auth/me").session(doctor.session()))).as("a refused change ends no session").isEqualTo(200);
         assertThat(failures("EMAIL", doctor.email())).as("a weak new password is not a failed sign-in").isZero();
 
-        // A password that follows the policy is accepted by each of them.
+        // An eight-digit PIN is not a password for a doctor, and a password that follows the policy is accepted.
+        assertThat(mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("email", "policy-pin-doctor@example.test", "password", "73918264",
+                        "clinicName", "عيادة", "timezone", ZONE)))).andReturn().getResponse().getStatus()).isEqualTo(400);
+        assertThat(status(passwordChange(doctor.session(), PASSWORD, "73918264", "10.4.0.1"))).isEqualTo(400);
         String good = "correct horse battery staple";
         assertThat(mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("email", "policy-register-ok@example.test", "password", good,
                         "clinicName", "عيادة", "timezone", ZONE)))).andReturn().getResponse().getStatus()).isEqualTo(201);
-        assertThat(mvc.perform(post("/api/staff").session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "policy-staff-ok@example.test", "password", good))))
-                .andReturn().getResponse().getStatus()).isEqualTo(201);
-        assertThat(mvc.perform(post("/api/staff/" + member + "/password").session(owner.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("password", good))).with(from("10.4.0.2")))
-                .andReturn().getResponse().getStatus()).isEqualTo(204);
         assertThat(mvc.perform(passwordChange(doctor.session(), PASSWORD, good, "10.4.0.1")).andReturn().getResponse().getStatus())
                 .isEqualTo(204);
     }
@@ -456,7 +443,7 @@ class SecurityHardeningIntegrationTest {
                 Map.entry("APPOINTMENT_BOOKED", 1L), Map.entry("VISIT_RECORDED", 1L), Map.entry("ATTACHMENT_UPLOADED", 1L),
                 Map.entry("ATTACHMENT_DOWNLOADED", 1L)));
 
-        String account = clinics.find(doctor.email()).orElseThrow().accountId();
+        String account = TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow().accountId();
         assertThat(targets("PATIENT_CREATED")).contains(patient).hasSize(2);
         assertThat(targets("PATIENT_VIEWED")).containsExactly(patient, patient);
         assertThat(targets("APPOINTMENT_BOOKED")).containsExactly(appointment);
@@ -467,7 +454,7 @@ class SecurityHardeningIntegrationTest {
         assertThat(targets("LOGOUT")).containsExactly(account);
         assertThat(jdbc.queryForList("SELECT DISTINCT actor_account_id FROM audit_events", String.class)).containsExactly(account);
         assertThat(jdbc.queryForList("SELECT DISTINCT clinic_id FROM audit_events", String.class))
-                .containsExactly(clinics.find(doctor.email()).orElseThrow().clinicId());
+                .containsExactly(TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow().clinicId());
 
         String stored = String.join("\n", jdbc.queryForList("SELECT CONCAT_WS('|', id, clinic_id, actor_account_id, action, "
                 + "target_id, target_version, occurred_at) FROM audit_events", String.class));
@@ -480,9 +467,9 @@ class SecurityHardeningIntegrationTest {
         Person stranger = doctor("refused-b");
         String patient = created(doctor, "/api/patients", Map.of("name", "مريض", "phone", "0999000111", "sex", "MALE",
                 "birthDate", "1990-01-15"));
-        staff.addMember(clinics.find(doctor.email()).orElseThrow(),
-                new StaffService.NewMember("refused-secretary@example.test", PASSWORD, Role.SECRETARY, null, false));
-        MockHttpSession secretary = signIn("refused-secretary@example.test", PASSWORD, "10.5.1.1");
+        staff.addMember(TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow(),
+                TestAccounts.secretary("refused-secretary"));
+        MockHttpSession secretary = signIn(TestAccounts.phone("refused-secretary"), TestAccounts.PIN, "10.5.1.1");
         long before = count("audit_events WHERE action <> 'LOGIN'");
 
         assertThat(status(get("/api/patients/" + patient).session(stranger.session()))).as("another clinic").isEqualTo(404);
@@ -500,17 +487,17 @@ class SecurityHardeningIntegrationTest {
 
         assertThat(status(get("/api/patients/" + patient).session(secretary))).isEqualTo(200);
         assertThat(jdbc.queryForList("SELECT actor_account_id FROM audit_events WHERE action = 'PATIENT_VIEWED'", String.class))
-                .containsExactly(clinics.find("refused-secretary@example.test").orElseThrow().accountId());
+                .containsExactly(TestAccounts.find(clinics, jdbc, TestAccounts.phone("refused-secretary")).orElseThrow().accountId());
     }
 
     @Test
     void theAuditTrailIsReadNewestFirstInPagesAndNeverAcrossClinics() throws Exception {
         Person first = doctor("trail-a");
         Person second = doctor("trail-b");
-        String clinicA = clinics.find(first.email()).orElseThrow().clinicId();
-        String accountA = clinics.find(first.email()).orElseThrow().accountId();
-        String clinicB = clinics.find(second.email()).orElseThrow().clinicId();
-        String accountB = clinics.find(second.email()).orElseThrow().accountId();
+        String clinicA = TestAccounts.find(clinics, jdbc, first.email()).orElseThrow().clinicId();
+        String accountA = TestAccounts.find(clinics, jdbc, first.email()).orElseThrow().accountId();
+        String clinicB = TestAccounts.find(clinics, jdbc, second.email()).orElseThrow().clinicId();
+        String accountB = TestAccounts.find(clinics, jdbc, second.email()).orElseThrow().accountId();
         LocalDateTime base = LocalDateTime.now(ZoneOffset.UTC).minusHours(1).truncatedTo(ChronoUnit.MICROS);
         for (int i = 0; i < 7; i++) event(clinicA, accountA, "PATIENT_VIEWED", base.plusSeconds(i));
         for (int i = 0; i < 59; i++) event(clinicB, accountB, "VISIT_RECORDED", base.plusSeconds(i));
@@ -532,9 +519,13 @@ class SecurityHardeningIntegrationTest {
             for (JsonNode event : events) {
                 var fields = new TreeSet<String>();
                 event.properties().forEach(field -> fields.add(field.getKey()));
-                assertThat(fields).containsExactly("action", "actorAccountId", "actorEmail", "occurredAt", "targetId");
+                assertThat(fields).containsExactly("action", "actorAccountId", "actorEmail", "actorName", "actorPhone",
+                        "occurredAt", "targetId");
                 assertThat(event.path("actorAccountId").asString()).isEqualTo(accountA);
                 assertThat(event.path("actorEmail").asString()).isEqualTo(first.email());
+                // A doctor registered without a name is shown by the local part of her email; she has no phone.
+                assertThat(event.path("actorName").asString()).isEqualTo("trail-a");
+                assertThat(event.path("actorPhone").isNull()).isTrue();
                 paged.add(event.path("action").asString() + "|" + event.path("targetId").asString());
             }
             before = events.get(events.size() - 1).path("occurredAt").asString();
@@ -563,9 +554,9 @@ class SecurityHardeningIntegrationTest {
     @Test
     void onlyTheDoctorReadsTheAuditTrailAndASignedOutCallerDoesNot() throws Exception {
         Person doctor = doctor("trail-access");
-        staff.addMember(clinics.find(doctor.email()).orElseThrow(),
-                new StaffService.NewMember("trail-secretary@example.test", PASSWORD, Role.SECRETARY, null, false));
-        MockHttpSession secretary = signIn("trail-secretary@example.test", PASSWORD, "10.5.2.1");
+        staff.addMember(TestAccounts.find(clinics, jdbc, doctor.email()).orElseThrow(),
+                TestAccounts.secretary("trail-secretary"));
+        MockHttpSession secretary = signIn(TestAccounts.phone("trail-secretary"), TestAccounts.PIN, "10.5.2.1");
         MvcResult denied = mvc.perform(get("/api/audit").session(secretary)).andReturn();
         assertThat(denied.getResponse().getStatus()).isEqualTo(403);
         assertThat(code(denied)).isEqualTo("ACCESS_DENIED");

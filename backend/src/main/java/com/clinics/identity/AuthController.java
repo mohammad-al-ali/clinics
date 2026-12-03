@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import com.clinics.shared.ApiException;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -31,9 +32,12 @@ public class AuthController {
 
     public record CsrfResponse(String token, String headerName) {}
 
-    /** Both passwords are kept out of {@link #toString()} so a log line never carries them. */
+    /**
+     * The new password is checked against the policy of the caller's role: twelve characters or more for a
+     * doctor, an eight-digit PIN for a secretary (D60). Both are kept out of {@link #toString()} so a log line never carries them.
+     */
     public record PasswordChange(@NotBlank @Size(max = 72) String currentPassword,
-                                 @NotBlank @Size(min = 12, max = 72) String newPassword) {
+                                 @NotBlank @Size(max = 72) String newPassword) {
         @Override
         public String toString() {
             return "PasswordChange[]";
@@ -63,8 +67,13 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Authentication authentication, HttpServletRequest http,
                                @Valid @RequestBody PasswordChange request) {
-        passwords.change(clinics.current(authentication), authentication.getName(), http.getRemoteAddr(),
-                http.getSession(false), request.currentPassword(), request.newPassword());
+        Actor actor = clinics.current(authentication);
+        // A doctor's password under 12 characters is a malformed request, as it was before PINs existed.
+        if (actor.role() != Role.SECRETARY && request.newPassword().length() < PasswordPolicy.MIN_LENGTH) {
+            throw ApiException.invalid("The password must be 12 characters to 72 UTF-8 bytes.");
+        }
+        passwords.change(actor, http.getRemoteAddr(), http.getSession(false), request.currentPassword(),
+                request.newPassword());
     }
 
     @GetMapping("/me")

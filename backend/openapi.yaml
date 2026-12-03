@@ -13,12 +13,16 @@ info:
     Fetch /api/auth/csrf before writes and again after login/logout. Send its token
     in the returned headerName; preserve JSESSIONID cookies. Login uses form data.
     Errors carry stable code values for client localization. Examples are synthetic.
-    Failed sign-ins are counted durably by email and by client address; a locked key answers 429
-    TOO_MANY_ATTEMPTS with Retry-After, and an unknown email is counted and answered like a wrong password.
+    A person signs in by phone or email. Failed sign-ins are counted durably by the normalised identifier (a phone
+    as +9639XXXXXXXX, or the lower-cased email) and by client address; a locked key answers 429
+    TOO_MANY_ATTEMPTS with Retry-After, and an unknown identifier is counted and answered like a wrong password.
     Every response carries Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and
     X-Frame-Options; Strict-Transport-Security is added when the request is secure (behind a proxy, as
-    X-Forwarded-Proto says). Public registration is closed unless the server enables it. Passwords follow one
-    policy everywhere they are chosen (WEAK_PASSWORD).
+    X-Forwarded-Proto says). Public registration is closed unless the server enables it. A doctor's password
+    follows one policy everywhere it is chosen (12 to 72 bytes, not common); a secretary's password is a PIN of
+    exactly eight digits, not obvious (D60). Both answer 400 WEAK_PASSWORD with a generic reason, and the policy
+    follows the role of the account whose password is set, whoever sets it. Phone numbers are Syrian mobiles
+    only (400 INVALID_PHONE otherwise) and are stored and shown as +9639XXXXXXXX.
     Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
 servers:
   - url: http://localhost:8080
@@ -73,6 +77,7 @@ paths:
               additionalProperties: false
               required: [email, password, clinicName, timezone]
               properties:
+                name: {type: string, maxLength: 80, description: The doctor's display name; optional. Without one the doctor is shown by the local part of the email.}
                 email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase.}
                 password: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes.}
                 clinicName: {type: string, minLength: 1, maxLength: 160}
@@ -98,21 +103,30 @@ paths:
       tags: [Identity]
       security: []
       description: >-
-        Requires CSRF. Rotates the session ID; fetch a new CSRF token after login. An account whose clinic
-        membership is disabled, and an email nobody has, get the same 401 INVALID_CREDENTIALS as a wrong password.
-        Every failure counts against the lower-cased email and against the client address. After 5 failures for
-        one email, or 30 for one address, inside 15 minutes that key is locked for 15 minutes: the answer is 429
-        TOO_MANY_ATTEMPTS with a Retry-After header (seconds), and the password is not checked, even when it is
-        right. A successful sign-in clears the email's count and records an audit event (LOGIN).
+        Requires CSRF. Rotates the session ID; fetch a new CSRF token after login. Send identifier: a phone
+        (a Syrian mobile number in any spelling, for example 0944000101, 944000101, +963944000101, or
+        00963944000101, with spaces or dashes and Western, Arabic-Indic, or Persian digits) or an email (it
+        contains an at sign; trimmed and lower-cased). The old email field still works and means the same as
+        identifier. An account whose clinic membership is disabled, an identifier nobody has, and text that is
+        neither a phone nor an email get the same 401 INVALID_CREDENTIALS as a wrong password. A password of
+        eight digits typed in Arabic-Indic or Persian digits is read as Western digits, as a PIN is stored.
+        Every failure counts against the normalised identifier and against the client address. After 5
+        failures for one identifier, or 30 for one address, inside 15 minutes that key is locked for 15
+        minutes: the answer is 429 TOO_MANY_ATTEMPTS with a Retry-After header (seconds), and the password is
+        not checked, even when it is right. A successful sign-in clears the identifier's count and records an
+        audit event (LOGIN). This lock is what makes an eight-digit PIN acceptable online: 100 million
+        combinations, at most 5 guesses per 15 minutes per phone number.
       requestBody:
         required: true
         content:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [email, password]
+              required: [password]
+              description: Send identifier, or email as the old name of the same field; identifier wins when both are sent.
               properties:
-                email: {type: string, format: email}
+                identifier: {type: string, maxLength: 254, description: A phone or an email.}
+                email: {type: string, deprecated: true, description: The old name of identifier; it may hold a phone as well.}
                 password: {type: string, format: password}
       responses:
         '204': {description: Logged in; retain the session cookie.}
@@ -135,7 +149,9 @@ paths:
         Requires CSRF and a signed-in session, and no permission: everyone changes their own password. The
         current password is checked first, under the same counters and locks as signing in: a wrong one answers
         400 INVALID_CURRENT_PASSWORD and counts as a failed sign-in, and a locked caller gets 429 TOO_MANY_ATTEMPTS
-        without the password being checked. The new password follows the password policy (400 WEAK_PASSWORD).
+        without the password being checked. The new password follows the policy of the caller's role (400
+        WEAK_PASSWORD): 12 to 72 bytes for a doctor (a shorter one answers VALIDATION_FAILED), exactly eight
+        digits for a secretary (PIN_FORMAT, PIN_OBVIOUS).
         After the change every other session of the account ends on its next request (401
         AUTHENTICATION_REQUIRED); the calling session keeps working. Records an audit event (PASSWORD_CHANGED)
         that holds no password.
@@ -149,7 +165,7 @@ paths:
               required: [currentPassword, newPassword]
               properties:
                 currentPassword: {type: string, format: password, maxLength: 72}
-                newPassword: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes. A shorter one answers VALIDATION_FAILED.}
+                newPassword: {type: string, format: password, maxLength: 72, description: 'A doctor''s: 12 to 72 UTF-8 bytes (a shorter one answers VALIDATION_FAILED). A secretary''s: a PIN of exactly eight digits.'}
       responses:
         '204': {description: The password was replaced.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -843,12 +859,16 @@ paths:
       operationId: addStaffMember
       tags: [Staff]
       description: >-
-        Requires STAFF_MANAGE and CSRF. Creates a SECRETARY: the account and the membership in one transaction.
-        The member can sign in with the temporary password at once. Records an audit event (STAFF_ADDED).
-        400 PERMISSION_NOT_GRANTABLE when permissions includes STAFF_MANAGE, 400 UNKNOWN_PERMISSION for a key
-        outside the catalogue, 409 EMAIL_TAKEN when the email already has an account (a disabled member's
-        included); nothing else about that account is disclosed.
-        400 WEAK_PASSWORD when the temporary password breaks the password policy.
+        Requires STAFF_MANAGE and CSRF. Creates a SECRETARY from a name, a phone, and a PIN: the account and the
+        membership in one transaction. She signs in at once with her phone and the PIN, and has no email. The
+        keys are permissions when sent, else those of template, else those of the SECRETARY template; the job
+        title defaults to the label of the template that was used (none when only permissions were sent).
+        Records an audit event (STAFF_ADDED). 400 INVALID_PHONE when the phone is not a Syrian mobile number,
+        400 WEAK_PASSWORD when the PIN is not eight digits (PIN_FORMAT) or is obvious (PIN_OBVIOUS: one digit
+        repeated, a plain ascending or descending run, the last eight digits of her own phone), 400
+        UNKNOWN_TEMPLATE, 400 PERMISSION_NOT_GRANTABLE when permissions includes STAFF_MANAGE, 400
+        UNKNOWN_PERMISSION for a key outside the catalogue, 409 PHONE_TAKEN when the phone already has an
+        account (a disabled member's included); nothing else about that account is disclosed.
       requestBody:
         required: true
         content:
@@ -856,7 +876,7 @@ paths:
             schema: {$ref: '#/components/schemas/NewStaffMember'}
       responses:
         '201':
-          description: The new member; the password is never returned.
+          description: The new member; the PIN is never returned.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/StaffMember'}
@@ -864,6 +884,24 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/staff/templates:
+    get:
+      operationId: listStaffTemplates
+      tags: [Staff]
+      description: >-
+        Requires STAFF_MANAGE, so only the clinic's doctor. The ready sets of permissions the doctor picks from
+        when adding staff, the same for every clinic and every client: SECRETARY, NURSE, and ACCOUNTANT, with
+        an Arabic label and a one-sentence Arabic description. STAFF_MANAGE is in none of them. A template is a
+        starting point: pass its id as template when adding staff, then edit the keys per person; the template
+        used is not stored.
+      responses:
+        '200':
+          description: The templates, in a fixed order.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/PermissionTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/staff/{id}:
     parameters:
       - {$ref: '#/components/parameters/Id'}
@@ -871,10 +909,10 @@ paths:
       operationId: changeStaffMember
       tags: [Staff]
       description: >-
-        Requires STAFF_MANAGE and CSRF. Changes the job title, replaces the permissions, and/or sets the status,
-        together or not at all. A change applies on the member's next request; a disabled member is signed out
+        Requires STAFF_MANAGE and CSRF. Changes the name, the job title, replaces the permissions, and/or sets the
+        status, together or not at all. A change applies on the member's next request; a disabled member is signed out
         by it. There is no delete: disabling is the removal, and the member keeps the audit trail. Records audit
-        events only for what changed (STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED). 404 for a member of another
+        events only for what changed (STAFF_UPDATED, which includes a new name, STAFF_DISABLED, STAFF_ENABLED). 404 for a member of another
         clinic. 409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor. 400 PERMISSION_NOT_GRANTABLE for
         STAFF_MANAGE, 400 UNKNOWN_PERMISSION for an unknown key. No version is needed.
       requestBody:
@@ -900,11 +938,11 @@ paths:
       operationId: setStaffPassword
       tags: [Staff]
       description: >-
-        Requires STAFF_MANAGE and CSRF. Sets a new temporary password for the member. The old password stops
-        working, and every session opened with it ends on its next request (401 AUTHENTICATION_REQUIRED).
-        Records an audit event (STAFF_PASSWORD_SET) that holds no password. 404 for a member of another clinic;
-        409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor.
-        400 WEAK_PASSWORD when the new password breaks the password policy.
+        Requires STAFF_MANAGE and CSRF. Sets a new PIN for the secretary (the body field is pin; it was
+        password before D60). The old PIN stops working, and every session opened with it ends on its next
+        request (401 AUTHENTICATION_REQUIRED). Records an audit event (STAFF_PASSWORD_SET) that holds no PIN.
+        404 for a member of another clinic; 409 CLINIC_DOCTOR_PROTECTED for the clinic's doctor.
+        400 WEAK_PASSWORD (PIN_FORMAT or PIN_OBVIOUS) when the new PIN breaks the PIN policy.
       requestBody:
         required: true
         content:
@@ -912,9 +950,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [password]
+              required: [pin]
               properties:
-                password: {type: string, format: password, minLength: 12, maxLength: 72, description: At most 72 UTF-8 bytes.}
+                pin: {type: string, format: password, maxLength: 72, description: 'Eight digits; Arabic-Indic and Persian digits are read as Western digits.'}
       responses:
         '204': {description: The password was replaced.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -930,8 +968,8 @@ paths:
         Requires STAFF_MANAGE, so only the clinic's doctor; a secretary gets 403 whatever other keys she has.
         The caller's own clinic only, newest first, at most 100 per page. Page backwards with before, the
         occurredAt of the last event of the previous page (events at the very same microsecond can be missed at
-        a page boundary). Events are metadata only: the action, who did it, the id of the record it touched, and
-        when. They never hold a patient name, a phone number, a note, a search text, or a password. Failed
+        a page boundary). Events are metadata only: the action, who did it (account id, name, phone, and email),
+        the id of the record it touched, and when. They never hold a patient name, a phone number, a note, a search text, or a password. Failed
         sign-ins are not events. Reading the trail is not itself an event.
       parameters:
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
@@ -981,16 +1019,19 @@ components:
       enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED]
     AuditEvent:
       type: object
-      required: [action, actorAccountId, actorEmail, targetId, occurredAt]
+      required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
       properties:
         action: {$ref: '#/components/schemas/AuditAction'}
         actorAccountId: {type: string, format: uuid, description: The account that acted, in this clinic.}
-        actorEmail: {type: string}
+        actorName: {type: string, description: 'The actor''s display name, or the local part of the email when the account has none.'}
+        actorPhone: {type: string, nullable: true, description: 'The actor''s phone as +9639XXXXXXXX; null when the account has none.'}
+        actorEmail: {type: string, nullable: true, description: 'The actor''s email; null for staff, who sign in by phone.'}
         targetId: {type: string, format: uuid, description: The record the action touched (a patient, appointment, visit, attachment, ledger entry, staff membership, or the account itself for LOGIN, LOGOUT, and PASSWORD_CHANGED).}
         occurredAt: {type: string, format: date-time}
     WeakPasswordReason:
       type: string
-      enum: [TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL]
+      description: 'The first three are for passwords, PIN_FORMAT (not exactly eight digits) and PIN_OBVIOUS for a secretary''s PIN.'
+      enum: [TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL, PIN_FORMAT, PIN_OBVIOUS]
     Health:
       type: object
       required: [status]
@@ -1081,10 +1122,12 @@ components:
       enum: [DOCTOR, SECRETARY]
     StaffMember:
       type: object
-      required: [id, email, role, status, permissions, isClinicDoctor]
+      required: [id, name, phone, email, role, status, permissions, isClinicDoctor]
       properties:
         id: {type: string, format: uuid, description: The membership id, used in the staff routes.}
-        email: {type: string, description: The account's sign-in email, lowercase. A disabled member keeps it.}
+        name: {type: string, maxLength: 80, description: 'The display name; for an account without one (the clinic''s doctor registered without a name), the local part of the email.'}
+        phone: {type: string, nullable: true, description: 'The sign-in phone as +9639XXXXXXXX; null when the account has none (the doctor). A disabled member keeps it.'}
+        email: {type: string, nullable: true, description: 'The account''s sign-in email, lowercase; null for staff, who sign in by phone.'}
         role: {$ref: '#/components/schemas/Role'}
         jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
         status: {type: string, enum: [ACTIVE, DISABLED]}
@@ -1096,21 +1139,38 @@ components:
     NewStaffMember:
       type: object
       additionalProperties: false
-      required: [email, password]
+      required: [name, phone, pin]
       properties:
-        email: {type: string, maxLength: 254, description: ASCII email; trimmed and stored lowercase.}
-        password: {type: string, format: password, minLength: 12, maxLength: 72, description: The temporary password the doctor chose; at most 72 UTF-8 bytes. Never returned.}
-        jobTitle: {type: string, maxLength: 80}
+        name: {type: string, minLength: 1, maxLength: 80, description: Trimmed.}
+        phone: {type: string, maxLength: 40, description: 'A Syrian mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Her sign-in name.'}
+        pin: {type: string, format: password, maxLength: 72, description: 'Exactly eight digits, not obvious (400 WEAK_PASSWORD with PIN_FORMAT or PIN_OBVIOUS). Arabic-Indic and Persian digits are read as Western digits. Never returned.'}
+        template: {$ref: '#/components/schemas/PermissionTemplateId'}
         permissions:
           type: array
           items: {$ref: '#/components/schemas/Permission'}
-          description: Omit to give the SECRETARY preset. STAFF_MANAGE is refused.
+          description: Wins over template when both are sent. STAFF_MANAGE is refused. When neither is sent, the SECRETARY template applies.
+        jobTitle: {type: string, maxLength: 80, description: Defaults to the label of the template used.}
+    PermissionTemplateId:
+      type: string
+      enum: [SECRETARY, NURSE, ACCOUNTANT]
+    PermissionTemplate:
+      type: object
+      required: [id, label, description, permissions]
+      properties:
+        id: {$ref: '#/components/schemas/PermissionTemplateId'}
+        label: {type: string, description: 'The Arabic name, also the default job title: «سكرتيرة», «ممرضة», or «محاسب».'}
+        description: {type: string, description: One plain Arabic sentence saying what the role can and cannot do.}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+          description: The keys the template holds, in catalogue order. Never STAFF_MANAGE.
     StaffChange:
       type: object
       additionalProperties: false
       minProperties: 1
       description: Send any of the fields; a field that is absent stays as it is.
       properties:
+        name: {type: string, minLength: 1, maxLength: 80, description: The new display name. It cannot be cleared.}
         jobTitle: {type: string, nullable: true, maxLength: 80, description: Null or blank clears the title.}
         permissions:
           type: array
@@ -1538,7 +1598,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, PERMISSION_NOT_GRANTABLE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.
@@ -1558,7 +1618,7 @@ components:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Conflict:
-      description: Duplicate account (DATA_CONFLICT, or EMAIL_TAKEN when staff are added), the clinic's doctor addressed through the staff routes (CLINIC_DOCTOR_PROTECTED), changed idempotency request, stale update, or disallowed status transition.
+      description: Duplicate account (DATA_CONFLICT, or PHONE_TAKEN when staff are added), the clinic's doctor addressed through the staff routes (CLINIC_DOCTOR_PROTECTED), changed idempotency request, stale update, or disallowed status transition.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     AppointmentUpdated:
       description: Updated booking; use returned version for the next change.

@@ -52,9 +52,12 @@ same-origin setup. It does not deploy infrastructure or authorize real data.
 it into Postman for exploration. No Postman workspace publication is needed.
 
 1. GET /api/auth/csrf, keep cookies, and capture token/headerName.
-2. POST /api/auth/register JSON with email, password, clinicName, timezone. It answers 403
+2. POST /api/auth/register JSON with email, password, clinicName, timezone, and an optional name. It answers 403
    `REGISTRATION_CLOSED` unless the server was started with `CLINICS_REGISTRATION_ENABLED=true`.
-3. POST /api/auth/login with form-encoded email/password and CSRF header.
+3. POST /api/auth/login with form-encoded identifier/password and CSRF header. The identifier is a phone
+   (a Syrian mobile number in any spelling: `0944000101`, `944000101`, `+963944000101`, `00963944000101`,
+   with spaces or dashes, in Western, Arabic-Indic, or Persian digits) or an email. The old `email` field still
+   works and means the same.
 4. Fetch a fresh CSRF token after login, then send it on all write requests.
 5. GET /api/auth/me for current clinic; POST /api/auth/logout to end the session.
 
@@ -186,15 +189,32 @@ complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILEST
   Locally, in PowerShell: `$env:CLINICS_REGISTRATION_ENABLED = 'true'` before `mvn spring-boot:run`.
 - **Sign-in throttling** is durable (table `login_throttle`, so a restart does not reset it). Every failed
   sign-in, and every wrong current password in `POST /api/auth/password`, counts against the SHA-256 of the
-  lower-cased email (whether or not it exists) and, separately, against the client address as
-  `request.getRemoteAddr()` reports it. After 5 failures for an email, or 30 for an address, within 15
-  minutes the key is locked for 15 minutes: 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, and the password
-  is not checked. A successful sign-in clears the email's count. Properties `clinics.security.max-failures-per-email`,
+  normalised identifier (the lower-cased email, or the phone as `+9639XXXXXXXX`, so every spelling of one number
+  is one key; text that is neither is keyed as typed), whether or not an account has it, and, separately,
+  against the client address as `request.getRemoteAddr()` reports it. After 5 failures for an identifier, or
+  30 for an address, within 15 minutes the key is locked for 15 minutes: 429 `TOO_MANY_ATTEMPTS` with
+  `Retry-After`, and the password is not checked. An unknown phone is counted, locked, and answered exactly
+  like a known one, so the answer does not reveal whether a phone has an account. A successful sign-in clears
+  the identifier's count. The table still names the kind `EMAIL`.
+- **A secretary's PIN (D60).** A secretary signs in by phone with a permanent PIN of exactly eight digits
+  (Arabic-Indic and Persian digits are read as Western ones). The owner accepted that this is weaker than the
+  twelve-character password kept for doctors: eight digits are 100 million combinations and, unlike a long
+  password, are easy to learn for someone close to her. What makes it acceptable online is the lock above:
+  at most 5 guesses per phone number per 15 minutes (and 30 per address), so guessing the whole space is not
+  practical. It is no protection against someone who sees her type it, and a leaked hash is cracked at once;
+  that is the price the owner accepted. Obvious PINs are refused (one digit repeated, plain ascending or
+  descending runs such as 12345678 or 87654321, and the last eight digits of her own phone number):
+  400 `WEAK_PASSWORD` with reason `PIN_FORMAT` or `PIN_OBVIOUS`. The policy follows the role of the account whose
+  password is set: when she changes her own, when the doctor creates her, and when the doctor sets a new one
+  (`POST /api/staff/{id}/password`, body field `pin`).
+- **Permission templates** (`SECRETARY`, `NURSE`, `ACCOUNTANT`) are defined once in `PermissionTemplate` and served by
+  `GET /api/staff/templates`; `POST /api/staff` takes a `template` id and/or `permissions` (which win). The template
+  used is not stored. Properties `clinics.security.max-failures-per-email`,
   `max-failures-per-ip`, `failure-window`, and `lock-duration` change the limits. Rows hold digests only; to
   lift a lock by hand, delete its row.
-- **Passwords** are 12 to 72 UTF-8 bytes, not the email or its local part, and not on a short built-in list
-  (`PasswordPolicy`), at registration, when staff are added, when the doctor resets one, and when a person
-  changes their own (`POST /api/auth/password`, which ends the account's other sessions). Refusals answer 400
+- **Passwords** of doctors are 12 to 72 UTF-8 bytes, not the email or its local part, and not on a short built-in
+  list (`PasswordPolicy`), at registration and when a doctor changes her own (`POST /api/auth/password`, which ends
+  the account's other sessions, for a secretary too). A secretary's is the PIN above. Refusals answer 400
   `WEAK_PASSWORD` with a generic `reason`. A password shorter than 12 characters is reported by the request
   validation as `VALIDATION_FAILED`.
 - **Headers** on every response: `Content-Security-Policy` (for the Flutter web app served from the same

@@ -20,7 +20,8 @@ public final class PasswordPolicy {
     public static final int MIN_LENGTH = 12;
     public static final int MAX_BYTES = 72;
 
-    public enum Reason { TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL }
+    /** The first three are for passwords, the last two for a secretary's PIN ({@link PinPolicy}). */
+    public enum Reason { TOO_SHORT, TOO_COMMON, SAME_AS_EMAIL, PIN_FORMAT, PIN_OBVIOUS }
 
     /**
      * Passwords that attackers try first, lower-cased. Entries shorter than the minimum length are

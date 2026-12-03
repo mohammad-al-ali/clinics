@@ -18,6 +18,8 @@ import com.clinics.shared.ApiException;
  * and its audit event commit together. Every other session of the account then ends on its next
  * request (see {@link SessionStamp}), and the calling session is stamped again so it keeps working.
  * The failure is counted outside the change's transaction so that refusing the request keeps it.
+ * The counters are keyed by the name the account signs in with: its phone, or its email when it has none.
+ * What counts as an acceptable new password follows the account's role (a PIN for a secretary).
  */
 @Service
 public class PasswordService {
@@ -41,23 +43,30 @@ public class PasswordService {
     }
 
     /**
-     * @param email the signed-in account's email, which is what the sign-in counters are keyed by
      * @param address the client address the request came from
      */
-    public void change(Actor actor, String email, String address, HttpSession session, String current, String next) {
-        OptionalLong wait = throttle.lockedFor(email, address);
+    public void change(Actor actor, String address, HttpSession session, String current, String next) {
+        String identifier = accounts.signInName(actor.accountId());
+        OptionalLong wait = throttle.lockedFor(identifier, address);
         if (wait.isPresent()) throw ApiException.tooManyAttempts(wait.getAsLong());
         String hash = jdbc.sql("SELECT password_hash FROM accounts WHERE id = :id").param("id", actor.accountId())
                 .query(String.class).optional().orElseThrow(ApiException::unauthenticated);
-        if (current == null || !passwords.matches(current, hash)) {
-            throttle.recordFailure(email, address);
+        if (current == null || !matches(current, hash)) {
+            throttle.recordFailure(identifier, address);
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD", "The current password is wrong.");
         }
         transaction.executeWithoutResult(status -> {
             accounts.changePassword(actor.accountId(), next);
             audit.record(actor, AuditService.Action.PASSWORD_CHANGED, actor.accountId(), 0);
         });
-        throttle.clearEmail(email);
-        if (session != null) stamps.remember(session, email);
+        throttle.clear(identifier);
+        if (session != null) stamps.remember(session, actor.accountId());
+    }
+
+    /** A PIN typed in Arabic-Indic digits is compared as the Western digits it is stored as. */
+    private boolean matches(String current, String hash) {
+        if (passwords.matches(current, hash)) return true;
+        String western = PinPolicy.normalise(current);
+        return !western.equals(current) && passwords.matches(western, hash);
     }
 }

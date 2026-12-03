@@ -3,7 +3,6 @@ package com.clinics.identity;
 import static com.clinics.identity.Permission.*;
 
 import java.util.Arrays;
-import java.util.Locale;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,22 +35,35 @@ public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
+    private static final String ACTIVE_ONCE = """
+            AND (SELECT COUNT(*) FROM clinic_memberships m WHERE m.account_id = a.id AND m.status = 'ACTIVE') = 1
+            """;
+
     /**
-     * Only an account with exactly one active clinic membership can sign in, as {@link ClinicContext}
-     * resolves it. A disabled or removed member gets the same answer as an unknown email. The
-     * session carries no roles: what the caller may do is read from the membership on every request.
+     * Finds the account by the identifier typed at sign-in: an email, or a Syrian mobile number in
+     * any spelling {@link PhoneNumbers} reads. Only an account with exactly one active clinic
+     * membership can sign in, as {@link ClinicContext} resolves it. A disabled or removed member, an
+     * unknown identifier, and text that is neither an email nor a phone all get the same
+     * {@link UsernameNotFoundException}, which Spring answers (with its dummy password check) like a wrong
+     * password. The principal's name is the account id, which is what {@link ClinicContext} and
+     * {@link SessionStamp} look up, so the session names the account whichever identifier opened it.
+     * The session carries no roles: what the caller may do is read from the membership on every request.
      */
     @Bean
     UserDetailsService userDetails(JdbcClient jdbc) {
-        return rawEmail -> jdbc.sql("""
-                SELECT a.email, a.password_hash FROM accounts a
-                WHERE a.email = :email AND (SELECT COUNT(*) FROM clinic_memberships m
-                                            WHERE m.account_id = a.id AND m.status = 'ACTIVE') = 1
-                """)
-                .param("email", rawEmail.strip().toLowerCase(Locale.ROOT))
-                .query((rs, row) -> User.withUsername(rs.getString("email"))
-                        .password(rs.getString("password_hash")).authorities(AuthorityUtils.NO_AUTHORITIES).build())
-                .optional().orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
+        return identifier -> {
+            SignInIdentifier.Parsed parsed = SignInIdentifier.parse(identifier);
+            String sql = switch (parsed.kind()) {
+                case EMAIL -> "SELECT a.id, a.password_hash FROM accounts a WHERE a.email = :value " + ACTIVE_ONCE;
+                case PHONE -> "SELECT a.id, a.password_hash FROM accounts a WHERE a.phone = :value " + ACTIVE_ONCE;
+                case UNKNOWN -> null;
+            };
+            if (sql == null) throw new UsernameNotFoundException("Invalid credentials.");
+            return jdbc.sql(sql).param("value", parsed.value())
+                    .query((rs, row) -> User.withUsername(rs.getString("id"))
+                            .password(rs.getString("password_hash")).authorities(AuthorityUtils.NO_AUTHORITIES).build())
+                    .optional().orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
+        };
     }
 
     /**
@@ -96,20 +108,22 @@ public class SecurityConfiguration {
                 .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
                 // A closed registration answers before anything else, even before the CSRF check.
                 .addFilterBefore(new RegistrationGate(registration), CsrfFilter.class)
-                // A locked email or address answers 429 before the password is looked at.
+                // A locked identifier or address answers 429 before the password is looked at.
                 .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
-                .formLogin(form -> form.loginProcessingUrl("/api/auth/login").usernameParameter("email")
+                // LoginThrottleFilter makes "identifier" the form's one name (the old "email" is read when it is absent).
+                .formLogin(form -> form.loginProcessingUrl("/api/auth/login")
+                    .usernameParameter(LoginThrottleFilter.IDENTIFIER)
                     .successHandler((req, res, auth) -> {
-                        // The session lives only while the password it was opened with does.
+                        // The session lives only while the password it was opened with does; auth names the account id.
                         stamps.remember(req.getSession(), auth.getName());
-                        throttle.clearEmail(auth.getName());
+                        throttle.clear(req.getParameter(LoginThrottleFilter.IDENTIFIER));
                         clinics.find(auth).ifPresent(actor ->
                                 audit.recordAlone(actor, AuditService.Action.LOGIN, actor.accountId()));
                         res.setStatus(204);
                     })
                     .failureHandler((req, res, ex) -> {
-                        // Unknown email, wrong password, and a disabled member count and answer alike.
-                        throttle.recordFailure(req.getParameter("email"), req.getRemoteAddr());
+                        // Unknown identifier, wrong password, and a disabled member count and answer alike.
+                        throttle.recordFailure(req.getParameter(LoginThrottleFilter.IDENTIFIER), req.getRemoteAddr());
                         error(res, 401, "INVALID_CREDENTIALS");
                     }))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
