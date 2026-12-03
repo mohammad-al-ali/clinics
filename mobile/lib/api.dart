@@ -35,6 +35,10 @@ String? apiMessage(String code) => switch (code) {
   'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
   'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
   'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
+  'PERMISSION_NOT_GRANTABLE' => 'إدارة الموظفين لطبيب العيادة وحده، ولا تُمنح لغيره.',
+  'UNKNOWN_PERMISSION' => 'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.',
+  'UNKNOWN_TEMPLATE' => 'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.',
+  'CLINIC_DOCTOR_PROTECTED' => 'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.',
   'HTTP_401' => 'انتهت الجلسة. سجّل الدخول مجددًا.',
   'HTTP_403' => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
   'HTTP_404' => 'السجل غير متاح.',
@@ -153,13 +157,13 @@ class ClinicApi {
   }
 
   /// Registers a clinic's doctor. [identifier] is sent as the email when it holds an `@`, else as the
-  /// phone; [pin] is the eight-digit PIN (D61).
-  Future<void> register(String identifier, String pin, String clinicName, String timezone, {String name = ''}) async {
+  /// phone; [pin] is the eight-digit PIN (D61). The doctor's [name] is required (D63).
+  Future<void> register(String identifier, String pin, String clinicName, String timezone,
+      {required String name}) async {
     final id = identifier.trim();
     await request('POST', '/api/auth/register', anonymous: true, body: {
       id.contains('@') ? 'email' : 'phone': id,
-      'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone,
-      if (name.trim().isNotEmpty) 'name': name.trim(),
+      'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone, 'name': name.trim(),
     });
   }
 
@@ -173,9 +177,11 @@ class ClinicApi {
 }
 
 class ApiClinicStore implements ClinicStore {
+  /// [clinic] is the answer of `/api/auth/me`, which also holds the caller's permissions.
   ApiClinicStore(this.api, Map<String, dynamic> clinic)
       : clinicName = clinic['name'] as String,
-        timezone = clinic['timezone'] as String {
+        timezone = clinic['timezone'] as String,
+        permissions = {for (final key in clinic['permissions'] as List? ?? const []) key as String} {
     data.initializeTimeZones();
     location = tz.getLocation(timezone);
   }
@@ -183,6 +189,9 @@ class ApiClinicStore implements ClinicStore {
   final ClinicApi api;
   final String clinicName;
   final String timezone;
+
+  /// The keys the account held at sign-in. A change by the doctor shows after the next sign-in.
+  final Set<String> permissions;
   late final tz.Location location;
   final Map<String, String> _bookingKeys = {};
 
@@ -206,6 +215,41 @@ class ApiClinicStore implements ClinicStore {
       }
     }
     return at.toUtc();
+  }
+
+  @override
+  bool can(String permission) => permissions.contains(permission);
+
+  @override
+  Future<List<StaffMember>> staff() async =>
+      [for (final row in await api.request('GET', '/api/staff') as List) StaffMember.fromJson(row as Map)];
+
+  @override
+  Future<List<PermissionTemplate>> staffTemplates() async => [
+    for (final row in await api.request('GET', '/api/staff/templates') as List) PermissionTemplate.fromJson(row as Map),
+  ];
+
+  @override
+  Future<StaffMember> addStaff({required String name, required String phone, required String pin, String? template,
+      Set<String> permissions = const {}}) async =>
+      StaffMember.fromJson(await api.request('POST', '/api/staff', body: {
+        'name': name.trim(), 'phone': phone.trim(), 'pin': pin,
+        if (template != null) 'template': template else 'permissions': orderedPermissions(permissions),
+      }) as Map);
+
+  @override
+  Future<StaffMember> changeStaff(String id, {String? name, String? jobTitle, Set<String>? permissions,
+      bool? active}) async =>
+      StaffMember.fromJson(await api.request('PATCH', '/api/staff/$id', body: {
+        if (name != null) 'name': name.trim(),
+        if (jobTitle != null) 'jobTitle': jobTitle.trim(),
+        if (permissions != null) 'permissions': orderedPermissions(permissions),
+        if (active != null) 'status': active ? 'ACTIVE' : 'DISABLED',
+      }) as Map);
+
+  @override
+  Future<void> setStaffPin(String id, String pin) async {
+    await api.request('POST', '/api/staff/$id/password', body: {'pin': pin});
   }
 
   @override

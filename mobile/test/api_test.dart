@@ -58,10 +58,10 @@ void main() {
     final api = ClinicApi(client: client, origin: origin);
     addTearDown(api.close);
     await api.register('0944000100', '40719358', ' عيادة ', 'Asia/Damascus', name: ' سامر ');
-    await api.register('Doctor@example.test', '40719358', 'عيادة', 'Asia/Damascus');
+    await api.register('Doctor@example.test', '40719358', 'عيادة', 'Asia/Damascus', name: 'سامر');
     expect(bodies, [
       {'phone': '0944000100', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus', 'name': 'سامر'},
-      {'email': 'Doctor@example.test', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus'},
+      {'email': 'Doctor@example.test', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus', 'name': 'سامر'},
     ]);
   });
 

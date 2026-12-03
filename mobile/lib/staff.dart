@@ -1,0 +1,546 @@
+import 'dart:math' show Random;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'api.dart' show ApiFailure;
+import 'clinic.dart';
+import 'floating.dart';
+import 'theme.dart';
+import 'ui.dart';
+
+// Staff management (D55, D60 to D63): the clinic's doctor sees the team, adds a member with a name,
+// a phone number (her sign-in name) and an eight-digit PIN, chooses what she may do from ready
+// templates, disables or restores her, and replaces her PIN. The look is the approved prototype's.
+
+typedef PermissionGroup = ({String title, String hint, IconData icon, IconTint tint, bool sensitive,
+    List<({String key, String label})> keys});
+
+/// What the doctor can grant, in the groups a person thinks in. The keys are the server's.
+const permissionGroups = <PermissionGroup>[
+  (title: 'المرضى والمواعيد', hint: 'البحث وإضافة المرضى وحجز المواعيد وتغيير حالتها', icon: Icons.event_note_rounded,
+    tint: IconTint.sky, sensitive: false,
+    keys: [(key: 'PATIENTS_READ', label: 'رؤية المرضى'), (key: 'PATIENTS_WRITE', label: 'إضافة المرضى وتعديلهم'),
+      (key: 'APPOINTMENTS_READ', label: 'رؤية المواعيد'), (key: 'APPOINTMENTS_WRITE', label: 'الحجز والتعديل')]),
+  (title: 'السجل الطبي والزيارات', hint: 'ما يخص صحة المريض وعلاجه', icon: Icons.medical_services_rounded,
+    tint: IconTint.coral, sensitive: false,
+    keys: [(key: 'MEDICAL_READ', label: 'قراءة السجل الطبي والتنبيهات'), (key: 'MEDICAL_WRITE', label: 'تعديل السجل الطبي'),
+      (key: 'VISITS_READ', label: 'قراءة الزيارات'), (key: 'VISITS_WRITE', label: 'تسجيل زيارة')]),
+  (title: 'الملفات', hint: 'الصور والأشعة والمستندات', icon: Icons.folder_rounded, tint: IconTint.violet, sensitive: false,
+    keys: [(key: 'FILES_READ', label: 'فتح الملفات'), (key: 'FILES_WRITE', label: 'رفع الملفات')]),
+  (title: 'المال', hint: 'الأرصدة والدفعات والمصروفات. بدونه لا يصل أي رقم مالي', icon: Icons.account_balance_wallet_rounded,
+    tint: IconTint.amber, sensitive: true,
+    keys: [(key: 'FINANCE_READ', label: 'رؤية الأرصدة والدفعات'), (key: 'FINANCE_WRITE', label: 'تسجيل الدفعات وإلغاؤها')]),
+  (title: 'الإحصاءات والمساعد', hint: 'أعداد العيادة والمساعد الذكي', icon: Icons.insights_rounded, tint: IconTint.teal,
+    sensitive: false,
+    keys: [(key: 'STATISTICS_READ', label: 'الإحصاءات'), (key: 'ASSISTANT_USE', label: 'المساعد الذكي')]),
+];
+
+/// The choice that keeps what the doctor ticks. It is the client's; the server has no such template.
+const _custom = (id: 'CUSTOM', label: 'مخصّص', hint: 'تختار الصلاحيات واحدة واحدة');
+
+/// The icon and colour of a template, by its id. The server sends the words, the client the look.
+(IconData, IconTint) _look(String? id) => switch (id) {
+  'SECRETARY' => (Icons.event_available_rounded, IconTint.sky),
+  'NURSE' => (Icons.favorite_rounded, IconTint.coral),
+  'ACCOUNTANT' => (Icons.account_balance_wallet_rounded, IconTint.amber),
+  _ => (Icons.tune_rounded, IconTint.violet),
+};
+
+/// «0944 000 101» for a +963 mobile number; anything else as it is.
+String _spaced(String phone) => RegExp(r'^\+9639\d{8}$').hasMatch(phone)
+    ? '0${phone.substring(4, 7)} ${phone.substring(7, 10)} ${phone.substring(10)}' : phone;
+
+/// Left-to-right inside Arabic text, so the digits keep their order.
+String _ltr(String text) => '${String.fromCharCode(0x2066)}$text${String.fromCharCode(0x2069)}';
+
+class StaffPage extends StatefulWidget {
+  const StaffPage({super.key, required this.store});
+
+  final ClinicStore store;
+
+  @override
+  State<StaffPage> createState() => _StaffPageState();
+}
+
+enum _Filter { all, active, money }
+
+class _StaffPageState extends State<StaffPage> {
+  List<StaffMember>? members;
+  List<PermissionTemplate> templates = const [];
+  String? error;
+  _Filter filter = _Filter.all;
+
+  /// Members whose switch waits for the server.
+  final pending = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final loadedTemplates = templates.isEmpty ? await widget.store.staffTemplates() : templates;
+      final loaded = await widget.store.staff();
+      if (mounted) setState(() { templates = loadedTemplates; members = loaded; });
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      if (members == null) {
+        setState(() => error = failure.message);
+      } else {
+        _tell(failure.message);
+      }
+    }
+  }
+
+  void _tell(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  void _replace(StaffMember member) =>
+      members = [for (final item in members!) item.id == member.id ? member : item];
+
+  /// Shows the new state at once and puts the old one back if the server refuses.
+  Future<void> _setActive(StaffMember member, bool active) async {
+    setState(() { pending.add(member.id); _replace(member.copyWith(active: active)); });
+    try {
+      await widget.store.changeStaff(member.id, active: active);
+      if (!mounted) return;
+      setState(() => pending.remove(member.id));
+      await _load();
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      setState(() { pending.remove(member.id); _replace(member); });
+      _tell(failure.message);
+    }
+  }
+
+  Future<void> _edit(StaffMember? member) async {
+    final g = context.glass;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: g.background,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      builder: (_) => MemberSheet(store: widget.store, templates: templates, member: member, onSaved: () {
+        if (member == null) setState(() => filter = _Filter.all);
+        _load();
+      }),
+    );
+  }
+
+  bool _shown(StaffMember member) => switch (filter) {
+    _Filter.all => true,
+    _Filter.active => member.active,
+    _Filter.money => member.hasFinance,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final list = members;
+    final shown = list?.where(_shown).toList() ?? const [];
+    return Scaffold(
+      body: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Stack(children: [
+          ListView(padding: EdgeInsets.fromLTRB(18, 14, 18, list == null ? 24 : 120), children: [
+            Row(children: [
+              if (Navigator.canPop(context)) ...[
+                Pressable(label: 'رجوع', radius: 22, onTap: () => Navigator.maybePop(context), child: Container(
+                  width: 44, height: 44, decoration: floating(g, radius: 22),
+                  child: Icon(Icons.arrow_back_rounded, size: 22, color: g.ink),
+                )),
+                const SizedBox(width: 14),
+              ],
+              Expanded(child: Semantics(header: true, child: Text('الموظفون',
+                  style: TextStyle(color: g.brandStrong, fontSize: 32, fontWeight: FontWeight.w700, height: 1.2)))),
+            ]),
+            const SizedBox(height: 18),
+            if (list == null && error == null)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 48), child: Center(child: CircularProgressIndicator()))
+            else if (list == null) ...[
+              Notice(error!, error: true),
+              const SizedBox(height: 8),
+              Align(alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(onPressed: () {
+                    setState(() => error = null);
+                    _load();
+                  }, child: const Text('إعادة المحاولة'))),
+            ] else ...[
+              Row(children: [
+                Expanded(child: _tile(_Filter.all, 'الفريق', list.length, Icons.groups_rounded, IconTint.sky)),
+                const SizedBox(width: 10),
+                Expanded(child: _tile(_Filter.active, 'نشط', list.where((m) => m.active).length,
+                    Icons.check_circle_rounded, IconTint.teal)),
+                const SizedBox(width: 10),
+                Expanded(child: _tile(_Filter.money, 'يرى المال', list.where((m) => m.hasFinance).length,
+                    Icons.account_balance_wallet_rounded, IconTint.amber)),
+              ]),
+              const SizedBox(height: 22),
+              Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8), child: Text(
+                switch (filter) { _Filter.all => 'كل الفريق', _Filter.active => 'النشطون', _Filter.money => 'من يصله المال' },
+                style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700),
+              )),
+              for (final member in shown) Padding(padding: const EdgeInsets.only(bottom: 14), child: _card(member)),
+              if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Text(
+                  list.isEmpty ? 'لا أحد في الفريق بعد. أضف أول موظف.' : 'لا أحد في هذه القائمة.',
+                  textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 16))),
+            ],
+          ]),
+          if (list != null) PositionedDirectional(start: 28, end: 28, bottom: 18, child: PillButton('إضافة موظف',
+              icon: Icons.person_add_alt_1_rounded, filled: true, lifted: true, height: 60, onTap: () => _edit(null))),
+        ]),
+      ))),
+    );
+  }
+
+  /// A count that is also a filter: pressing it narrows the list below to that group.
+  Widget _tile(_Filter value, String label, int count, IconData icon, IconTint tint) {
+    final g = context.glass;
+    return Pressable(
+      onTap: () => setState(() => filter = value), selected: filter == value, radius: 24,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+        decoration: floating(g, radius: 24, selected: filter == value),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 30, color: tint.color),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: g.ink2, fontSize: 15))),
+            Text('$count', style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700, height: 1.1)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _card(StaffMember m) {
+    final g = context.glass;
+    final template = templateOf(m.permissions, templates);
+    final title = m.isClinicDoctor ? 'طبيب العيادة' : m.jobTitle ?? template?.label ?? _custom.label;
+    final tint = m.isClinicDoctor ? g.brandStrong : _look(template?.id).$2.color;
+    final contact = m.phone != null ? _spaced(m.phone!) : m.email ?? '';
+    final (status, tone) = m.isClinicDoctor ? ('كل الصلاحيات', GlassTone.brand)
+        : m.active ? ('نشط', GlassTone.ok) : ('معطّل', GlassTone.neutral);
+    final initial = m.name.replaceFirst('د. ', '').trim();
+    return Opacity(opacity: m.active ? 1 : 0.72, child: Pressable(
+      onTap: m.isClinicDoctor ? null : () => _edit(m),
+      child: Container(
+        decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            ExcludeSemantics(child: Container(width: 50, height: 50, alignment: Alignment.center,
+                decoration: BoxDecoration(color: tint.withValues(alpha: g.isDark ? 0.22 : 0.14), shape: BoxShape.circle),
+                child: Text(initial.isEmpty ? '؟' : initial.characters.first,
+                    style: TextStyle(color: tint, fontSize: 22, fontWeight: FontWeight.w700, height: 1.2)))),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
+              Text('$title  ·  ${_ltr(contact)}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: g.ink2, fontSize: 15)),
+            ])),
+            const SizedBox(width: 8),
+            Tag(status, tone: tone),
+          ]),
+          if (!m.isClinicDoctor) ...[
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(color: g.background, borderRadius: BorderRadius.circular(18)),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
+              child: Row(children: [
+                Icon(m.hasFinance ? Icons.account_balance_wallet_rounded : Icons.lock_rounded, size: 20,
+                    color: (m.hasFinance ? IconTint.amber : IconTint.slate).color),
+                const SizedBox(width: 8),
+                Expanded(child: Text(m.hasFinance ? 'يصله المال' : 'لا يصله المال',
+                    style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w700))),
+                ExcludeSemantics(child: Text(m.active ? 'مفعّل' : 'معطّل', style: TextStyle(color: g.ink2, fontSize: 14))),
+                const SizedBox(width: 8),
+                LabelledSwitch(label: 'حساب ${m.name} مفعّل', value: m.active,
+                    onChanged: pending.contains(m.id) ? null : (value) => _setActive(m, value)),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+    ));
+  }
+}
+
+/// Add a member (name, phone, PIN, then a template, with the details on request), or edit one's
+/// permissions and PIN. It saves by itself, so a refusal is shown here and nothing typed is lost.
+class MemberSheet extends StatefulWidget {
+  const MemberSheet({super.key, required this.store, required this.templates, this.member, required this.onSaved});
+
+  final ClinicStore store;
+  final List<PermissionTemplate> templates;
+  final StaffMember? member;
+
+  /// Called after each change the server accepted.
+  final VoidCallback onSaved;
+
+  @override
+  State<MemberSheet> createState() => _MemberSheetState();
+}
+
+class _MemberSheetState extends State<MemberSheet> {
+  // The PIN lives only in this controller, which goes with the sheet.
+  final name = TextEditingController(), phone = TextEditingController(), pin = TextEditingController();
+  late final Set<String> keys = {...widget.member?.permissions ?? widget.templates.firstOrNull?.permissions ?? const {}};
+  late String chosen = templateOf(keys, widget.templates)?.id ?? _custom.id;
+  bool show = false, details = false, busy = false, changingPin = false;
+  String? error, notice;
+
+  bool get editing => widget.member != null;
+  String? get _phone => editing ? widget.member!.phone : normalizePhone(phone.text);
+  String? get _pinProblem => pinProblem(pin.text, _phone);
+  bool get _pinReady => pin.text.length == 8 && _pinProblem == null;
+  bool get _valid => name.text.trim().isNotEmpty && _phone != null && _pinReady;
+
+  @override
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    pin.dispose();
+    super.dispose();
+  }
+
+  void _pick(String id) => setState(() {
+    chosen = id;
+    if (id == _custom.id) {
+      details = true;
+    } else {
+      keys..clear()..addAll(widget.templates.firstWhere((t) => t.id == id).permissions);
+    }
+  });
+
+  void _toggle(String key, bool on) => setState(() {
+    if (on) {
+      keys.add(key);
+    } else {
+      keys.remove(key);
+    }
+    chosen = templateOf(keys, widget.templates)?.id ?? _custom.id;
+  });
+
+  void _generate() {
+    final random = Random.secure();
+    String next() => List.generate(8, (_) => random.nextInt(10)).join();
+    var s = next();
+    while (pinProblem(s, _phone) != null) {
+      s = next();
+    }
+    setState(() { pin.text = s; show = true; });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() { busy = true; error = null; notice = null; });
+    try {
+      await action();
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() { busy = false; error = failure.message; });
+    }
+  }
+
+  Future<void> _save() => _run(() async {
+    final template = templateOf(keys, widget.templates);
+    final member = widget.member;
+    if (member == null) {
+      await widget.store.addStaff(name: name.text, phone: _phone!, pin: pin.text, template: template?.id,
+          permissions: template == null ? keys : const {});
+    } else {
+      // A title that came from a template follows the new choice; one the doctor wrote stays.
+      final automatic = member.jobTitle == null || widget.templates.any((t) => t.label == member.jobTitle);
+      final title = template?.label ?? '';
+      await widget.store.changeStaff(member.id, permissions: keys,
+          jobTitle: automatic && title != (member.jobTitle ?? '') ? title : null);
+    }
+    if (!mounted) return;
+    widget.onSaved();
+    Navigator.pop(context);
+  });
+
+  Future<void> _savePin() => _run(() async {
+    await widget.store.setStaffPin(widget.member!.id, pin.text);
+    if (!mounted) return;
+    pin.clear();
+    setState(() {
+      busy = false; changingPin = false; show = false;
+      notice = 'تغيّر رمز الدخول. أخبره بالرمز الجديد مباشرة.';
+    });
+    widget.onSaved();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final choices = [
+      for (final t in widget.templates) (id: t.id, label: t.label, hint: t.description),
+      _custom,
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(0, 14, 0, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Center(child: Container(width: 44, height: 5,
+            decoration: BoxDecoration(color: g.stroke2, borderRadius: BorderRadius.circular(5)))),
+        const SizedBox(height: 12),
+        // Side padding inside the list, so the cards' shadows are not cut at its edges.
+        Flexible(child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 8), children: [
+          Semantics(header: true, child: Text(editing ? 'صلاحيات ${widget.member!.name}' : 'موظف جديد',
+              style: TextStyle(color: g.brandStrong, fontSize: 26, fontWeight: FontWeight.w700))),
+          const SizedBox(height: 12),
+          if (!editing) Container(
+            decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            margin: const EdgeInsets.only(bottom: 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(controller: name, enabled: !busy, maxLength: 80, textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'الاسم', hintText: 'مثال: رنا يوسف', counterText: ''),
+                  onChanged: (_) => setState(() {})),
+              const SizedBox(height: 14),
+              TextField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, maxLength: 40,
+                  textDirection: TextDirection.ltr, autocorrect: false, textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(labelText: 'رقم الهاتف', hintText: '0944000000', counterText: '',
+                      helperText: 'هو اسم الدخول. رقم سوري يبدأ بـ 09.',
+                      errorText: phone.text.isNotEmpty && _phone == null ? 'رقم موبايل سوري، مثل 0944000000' : null),
+                  onChanged: (_) => setState(() {})),
+              const SizedBox(height: 10),
+              _pinField(),
+            ]),
+          ),
+          Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 10),
+              child: Text('ماذا يستطيع أن يفعل؟', style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700))),
+          for (var i = 0; i < choices.length; i += 2) Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _template(choices[i])),
+              const SizedBox(width: 10),
+              Expanded(child: i + 1 < choices.length ? _template(choices[i + 1]) : const SizedBox()),
+            ])),
+          ),
+          Align(alignment: AlignmentDirectional.centerStart, child: _link(
+            details ? 'إخفاء التفاصيل' : 'عرض التفاصيل وتعديلها',
+            details ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            () => setState(() => details = !details),
+          )),
+          if (details) for (final group in permissionGroups) _group(group),
+          if (editing) ...[
+            Align(alignment: AlignmentDirectional.centerStart, child: _link('تغيير رمز الدخول', Icons.key_rounded,
+                busy ? null : () => setState(() { changingPin = !changingPin; pin.clear(); show = false; }))),
+            if (changingPin) Container(
+              decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              margin: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _pinField(label: 'رمز الدخول الجديد'),
+                const SizedBox(height: 6),
+                PillButton('حفظ الرمز الجديد', filled: true, height: 50, onTap: busy || !_pinReady ? null : _savePin),
+              ]),
+            ),
+          ],
+          const SizedBox(height: 8),
+        ])),
+        if (error != null || notice != null) Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+            child: Notice(error ?? notice!, error: error != null)),
+        const SizedBox(height: 10),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
+          Expanded(child: PillButton('إلغاء', onTap: () => Navigator.pop(context))),
+          const SizedBox(width: 10),
+          Expanded(flex: 2, child: PillButton(busy ? 'جارٍ الحفظ' : editing ? 'حفظ الصلاحيات' : 'إضافة الموظف',
+              filled: true, onTap: !busy && (editing || _valid) ? _save : null)),
+        ])),
+      ]),
+    );
+  }
+
+  /// The PIN with «اقترح رمزاً» above it. Hidden unless the doctor shows it or a PIN was suggested.
+  Widget _pinField({String label = 'رمز الدخول'}) {
+    final g = context.glass;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(alignment: AlignmentDirectional.centerEnd, child: Pressable(
+        onTap: busy ? null : _generate, radius: 999,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.casino_rounded, size: 16, color: g.brandStrong),
+            const SizedBox(width: 6),
+            Flexible(child: Text('اقترح رمزاً',
+                style: TextStyle(color: g.brandStrong, fontSize: 14, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      )),
+      const SizedBox(height: 6),
+      TextField(controller: pin, enabled: !busy, obscureText: !show, keyboardType: TextInputType.number,
+          textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+          decoration: InputDecoration(labelText: label, hintText: '8 أرقام',
+              helperText: 'رمز دائم من ثمانية أرقام. أخبره به مباشرة.', helperMaxLines: 2,
+              errorText: pin.text.length == 8 ? _pinProblem : null,
+              suffixIcon: IconButton(tooltip: show ? 'إخفاء الرمز' : 'إظهار الرمز',
+                  onPressed: () => setState(() => show = !show),
+                  icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20))),
+          onChanged: (_) => setState(() {})),
+    ]);
+  }
+
+  Widget _link(String label, IconData icon, VoidCallback? onTap) {
+    final g = context.glass;
+    return Pressable(onTap: onTap, radius: 16, child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 22, color: g.brandStrong),
+        const SizedBox(width: 4),
+        Flexible(child: Text(label, style: TextStyle(color: g.brandStrong, fontSize: 15, fontWeight: FontWeight.w700))),
+      ]),
+    ));
+  }
+
+  Widget _template(({String id, String label, String hint}) choice) {
+    final g = context.glass;
+    final on = chosen == choice.id;
+    final (icon, tint) = _look(choice.id);
+    return Pressable(onTap: busy ? null : () => _pick(choice.id), selected: on, radius: 24, child: AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      decoration: floating(g, radius: 24, selected: on),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 28, color: tint.color),
+          const Spacer(),
+          AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 160),
+              child: Icon(Icons.check_circle_rounded, size: 22, color: g.brandStrong)),
+        ]),
+        const SizedBox(height: 10),
+        Text(choice.label, style: TextStyle(color: g.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(choice.hint, style: TextStyle(color: g.ink2, fontSize: 13.5, height: 1.5)),
+      ]),
+    ));
+  }
+
+  Widget _group(PermissionGroup group) {
+    final g = context.glass;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: floating(g, radius: 24),
+      child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 2), child: Row(children: [
+          Icon(group.icon, size: 24, color: group.tint.color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(group.title, style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+          if (group.sensitive) const Tag('حساس', tone: GlassTone.warn),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 4), child: Align(alignment: AlignmentDirectional.centerStart,
+            child: Text(group.hint, style: TextStyle(color: g.ink2, fontSize: 13)))),
+        for (final key in group.keys) Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: MergeSemantics(child: Row(children: [
+            Expanded(child: Text(key.label, style: TextStyle(color: g.ink, fontSize: 16))),
+            Switch(value: keys.contains(key.key), onChanged: busy ? null : (on) => _toggle(key.key, on)),
+          ])),
+        ),
+        const SizedBox(height: 8),
+      ]),
+    );
+  }
+}

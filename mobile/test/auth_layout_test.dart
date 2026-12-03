@@ -31,7 +31,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('إنشاء حساب طبيب'), findsOneWidget);
       expect(find.text('اسم العيادة'), findsOneWidget);
+      expect(find.text('اسمك'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets("registration requires the doctor's name (D63)", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final requests = <http.Request>[];
+    final api = ClinicApi(client: MockClient((request) async {
+      requests.add(request);
+      return http.Response('', 500);
+    }), origin: Uri.parse('https://clinic.example.test/'));
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: clinicsTheme(Brightness.light),
+      home: AuthForm(api: api, onLogin: () async {}),
+    ));
+    await tester.ensureVisible(find.text('إنشاء حساب'));
+    await tester.tap(find.text('إنشاء حساب'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف أو البريد'), '0944000100');
+    await tester.enterText(find.widgetWithText(TextFormField, 'رمز الدخول'), '40719358');
+    await tester.enterText(find.widgetWithText(TextFormField, 'اسم العيادة'), 'عيادة');
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.pumpAndSettle();
+    expect(find.text('أدخل اسمك.'), findsOneWidget);
+    expect(requests, isEmpty);
   });
 }

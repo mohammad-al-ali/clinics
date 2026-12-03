@@ -69,6 +69,7 @@ def run(browser):
     password = "40719358"  # a synthetic eight-digit PIN (D61), used only against the test database
     enter_text(page, "رقم الهاتف أو البريد", email)
     enter_text(page, "رمز الدخول", password)
+    enter_text(page, "اسمك", "طبيب اختبار")
     enter_text(page, "اسم العيادة", "عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()

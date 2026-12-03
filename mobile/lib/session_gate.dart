@@ -195,9 +195,11 @@ class _AuthFormState extends State<AuthForm> {
         }),
       if (registration) ...[
         const SizedBox(height: 12),
+        // Required (D63), so the staff list and the audit trail never show a phone number instead.
         TextFormField(controller: name, enabled: !busy, maxLength: 80,
-          decoration: const InputDecoration(labelText: 'اسمك (اختياري)', counterText: '',
-            prefixIcon: Icon(Icons.person_outline_rounded))),
+          decoration: const InputDecoration(labelText: 'اسمك', counterText: '',
+            prefixIcon: Icon(Icons.person_outline_rounded)),
+          validator: (value) => value!.trim().isEmpty ? 'أدخل اسمك.' : null),
         const SizedBox(height: 12),
         TextFormField(controller: clinic, enabled: !busy, maxLength: 160,
           decoration: const InputDecoration(labelText: 'اسم العيادة', counterText: '',

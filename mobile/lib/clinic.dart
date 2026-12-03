@@ -354,7 +354,143 @@ class DentalVisit {
   final List<VisitItem> procedures;
 }
 
+/// The permission keys a doctor may grant, in the server's catalogue order. STAFF_MANAGE is the
+/// doctor's own and never granted.
+const grantablePermissions = [
+  'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ', 'MEDICAL_WRITE',
+  'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ',
+  'ASSISTANT_USE',
+];
+
+/// [keys] in catalogue order, any key the client does not know last.
+List<String> orderedPermissions(Iterable<String> keys) {
+  final set = keys.toSet();
+  return [
+    for (final key in grantablePermissions) if (set.contains(key)) key,
+    for (final key in set) if (!grantablePermissions.contains(key)) key,
+  ];
+}
+
+/// A member of the clinic: its doctor or someone the doctor added (D55, D60).
+class StaffMember {
+  const StaffMember({required this.id, required this.name, this.phone, this.email, this.jobTitle, this.active = true,
+    required this.permissions, this.isClinicDoctor = false});
+
+  factory StaffMember.fromJson(Map json) => StaffMember(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    phone: json['phone'] as String?,
+    email: json['email'] as String?,
+    jobTitle: json['jobTitle'] as String?,
+    active: json['status'] != 'DISABLED',
+    permissions: {for (final key in json['permissions'] as List? ?? const []) key as String},
+    isClinicDoctor: json['isClinicDoctor'] == true,
+  );
+
+  final String id;
+  final String name;
+
+  /// The sign-in phone as +9639XXXXXXXX; null for a doctor who registered by email only.
+  final String? phone;
+  final String? email;
+  final String? jobTitle;
+  final bool active;
+  final Set<String> permissions;
+
+  /// The clinic's doctor, who is not changed through the staff screen.
+  final bool isClinicDoctor;
+
+  bool get hasFinance => permissions.contains('FINANCE_READ') || permissions.contains('FINANCE_WRITE');
+
+  StaffMember copyWith({String? name, String? jobTitle, bool clearJobTitle = false, bool? active,
+      Set<String>? permissions}) => StaffMember(id: id, name: name ?? this.name, phone: phone, email: email,
+      jobTitle: clearJobTitle ? null : jobTitle ?? this.jobTitle, active: active ?? this.active,
+      permissions: permissions ?? this.permissions, isClinicDoctor: isClinicDoctor);
+}
+
+/// A ready set of permissions from the server (D60): a starting point, not stored with the member.
+class PermissionTemplate {
+  const PermissionTemplate({required this.id, required this.label, required this.description,
+    required this.permissions});
+
+  factory PermissionTemplate.fromJson(Map json) => PermissionTemplate(
+    id: json['id'] as String,
+    label: json['label'] as String,
+    description: json['description'] as String,
+    permissions: {for (final key in json['permissions'] as List) key as String},
+  );
+
+  final String id;
+  final String label;
+  final String description;
+  final Set<String> permissions;
+}
+
+/// The template whose keys are exactly [keys], or null for a custom choice.
+PermissionTemplate? templateOf(Set<String> keys, List<PermissionTemplate> templates) {
+  for (final template in templates) {
+    if (template.permissions.length == keys.length && template.permissions.containsAll(keys)) return template;
+  }
+  return null;
+}
+
+/// A Syrian mobile number as `+9639XXXXXXXX`, or null. Mirrors the server's rule (D60).
+String? normalizePhone(String input) {
+  var s = input.trim();
+  const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹';
+  for (var i = 0; i < 10; i++) {
+    s = s.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+  }
+  s = s.replaceAll(RegExp(r'[\s\-().]'), '');
+  if (s.startsWith('00963')) {
+    s = s.substring(5);
+  } else if (s.startsWith('+963')) {
+    s = s.substring(4);
+  } else if (s.startsWith('963') && s.length == 12) {
+    s = s.substring(3);
+  } else if (s.startsWith('0')) {
+    s = s.substring(1);
+  }
+  return RegExp(r'^9\d{8}$').hasMatch(s) ? '+963$s' : null;
+}
+
+/// Why a PIN is refused, or null when it is acceptable or still empty. The server's rules (D60, D61):
+/// exactly eight digits, not one digit repeated, not a plain run, not the end of the phone number.
+String? pinProblem(String pin, String? phone) {
+  if (pin.isEmpty) return null;
+  if (!RegExp(r'^\d{8}$').hasMatch(pin)) return 'ثمانية أرقام بالضبط';
+  final digits = pin.codeUnits.map((c) => c - 48).toList();
+  final steps = {for (var i = 1; i < 8; i++) digits[i] - digits[i - 1]};
+  if (steps.length == 1 && (steps.first == 0 || steps.first == 1 || steps.first == -1)) {
+    return 'رمز سهل التخمين، اختر أرقاماً غير متكررة أو متتابعة';
+  }
+  if (phone != null && phone.endsWith(pin)) return 'لا تستعمل رقم الهاتف نفسه';
+  return null;
+}
+
 abstract interface class ClinicStore {
+  /// Whether the signed-in account holds [permission]. Only hides what the account cannot use; the
+  /// server decides on every request (D61).
+  bool can(String permission);
+
+  /// The clinic's members, the doctor first, disabled members included. Needs STAFF_MANAGE.
+  FutureOr<List<StaffMember>> staff();
+
+  /// The ready sets of permissions, in the server's order.
+  FutureOr<List<PermissionTemplate>> staffTemplates();
+
+  /// Adds a member who signs in with [phone] and [pin]. With a [template], its keys and label apply;
+  /// otherwise [permissions] do, with no job title.
+  FutureOr<StaffMember> addStaff({required String name, required String phone, required String pin,
+      String? template, Set<String> permissions = const {}});
+
+  /// Changes only what is given. A blank [jobTitle] clears it; [active] false disables the member.
+  FutureOr<StaffMember> changeStaff(String id, {String? name, String? jobTitle, Set<String>? permissions,
+      bool? active});
+
+  /// Replaces the member's PIN; her open sessions end.
+  FutureOr<void> setStaffPin(String id, String pin);
+
   FutureOr<List<Arrival>> today(DateTime day);
   FutureOr<List<Patient>> search(String query, {int page = 0});
   FutureOr<Patient> getPatient(String id);
@@ -425,6 +561,89 @@ class DemoClinicStore implements ClinicStore {
   /// The demo's clock, so screens that need today agree with its arrivals.
   DateTime get now => _now;
   int _arrivalIds = 2;
+
+  /// The demo signs in as the clinic's doctor, who holds every permission.
+  @override
+  bool can(String permission) => true;
+
+  // The server's templates, written out so the demo runs alone.
+  static const _templates = [
+    PermissionTemplate(id: 'SECRETARY', label: 'سكرتيرة', description: 'تدير المرضى والمواعيد، وتقرأ السجل. بلا مال',
+        permissions: {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ',
+          'VISITS_READ', 'FILES_READ', 'STATISTICS_READ', 'ASSISTANT_USE'}),
+    PermissionTemplate(id: 'NURSE', label: 'ممرضة', description: 'تسجل الزيارات والسجل الطبي والملفات. بلا مال',
+        permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'MEDICAL_READ', 'MEDICAL_WRITE', 'VISITS_READ',
+          'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'ASSISTANT_USE'}),
+    PermissionTemplate(id: 'ACCOUNTANT', label: 'محاسب', description: 'يدير المال والإحصاءات. لا يرى السجل الطبي',
+        permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ'}),
+  ];
+
+  // Fictional. The doctor first, as on the server; one member is disabled.
+  final _staff = <StaffMember>[
+    const StaffMember(id: 's0', name: 'د. سامر الخطيب', phone: '+963944000100', isClinicDoctor: true,
+        permissions: {...grantablePermissions, 'STAFF_MANAGE'}),
+    StaffMember(id: 's1', name: 'رنا يوسف', phone: '+963944000101', jobTitle: _templates[0].label,
+        permissions: _templates[0].permissions),
+    StaffMember(id: 's2', name: 'ليلى حسن', phone: '+963955000102', jobTitle: _templates[1].label, active: false,
+        permissions: _templates[1].permissions),
+  ];
+  int _staffIds = 2;
+
+  /// No PIN is kept: the demo has no sign-in.
+  @override
+  List<StaffMember> staff() => List.of(_staff);
+
+  @override
+  List<PermissionTemplate> staffTemplates() => _templates;
+
+  static Never _refuse(String code) => throw ApiFailure(code, apiMessage(code)!);
+
+  /// The server's checks for a name and a set of keys.
+  static void _checkStaff(String? name, Set<String>? permissions) {
+    if (name != null && (name.trim().isEmpty || name.trim().length > 80)) _refuse('VALIDATION_FAILED');
+    if (permissions == null) return;
+    if (permissions.contains('STAFF_MANAGE')) _refuse('PERMISSION_NOT_GRANTABLE');
+    if (!permissions.every(grantablePermissions.contains)) _refuse('UNKNOWN_PERMISSION');
+  }
+
+  int _member(String id) {
+    final index = _staff.indexWhere((member) => member.id == id);
+    if (index < 0) _refuse('HTTP_404');
+    if (_staff[index].isClinicDoctor) _refuse('CLINIC_DOCTOR_PROTECTED');
+    return index;
+  }
+
+  @override
+  StaffMember addStaff({required String name, required String phone, required String pin, String? template,
+      Set<String> permissions = const {}}) {
+    final chosen = template == null ? null : _templates.where((item) => item.id == template).firstOrNull;
+    if (template != null && chosen == null) _refuse('UNKNOWN_TEMPLATE');
+    _checkStaff(name, chosen?.permissions ?? permissions);
+    final normal = normalizePhone(phone);
+    if (normal == null) _refuse('INVALID_PHONE');
+    if (pin.length != 8 || pinProblem(pin, normal) != null) _refuse('WEAK_PASSWORD');
+    if (_staff.any((member) => member.phone == normal)) _refuse('PHONE_TAKEN');
+    final member = StaffMember(id: 's${++_staffIds}', name: name.trim(), phone: normal, jobTitle: chosen?.label,
+        permissions: {...chosen?.permissions ?? permissions});
+    _staff.add(member);
+    return member;
+  }
+
+  @override
+  StaffMember changeStaff(String id, {String? name, String? jobTitle, Set<String>? permissions, bool? active}) {
+    final index = _member(id);
+    _checkStaff(name, permissions);
+    final title = jobTitle?.trim();
+    return _staff[index] = _staff[index].copyWith(name: name?.trim(), jobTitle: title,
+        clearJobTitle: title != null && title.isEmpty, active: active,
+        permissions: permissions == null ? null : {...permissions});
+  }
+
+  @override
+  void setStaffPin(String id, String pin) {
+    final index = _member(id);
+    if (pin.length != 8 || pinProblem(pin, _staff[index].phone) != null) _refuse('WEAK_PASSWORD');
+  }
 
   // Fictional. One record is incomplete, as after a quick booking.
   final _patients = <Patient>[

@@ -36,6 +36,7 @@ export 'patients/profile.dart';
 export 'patients/search.dart';
 export 'more.dart';
 export 'shell.dart';
+export 'staff.dart';
 export 'today.dart';
 export 'ui.dart';
 

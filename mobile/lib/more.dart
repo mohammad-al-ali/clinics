@@ -4,6 +4,7 @@ import 'api.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
+import 'staff.dart';
 import 'statistics.dart';
 import 'update.dart';
 import 'theme.dart';
@@ -19,7 +20,7 @@ class MorePage extends StatelessWidget {
   Future<void> _confirmSignOut(BuildContext context) async {
     final leave = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('تسجيل الخروج؟'),
-      content: const Text('ستحتاج إلى البريد وكلمة المرور للدخول مرة أخرى.'),
+      content: const Text('ستحتاج إلى رقم هاتفك ورمز الدخول للدخول مرة أخرى.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('إلغاء')),
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('خروج')),
@@ -50,6 +51,8 @@ class MorePage extends StatelessWidget {
           const Surface(padding: EdgeInsets.all(16), child: _AppearanceSettings()),
           const SizedBox(height: 16),
           Surface(child: Column(children: [
+            if (store.can('STAFF_MANAGE')) _Row(icon: Icons.groups_rounded, title: 'الموظفون',
+                subtitle: 'الفريق وصلاحياتهم ورموز دخولهم', onTap: () => open<void>(context, StaffPage(store: store))),
             _Row(icon: Icons.bar_chart_rounded, title: 'الإحصاءات', subtitle: 'المواعيد والزيارات والمرضى والمقبوض',
                 onTap: () => open<void>(context, StatisticsPage(store: store))),
             if (assistant != null) ListenableBuilder(listenable: assistant, builder: (context, _) =>
