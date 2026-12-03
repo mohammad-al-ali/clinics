@@ -32,7 +32,7 @@ void main() {
       }
       if (request.url.path == '/api/auth/login') {
         expect(request.headers['X-CSRF-TOKEN'], 'token-1');
-        expect(request.bodyFields, {'email': 'doctor@example.test', 'password': 'Synthetic & password'});
+        expect(request.bodyFields, {'identifier': '0944000100', 'password': '40719358'});
         return http.Response('', 204);
       }
       expect(request.url.path, '/api/patients');
@@ -42,9 +42,27 @@ void main() {
     });
     final api = ClinicApi(client: client, origin: origin);
     addTearDown(api.close);
-    await api.login('doctor@example.test', 'Synthetic & password');
+    await api.login(' 0944000100 ', '40719358');
     await api.request('POST', '/api/patients', body: {'name': 'مريض تجريبي', 'phone': '000'});
     expect(csrfRequests, 2);
+  });
+
+  test('registration sends a phone or an email by the shape of the identifier', () async {
+    final bodies = <Object?>[];
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf') return response({'token': 't', 'headerName': 'X-CSRF-TOKEN'});
+      expect(request.url.path, '/api/auth/register');
+      bodies.add(jsonDecode(request.body));
+      return response({}, 201);
+    });
+    final api = ClinicApi(client: client, origin: origin);
+    addTearDown(api.close);
+    await api.register('0944000100', '40719358', ' عيادة ', 'Asia/Damascus', name: ' سامر ');
+    await api.register('Doctor@example.test', '40719358', 'عيادة', 'Asia/Damascus');
+    expect(bodies, [
+      {'phone': '0944000100', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus', 'name': 'سامر'},
+      {'email': 'Doctor@example.test', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus'},
+    ]);
   });
 
   test('ambiguous booking failure reuses the retry key and clinic timezone', () async {

@@ -137,18 +137,25 @@ class ClinicApi {
   Future<Map<String, dynamic>> current() async =>
       Map<String, dynamic>.from(await request('GET', '/api/auth/me') as Map);
 
-  Future<void> login(String email, String password) async {
+  /// Signs in with a phone number or an email (D60); the server tells them apart.
+  Future<void> login(String identifier, String password) async {
     _csrf = null;
     await request('POST', '/api/auth/login',
-        body: {'email': email.trim(), 'password': password}, form: true, anonymous: true);
+        body: {'identifier': identifier.trim(), 'password': password}, form: true, anonymous: true);
     _generation++;
     _csrf = null;
     await refreshCsrf();
   }
 
-  Future<void> register(String email, String password, String name, String timezone) async {
-    await request('POST', '/api/auth/register', anonymous: true,
-        body: {'email': email.trim(), 'password': password, 'clinicName': name.trim(), 'timezone': timezone});
+  /// Registers a clinic's doctor. [identifier] is sent as the email when it holds an `@`, else as the
+  /// phone; [pin] is the eight-digit PIN (D61).
+  Future<void> register(String identifier, String pin, String clinicName, String timezone, {String name = ''}) async {
+    final id = identifier.trim();
+    await request('POST', '/api/auth/register', anonymous: true, body: {
+      id.contains('@') ? 'email' : 'phone': id,
+      'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone,
+      if (name.trim().isNotEmpty) 'name': name.trim(),
+    });
   }
 
   Future<void> logout() async {

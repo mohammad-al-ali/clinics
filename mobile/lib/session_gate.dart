@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -95,9 +95,10 @@ class AuthForm extends StatefulWidget {
 
 class _AuthFormState extends State<AuthForm> {
   final form = GlobalKey<FormState>();
-  final email = TextEditingController();
+  final identifier = TextEditingController();
   final password = TextEditingController();
   final clinic = TextEditingController();
+  final name = TextEditingController();
   bool registration = false;
   bool busy = false;
   String timezone = 'Asia/Damascus';
@@ -105,9 +106,10 @@ class _AuthFormState extends State<AuthForm> {
 
   @override
   void dispose() {
-    email.dispose();
+    identifier.dispose();
     password.dispose();
     clinic.dispose();
+    name.dispose();
     super.dispose();
   }
 
@@ -116,7 +118,7 @@ class _AuthFormState extends State<AuthForm> {
     setState(() { busy = true; message = null; });
     try {
       if (registration) {
-        await widget.api.register(email.text, password.text, clinic.text, timezone);
+        await widget.api.register(identifier.text, password.text, clinic.text, timezone, name: name.text);
         if (mounted) setState(() {
           registration = false;
           busy = false;
@@ -124,7 +126,7 @@ class _AuthFormState extends State<AuthForm> {
           message = 'تم إنشاء الحساب. سجّل الدخول للمتابعة.';
         });
       } else {
-        await widget.api.login(email.text, password.text);
+        await widget.api.login(identifier.text, password.text);
         password.clear();
         await widget.onLogin();
       }
@@ -162,26 +164,40 @@ class _AuthFormState extends State<AuthForm> {
         Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         const SizedBox(height: 24),
       ],
-      TextFormField(controller: email, enabled: !busy, maxLength: 254,
-        decoration: const InputDecoration(labelText: 'البريد الإلكتروني', counterText: '',
-          prefixIcon: Icon(Icons.mail_outline)),
+      // One field for both identifiers (D60): the server reads an `@` as an email, else a phone.
+      TextFormField(controller: identifier, enabled: !busy, maxLength: 254,
+        decoration: const InputDecoration(labelText: 'رقم الهاتف أو البريد', counterText: '',
+          hintText: '0944000000', prefixIcon: Icon(Icons.phone_iphone_rounded)),
         keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr,
         autocorrect: false, textInputAction: TextInputAction.next,
-        validator: (value) => value!.trim().contains('@') ? null : 'أدخل بريدًا إلكترونيًا صحيحًا.'),
+        validator: (value) {
+          final text = value!.trim();
+          if (text.contains('@')) return null;
+          return RegExp(r'[0-9٠-٩۰-۹]{9}').hasMatch(text.replaceAll(RegExp(r'[\s\-+().]'), ''))
+              ? null : 'أدخل رقم موبايل سوري أو بريدًا إلكترونيًا.';
+        }),
       const SizedBox(height: 12),
+      // Sign-in accepts any stored secret, since accounts older than D61 keep a long password; a new
+      // account must choose the eight-digit PIN.
       TextFormField(controller: password, enabled: !busy, obscureText: true,
-        decoration: const InputDecoration(labelText: 'كلمة المرور',
-          prefixIcon: Icon(Icons.lock_outline)),
-        autocorrect: false, enableSuggestions: false,
+        decoration: InputDecoration(labelText: 'رمز الدخول',
+          helperText: registration ? 'ثمانية أرقام، غير متكررة ولا متتابعة.' : null,
+          prefixIcon: const Icon(Icons.lock_outline)),
+        keyboardType: registration ? TextInputType.number : TextInputType.visiblePassword,
+        inputFormatters: registration
+            ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)] : null,
+        textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
         onFieldSubmitted: (_) => submit(),
         validator: (value) {
-          if (value == null || value.isEmpty) return 'أدخل كلمة المرور.';
-          if (registration && (value.length < 12 || utf8.encode(value).length > 72)) {
-            return 'استخدم 12 حرفًا على الأقل وبحد أقصى 72 بايت.';
-          }
+          if (value == null || value.isEmpty) return 'أدخل رمز الدخول.';
+          if (registration && !RegExp(r'^\d{8}$').hasMatch(value)) return 'الرمز ثمانية أرقام بالضبط.';
           return null;
         }),
       if (registration) ...[
+        const SizedBox(height: 12),
+        TextFormField(controller: name, enabled: !busy, maxLength: 80,
+          decoration: const InputDecoration(labelText: 'اسمك (اختياري)', counterText: '',
+            prefixIcon: Icon(Icons.person_outline_rounded))),
         const SizedBox(height: 12),
         TextFormField(controller: clinic, enabled: !busy, maxLength: 160,
           decoration: const InputDecoration(labelText: 'اسم العيادة', counterText: '',

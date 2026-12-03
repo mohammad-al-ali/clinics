@@ -66,17 +66,17 @@ def run(browser):
     expect(page.get_by_role("button", name="إنشاء حساب", exact=True)).to_be_visible()
     page.get_by_role("button", name="إنشاء حساب", exact=True).click()
     email = f"browser-{uuid4().hex}@example.test"
-    password = "Synthetic-browser-only-123!"
-    enter_text(page, "البريد الإلكتروني", email)
-    enter_text(page, "كلمة المرور", password)
+    password = "40719358"  # a synthetic eight-digit PIN (D61), used only against the test database
+    enter_text(page, "رقم الهاتف أو البريد", email)
+    enter_text(page, "رمز الدخول", password)
     enter_text(page, "اسم العيادة", "عيادة اختبار")
     page.get_by_role("button", name="إنشاء الحساب", exact=True).click()
     expect(page.get_by_role("button", name="دخول", exact=True)).to_be_visible()
     # Verify the newly registered account can sign in on a fresh page too.
     page.reload()
     semantics(page, "دخول")
-    enter_text(page, "البريد الإلكتروني", email)
-    enter_text(page, "كلمة المرور", password)
+    enter_text(page, "رقم الهاتف أو البريد", email)
+    enter_text(page, "رمز الدخول", password)
     page.keyboard.press("Enter")
     expect(page.get_by_role("button", name="موعد جديد", exact=True)).to_be_visible()
     page.get_by_role("button", name="موعد جديد", exact=True).click()
