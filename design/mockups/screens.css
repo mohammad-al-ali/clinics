@@ -230,3 +230,22 @@ body { font-family: 'Tajawal', 'Segoe UI', sans-serif; }
 .wheel-col.tick div.on { animation: tick .16s ease-out; }
 @keyframes tick { 0% { transform: translateY(5px) scale(.94); } 60% { transform: translateY(-2px) scale(1.03); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wheel-col.tick div.on { animation: none; } }
+
+/* ---- calendar (D74): the app's own, never the browser's ---- */
+.cal { margin: 0; padding: 12px; border-radius: 24px; }
+.cal[hidden] { display: none; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head b { font-size: 17px; font-weight: 700; direction: ltr; }
+.cal-head button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--sunk); display: grid; place-items: center; padding: 0; }
+.cal-head button:disabled { opacity: .35; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; justify-items: center; }
+.cal-grid.names span { font-size: 10.5px; font-weight: 700; color: var(--ink3); padding: 4px 0 6px; }
+.cal-grid button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; font-weight: 500; font-size: 14.5px; padding: 0;
+                   transition: transform .12s, background .12s; }
+.cal-grid button:hover:not(:disabled) { background: var(--soft); color: var(--soft-ink) !important; }
+.cal-grid button:active:not(:disabled) { transform: scale(.88); }
+.cal-grid button:disabled { color: var(--ink3) !important; opacity: .45; cursor: default; }
+.cal-grid button.today { outline: 2px solid var(--brand); outline-offset: -2px; font-weight: 700; }
+.cal-grid button.on { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: var(--on-brand) !important; font-weight: 700; outline: 0; }
+.cal-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.cal-foot .btn { height: 40px; font-size: 14px; padding: 0 18px; }

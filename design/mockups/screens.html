@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=add,arrow_forward,attach_file,auto_awesome,badge,bar_chart,block,calendar_month,call,chat,check,check_circle,chevron_left,close,dark_mode,description,download,edit,event,expand_more,graphic_eq,group,history,home,how_to_reg,info,language,lock,logout,medical_services,menu,mic,notifications,palette,payments,person,person_add,photo_camera,receipt_long,schedule,search,settings,shield,trending_up,visibility,warning&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=add,arrow_forward,attach_file,auto_awesome,badge,bar_chart,block,calendar_month,call,chat,check,check_circle,chevron_left,chevron_right,close,dark_mode,description,download,edit,event,expand_more,graphic_eq,group,history,home,how_to_reg,info,language,lock,logout,medical_services,menu,mic,notifications,palette,payments,person,person_add,photo_camera,receipt_long,schedule,search,settings,shield,trending_up,visibility,warning&display=block">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="screens.css">
 </head>
@@ -142,7 +142,17 @@
       <div class="field" id="fDay"><small>اليوم<span class="ai-tag">✦ من المساعد</span></small>
         <div class="chips" id="days"><button data-d="0" class="on">اليوم</button><button data-d="1">غداً</button>
           <button id="calBtn"><span class="ms">calendar_month</span><span id="calLabel">تاريخ آخر</span></button>
-          <input type="date" id="cal" style="position:absolute;opacity:0;pointer-events:none;width:0"></div></div>
+</div>
+        <div class="cal card" id="cal" hidden>
+          <div class="cal-head">
+            <button id="calPrev" aria-label="الشهر السابق"><span class="ms">chevron_right</span></button>
+            <b id="calTitle"></b>
+            <button id="calNext" aria-label="الشهر التالي"><span class="ms">chevron_left</span></button>
+          </div>
+          <div class="cal-grid names"><span>سبت</span><span>أحد</span><span>اثنين</span><span>ثلاثاء</span><span>أربعاء</span><span>خميس</span><span>جمعة</span></div>
+          <div class="cal-grid" id="calDays"></div>
+          <div class="cal-foot"><button class="btn soft" id="calToday">اليوم</button><button class="btn ghost" id="calClose">إغلاق</button></div>
+        </div></div>
 
       <div class="field" id="fTime"><small>وقت الوصول<span class="ai-tag">✦ من المساعد</span></small>
         <div class="clock card">

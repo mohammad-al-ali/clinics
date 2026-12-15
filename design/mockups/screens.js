@@ -130,12 +130,45 @@ function setDay(offsetOrDate) {
   $('calLabel').textContent = custom ? fullDate(day) : 'تاريخ آخر';
   summary();
 }
+// The app's own calendar (D74): Arabic, week from Saturday, numeric month, past days off.
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+let calView = startOfDay(new Date());
+function drawCalendar() {
+  const year = calView.getFullYear(), month = calView.getMonth();
+  const today = startOfDay(new Date());
+  $('calTitle').textContent = `${two(month + 1)} / ${year}`;
+  const lead = (new Date(year, month, 1).getDay() + 1) % 7; // Saturday first
+  const count = new Date(year, month + 1, 0).getDate();
+  let cells = '<i></i>'.repeat(lead);
+  for (let d = 1; d <= count; d++) {
+    const date = new Date(year, month, d);
+    const classes = [date.getTime() === today.getTime() ? 'today' : '', date.getTime() === startOfDay(day).getTime() ? 'on' : ''].join(' ').trim();
+    cells += `<button data-day="${d}" class="${classes}"${date < today ? ' disabled' : ''}>${d}</button>`;
+  }
+  $('calDays').innerHTML = cells;
+  $('calPrev').disabled = year === today.getFullYear() && month === today.getMonth();
+}
+function openCalendar(open) {
+  $('cal').hidden = !open;
+  if (open) { calView = new Date(day.getFullYear(), day.getMonth(), 1); drawCalendar(); }
+}
+function chooseDate(date) {
+  const offset = Math.round((startOfDay(date) - startOfDay(new Date())) / 86400000);
+  setDay(offset === 0 || offset === 1 ? offset : date);
+  openCalendar(false);
+}
 $('days').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.id === 'calBtn') { if ($('cal').showPicker) $('cal').showPicker(); else $('cal').click(); } else setDay(+b.dataset.d);
+  if (b.id === 'calBtn') openCalendar($('cal').hidden); else { setDay(+b.dataset.d); openCalendar(false); }
 });
-$('cal').addEventListener('change', () => { if ($('cal').value) setDay(new Date($('cal').value + 'T00:00')); });
+$('calDays').addEventListener('click', (e) => {
+  if (e.target.dataset.day) chooseDate(new Date(calView.getFullYear(), calView.getMonth(), +e.target.dataset.day));
+});
+$('calPrev').addEventListener('click', () => { calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1); drawCalendar(); });
+$('calNext').addEventListener('click', () => { calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1); drawCalendar(); });
+$('calToday').addEventListener('click', () => chooseDate(new Date()));
+$('calClose').addEventListener('click', () => openCalendar(false));
 
 // ---- time: a scrolling wheel, like a phone alarm (D73) ----
 // Hour 1 to 12, any minute, and morning or evening taken from working hours (6 ص to 5 م) until
