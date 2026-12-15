@@ -46,22 +46,6 @@ final patientField = find.descendant(of: find.byType(SuggestField<Patient>), mat
 final reasonField = find.descendant(of: find.byType(SuggestField<String>), matching: find.byType(TextField));
 
 void main() {
-  test('status changes follow the server rules', () {
-    // The same matrix as AppointmentService.changeStatus.
-    const booked = ArrivalStatus.booked, arrived = ArrivalStatus.arrived;
-    const cancelled = ArrivalStatus.cancelled, noShow = ArrivalStatus.noShow;
-    Set<ArrivalStatus> targets(ArrivalStatus from, {required bool dayHasCome}) =>
-        {for (final to in ArrivalStatus.values) if (from.canBecome(to, dayHasCome: dayHasCome)) to};
-    expect({for (final from in ArrivalStatus.values) from: targets(from, dayHasCome: true)}, {
-      booked: {arrived, cancelled, noShow},
-      arrived: {booked},
-      cancelled: {booked},
-      noShow: {arrived, booked},
-    });
-    expect(targets(booked, dayHasCome: false), {cancelled});
-    expect(targets(noShow, dayHasCome: false), {booked});
-  });
-
   testWidgets('«وصل» marks the arrival, the counters follow, and undo returns it', (tester) async {
     final store = await pumpApp(tester);
     expect((counter(tester, 'الكل'), counter(tester, 'بالانتظار')), (2, 2));

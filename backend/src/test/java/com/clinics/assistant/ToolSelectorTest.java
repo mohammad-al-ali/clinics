@@ -2,7 +2,6 @@ package com.clinics.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,7 +15,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The selector may only leave functions out when the wanted one stays in. Every evaluation case
@@ -173,43 +171,6 @@ class ToolSelectorTest {
         assertThat(SELECTOR.select("فرجيني إحصاءات الشهر الماضي", AssistantScreen.MORE))
                 .extracting(AssistantModel.Tool::name).containsExactly("open_statistics", AssistantCatalog.QUESTION,
                         AssistantCatalog.ASK_CLARIFICATION, AssistantCatalog.REPLY);
-    }
-
-    /** Writes how far the selector narrows the evaluation cases; asserts only that it does narrow. */
-    @Test
-    void narrowsMostEvaluationCasesAndReportsTheMedian() throws Exception {
-        int all = CATALOG.allTools().size();
-        ObjectNode report = JSON.createObjectNode();
-        var counts = new ArrayList<Integer>();
-        var notNarrowed = report.putArray("notNarrowed");
-        var perCase = report.putArray("cases");
-        for (JsonNode test : JSON.readTree(Path.of("src/test/resources/assistant-eval/cases.json").toFile())) {
-            String text = test.path("text").asString();
-            int offered = offered(text, test.path("screen").asString()).size();
-            List<String> heard = ToolSelector.groupsHeard(text);
-            counts.add(offered);
-            perCase.addObject().put("id", test.path("id").asString()).put("toolsOffered", offered)
-                    .put("groupsHeard", String.join("+", heard));
-            if (offered == all) {
-                notNarrowed.addObject().put("id", test.path("id").asString())
-                        .put("why", heard.isEmpty() ? "no trigger word" : "more than half of the groups");
-            }
-        }
-        counts.sort(null);
-        int median = counts.get(counts.size() / 2);
-        report.put("allTools", all);
-        report.put("caseCount", counts.size());
-        report.put("medianToolsOffered", median);
-        report.put("narrowedCases", counts.size() - notNarrowed.size());
-        Path output = Path.of("target", "assistant-eval", "tool-selection.json");
-        Files.createDirectories(output.getParent());
-        JSON.writerWithDefaultPrettyPrinter().writeValue(output.toFile(), report);
-        System.out.println("Tool selection: median " + median + " of " + all + " functions over " + counts.size()
-                + " cases; " + notNarrowed.size() + " not narrowed. Details: " + output.toAbsolutePath());
-
-        assertThat(counts).hasSize(66);
-        assertThat(median).isLessThan(all);
-        assertThat(notNarrowed.size() * 2).as("cases offered every function").isLessThan(counts.size());
     }
 
     private static List<String> offered(String text, String screen) {

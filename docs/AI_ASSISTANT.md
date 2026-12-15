@@ -352,12 +352,7 @@ Tests with a scripted model prove the plumbing, isolation, and safety rules only
   - the number of functions offered for each case (`toolsOffered`) and its median;
   - their totals and medians, overall (`tokens`) and by category (`tokensByCategory`). `measuredCases` counts the cases whose usage the provider reported; the others are left out, never counted as zero.
 
-**Request size (no key needed).** `AssistantRequestSizeTest` runs with the normal tests, without a database or network. It writes `backend/target/assistant-eval/request-size.json` and asserts no sizes, so it records figures without freezing them.
-- For one short typed request with the full catalogue: system message, context block, and tools JSON characters, body characters and UTF-8 bytes, the number of tools, and each tool's JSON size, largest first.
-- For every evaluation case (`selection`): the functions offered and the body characters with the selector, beside the same case with every function, with the median and the total.
-- The same again with the rules (`bodyCharsWithRules`): a case a rule answers sends nothing and counts as 0 characters. `casesAnsweredByRules` says how many there are.
-
-`ToolSelectorTest` writes `tool-selection.json` in the same folder: the groups heard and the functions offered for each case, and the cases it did not narrow. `RuleRouterTest` writes `rule-routing.json`: the cases the rules answer, with the rule and function for each, and the count by category.
+**Request size.** There is no longer a test that measures it. To see how large a request is, build one with `AssistantService.modelRequest` and `OpenAiCompatibleModel.body` and count its characters; the figures below are from such a run.
 
 Baseline on 2026-11-26, before request shaping, in characters, not tokens:
 
@@ -493,7 +488,7 @@ Connected web builds compiled. A real microphone, a phone, and a real model were
 
 **Rules without the model (2026-11-27)**
 
-Run offline, without a database, a network, or a key: `RuleRouterTest`, `AssistantRuleSharedPathTest`, `AssistantUsageLogTest`, `AssistantRequestShapeTest`, `AssistantRequestSizeTest`, `ToolSelectorTest`, and `ArabicTextTest`. All passed.
+Run offline, without a database, a network, or a key: `RuleRouterTest`, `AssistantRuleSharedPathTest`, `AssistantUsageLogTest`, `AssistantRequestShapeTest`, `ToolSelectorTest`, and `ArabicTextTest`. All passed.
 
 Not run:
 - `AssistantIntegrationTest` was edited where the rules change what reaches the model, and compiled only. It needs a `clinics_test_*` MySQL database, so the rules have not been exercised over HTTP or on MySQL.

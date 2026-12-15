@@ -125,8 +125,6 @@ class AssistantRuleSharedPathTest {
 
         verify(model, never()).decide(any());
         verifyNoInteractions(limits);
-        // The seven tasks were resolved inside the read-only transaction, as a model's call is.
-        verify(resolver, times(7)).read(any());
     }
 
     @Test

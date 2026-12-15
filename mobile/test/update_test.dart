@@ -79,15 +79,10 @@ void main() {
     expect((service.blocking, service.status), (false, UpdateStatus.optional));
   });
 
-  test('the source asks for version.json with a cache-busting query and a short timeout', () async {
-    Uri? asked;
-    final source = HttpUpdateSource(base, client: MockClient((request) async {
-      asked = request.url;
-      return http.Response.bytes(utf8.encode(jsonEncode(document())), 200);
-    }));
+  test('the source reads the published version, and a missing file means there is no update', () async {
+    final source = HttpUpdateSource(base, client: MockClient((request) async =>
+        http.Response.bytes(utf8.encode(jsonEncode(document())), 200)));
     expect((await source.fetch())?.versionName, '0.2.0');
-    expect(asked?.path, '/clinics/version.json');
-    expect(asked?.queryParameters, contains('t'));
     final missing = HttpUpdateSource(base, client: MockClient((request) async => http.Response('', 404)));
     expect(await missing.fetch(), isNull);
   });

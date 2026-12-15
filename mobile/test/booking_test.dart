@@ -193,9 +193,20 @@ void main() {
     expect(store.today(DateTime(2026, 12, 15)).single.at, DateTime(2026, 12, 15, 10));
   });
 
-  test('the calendar month starts on Saturday', () {
-    // 1 November 2026 is a Sunday, so it stands in the second column.
-    expect((DateTime(2026, 11).weekday + 1) % 7, 1);
+  testWidgets('the calendar week starts on Saturday and 1 November 2026 stands under Sunday', (tester) async {
+    await pumpBooking(tester);
+    await type(tester, patientField, 'مريض تجريبي');
+    await tapText(tester, 'تاريخ آخر');
+    final calendar = find.byType(MonthCalendar);
+    double centre(Finder finder) => tester.getCenter(finder).dx;
+    Finder inCalendar(String text) => find.descendant(of: calendar, matching: find.text(text));
+    // Right to left: the first column, on the right, is Saturday; Sunday is the second.
+    expect(centre(inCalendar('سبت')), greaterThan(centre(inCalendar('أحد'))));
+    expect(centre(inCalendar('أحد')), greaterThan(centre(inCalendar('اثنين'))));
+    expect(centre(inCalendar('1')), closeTo(centre(inCalendar('أحد')), 2));
+  });
+
+  test('the first free time is the next half hour inside the day, and typed names ignore diacritics and digit forms', () {
     expect(firstTime(DateTime(2026, 11, 6), DateTime(2026, 11, 6, 9, 31)), const TimeOfDay(hour: 10, minute: 0));
     expect(firstTime(DateTime(2026, 11, 6), DateTime(2026, 11, 6, 13, 5)), const TimeOfDay(hour: 13, minute: 30));
     expect(firstTime(DateTime(2026, 11, 6), DateTime(2026, 11, 6, 20, 10)), const TimeOfDay(hour: 20, minute: 30));
