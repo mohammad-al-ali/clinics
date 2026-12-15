@@ -57,32 +57,43 @@ $('wheel').addEventListener('pointerdown', (e) => { $('wheel').setPointerCapture
 $('wheel').addEventListener('pointermove', (e) => { if (e.buttons) wheelPick(e); });
 setHue(+(store.get('mock-h') ?? 266));
 
-// ---- one field that searches and accepts new text (D69) ----
-function combo({ input, list, hint, items, text, extra, showAllWhenEmpty, onChange }) {
-  let chosen = null;
+// ---- one field that searches and accepts new text (D69, D70) ----
+// The list opens when the field is pressed. Its × hides it, and typing on does not bring it back;
+// pressing the field again does.
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function combo({ input, list, items, text, extra, showAllWhenEmpty, title, onChange }) {
+  let chosen = null, dismissed = false;
   const state = () => ({ chosen, typed: input.value.trim() });
   function mark(label, q) {
     const i = q ? label.indexOf(q) : -1;
-    return i < 0 ? label : label.slice(0, i) + '<mark>' + q + '</mark>' + label.slice(i + q.length);
+    return i < 0 ? esc(label) : esc(label.slice(0, i)) + '<mark>' + esc(q) + '</mark>' + esc(label.slice(i + q.length));
   }
   function render() {
-    const q = input.value.trim();
-    const found = q ? items.filter((it) => text(it).includes(q) || (extra && extra(it).replace(/\s/g, '').includes(q.replace(/\s/g, ''))))
-                    : (showAllWhenEmpty ? items : []);
-    list.innerHTML = found.map((it) =>
-      `<div data-i="${items.indexOf(it)}"><span>${mark(text(it), q)}</span>${extra ? `<small>${extra(it)}</small>` : ''}</div>`).join('');
-    list.classList.toggle('open', found.length > 0 && document.activeElement === input && !chosen);
+    const q = chosen ? '' : input.value.trim();
+    const compact = (t) => t.replace(/\s/g, '');
+    const found = q ? items.filter((it) => text(it).includes(q) || (extra && compact(extra(it)).includes(compact(q))))
+                    : (showAllWhenEmpty || chosen ? items : []);
+    list.innerHTML = `<div class="dd-head"><small>${title}</small><button class="x" aria-label="إخفاء القائمة"><span class="ms">close</span></button></div>`
+      + found.map((it) => `<div data-i="${items.indexOf(it)}"><span>${mark(text(it), q)}</span>${extra ? `<small>${esc(extra(it))}</small>` : ''}</div>`).join('');
+    list.classList.toggle('open', found.length > 0 && document.activeElement === input && !dismissed);
   }
   function pick(item) { chosen = item; input.value = text(item); list.classList.remove('open'); onChange(state()); }
+  function pressed() { dismissed = false; render(); }
   input.addEventListener('input', () => { chosen = null; render(); onChange(state()); });
-  input.addEventListener('focus', render);
+  input.addEventListener('focus', pressed);
+  input.addEventListener('click', pressed);
   input.addEventListener('blur', () => setTimeout(() => list.classList.remove('open'), 120));
-  list.addEventListener('mousedown', (e) => { const row = e.target.closest('[data-i]'); if (row) { e.preventDefault(); pick(items[+row.dataset.i]); } });
-  return { pick, set: (value) => { chosen = null; input.value = value; onChange(state()); } };
+  list.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    if (e.target.closest('.x')) { dismissed = true; list.classList.remove('open'); return; }
+    const row = e.target.closest('[data-i]');
+    if (row) pick(items[+row.dataset.i]);
+  });
+  return { pick, set: (value) => { chosen = null; input.value = value; list.classList.remove('open'); onChange(state()); } };
 }
 function showHint(el, kind, icon, message) {
   el.className = 'hint' + (kind ? ' show ' + kind : '');
-  el.innerHTML = kind ? `<span class="ms">${icon}</span>${message}` : '';
+  el.innerHTML = kind ? `<span class="ms">${icon}</span><span>${esc(message)}</span>` : '';
 }
 
 const patients = [
@@ -90,7 +101,7 @@ const patients = [
   { n: 'عمر عادل', p: '0955 000 303' }, { n: 'ليلى حداد', p: '0933 456 120' }, { n: 'سامر خوري', p: '0988 700 415' },
 ];
 const patientBox = combo({
-  input: $('patient'), list: $('patientDd'), hint: $('patientHint'), items: patients, text: (p) => p.n, extra: (p) => p.p,
+  input: $('patient'), list: $('patientDd'), title: 'مرضى بأسماء قريبة', items: patients, text: (p) => p.n, extra: (p) => p.p,
   onChange: ({ chosen, typed }) => {
     if (chosen) showHint($('patientHint'), 'old', 'check_circle', 'مريض سابق · ' + chosen.p);
     else if (typed) showHint($('patientHint'), 'new', 'person_add', 'مريض جديد: سيُحفظ بهذا الاسم');
@@ -101,9 +112,9 @@ const patientBox = combo({
 });
 const reasons = ['فحص', 'تنظيف وتلميع', 'حشوة', 'حشوة مؤقتة', 'قلع', 'معالجة عصب', 'تركيبات', 'تقويم', 'تبييض', 'زراعة', 'ألم طارئ', 'متابعة'];
 const reasonBox = combo({
-  input: $('reason'), list: $('reasonDd'), hint: $('reasonHint'), items: reasons, text: (r) => r, showAllWhenEmpty: true,
+  input: $('reason'), list: $('reasonDd'), title: 'أسباب الزيارة', items: reasons, text: (r) => r, showAllWhenEmpty: true,
   onChange: ({ chosen, typed }) => {
-    if (!chosen && typed && !reasons.includes(typed)) showHint($('reasonHint'), 'new', 'edit', 'سبب جديد: سيُحفظ كما كتبته');
+    if (!chosen && typed && !reasons.includes(typed)) showHint($('reasonHint'), 'new', 'edit', 'سبب جديد: يُحفظ كما كتبته ويُضاف إلى القائمة عند الحجز');
     else showHint($('reasonHint'));
     summary();
   },
@@ -165,3 +176,42 @@ $('voiceBtn').addEventListener('click', () => {
   reasonBox.pick('حشوة');
   ['fPatient', 'fDay', 'fTime', 'fReason'].forEach((id) => $(id).classList.add('ai'));
 });
+
+// ---- booking: a new reason joins the list so it can be chosen next time (D70) ----
+$('bookBtn').addEventListener('click', () => {
+  const who = $('patient').value.trim();
+  const why = $('reason').value.trim();
+  if (!who) { showHint($('booked'), 'new', 'info', 'اكتب اسم المريض أولاً.'); return; }
+  let message = 'تم الحجز (تجربة).';
+  if (why && !reasons.includes(why)) { reasons.unshift(why); message += ` أُضيف «${why}» إلى قائمة الأسباب. اضغط حقل السبب لتراه.`; }
+  patientBox.set('');
+  reasonBox.set('');
+  ['fPatient', 'fDay', 'fTime', 'fReason'].forEach((id) => $(id).classList.remove('ai'));
+  $('said').classList.remove('show');
+  showHint($('booked'), 'old', 'check_circle', message);
+});
+
+// ---- an appointment opens its patient's file (D70) ----
+document.querySelectorAll('.row').forEach((row) => {
+  if (!row.querySelector('.when') || row.closest('#patientFile')) return;
+  row.classList.add('tap');
+  row.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    const name = row.querySelector(':scope > div b').textContent;
+    $('pfName').textContent = name;
+    $('pfInitial').textContent = name[0];
+    const phone = $('patientFile').querySelector('.phone');
+    $('patientFile').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    phone.classList.add('flash');
+    setTimeout(() => phone.classList.remove('flash'), 1600);
+  });
+});
+
+// ---- shadows: none, or a soft one under cards only ----
+function setShadow(value) {
+  document.body.classList.toggle('flat', value === 'flat');
+  document.querySelectorAll('.group[data-kind="s"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === value));
+  store.set('mock-s', value);
+}
+document.querySelectorAll('.group[data-kind="s"] button').forEach((b) => b.addEventListener('click', () => setShadow(b.dataset.v)));
+setShadow(store.get('mock-s') === 'soft' ? 'soft' : 'flat');

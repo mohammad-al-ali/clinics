@@ -11,13 +11,17 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="screens.css">
 </head>
-<body class="d2 light f-tajawal">
+<body class="d2 light f-tajawal flat">
 
 <div class="bar">
   <h1>كل الشاشات — جريء ملوّن · Tajawal</h1>
   <div class="group" data-kind="m" aria-label="المظهر">
     <button data-v="light">فاتح</button>
     <button data-v="dark">داكن</button>
+  </div>
+  <div class="group" data-kind="s" aria-label="الظل">
+    <button data-v="flat">بلا ظل</button>
+    <button data-v="soft">ظل خفيف للبطاقات</button>
   </div>
   <a href="index.html" style="font-size:13px;color:inherit">الاتجاهات الثلاثة</a>
 </div>
@@ -100,7 +104,7 @@
 
 </main>
 
-<h2 class="group-title">2 · المواعيد والمساعد الصوتي<small>نموذج «موعد جديد» يعمل: اكتب في حقل المريض أو السبب، اختر الساعة، أو اضغط «املأ بالصوت».</small></h2>
+<h2 class="group-title">2 · المواعيد والمساعد الصوتي<small>نموذج «موعد جديد» يعمل: اكتب في حقل المريض أو السبب، اختر الساعة، أو اضغط «املأ بالصوت». اضغط أي موعد في القائمة ليفتح ملف مريضه.</small></h2>
 <main class="stage">
 
   <figure><div class="phone"><div class="screen">
@@ -156,7 +160,8 @@
       </div>
 
       <div class="summary"><span class="ms">event</span><span id="sum"></span></div>
-      <button class="btn primary wide"><span class="ms">check_circle</span>حجز الموعد</button>
+      <span class="hint" id="booked"></span>
+      <button class="btn primary wide" id="bookBtn"><span class="ms">check_circle</span>حجز الموعد</button>
     </div>
   </div></div><figcaption>موعد جديد <span class="demo">يعمل</span></figcaption></figure>
 
@@ -209,11 +214,11 @@
     <button class="btn primary float-btn"><span class="ms">person_add</span>مريض جديد</button>
   </div><nav class="nav" data-on="3"></nav></div><figcaption>المرضى</figcaption></figure>
 
-  <figure><div class="phone"><div class="screen" style="padding-bottom:20px">
+  <figure id="patientFile"><div class="phone"><div class="screen" style="padding-bottom:20px">
     <header class="hdr patient">
       <div class="hdr-row"><button class="icon-btn" aria-label="رجوع"><span class="ms">arrow_forward</span></button>
         <div class="hello center"><b>ملف المريض</b></div><button class="icon-btn" aria-label="تعديل"><span class="ms">edit</span></button></div>
-      <div class="who"><span class="initial big">ن</span><b>نور سالم</b>
+      <div class="who"><span class="initial big" id="pfInitial">ن</span><b id="pfName">نور سالم</b>
         <small>34 سنة · أنثى · 0933 000 101</small><div class="alert"><span class="ms">warning</span>حساسية البنسلين</div></div>
     </header>
     <section class="quick"><button><span class="bubble ms">call</span>اتصال</button><button><span class="bubble ms">chat</span>واتساب</button>

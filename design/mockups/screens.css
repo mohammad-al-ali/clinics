@@ -183,3 +183,30 @@ body { font-family: 'Tajawal', 'Segoe UI', sans-serif; }
 .got + .got { border-top: 1px solid var(--line); }
 .got small { width: 64px; flex: none; } .got b { flex: 1; font-weight: 600; } .got .ms { color: var(--green-ink); font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { .bigmic, .wave i { animation: none; } }
+
+/* ---- D70: no glow, shadow or highlight on any element, in light and dark ---- */
+.phone { box-shadow: none; }
+.btn.primary, .fab, .voice .mic, .hero, .photo, .d2 .nav, .dd, .wheel .knob, .d2 .input:focus-within { box-shadow: none; }
+.btn:hover { filter: none; }
+.ai .input { box-shadow: none; border-color: var(--brand2); }
+.bigmic { box-shadow: none; animation: beat 1.4s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.08); } }
+.acct .photo { border: 4px solid rgba(255,255,255,.4); }
+.presets button.on { box-shadow: none; outline: 2.5px solid oklch(.6 .2 var(--ph)); outline-offset: 2px; }
+.flat .phone * { box-shadow: none !important; }
+.flat .card, .flat .tile, .flat .quick button, .flat .filters span, .flat .voice, .flat .dd, .flat .nav,
+.flat .sheet .icon-btn { border: 1px solid var(--line); }
+.flat .filters span.on { border-color: transparent; }
+
+/* suggestion list head with a close button */
+.dd .dd-head { padding: 2px 4px 4px 2px; cursor: default; }
+.dd .dd-head:hover { background: transparent; color: inherit; }
+.dd-head small { font-weight: 700; direction: rtl; }
+.dd .x { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--sunk); display: grid; place-items: center; padding: 0; }
+.dd .x .ms { font-size: 17px; }
+.hint { white-space: normal; }
+
+/* an appointment opens the patient's file */
+.tap { cursor: pointer; transition: transform .12s; }
+.tap:active { transform: scale(.98); }
+.flash { outline: 3px solid var(--brand); outline-offset: 5px; }
