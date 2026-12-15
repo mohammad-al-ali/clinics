@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تصاميم للمعاينة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=add,arrow_forward,attach_file,bar_chart,calendar_month,call,chat,check_circle,chevron_left,close,dark_mode,edit,event,group,home,light_mode,lock,logout,medical_services,menu,notifications,palette,payments,person_add,photo_camera,schedule,search,warning&display=block">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="d1 light f-plex">
+
+<div class="bar">
+  <h1>تصاميم للمعاينة</h1>
+  <div class="group" data-kind="d" aria-label="الاتجاه">
+    <button data-v="d1">1 · طبي هادئ</button>
+    <button data-v="d2">2 · جريء ملوّن</button>
+    <button data-v="d3">3 · داكن أنيق</button>
+  </div>
+  <div class="group" data-kind="m" aria-label="المظهر">
+    <button data-v="light">فاتح</button>
+    <button data-v="dark">داكن</button>
+  </div>
+  <div class="group" data-kind="f" aria-label="الخط">
+    <button data-v="f-plex">IBM Plex</button>
+    <button data-v="f-tajawal">Tajawal</button>
+    <button data-v="f-readex">Readex Pro</button>
+    <button data-v="f-amiri">Amiri (الحالي)</button>
+  </div>
+</div>
+
+<main class="stage">
+
+  <!-- 1. Home -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <header class="hdr">
+        <div class="hdr-row">
+          <button class="avatar" aria-label="حسابي">م ع</button>
+          <div class="hello"><small>صباح الخير</small><b>د. محمد العلي</b></div>
+          <button class="icon-btn" aria-label="التنبيهات"><span class="ms">notifications</span><i class="dot"></i></button>
+        </div>
+        <div class="date-row"><span class="ms">calendar_month</span>الثلاثاء، 15 كانون الأول</div>
+      </header>
+
+      <section class="tiles">
+        <div class="tile t1"><span class="bubble ms">event</span><b>8</b><small>مواعيد اليوم</small></div>
+        <div class="tile t2"><span class="bubble ms">schedule</span><b>2</b><small>بالانتظار</small></div>
+        <div class="tile t3"><span class="bubble ms">payments</span><b>450 ألف</b><small>مقبوض اليوم</small></div>
+      </section>
+
+      <section class="card next">
+        <div class="next-top"><span class="label">المريض التالي</span><span class="time">09:30</span></div>
+        <div class="person">
+          <span class="initial">ن</span>
+          <div><b>نور سالم</b><small>تنظيف وتلميع · 34 سنة</small></div>
+        </div>
+        <div class="alert"><span class="ms">warning</span>حساسية البنسلين</div>
+        <div class="actions">
+          <button class="btn primary"><span class="ms">check_circle</span>وصل المريض</button>
+          <button class="btn soft icon" aria-label="اتصال"><span class="ms">call</span></button>
+        </div>
+      </section>
+
+      <section class="quick">
+        <button><span class="bubble ms">event</span>موعد</button>
+        <button><span class="bubble ms">person_add</span>مريض</button>
+        <button><span class="bubble ms">payments</span>دفعة</button>
+        <button><span class="bubble ms">medical_services</span>زيارة</button>
+      </section>
+
+      <h3 class="sec">مواعيد اليوم <a>عرض الكل</a></h3>
+      <div class="card row"><span class="time">11:00</span><div><b>عمر عادل</b><small>حشوة · السن 36</small></div><span class="pill wait">بالانتظار</span></div>
+      <div class="card row"><span class="time">12:30</span><div><b>ليلى حداد</b><small>متابعة تقويم</small></div><span class="pill ok">مؤكد</span></div>
+      <div class="card row"><span class="time">13:15</span><div><b>سامر خوري</b><small>قلع · السن 18</small></div><span class="pill ok">مؤكد</span></div>
+    </div>
+    <nav class="nav">
+      <a class="on"><span class="ms">home</span>الرئيسية</a>
+      <a><span class="ms">calendar_month</span>المواعيد</a>
+      <button class="fab" aria-label="إضافة"><span class="ms">add</span></button>
+      <a><span class="ms">group</span>المرضى</a>
+      <a><span class="ms">menu</span>المزيد</a>
+    </nav></div>
+    <figcaption>الرئيسية</figcaption>
+  </figure>
+
+  <!-- 2. Patient -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <header class="hdr patient">
+        <div class="hdr-row">
+          <button class="icon-btn" aria-label="رجوع"><span class="ms">arrow_forward</span></button>
+          <div class="hello center"><b>ملف المريض</b></div>
+          <button class="icon-btn" aria-label="تعديل"><span class="ms">edit</span></button>
+        </div>
+        <div class="who">
+          <span class="initial big">ن</span>
+          <b>نور سالم</b>
+          <small>34 سنة · أنثى · 0933 000 101</small>
+          <div class="alert"><span class="ms">warning</span>حساسية البنسلين</div>
+        </div>
+      </header>
+
+      <section class="quick three">
+        <button><span class="bubble ms">call</span>اتصال</button>
+        <button><span class="bubble ms">chat</span>واتساب</button>
+        <button><span class="bubble ms">event</span>موعد</button>
+      </section>
+
+      <section class="card balance">
+        <div><small>الرصيد المستحق</small><b>150,000 <i>ل.س</i></b></div>
+        <button class="btn primary"><span class="ms">payments</span>تسجيل دفعة</button>
+      </section>
+
+      <div class="tabs"><a class="on">نظرة عامة</a><a>الزيارات</a><a>المال</a><a>الملفات</a></div>
+
+      <h3 class="sec">الموعد القادم</h3>
+      <div class="card row"><span class="time">09:30</span><div><b>اليوم</b><small>تنظيف وتلميع</small></div><span class="pill ok">مؤكد</span></div>
+
+      <h3 class="sec">آخر الزيارات <a>عرض الكل</a></h3>
+      <div class="card row"><span class="tooth">36</span><div><b>حشوة ضوئية</b><small>2 كانون الأول · د. محمد</small></div><span class="ms chev">chevron_left</span></div>
+      <div class="card row"><span class="tooth">14</span><div><b>معالجة عصب</b><small>18 تشرين الثاني · د. محمد</small></div><span class="ms chev">chevron_left</span></div>
+    </div></div>
+    <figcaption>ملف المريض</figcaption>
+  </figure>
+
+  <!-- 3. Profile sheet -->
+  <figure>
+    <div class="phone"><div class="screen dim">
+      <header class="hdr">
+        <div class="hdr-row">
+          <button class="avatar ring">م ع</button>
+          <div class="hello"><small>صباح الخير</small><b>د. محمد العلي</b></div>
+        </div>
+      </header>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <i class="grip"></i>
+      <div class="me">
+        <div class="photo">م ع<button class="cam" aria-label="تغيير الصورة"><span class="ms">photo_camera</span></button></div>
+        <b>د. محمد العلي</b>
+        <span class="pill ok">طبيب · مالك العيادة</span>
+        <small>عيادة الابتسامة · 0944 123 456</small>
+      </div>
+      <div class="card list">
+        <a><span class="bubble ms">photo_camera</span>تغيير الصورة<span class="ms chev">chevron_left</span></a>
+        <a><span class="bubble ms">lock</span>تغيير رمز الدخول<span class="ms chev">chevron_left</span></a>
+      </div>
+      <div class="card list">
+        <div class="line"><span class="bubble ms">dark_mode</span>المظهر
+          <div class="seg"><b>فاتح</b><span>داكن</span><span>تلقائي</span></div></div>
+        <div class="line"><span class="bubble ms">palette</span>لون التطبيق
+          <div class="swatches"><i class="on" style="--c:#2f5bea"></i><i style="--c:#0b8f8a"></i><i style="--c:#7a4de8"></i><i style="--c:#d6336c"></i></div></div>
+      </div>
+      <button class="btn danger wide"><span class="ms">logout</span>تسجيل الخروج</button>
+    </div></div>
+    <figcaption>الملف الشخصي (من أيقونة الحساب)</figcaption>
+  </figure>
+
+  <!-- 4. Form sheet -->
+  <figure>
+    <div class="phone"><div class="screen dim">
+      <header class="hdr"><div class="hdr-row"><button class="avatar">م ع</button>
+        <div class="hello"><small>صباح الخير</small><b>د. محمد العلي</b></div></div></header>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet tall">
+      <i class="grip"></i>
+      <div class="sheet-title"><b>موعد جديد</b><button class="icon-btn" aria-label="إغلاق"><span class="ms">close</span></button></div>
+      <label class="field"><small>المريض</small>
+        <div class="input"><span class="ms">search</span><span class="ph">اسم المريض أو رقم الهاتف</span></div></label>
+      <label class="field"><small>اليوم</small>
+        <div class="chips"><b>اليوم</b><span>غداً</span><span>الخميس 17</span><span class="ms-chip"><span class="ms">calendar_month</span></span></div></label>
+      <label class="field"><small>وقت الوصول</small>
+        <div class="chips"><span>09:00</span><span>09:30</span><b>10:00</b><span>10:30</span><span>11:00</span></div></label>
+      <label class="field"><small>سبب الزيارة</small>
+        <div class="input"><span>حشوة</span></div></label>
+      <label class="field"><small>ملاحظة (اختياري)</small>
+        <div class="input area"><span class="ph">مثال: يفضّل الاتصال قبل الموعد</span></div></label>
+      <div class="sheet-actions">
+        <button class="btn primary wide"><span class="ms">check_circle</span>حجز الموعد</button>
+        <button class="btn ghost">إلغاء</button>
+      </div>
+    </div></div>
+    <figcaption>نموذج: موعد جديد</figcaption>
+  </figure>
+
+</main>
+
+<p class="note">بيانات وهمية. لون التطبيق يبقى من اختيار المستخدم في كل الاتجاهات؛ الألوان هنا مثال لكل اتجاه.</p>
+
+<script>
+const kinds = { d: ['d1','d2','d3'], m: ['light','dark'], f: ['f-plex','f-tajawal','f-readex','f-amiri'] };
+function set(kind, value) {
+  document.body.classList.remove(...kinds[kind]);
+  document.body.classList.add(value);
+  document.querySelectorAll(`.group[data-kind="${kind}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === value));
+  try { localStorage.setItem('mock-' + kind, value); } catch (e) {}
+}
+document.querySelectorAll('.group button').forEach(b => b.addEventListener('click', () => {
+  const kind = b.parentElement.dataset.kind;
+  set(kind, b.dataset.v);
+  if (kind === 'd') set('m', b.dataset.v === 'd3' ? 'dark' : 'light');
+}));
+for (const kind in kinds) {
+  let saved = null;
+  try { saved = localStorage.getItem('mock-' + kind); } catch (e) {}
+  set(kind, kinds[kind].includes(saved) ? saved : kinds[kind][0]);
+}
+</script>
+</body>
+</html>

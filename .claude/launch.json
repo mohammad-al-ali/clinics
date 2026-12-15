@@ -84,6 +84,20 @@
         "mobile/build/web-colors"
       ],
       "port": 8770
+    },
+    {
+      "name": "design-mockups",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "design/mockups"
+      ],
+      "port": 8771
     }
   ]
 }
