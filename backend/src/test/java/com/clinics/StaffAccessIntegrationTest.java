@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -182,6 +183,13 @@ class StaffAccessIntegrationTest {
         // session survives the change; only the account's other sessions end. A doctor's is a PIN like a secretary's (D61).
         matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
                 Map.of("currentPassword", f.caller().password(), "newPassword", f.caller().password()))));
+        // Everyone's own photo: stored first, so that the read and the removal find it (D75).
+        matrix.put("POST /api/auth/photo", new Operation(204, EVERYONE, f -> multipart("/api/auth/photo").file(photo())
+                .session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/auth/photo", new Operation(200, EVERYONE,
+                f -> get("/api/auth/photo").session(f.caller().session())));
+        matrix.put("DELETE /api/auth/photo", new Operation(204, EVERYONE,
+                f -> delete("/api/auth/photo").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
         matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
@@ -1285,6 +1293,11 @@ class StaffAccessIntegrationTest {
         var names = new ArrayList<String>();
         array.forEach(item -> names.add(item.asString()));
         return names;
+    }
+
+    /** The smallest content the photo route accepts: the JPEG signature. */
+    private static MockMultipartFile photo() {
+        return new MockMultipartFile("file", "me.jpg", "image/jpeg", new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff});
     }
 
     private static MockMultipartFile pdf() {

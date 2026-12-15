@@ -2,7 +2,9 @@ package com.clinics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -24,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -120,6 +123,71 @@ class PhoneSignInIntegrationTest {
         assertThat(status(login("identifier", "0933456789", PIN, "10.7.2.2"))).isEqualTo(401);
         expect(200, write(patch("/api/staff/" + member), doctor.session(), Map.of("status", "ACTIVE")));
         signIn("0933456789", PIN, "10.7.2.3");
+    }
+
+    // ---- «حسابي»: the caller's own name and photo (D65) ----
+
+    @Test
+    void eachAccountSeesItsOwnNameAndPhotoAndNeverAnothers() throws Exception {
+        Doctor doctor = doctor("photo", "الدكتور سامر");
+        addSecretary(doctor, "0933456789", PIN);
+        MockHttpSession secretary = signIn("0933456789", PIN, "10.7.9.1");
+
+        JsonNode me = json.readTree(text(expect(200, get("/api/auth/me").session(doctor.session()))));
+        assertThat(me.path("accountName").asString()).isEqualTo("الدكتور سامر");
+        assertThat(me.path("hasPhoto").asBoolean()).isFalse();
+        JsonNode hers = json.readTree(text(expect(200, get("/api/auth/me").session(secretary))));
+        assertThat(hers.path("accountPhone").asString()).isEqualTo(PHONE);
+        assertThat(hers.path("accountName").asString()).isNotEqualTo("الدكتور سامر").isNotBlank();
+
+        byte[] first = picture(64, 0xff, 0xd8, 0xff);
+        byte[] second = picture(80, 0x89, 'P', 'N', 'G', 13, 10, 26, 10);
+        expect(404, get("/api/auth/photo").session(doctor.session()));
+        expect(204, photo(first).session(doctor.session()).with(csrf()));
+        expect(204, photo(second).session(doctor.session()).with(csrf()));
+        MvcResult stored = expect(200, get("/api/auth/photo").session(doctor.session()));
+        assertThat(stored.getResponse().getContentAsByteArray()).as("replaced in place").isEqualTo(second);
+        assertThat(stored.getResponse().getHeader("Cache-Control")).contains("no-store");
+        assertThat(json.readTree(text(expect(200, get("/api/auth/me").session(doctor.session())))).path("hasPhoto").asBoolean())
+                .isTrue();
+
+        // A colleague in the same clinic has a photo of her own only.
+        expect(404, get("/api/auth/photo").session(secretary));
+        expect(204, delete("/api/auth/photo").session(secretary).with(csrf()));
+        expect(200, get("/api/auth/photo").session(doctor.session()));
+        assertThat(count("audit_events WHERE action = 'ACCOUNT_PHOTO_CHANGED'")).isEqualTo(2);
+        assertThat(count("audit_events WHERE action = 'ACCOUNT_PHOTO_REMOVED'")).as("nothing was there to remove").isZero();
+
+        expect(204, delete("/api/auth/photo").session(doctor.session()).with(csrf()));
+        expect(404, get("/api/auth/photo").session(doctor.session()));
+        assertThat(count("audit_events WHERE action = 'ACCOUNT_PHOTO_REMOVED'")).isEqualTo(1);
+    }
+
+    @Test
+    void aPhotoMustBeASmallPictureSentByASignedInCaller() throws Exception {
+        Doctor doctor = doctor("photo-rules", "الدكتورة تجريبية");
+        MockHttpSession session = doctor.session();
+        expect(401, get("/api/auth/photo"));
+        expect(401, photo(picture(64, 0xff, 0xd8, 0xff)).with(csrf()));
+        expect(403, photo(picture(64, 0xff, 0xd8, 0xff)).session(session));
+        expect(400, photo(new byte[0]).session(session).with(csrf()));
+        expect(415, photo("<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8)).session(session).with(csrf()));
+        expect(415, photo(picture(64, '%', 'P', 'D', 'F', '-')).session(session).with(csrf()));
+        MvcResult large = expect(413, photo(picture(1024 * 1024 + 1, 0xff, 0xd8, 0xff)).session(session).with(csrf()));
+        assertThat(json.readTree(text(large)).path("code").asString()).isEqualTo("PHOTO_TOO_LARGE");
+        expect(204, photo(picture(1024 * 1024, 0xff, 0xd8, 0xff)).session(session).with(csrf()));
+        expect(204, photo(picture(64, 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P')).session(session).with(csrf()));
+        assertThat(count("account_photos")).isEqualTo(1);
+    }
+
+    private static org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder photo(byte[] content) {
+        return multipart("/api/auth/photo").file(new MockMultipartFile("file", "me.jpg", "image/jpeg", content));
+    }
+
+    private static byte[] picture(int size, int... signature) {
+        byte[] bytes = new byte[size];
+        for (int i = 0; i < signature.length; i++) bytes[i] = (byte) signature[i];
+        return bytes;
     }
 
     // ---- The sign-in lock ----

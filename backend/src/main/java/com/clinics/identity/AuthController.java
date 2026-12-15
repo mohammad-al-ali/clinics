@@ -1,20 +1,27 @@
 package com.clinics.identity;
 
+import java.io.IOException;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -22,11 +29,14 @@ public class AuthController {
     private final RegistrationService registrations;
     private final ClinicContext clinics;
     private final PasswordService passwords;
+    private final AccountProfileService profiles;
 
-    public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords) {
+    public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords,
+                          AccountProfileService profiles) {
         this.registrations = registrations;
         this.clinics = clinics;
         this.passwords = passwords;
+        this.profiles = profiles;
     }
 
     public record CsrfResponse(String token, String headerName) {}
@@ -47,7 +57,8 @@ public class AuthController {
      * The caller's clinic, then who the caller is in it. The permission keys let the client hide
      * what the caller cannot do; the server decides on every request whatever the client shows.
      */
-    public record Me(String id, String doctorId, String name, String timezone, String accountId, Role role,
+    public record Me(String id, String doctorId, String name, String timezone, String accountId, String accountName,
+                     @JsonInclude(JsonInclude.Include.NON_NULL) String accountPhone, boolean hasPhoto, Role role,
                      @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, List<Permission> permissions) {}
 
     @GetMapping("/csrf")
@@ -74,7 +85,31 @@ public class AuthController {
     public Me me(Authentication authentication) {
         Actor actor = clinics.current(authentication);
         ClinicContext.Clinic clinic = actor.clinic();
-        return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), actor.role(),
-                actor.jobTitle(), List.copyOf(actor.permissions()));
+        AccountProfileService.Profile profile = profiles.profile(actor);
+        return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), profile.name(),
+                profile.phone(), profile.hasPhoto(), actor.role(), actor.jobTitle(), List.copyOf(actor.permissions()));
+    }
+
+    /** The caller's own photo. Served as plain bytes that no browser or proxy keeps. */
+    @GetMapping("/photo")
+    public ResponseEntity<byte[]> photo(Authentication authentication) {
+        byte[] content = profiles.photo(clinics.current(authentication));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).contentLength(content.length).body(content);
+    }
+
+    @PostMapping(path = "/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setPhoto(Authentication authentication, @RequestPart("file") MultipartFile file) throws IOException {
+        Actor actor = clinics.current(authentication);
+        try (var stream = file.getInputStream()) {
+            profiles.setPhoto(actor, stream);
+        }
+    }
+
+    @DeleteMapping("/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePhoto(Authentication authentication) {
+        profiles.removePhoto(clinics.current(authentication));
     }
 }

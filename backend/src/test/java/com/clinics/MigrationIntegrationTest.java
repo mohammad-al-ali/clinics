@@ -97,6 +97,9 @@ class MigrationIntegrationTest {
                     .isInstanceOf(org.springframework.dao.DataAccessException.class);
             jdbc.update("DELETE FROM accounts WHERE email IS NULL");
 
+            // V15 (D65) adds the accounts' own photos, and no existing account has one.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_photos", Integer.class)).isZero();
+
             // One active DOCTOR membership per clinic, for the clinic's doctor, with no stored keys.
             assertThat(jdbc.queryForList("SELECT clinic_id, account_id, role, status, treats_patients, "
                     + "CAST(created_at AS CHAR) AS created_at FROM clinic_memberships ORDER BY clinic_id"))
@@ -117,7 +120,7 @@ class MigrationIntegrationTest {
             // The foreign keys that pointed at doctors now point at accounts, and still refuse an unknown account.
             assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.referential_constraints "
                     + "WHERE constraint_schema = DATABASE() AND referenced_table_name = 'accounts' ORDER BY table_name",
-                    String.class)).containsExactly("audit_events", "clinic_memberships", "clinics", "ledger_entries",
+                    String.class)).containsExactly("account_photos", "audit_events", "clinic_memberships", "clinics", "ledger_entries",
                     "patient_medical_history_revisions");
             String nobody = UUID.randomUUID().toString();
             assertThatThrownBy(() -> audit(jdbc, nobody)).isInstanceOf(DataIntegrityViolationException.class);

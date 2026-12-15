@@ -200,6 +200,56 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CurrentMember'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/auth/photo:
+    get:
+      operationId: getOwnPhoto
+      tags: [Identity]
+      description: >-
+        The caller's own photo. Needs a signed-in session and no permission; no route returns another account's
+        photo.
+      responses:
+        '200':
+          description: The stored JPEG, PNG, or WebP bytes.
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: setOwnPhoto
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session, and no permission. Sets or replaces the caller's own photo: one
+        JPEG, PNG, or WebP picture up to 1 MiB, recognised by its signature. Records an audit event
+        (ACCOUNT_PHOTO_CHANGED) with the account's id only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '204': {description: The photo was stored.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: PHOTO_TOO_LARGE above 1 MiB; a request above the server's upload limit is refused before that.}
+        '415': {description: UNSUPPORTED_PHOTO_TYPE for another signature.}
+    delete:
+      operationId: removeOwnPhoto
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session, and no permission. Removes the caller's own photo and records an
+        audit event (ACCOUNT_PHOTO_REMOVED). Succeeds without an event when there is none.
+      responses:
+        '204': {description: The caller has no photo now.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/patients:
     get:
       operationId: searchPatients
@@ -1029,7 +1079,7 @@ components:
   schemas:
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -1039,7 +1089,7 @@ components:
         actorName: {type: string, description: 'The actor''s display name, or the local part of the email, or the phone, when the account has none.'}
         actorPhone: {type: string, nullable: true, description: 'The actor''s phone as +9639XXXXXXXX; null when the account has none.'}
         actorEmail: {type: string, nullable: true, description: 'The actor''s email; null for staff, who sign in by phone, and for a doctor who registered by phone only.'}
-        targetId: {type: string, format: uuid, description: The record the action touched (a patient, appointment, visit, attachment, ledger entry, staff membership, or the account itself for LOGIN, LOGOUT, and PASSWORD_CHANGED).}
+        targetId: {type: string, format: uuid, description: The record the action touched (a patient, appointment, visit, attachment, ledger entry, staff membership, or the account itself for LOGIN, LOGOUT, PASSWORD_CHANGED, and the photo events).}
         occurredAt: {type: string, format: date-time}
     WeakPasswordReason:
       type: string
@@ -1195,9 +1245,12 @@ components:
       allOf:
         - {$ref: '#/components/schemas/Clinic'}
         - type: object
-          required: [accountId, role, permissions]
+          required: [accountId, accountName, hasPhoto, role, permissions]
           properties:
             accountId: {type: string, format: uuid, description: The signed-in account. Equal to doctorId for the clinic's doctor.}
+            accountName: {type: string, maxLength: 80, description: 'The display name of the signed-in person, with the same fallback as StaffMember.name. The inherited name is the clinic''s.'}
+            accountPhone: {type: string, description: 'The sign-in phone as +9639XXXXXXXX; absent when the account has none.'}
+            hasPhoto: {type: boolean, description: Whether GET /api/auth/photo has a photo to return.}
             role: {$ref: '#/components/schemas/Role'}
             jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
             permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}, description: The keys the caller holds now.}
@@ -1611,7 +1664,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.
