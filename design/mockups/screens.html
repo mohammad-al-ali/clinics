@@ -145,10 +145,13 @@
           <input type="date" id="cal" style="position:absolute;opacity:0;pointer-events:none;width:0"></div></div>
 
       <div class="field" id="fTime"><small>وقت الوصول<span class="ai-tag">✦ من المساعد</span></small>
-        <div class="hours" id="hours"></div>
-        <div class="time-row">
-          <div class="chips" id="mins"><button data-m="00" class="on">:00</button><button data-m="15">:15</button><button data-m="30">:30</button><button data-m="45">:45</button></div>
-          <div class="ampm" id="ampm"><button data-p="ص">صباحاً</button><button data-p="م">مساءً</button></div>
+        <div class="clock card">
+          <div class="digits" dir="ltr">
+            <div class="wheel-col" id="wHour" aria-label="الساعة"></div>
+            <b class="colon">:</b>
+            <div class="wheel-col" id="wMinute" aria-label="الدقيقة"></div>
+          </div>
+          <div class="wheel-col word" id="wPeriod" aria-label="صباحاً أو مساءً"></div>
         </div>
         <span class="auto" id="autoNote"></span>
       </div>

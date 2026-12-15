@@ -137,25 +137,70 @@ $('days').addEventListener('click', (e) => {
 });
 $('cal').addEventListener('change', () => { if ($('cal').value) setDay(new Date($('cal').value + 'T00:00')); });
 
-// ---- time: 1 to 12, morning or evening from working hours 6 ص to 5 م unless changed by hand ----
+// ---- time: a scrolling wheel, like a phone alarm (D73) ----
+// Hour 1 to 12, any minute, and morning or evening taken from working hours (6 ص to 5 م) until
+// it is changed by hand. Neighbours fade; each step ticks, and vibrates where the device can.
+const ROW = 46;
+function wheel(el, values, onUser) {
+  const n = values.length, loop = n > 2;
+  const all = loop ? [...values, ...values, ...values] : values;
+  el.innerHTML = all.map((v, i) => `<div data-k="${i}">${v}</div>`).join('');
+  let index = -1, settle;
+  function paint(i) {
+    if (i === index) return false;
+    index = i;
+    [...el.children].forEach((row, k) => { row.classList.toggle('on', k === i); row.classList.toggle('near', Math.abs(k - i) === 1); });
+    return true;
+  }
+  const nearest = () => Math.max(0, Math.min(all.length - 1, Math.round(el.scrollTop / ROW)));
+  const go = (i, smooth) => el.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
+  function jump(i) { el.style.scrollSnapType = 'none'; go(i, false); paint(i); requestAnimationFrame(() => { el.style.scrollSnapType = ''; }); }
+  el.addEventListener('scroll', () => {
+    if (paint(nearest())) {
+      el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+      try { navigator.vibrate && navigator.vibrate(6); } catch (e) {}
+      onUser(values[index % n]);
+    }
+    clearTimeout(settle);
+    settle = setTimeout(() => { if (loop && (index < n || index >= 2 * n)) jump(n + index % n); }, 180);
+  });
+  el.addEventListener('click', (e) => { if (e.target.dataset.k !== undefined) go(+e.target.dataset.k, true); });
+  // Dragging with a mouse, for trying it on a computer. Touch scrolls natively.
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') drag = { y: e.clientY, top: el.scrollTop, moved: false }; });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (Math.abs(e.clientY - drag.y) > 3) { drag.moved = true; el.style.scrollSnapType = 'none'; }
+    if (drag.moved) el.scrollTop = drag.top - (e.clientY - drag.y);
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    if (moved) { go(nearest(), true); setTimeout(() => { el.style.scrollSnapType = ''; }, 250); }
+  });
+  return { set: (value) => jump((loop ? n : 0) + values.indexOf(value)), get: () => values[index % n] };
+}
 let hour = 10, minute = '00', period = 'ص', periodByHand = false;
-$('hours').innerHTML = Array.from({ length: 12 }, (_, i) => `<button data-h="${i + 1}">${i + 1}</button>`).join('');
 const usualPeriod = (h) => (h >= 6 && h <= 11 ? 'ص' : 'م');
-function paintTime() {
-  $('hours').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.h === hour));
-  $('mins').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === minute));
-  $('ampm').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === period));
+const periodWords = { 'ص': 'صباحاً', 'م': 'مساءً' };
+function timeNote() {
   $('autoNote').textContent = periodByHand ? 'اخترت الفترة يدوياً.' : 'الفترة تلقائية حسب الدوام (6 صباحاً إلى 5 مساءً).';
   summary();
 }
-$('hours').addEventListener('click', (e) => {
-  if (!e.target.dataset.h) return;
-  hour = +e.target.dataset.h;
-  if (!periodByHand) period = usualPeriod(hour);
-  paintTime();
+const periodWheel = wheel($('wPeriod'), ['صباحاً', 'مساءً'], (word) => { period = word === 'صباحاً' ? 'ص' : 'م'; periodByHand = true; timeNote(); });
+const hourWheel = wheel($('wHour'), Array.from({ length: 12 }, (_, i) => String(i + 1)), (value) => {
+  hour = +value;
+  if (!periodByHand) { period = usualPeriod(hour); periodWheel.set(periodWords[period]); }
+  timeNote();
 });
-$('mins').addEventListener('click', (e) => { if (e.target.dataset.m) { minute = e.target.dataset.m; paintTime(); } });
-$('ampm').addEventListener('click', (e) => { if (e.target.dataset.p) { period = e.target.dataset.p; periodByHand = true; paintTime(); } });
+const minuteWheel = wheel($('wMinute'), Array.from({ length: 60 }, (_, i) => two(i)), (value) => { minute = value; timeNote(); });
+function paintTime() {
+  hourWheel.set(String(hour));
+  minuteWheel.set(minute);
+  periodWheel.set(periodWords[period]);
+  timeNote();
+}
 
 function summary() {
   const who = $('patient').value.trim();

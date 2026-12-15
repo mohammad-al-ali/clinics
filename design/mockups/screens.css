@@ -210,3 +210,23 @@ body { font-family: 'Tajawal', 'Segoe UI', sans-serif; }
 .tap { cursor: pointer; transition: transform .12s; }
 .tap:active { transform: scale(.98); }
 .flash { outline: 3px solid var(--brand); outline-offset: 5px; }
+
+/* ---- time wheel (D73): three rows, neighbours fade, each step ticks ---- */
+.clock { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 4px 16px; margin: 0; }
+.digits { display: flex; align-items: center; gap: 6px; }
+.colon { font-size: 30px; font-weight: 700; line-height: 1; padding-bottom: 4px; }
+.wheel-col { height: 138px; width: 70px; overflow-y: auto; scroll-snap-type: y mandatory; padding: 46px 0; scrollbar-width: none;
+             cursor: grab; user-select: none; overscroll-behavior: contain;
+             -webkit-mask-image: linear-gradient(transparent, #000 36%, #000 64%, transparent);
+             mask-image: linear-gradient(transparent, #000 36%, #000 64%, transparent); }
+.wheel-col::-webkit-scrollbar { display: none; }
+.wheel-col div { height: 46px; scroll-snap-align: center; display: grid; place-items: center; font-size: 24px; font-weight: 700;
+                 color: var(--ink3); opacity: .25; transition: font-size .14s, opacity .14s, color .14s; }
+.wheel-col div.near { opacity: .5; }
+.wheel-col div.on { font-size: 36px; color: var(--ink); opacity: 1; }
+.wheel-col.word { width: 86px; }
+.wheel-col.word div { font-size: 16px; }
+.wheel-col.word div.on { font-size: 21px; color: var(--brand); }
+.wheel-col.tick div.on { animation: tick .16s ease-out; }
+@keyframes tick { 0% { transform: translateY(5px) scale(.94); } 60% { transform: translateY(-2px) scale(1.03); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wheel-col.tick div.on { animation: none; } }
