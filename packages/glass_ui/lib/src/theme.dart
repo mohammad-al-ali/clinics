@@ -15,7 +15,7 @@ ThemeData glassTheme({
   required Brightness brightness, double hue = 266, double chroma = 0.20, String? fontFamily, double bodySize = 17,
 }) {
   final g = GlassTokens.from(brightness: brightness, hue: hue, chroma: chroma);
-  final primary = g.isDark ? g.brand : g.brandStrong;
+  final primary = g.brand;
   TextStyle text(double size, FontWeight weight, {Color? color, double height = 1.5}) =>
       TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: weight, color: color ?? g.ink, height: height);
 
@@ -48,8 +48,10 @@ ThemeData glassTheme({
     labelSmall: text(bodySize - 3.5, FontWeight.w400, color: g.ink2),
   );
 
-  OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
+  // Fields are a recessed fill with no outline; focus and errors draw one (D65).
+  OutlineInputBorder field(Color color, [double width = 1.5]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(GlassRadius.md), borderSide: BorderSide(color: color, width: width));
+  const flat = Colors.transparent;
   const pill = StadiumBorder();
 
   return ThemeData(
@@ -63,7 +65,8 @@ ThemeData glassTheme({
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: g.surface,
     dividerColor: g.stroke2,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
+    shadowColor: flat,
     iconTheme: IconThemeData(color: g.ink2),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent, foregroundColor: g.ink, elevation: 0, scrolledUnderElevation: 0,
@@ -72,7 +75,7 @@ ThemeData glassTheme({
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       backgroundColor: primary, foregroundColor: g.onBrand, minimumSize: const Size(0, 48),
       padding: const EdgeInsets.symmetric(horizontal: 20), shape: pill, textStyle: textTheme.labelLarge,
-      elevation: 3, shadowColor: g.glowColor,
+      elevation: 0, shadowColor: flat,
     )),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
       backgroundColor: g.glassStrong, foregroundColor: g.ink, minimumSize: const Size(0, 48),
@@ -86,8 +89,8 @@ ThemeData glassTheme({
       foregroundColor: g.ink, minimumSize: const Size(44, 44),
     )),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: primary, foregroundColor: g.onBrand, shape: pill, elevation: 4,
-      extendedTextStyle: textTheme.labelLarge,
+      backgroundColor: primary, foregroundColor: g.onBrand, shape: pill, elevation: 0, focusElevation: 0,
+      hoverElevation: 0, highlightElevation: 0, extendedTextStyle: textTheme.labelLarge,
     ),
     chipTheme: ChipThemeData(
       backgroundColor: g.glass, selectedColor: primary, disabledColor: g.glassSunken,
@@ -105,9 +108,9 @@ ThemeData glassTheme({
           states.contains(WidgetState.selected) ? g.brandStrong : g.ink2),
     )),
     inputDecorationTheme: InputDecorationTheme(
-      filled: true, fillColor: g.glassStrong,
-      border: field(g.stroke), enabledBorder: field(g.stroke),
-      focusedBorder: field(g.brand, 2), errorBorder: field(g.danger), focusedErrorBorder: field(g.danger, 2),
+      filled: true, fillColor: g.glassSunken,
+      border: field(flat), enabledBorder: field(flat), disabledBorder: field(flat),
+      focusedBorder: field(g.brand), errorBorder: field(g.danger), focusedErrorBorder: field(g.danger, 2),
       hintStyle: textTheme.bodyMedium!.copyWith(color: g.ink3),
       labelStyle: textTheme.bodyMedium!.copyWith(color: g.ink2),
       prefixIconColor: g.ink2, suffixIconColor: g.ink2,
@@ -138,20 +141,38 @@ ThemeData glassTheme({
       unselectedLabelTextStyle: text(bodySize - 1, FontWeight.w400, color: g.ink2),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: g.surface, surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      backgroundColor: g.surface, surfaceTintColor: Colors.transparent, elevation: 0, shadowColor: flat,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: g.stroke)),
       titleTextStyle: textTheme.titleLarge, contentTextStyle: textTheme.bodyMedium,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: g.surface, surfaceTintColor: Colors.transparent,
+      backgroundColor: g.background, surfaceTintColor: Colors.transparent, elevation: 0, modalElevation: 0,
+      shadowColor: flat, modalBackgroundColor: g.background,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: g.surface, surfaceTintColor: Colors.transparent, textStyle: textTheme.bodyMedium,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(GlassRadius.md)),
+      color: g.surface, surfaceTintColor: Colors.transparent, textStyle: textTheme.bodyMedium, elevation: 0,
+      shadowColor: flat,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GlassRadius.md + 2), side: BorderSide(color: g.stroke)),
+    ),
+    // Until the app's own calendar and time wheel replace them (D73, D74), the stock pickers at least
+    // take the app's shape and colours.
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: g.surface, surfaceTintColor: Colors.transparent, elevation: 0, shadowColor: flat,
+      headerBackgroundColor: primary, headerForegroundColor: g.onBrand,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: g.stroke)),
+      dayShape: const WidgetStatePropertyAll(CircleBorder()),
+      todayBorder: BorderSide(color: primary, width: 2),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: g.surface, elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: g.stroke)),
+      hourMinuteShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(GlassRadius.md)),
+      dayPeriodShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(GlassRadius.md)),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: g.ink, behavior: SnackBarBehavior.floating,
+      backgroundColor: g.ink, behavior: SnackBarBehavior.floating, elevation: 0,
       contentTextStyle: textTheme.bodyMedium!.copyWith(color: g.background),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(GlassRadius.md)),
     ),

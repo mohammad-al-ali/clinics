@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-// The floating look of D62, approved with the staff screen (D63): cards that float on the backdrop
-// with a soft wide shadow instead of an outline, large corners, filled icons in a few clear colours,
-// and feedback on press. Colours come from `context.glass`.
+// The shared pieces of the approved design (D65, D70): solid cards with large corners that stand off
+// the tinted background by colour and a hairline, never a shadow or glow; filled icons in a few clear
+// colours; pill buttons with the brand gradient; and feedback on press. Colours come from
+// `context.glass`.
 
 /// A few clear colours for icons. They mark kinds of things and do not follow the brand colour.
 enum IconTint {
@@ -23,21 +24,15 @@ enum IconTint {
   Color get color => oklch(lightness, chroma, hue);
 }
 
-/// The colour that fills a primary pill: the theme's primary colour.
-Color pillFill(GlassTokens g) => g.isDark ? g.brand : g.brandStrong;
+/// The solid colour of a primary pill, for places that cannot paint the gradient.
+Color pillFill(GlassTokens g) => g.brand;
 
-/// A surface that floats: no outline in the light theme, a soft wide shadow tinted by the brand.
-/// The border keeps one width so that selecting a card never moves its content.
-BoxDecoration floating(GlassTokens g, {double radius = 26, bool selected = false, Color? color}) => BoxDecoration(
+/// A card: a solid surface with a hairline, and no shadow (D70). The border keeps one width so that
+/// selecting a card never moves its content.
+BoxDecoration floating(GlassTokens g, {double radius = 24, bool selected = false, Color? color}) => BoxDecoration(
   color: color ?? g.surface,
   borderRadius: BorderRadius.circular(radius),
-  border: Border.all(width: 2, color: selected ? g.brandStrong : g.isDark ? g.stroke2 : Colors.transparent),
-  boxShadow: g.isDark
-      ? [BoxShadow(color: g.shadowColor, blurRadius: 20, offset: const Offset(0, 8))]
-      : [
-          BoxShadow(color: g.brandStrong.withValues(alpha: 0.10), blurRadius: 30, offset: const Offset(0, 12)),
-          BoxShadow(color: g.ink.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1)),
-        ],
+  border: Border.all(width: 1.5, color: selected ? g.brand : g.stroke),
 );
 
 /// Feedback on press: the child sinks a little while the finger is down, with a light haptic tick.
@@ -126,7 +121,7 @@ class PillButton extends StatelessWidget {
   final IconData? icon;
   final double height;
 
-  /// A wide brand glow under a filled pill that floats over the page.
+  /// No longer draws anything: nothing glows (D70). Kept so call sites compile until they are redone.
   final bool lifted;
 
   /// Another fill for a filled pill, such as the danger colour for an action that removes something.
@@ -135,7 +130,6 @@ class PillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final fill = this.fill ?? pillFill(g);
     final ink = filled ? g.onBrand : g.ink;
     return Opacity(opacity: onTap == null ? 0.4 : 1, child: Pressable(
       onTap: onTap, radius: height / 2,
@@ -143,10 +137,8 @@ class PillButton extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: filled
-            ? BoxDecoration(color: fill, borderRadius: BorderRadius.circular(height / 2), boxShadow: lifted
-                ? [BoxShadow(color: fill.withValues(alpha: g.isDark ? 0.35 : 0.38), blurRadius: 26,
-                    offset: const Offset(0, 12))]
-                : null)
+            ? BoxDecoration(color: fill, gradient: fill == null ? g.fill : null,
+                borderRadius: BorderRadius.circular(height / 2))
             : floating(g, radius: height / 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (icon != null) ...[Icon(icon, size: 22, color: ink), const SizedBox(width: 10)],

@@ -124,23 +124,16 @@ class GlassHero extends StatelessWidget {
       decoration: BoxDecoration(gradient: g.fill, borderRadius: BorderRadius.circular(radius), boxShadow: g.glow),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Stack(children: [
-          // A soft light across the top half.
-          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-            begin: Alignment.topCenter, end: Alignment.center,
-            colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)],
-          )))),
-          Padding(
-            padding: padding,
-            child: IconTheme.merge(
-              data: IconThemeData(color: g.onBrand),
-              child: DefaultTextStyle.merge(
-                style: theme.textTheme.bodyMedium!.copyWith(color: g.onBrand),
-                child: child,
-              ),
+        child: Padding(
+          padding: padding,
+          child: IconTheme.merge(
+            data: IconThemeData(color: g.onBrand),
+            child: DefaultTextStyle.merge(
+              style: theme.textTheme.bodyMedium!.copyWith(color: g.onBrand),
+              child: child,
             ),
           ),
-        ]),
+        ),
       ),
     );
   }

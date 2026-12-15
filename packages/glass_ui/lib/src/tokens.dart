@@ -7,11 +7,12 @@ enum GlassTone { neutral, brand, ok, warn, danger }
 
 /// Every colour of the system for one brightness, derived from a brand hue and its chroma.
 ///
-/// Each brand colour brings its own [chroma], so a royal blue stays deep and a turquoise stays calm
-/// (D62, the owner's choice of the prototype's colours on 2026-12-04). Filled brand surfaces (hero,
-/// primary pill) are saturated in both themes and carry white text.
+/// The bold colourful direction of D65: a tinted flat background, solid surfaces separated by colour
+/// and a hairline, and a saturated two-colour brand fill that carries white text. There is no glow
+/// or shadow anywhere (D70). The brand is any hue the user picks (D67); the lightness of each role is
+/// fixed here so that text stays readable in both themes.
 ///
-/// Mirrors `design-system/tokens.css`. Read it with `context.glass`.
+/// Mirrors `design/mockups/screens.css`. Read it with `context.glass`.
 @immutable
 class GlassTokens extends ThemeExtension<GlassTokens> {
   const GlassTokens({
@@ -27,67 +28,60 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   });
 
   /// [hue] is the brand hue in OKLCH degrees and [chroma] its saturation, such as 266 and 0.20 for royal
-  /// blue or 165 and 0.10 for emerald.
-  factory GlassTokens.from({
-    required Brightness brightness, double hue = 266, double chroma = 0.20,
-    double nightHue = 258,
-  }) {
+  /// blue.
+  factory GlassTokens.from({required Brightness brightness, double hue = 266, double chroma = 0.20}) {
+    const clear = Color(0x00000000);
     if (brightness == Brightness.light) {
+      final line = oklch(0.915, 0.016, hue);
       return GlassTokens(
         brightness: brightness, hue: hue, chroma: chroma,
-        brand: oklch(0.58, chroma, hue),
-        brandStrong: oklch(0.46, chroma, hue),
-        brandSoft: oklch(0.94, chroma * 0.22, hue),
-        fillStart: oklch(0.50, chroma, hue),
-        fillEnd: oklch(0.42, chroma, hue + 8),
+        brand: oklch(0.52, chroma, hue),
+        brandStrong: oklch(0.42, chroma * 0.85, hue),
+        brandSoft: oklch(0.93, chroma * 0.22, hue),
+        fillStart: oklch(0.52, chroma, hue),
+        fillEnd: oklch(0.50, chroma, hue + 38),
         onBrand: Colors.white,
-        background: oklch(0.972, 0.006, hue),
+        background: oklch(0.968, 0.01, hue),
         surface: Colors.white,
-        blobs: [
-          oklch(0.92, chroma * 0.35, hue, 0.8),
-          oklch(0.93, chroma * 0.25, hue + 20, 0.7),
-          oklch(0.96, chroma * 0.15, hue, 0.6),
-        ],
-        ink: oklch(0.22, 0.03, hue),
-        ink2: oklch(0.45, 0.03, hue),
-        ink3: oklch(0.56, 0.025, hue),
-        glass: const Color(0x8Fffffff),
-        glassStrong: const Color(0xCCffffff),
-        glassSunken: oklch(0.5, 0.04, hue, 0.07),
-        stroke: const Color(0xE6ffffff),
-        stroke2: oklch(0.5, 0.04, hue, 0.14),
-        shadowColor: oklch(0.45, 0.08, hue, 0.13),
-        glowColor: oklch(0.50, chroma, hue, 0.36),
+        blobs: const [clear, clear, clear],
+        ink: oklch(0.22, 0.04, hue),
+        ink2: oklch(0.45, 0.04, hue),
+        ink3: oklch(0.56, 0.035, hue),
+        glass: Colors.white,
+        glassStrong: Colors.white,
+        glassSunken: oklch(0.94, 0.014, hue),
+        stroke: line,
+        stroke2: line,
+        shadowColor: clear,
+        glowColor: clear,
         ok: oklch(0.47, 0.12, 155), okSoft: oklch(0.93, 0.055, 155),
         warn: oklch(0.50, 0.12, 65), warnSoft: oklch(0.94, 0.06, 85),
         danger: oklch(0.50, 0.19, 25), dangerSoft: oklch(0.94, 0.04, 25),
       );
     }
+    final surface = oklch(0.225, 0.037, hue);
+    final line = oklch(0.30, 0.04, hue);
     return GlassTokens(
       brightness: brightness, hue: hue, chroma: chroma,
-      brand: oklch(0.56, chroma, hue),
-      brandStrong: oklch(0.80, chroma * 0.65, hue),
-      brandSoft: oklch(0.32, chroma * 0.45, hue),
-      fillStart: oklch(0.54, chroma, hue),
-      fillEnd: oklch(0.44, chroma, hue + 10),
+      brand: oklch(0.60, chroma, hue),
+      brandStrong: oklch(0.86, chroma * 0.4, hue),
+      brandSoft: oklch(0.31, chroma * 0.42, hue),
+      fillStart: oklch(0.60, chroma, hue),
+      fillEnd: oklch(0.52, chroma, hue + 38),
       onBrand: Colors.white,
-      background: oklch(0.16, 0.03, hue),
-      surface: oklch(0.21, 0.035, hue),
-      blobs: [
-        oklch(0.42, 0.13, nightHue, 0.75),
-        oklch(0.50, chroma * 1.2, hue, 0.38),
-        oklch(0.55, 0.15, nightHue + 15, 0.35),
-      ],
-      ink: oklch(0.97, 0.01, nightHue),
-      ink2: oklch(0.83, 0.03, nightHue),
-      ink3: oklch(0.72, 0.035, nightHue),
-      glass: oklch(0.85, 0.07, nightHue, 0.09),
-      glassStrong: oklch(0.85, 0.07, nightHue, 0.17),
-      glassSunken: const Color(0x3D000000),
-      stroke: oklch(0.92, 0.05, nightHue, 0.22),
-      stroke2: oklch(0.92, 0.05, nightHue, 0.11),
-      shadowColor: const Color(0x73000000),
-      glowColor: oklch(0.54, chroma, hue, 0.45),
+      background: oklch(0.165, 0.03, hue),
+      surface: surface,
+      blobs: const [clear, clear, clear],
+      ink: oklch(0.96, 0.01, hue),
+      ink2: oklch(0.78, 0.03, hue),
+      ink3: oklch(0.67, 0.035, hue),
+      glass: surface,
+      glassStrong: surface,
+      glassSunken: oklch(0.19, 0.033, hue),
+      stroke: line,
+      stroke2: line,
+      shadowColor: clear,
+      glowColor: clear,
       ok: oklch(0.84, 0.14, 155), okSoft: oklch(0.84, 0.14, 155, 0.15),
       warn: oklch(0.86, 0.13, 85), warnSoft: oklch(0.86, 0.13, 85, 0.15),
       danger: oklch(0.78, 0.15, 22), dangerSoft: oklch(0.78, 0.15, 22, 0.17),
@@ -100,7 +94,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   /// How saturated the brand is; each brand colour has its own.
   final double chroma;
 
-  /// Bright brand: rings, progress, chart fills, glows.
+  /// Bright brand: rings, progress, chart fills, solid buttons.
   final Color brand;
 
   /// Brand that reads as text and icons on a surface.
@@ -114,11 +108,17 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   /// The flat colour under the backdrop, and the opaque colour of dialogs, sheets, and menus.
   final Color background, surface;
 
-  /// Three soft lights painted over [background]: top start, bottom end, top end.
+  /// Kept for the backdrop painter; all clear since the background is flat (D70).
   final List<Color> blobs;
   final Color ink, ink2, ink3;
+
+  /// Card fills ([glass], [glassStrong], both the surface colour now) and the recessed fill of fields.
   final Color glass, glassStrong, glassSunken;
+
+  /// The hairline that separates a surface from the background.
   final Color stroke, stroke2;
+
+  /// Clear: nothing casts a shadow or glows (D70). Kept so older call sites still compile.
   final Color shadowColor, glowColor;
   final Color ok, okSoft, warn, warnSoft, danger, dangerSoft;
 
@@ -127,11 +127,11 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   LinearGradient get fill => LinearGradient(
       begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [fillStart, fillEnd]);
 
-  List<BoxShadow> get shadow => [BoxShadow(color: shadowColor, blurRadius: 34, offset: const Offset(0, 14))];
+  /// Always empty (D70).
+  List<BoxShadow> get shadow => const [];
 
-  List<BoxShadow> get glow => isDark
-      ? [BoxShadow(color: glowColor, blurRadius: 30)]
-      : [BoxShadow(color: glowColor, blurRadius: 24, offset: const Offset(0, 10))];
+  /// Always empty (D70).
+  List<BoxShadow> get glow => const [];
 
   /// Text colour and soft background for a [tone].
   ({Color foreground, Color background}) tone(GlassTone tone) => switch (tone) {
