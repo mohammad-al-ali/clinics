@@ -226,4 +226,140 @@ class StringsAr extends Strings {
 
   @override
   String get photoFailed => 'تعذّر فتح الصورة. حاول بصورة أخرى.';
+
+  @override
+  String get close => 'إغلاق';
+
+  @override
+  String get today => 'اليوم';
+
+  @override
+  String get tomorrow => 'غدًا';
+
+  @override
+  String get otherDate => 'تاريخ آخر';
+
+  @override
+  String get previousMonth => 'الشهر السابق';
+
+  @override
+  String get nextMonth => 'الشهر التالي';
+
+  @override
+  String weekdayShort(String day) {
+    String _temp0 = intl.Intl.selectLogic(day, {
+      'd1': 'اثنين',
+      'd2': 'ثلاثاء',
+      'd3': 'أربعاء',
+      'd4': 'خميس',
+      'd5': 'جمعة',
+      'd6': 'سبت',
+      'other': 'أحد',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get hour => 'الساعة';
+
+  @override
+  String get minute => 'الدقيقة';
+
+  @override
+  String get dayPart => 'صباحًا أو مساءً';
+
+  @override
+  String get morning => 'صباحًا';
+
+  @override
+  String get evening => 'مساءً';
+
+  @override
+  String get dayPartAuto =>
+      'صباحًا أو مساءً: تلقائي حسب الدوام (6 صباحًا إلى 5 مساءً).';
+
+  @override
+  String get dayPartByHand =>
+      'صباحًا أو مساءً: ثابت كما هو، ولا يتبدّل مع الساعة.';
+
+  @override
+  String get hideList => 'إخفاء القائمة';
+
+  @override
+  String get patient => 'المريض';
+
+  @override
+  String get patientPlaceholder => 'اسم المريض أو رقم هاتفه';
+
+  @override
+  String get similarPatients => 'مرضى مشابهون';
+
+  @override
+  String get patientSearchFailed =>
+      'تعذّر البحث في المرضى. يمكنك متابعة الكتابة.';
+
+  @override
+  String knownPatient(String phone) {
+    return 'مريض سابق · $phone';
+  }
+
+  @override
+  String get noPhone => 'بلا رقم هاتف';
+
+  @override
+  String get newPatientHint => 'مريض جديد: سيُحفظ بهذا الاسم';
+
+  @override
+  String get sameNameExists =>
+      'يوجد مريض بهذا الاسم. اختره من القائمة إن كان هو نفسه.';
+
+  @override
+  String get newPatientPhone => 'هاتف المريض الجديد (اختياري)';
+
+  @override
+  String get day => 'اليوم';
+
+  @override
+  String get arrivalTime => 'وقت الوصول';
+
+  @override
+  String get visitReason => 'سبب الزيارة (اختياري)';
+
+  @override
+  String get visitReasonPlaceholder => 'اكتب أو اختر من القائمة';
+
+  @override
+  String get visitReasons => 'أسباب الزيارة';
+
+  @override
+  String get newReasonHint =>
+      'سبب جديد: يُحفظ كما كتبته ويظهر في القائمة لاحقًا';
+
+  @override
+  String get appointmentNote => 'ملاحظة للموعد (اختياري)';
+
+  @override
+  String get bookAppointment => 'حجز الموعد';
+
+  @override
+  String get saving => 'جارٍ الحفظ';
+
+  @override
+  String get retrySameBooking => 'إعادة محاولة الحجز نفسه';
+
+  @override
+  String get enterPatientName => 'اكتب اسم المريض أولًا.';
+
+  @override
+  String get enterNameNotPhone =>
+      'لا يوجد مريض بهذا الرقم. اكتب اسم المريض الجديد هنا ورقمه في حقل الهاتف.';
+
+  @override
+  String get bookingFailed => 'تعذّر حفظ الموعد. حاول مرة أخرى.';
+
+  @override
+  String get suggestedPatientFailed => 'تعذّر تحميل المريض المقترح.';
+
+  @override
+  String get appointmentBooked => 'تم حجز الموعد';
 }

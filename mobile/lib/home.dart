@@ -201,7 +201,7 @@ class _HomePageState extends State<HomePage> {
     final strings = context.strings;
     final patient = arrival.patient;
     final details = [
-      if (arrival.reason != null) arrival.reason!.label,
+      if (arrival.reason != null) arrival.reason!,
       if (patient.summary(widget.now()) case final summary when summary.isNotEmpty) summary,
     ].join(' · ');
     return Pressable(radius: 24, onTap: () => _openPatient(patient), child: Container(
@@ -258,7 +258,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(arrival.patient.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: g.ink, fontSize: 16.5, fontWeight: FontWeight.w700)),
-            if (arrival.reason != null) Text(arrival.reason!.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            if (arrival.reason != null) Text(arrival.reason!, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: g.ink2, fontSize: 13.5)),
             if (arrival.alerts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
                 child: AlertChips(arrival.alerts, compact: true)),

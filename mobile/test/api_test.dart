@@ -136,7 +136,7 @@ void main() {
     final store = ApiClinicStore(api, clinic);
     final arrival = (await store.today(DateTime(2026, 11, 8))).single;
     expect(arrival.status, ArrivalStatus.cancelled);
-    expect(arrival.reason, AppointmentReason.filling);
+    expect(arrival.reason, 'حشوة', reason: 'A code from an older server reads as its name');
     expect((arrival.note, arrival.statusNote, arrival.visitRecorded, arrival.version), ('سن يؤلم', 'سافر', true, 2));
     expect(arrival.alerts, [MedicalCondition.anticoagulant, MedicalCondition.asthma]);
     expect(arrival.at.hour, 10, reason: 'clinic-local time');

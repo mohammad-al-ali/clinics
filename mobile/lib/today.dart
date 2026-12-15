@@ -13,6 +13,7 @@ import 'main.dart' show clinicDataRevision;
 import 'patients/medical.dart';
 import 'patients/profile.dart';
 import 'patients/search.dart';
+import 'pickers.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -88,8 +89,7 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   Future<void> pickDay() async {
-    final selected = await showDatePicker(context: context, initialDate: day,
-      firstDate: DateTime(2020), lastDate: DateTime(2100));
+    final selected = await askForDay(context, initial: day, today: widget.now());
     if (selected != null && mounted) show(selected);
   }
 

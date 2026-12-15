@@ -12,6 +12,7 @@ import '../booking.dart';
 import '../clinic.dart';
 import '../codes.dart';
 import '../finance.dart';
+import '../kit.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../theme.dart';
 import '../ui.dart';
@@ -140,7 +141,7 @@ class _PatientPageState extends State<PatientPage> {
         showSection();
         final store = widget.store;
         final today = clinicNow(store);
-        final whatsApp = whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
+        final whatsApp = current.phone.isEmpty ? null : whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
         final summary = current.summary(today);
         return ReadingColumn(children: [
           Surface(padding: const EdgeInsets.all(20), child: Column(children: [
@@ -162,7 +163,8 @@ class _PatientPageState extends State<PatientPage> {
                 avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
                 backgroundColor: g.warnSoft,
                 side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
-                label: const Text('ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
+                label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
+                    : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
                 onPressed: () => edit(current),
               ),
             ),
@@ -176,10 +178,11 @@ class _PatientPageState extends State<PatientPage> {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('رقم الهاتف', style: TextStyle(color: g.ink2, fontSize: 13)),
-                Text(current.phone, textDirection: TextDirection.ltr,
+                Text(current.phone.isEmpty ? context.strings.noPhone : current.phone,
+                  textDirection: current.phone.isEmpty ? null : TextDirection.ltr,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ])),
-              IconButton.filledTonal(tooltip: 'اتصال', icon: const Icon(Icons.call_outlined),
+              if (current.phone.isNotEmpty) IconButton.filledTonal(tooltip: 'اتصال', icon: const Icon(Icons.call_outlined),
                   onPressed: () => launch('tel:${current.phone.replaceAll(' ', '')}')),
               const SizedBox(width: 8),
               if (whatsApp != null) IconButton.filledTonal(tooltip: 'واتساب', icon: const Icon(Icons.chat_outlined),

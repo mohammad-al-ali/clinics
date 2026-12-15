@@ -23,7 +23,7 @@ below disagree, this section wins.
 - Flutter web experience optimized for iPhone; native iOS distribution is deferred.
 - Arabic-first, RTL, clear labels, few steps, and a calm interface.
 - Quick patient search and reliable records.
-- Book an appointment before requiring a complete patient profile. A new name and phone create a minimal record.
+- Book an appointment before requiring a complete patient profile. A new name creates a minimal record; the phone is optional (D73).
 - Appointments represent arrival times, not fixed-duration treatment slots. Start with the backend before the Flutter prototype.
 - Patient basics, medical alerts, dental visit history, tooth-linked treatment plans, and basic patient balances/payments.
 - Include primary and permanent teeth, including mixed dentition. Working numbering choice is two-digit FDI; see DENTAL_RECORDS.md for evidence and boundaries.

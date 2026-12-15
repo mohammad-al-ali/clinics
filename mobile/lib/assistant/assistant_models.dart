@@ -165,7 +165,9 @@ class AssistantDraft {
     });
 
   AssistantDraft asNewPatient() => AssistantDraft(target: target, patientMatch: 'NEW', fields: fields,
-    missing: {...missing, if (fields[AssistantField.phone] == null) AssistantField.phone}, assumed: assumed,
+    // A booking takes a new patient without a phone (D73); the patient form does not.
+    missing: {...missing, if (target != AssistantScreen.bookingCreate && fields[AssistantField.phone] == null)
+      AssistantField.phone}, assumed: assumed,
     appointmentId: appointmentId);
 
   static Set<AssistantField> _fieldSet(Object? values) => {

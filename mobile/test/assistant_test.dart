@@ -9,6 +9,7 @@ import 'package:clinics_mobile/assistant/speech_input.dart';
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/pickers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -109,22 +110,21 @@ void main() {
     expect(client.sent.single.context.screen, AssistantScreen.today);
     expect(client.sent.single.context.viewedDate, day);
     expect(client.sent.single.transcript, 'طلب تجريبي');
-    expect(find.widgetWithText(TextFormField, 'لينا حسن'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'لينا حسن'), findsOneWidget);
     expect(find.text('0944555666'), findsOneWidget);
-    expect(find.text('10:30'), findsOneWidget);
+    expect(find.textContaining('10:30 صباحًا'), findsOneWidget);
     expect(find.text('مقترح من المساعد'), findsWidgets);
     expect(store.today(day), hasLength(before), reason: 'The assistant must not save');
 
-    await tapText(tester, 'مراجعة الموعد');
-    await tapText(tester, 'حفظ الموعد');
+    await tapText(tester, 'حجز الموعد');
     expect(store.today(day), hasLength(before + 1));
   });
 
   testWidgets('filling an open form keeps what the doctor typed unless they confirm', (tester) async {
     final (_, client, _) = await pumpApp(tester);
     await tapText(tester, 'موعد جديد');
-    await tester.enterText(find.byType(TextFormField).at(0), 'سامي يدوي');
-    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'سامي يدوي');
+    await tester.pumpAndSettle();
     client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.bookingCreate, patientMatch: 'NEW',
         fields: {AssistantField.name: 'لينا حسن', AssistantField.phone: '0944555666'})));
 
@@ -135,8 +135,8 @@ void main() {
     expect(context.filledFields, contains(AssistantField.name));
     expect(find.text('استبدال ما كتبته؟'), findsOneWidget);
     await tapText(tester, 'إبقاء ما كتبته');
-    expect(find.widgetWithText(TextFormField, 'سامي يدوي'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, '0944555666'), findsOneWidget, reason: 'Empty fields are filled');
+    expect(find.widgetWithText(TextField, 'سامي يدوي'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '0944555666'), findsOneWidget, reason: 'Empty fields are filled');
   });
 
   testWidgets('choosing between patients who share a name completes the draft on the device', (tester) async {
@@ -157,10 +157,9 @@ void main() {
     await tapText(tester, '000-000-0202');
 
     expect(client.sent, hasLength(1), reason: 'A pick needs no second request');
-    expect(find.text('000-000-0202'), findsOneWidget);
+    expect(find.textContaining('000-000-0202'), findsOneWidget);
     expect(find.text('افتراضي من المساعد — تحقّق منه'), findsOneWidget);
-    await tapText(tester, 'مراجعة الموعد');
-    await tapText(tester, 'حفظ الموعد');
+    await tapText(tester, 'حجز الموعد');
     expect(store.today(day).where((arrival) => arrival.patient.id == '2' && arrival.at.hour == 16), hasLength(1));
   });
 
@@ -177,7 +176,7 @@ void main() {
         fields: {AssistantField.time: '10:00'})));
     await tester.pumpAndSettle();
 
-    expect(find.text('مراجعة الموعد'), findsNothing);
+    expect(find.text('حجز الموعد'), findsNothing);
     expect(find.text('تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing, reason: 'Assistant messages appear in a window');
   });
@@ -212,7 +211,7 @@ void main() {
     expect(assistant.phase, AssistantPhase.idle);
     await tapText(tester, 'إغلاق');
     await tapText(tester, 'موعد جديد');
-    expect(find.text('مراجعة الموعد'), findsOneWidget);
+    expect(find.text('حجز الموعد'), findsOneWidget);
   });
 
   testWidgets('a typed request is sent as text, and the opened form notes what was asked', (tester) async {
@@ -231,7 +230,7 @@ void main() {
 
     expect(client.sent.single.transcript, 'احجز للينا حسن الساعة عشرة ونص');
     expect(client.sent.single.wav, isNull);
-    expect(find.widgetWithText(TextFormField, 'لينا حسن'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'لينا حسن'), findsOneWidget);
     expect(find.byKey(const ValueKey('assistant-note')), findsOneWidget);
     expect(find.text('طلبت: «احجز للينا حسن الساعة عشرة ونص»'), findsOneWidget);
     expect(find.text('جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.'), findsOneWidget);
@@ -398,8 +397,8 @@ void main() {
     await speak(tester);
     expect(find.text('مريض جديد'), findsWidgets);
     expect(find.text('يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, '41'), findsOneWidget, reason: 'A said age opens the age field');
-    expect(find.widgetWithText(TextFormField, 'محاسب'), findsOneWidget, reason: 'Extra fields unfold when filled');
+    expect(find.widgetWithText(TextField, '41'), findsOneWidget, reason: 'A said age opens the age field');
+    expect(find.widgetWithText(TextField, 'محاسب'), findsOneWidget, reason: 'Extra fields unfold when filled');
     expect(store.search('سامر'), isEmpty, reason: 'Nothing is saved before the doctor saves');
     await tapText(tester, 'حفظ المريض');
     final saved = store.search('سامر').single;
@@ -440,7 +439,7 @@ void main() {
         heard: 'أجّل موعد عمر عادل للساعة خمسة'));
     await speak(tester);
     expect(find.text('تغيير وقت الموعد'), findsOneWidget);
-    expect(find.text('17:00'), findsOneWidget);
+    expect(tester.widget<TimeWheel>(find.byType(TimeWheel)).value, const TimeOfDay(hour: 17, minute: 0));
     expect(find.text('مقترح من المساعد'), findsOneWidget);
     expect(store.getAppointment('a2').at.hour, 11, reason: 'Nothing is saved before the doctor saves');
     await tapText(tester, 'حفظ الوقت الجديد');

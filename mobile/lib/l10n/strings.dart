@@ -518,6 +518,240 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تعذّر فتح الصورة. حاول بصورة أخرى.'**
   String get photoFailed;
+
+  /// No description provided for @close.
+  ///
+  /// In ar, this message translates to:
+  /// **'إغلاق'**
+  String get close;
+
+  /// No description provided for @today.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get today;
+
+  /// No description provided for @tomorrow.
+  ///
+  /// In ar, this message translates to:
+  /// **'غدًا'**
+  String get tomorrow;
+
+  /// No description provided for @otherDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ آخر'**
+  String get otherDate;
+
+  /// No description provided for @previousMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر السابق'**
+  String get previousMonth;
+
+  /// No description provided for @nextMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر التالي'**
+  String get nextMonth;
+
+  /// No description provided for @weekdayShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'{day, select, d1{اثنين} d2{ثلاثاء} d3{أربعاء} d4{خميس} d5{جمعة} d6{سبت} other{أحد}}'**
+  String weekdayShort(String day);
+
+  /// No description provided for @hour.
+  ///
+  /// In ar, this message translates to:
+  /// **'الساعة'**
+  String get hour;
+
+  /// No description provided for @minute.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدقيقة'**
+  String get minute;
+
+  /// No description provided for @dayPart.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحًا أو مساءً'**
+  String get dayPart;
+
+  /// No description provided for @morning.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحًا'**
+  String get morning;
+
+  /// No description provided for @evening.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساءً'**
+  String get evening;
+
+  /// No description provided for @dayPartAuto.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحًا أو مساءً: تلقائي حسب الدوام (6 صباحًا إلى 5 مساءً).'**
+  String get dayPartAuto;
+
+  /// No description provided for @dayPartByHand.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحًا أو مساءً: ثابت كما هو، ولا يتبدّل مع الساعة.'**
+  String get dayPartByHand;
+
+  /// No description provided for @hideList.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء القائمة'**
+  String get hideList;
+
+  /// No description provided for @patient.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض'**
+  String get patient;
+
+  /// No description provided for @patientPlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المريض أو رقم هاتفه'**
+  String get patientPlaceholder;
+
+  /// No description provided for @similarPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرضى مشابهون'**
+  String get similarPatients;
+
+  /// No description provided for @patientSearchFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر البحث في المرضى. يمكنك متابعة الكتابة.'**
+  String get patientSearchFailed;
+
+  /// No description provided for @knownPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض سابق · {phone}'**
+  String knownPatient(String phone);
+
+  /// No description provided for @noPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا رقم هاتف'**
+  String get noPhone;
+
+  /// No description provided for @newPatientHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض جديد: سيُحفظ بهذا الاسم'**
+  String get newPatientHint;
+
+  /// No description provided for @sameNameExists.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوجد مريض بهذا الاسم. اختره من القائمة إن كان هو نفسه.'**
+  String get sameNameExists;
+
+  /// No description provided for @newPatientPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف المريض الجديد (اختياري)'**
+  String get newPatientPhone;
+
+  /// No description provided for @day.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get day;
+
+  /// No description provided for @arrivalTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت الوصول'**
+  String get arrivalTime;
+
+  /// No description provided for @visitReason.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الزيارة (اختياري)'**
+  String get visitReason;
+
+  /// No description provided for @visitReasonPlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب أو اختر من القائمة'**
+  String get visitReasonPlaceholder;
+
+  /// No description provided for @visitReasons.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسباب الزيارة'**
+  String get visitReasons;
+
+  /// No description provided for @newReasonHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب جديد: يُحفظ كما كتبته ويظهر في القائمة لاحقًا'**
+  String get newReasonHint;
+
+  /// No description provided for @appointmentNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة للموعد (اختياري)'**
+  String get appointmentNote;
+
+  /// No description provided for @bookAppointment.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجز الموعد'**
+  String get bookAppointment;
+
+  /// No description provided for @saving.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الحفظ'**
+  String get saving;
+
+  /// No description provided for @retrySameBooking.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة محاولة الحجز نفسه'**
+  String get retrySameBooking;
+
+  /// No description provided for @enterPatientName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب اسم المريض أولًا.'**
+  String get enterPatientName;
+
+  /// No description provided for @enterNameNotPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد مريض بهذا الرقم. اكتب اسم المريض الجديد هنا ورقمه في حقل الهاتف.'**
+  String get enterNameNotPhone;
+
+  /// No description provided for @bookingFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الموعد. حاول مرة أخرى.'**
+  String get bookingFailed;
+
+  /// No description provided for @suggestedPatientFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل المريض المقترح.'**
+  String get suggestedPatientFailed;
+
+  /// No description provided for @appointmentBooked.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حجز الموعد'**
+  String get appointmentBooked;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

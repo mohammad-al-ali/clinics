@@ -154,7 +154,8 @@ enum ArrivalStatus {
   }
 }
 
-/// Why the patient is coming (D27). Optional.
+/// The common visit reasons: the first suggestions of the booking form, and the codes the assistant
+/// answers with. An appointment itself holds free text (D69).
 enum AppointmentReason {
   checkup('CHECKUP', 'فحص'),
   cleaning('CLEANING', 'تنظيف'),
@@ -177,6 +178,16 @@ enum AppointmentReason {
     }
     return null;
   }
+
+  /// The text of a reason: a code becomes its name, anything else stays as written.
+  static String? textOf(Object? value) => value is! String || value.trim().isEmpty ? null
+      : parse(value)?.label ?? value.trim();
+
+  /// What a clinic that has booked nothing yet is offered.
+  static List<String> get suggestions => [
+    for (final reason in values) if (reason != other) reason.label,
+    'تبييض', 'زراعة',
+  ];
 }
 
 /// Common procedures the visit form offers as one-tap choices (D29). The visit stores the Arabic

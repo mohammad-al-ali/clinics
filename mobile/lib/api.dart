@@ -476,13 +476,16 @@ class ApiClinicStore implements ClinicStore {
   };
 
   @override
-  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, String? reason,
       String? note}) async {
     final body = {
       if (patient != null) 'patientId': patient.id
-      else 'newPatient': {'name': name!.trim(), 'phone': phone!.trim()},
+      else 'newPatient': {
+        'name': name!.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      },
       'arrivalAt': at.toUtc().toIso8601String(),
-      if (reason != null) 'reason': reason.wire,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     };
     final fingerprint = jsonEncode(body);
@@ -497,6 +500,10 @@ class ApiClinicStore implements ClinicStore {
       rethrow;
     }
   }
+
+  @override
+  Future<List<String>> appointmentReasons() async =>
+      (await api.request('GET', '/api/appointments/reasons') as List).cast<String>();
 
   void bookingAccepted() => _bookingKeys.clear();
 }

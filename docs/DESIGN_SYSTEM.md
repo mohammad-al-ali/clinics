@@ -27,6 +27,12 @@ the clinic app applies it.
 - Token values, type sizes, component shapes, and layouts in `design-system/`.
 - Clinic screens as drawn in `design-system/clinic.html`: the next appointment as the one brand panel on the day screen, patient record tabs (ملخص، الأسنان، الزيارات، الحساب), booking on one surface with no review step, and a three-pane desktop layout.
 
+## Pickers (D69, D70, D73, D74)
+`mobile/lib/pickers.dart` holds the only ways to pick a value. Do not use Material's date or time picker.
+- `SuggestField`: one field that searches and accepts new text, with the list under it.
+- `DayField` and `askForDay`: today, tomorrow, or the calendar; the second opens it in a window.
+- `TimeWheel` and `askForTime`: hour, minute, and morning or evening on three columns.
+
 ## Rules kept from earlier decisions
 - Navigation (D26, D75): bottom bar on phones, rail from 600 px.
 - Status tags are always icon, word, and colour. Medical alerts appear once per screen (D25).

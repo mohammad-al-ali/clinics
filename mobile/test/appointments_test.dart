@@ -2,6 +2,7 @@ import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/floating.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/pickers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,9 @@ Future<void> openMenu(WidgetTester tester, String name) async {
   await tester.tap(find.descendant(of: card(name), matching: find.byTooltip('إجراءات الموعد')));
   await tester.pumpAndSettle();
 }
+
+final patientField = find.descendant(of: find.byType(SuggestField<Patient>), matching: find.byType(TextField));
+final reasonField = find.descendant(of: find.byType(SuggestField<String>), matching: find.byType(TextField));
 
 void main() {
   test('status changes follow the server rules', () {
@@ -140,13 +144,10 @@ void main() {
     final save = find.widgetWithText(PillButton, 'حفظ الوقت الجديد');
     expect(tester.widget<PillButton>(save).onTap, isNull, reason: 'nothing changed yet');
 
-    await tester.tap(find.text(fullDate(day)).last);
+    await tapText(tester, 'تاريخ آخر');
+    await tester.tap(find.descendant(of: find.byType(MonthCalendar), matching: find.text('10')));
     await tester.pumpAndSettle();
-    final picker = find.byType(DatePickerDialog);
-    final labels = MaterialLocalizations.of(tester.element(picker));
-    await tester.tap(find.descendant(of: picker, matching: find.text(labels.formatDecimal(10))));
-    await tester.tap(find.descendant(of: picker, matching: find.text(labels.okButtonLabel)));
-    await tester.pumpAndSettle();
+    expect(find.byType(MonthCalendar), findsNothing, reason: 'choosing a day closes the calendar');
     await tester.tap(save);
     await tester.pumpAndSettle();
 
@@ -158,30 +159,27 @@ void main() {
   testWidgets('a booking keeps an optional reason and note, shown on the card', (tester) async {
     final store = await pumpApp(tester);
     await tapText(tester, 'موعد جديد');
-    await tester.enterText(find.byType(TextFormField).at(0), 'مريض تجريبي');
-    await tester.enterText(find.byType(TextFormField).at(1), '000-000-0404');
-    await tapText(tester, 'حدد وقت الوصول');
-    final picker = find.byType(TimePickerDialog);
-    final ok = MaterialLocalizations.of(tester.element(picker)).okButtonLabel;
-    await tester.tap(find.descendant(of: picker, matching: find.text(ok)));
+    await tester.enterText(patientField, 'مريض تجريبي');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(reasonField);
+    await tester.enterText(reasonField, 'حشو');
     await tester.pumpAndSettle();
     await tapText(tester, 'حشوة');
-    final note = find.widgetWithText(TextFormField, 'ملاحظة للموعد (اختياري)');
+    final note = find.byKey(const ValueKey('booking-note'));
     await tester.ensureVisible(note);
     await tester.enterText(note, ' يفضّل الصباح ');
-    await tapText(tester, 'مراجعة الموعد');
-    expect(find.text('السبب: حشوة'), findsOneWidget);
-    expect(find.text('ملاحظة: يفضّل الصباح'), findsOneWidget);
-    await tapText(tester, 'حفظ الموعد');
+    await tester.pumpAndSettle();
+    expect(find.textContaining(' · حشوة'), findsOneWidget, reason: 'the line above the button repeats it');
+    await tapText(tester, 'حجز الموعد');
 
     final saved = store.today(day).firstWhere((arrival) => arrival.patient.name == 'مريض تجريبي');
-    expect((saved.reason, saved.note), (AppointmentReason.filling, 'يفضّل الصباح'));
+    expect((saved.reason, saved.note), ('حشوة', 'يفضّل الصباح'));
     expect(find.descendant(of: card('مريض تجريبي'), matching: find.text('يفضّل الصباح')), findsOneWidget);
   });
 
   testWidgets('the record lists upcoming and past appointments with their actions', (tester) async {
     final store = await pumpApp(tester);
-    store.book(DateTime(2026, 11, 2, 10), patient: store.getPatient('1'), reason: AppointmentReason.checkup);
+    store.book(DateTime(2026, 11, 2, 10), patient: store.getPatient('1'), reason: 'فحص');
     await tester.tap(find.text('نور سالم'));
     await tester.pumpAndSettle();
     final list = find.byType(Scrollable).first;

@@ -201,7 +201,7 @@ class PatientCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: AlertChips(patient.alerts, compact: true),
           ),
-          Text(patient.phone, textDirection: TextDirection.ltr,
+          if (patient.phone.isNotEmpty) Text(patient.phone, textDirection: TextDirection.ltr,
             style: TextStyle(color: g.ink2, fontSize: 15)),
         ])),
         const SizedBox(width: 4),

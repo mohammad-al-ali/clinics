@@ -10,6 +10,7 @@ import 'finance.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'money.dart';
+import 'pickers.dart';
 import 'tooth_picker.dart';
 import 'ui.dart';
 
@@ -128,14 +129,12 @@ class _VisitPageState extends State<VisitPage> {
 
   Future<void> pickDay() async {
     final today = DateUtils.dateOnly(clinicNow(widget.store));
-    final picked = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2020), lastDate: today);
+    final picked = await askForDay(context, initial: day, today: today, last: today);
     if (picked != null && mounted) setState(() => day = picked);
   }
 
   Future<void> pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: time,
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!));
+    final picked = await askForTime(context, initial: time);
     if (picked != null && mounted) setState(() => time = picked);
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -6,10 +8,11 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
-import 'main.dart' show clinicDataRevision;
+import 'floating.dart';
+import 'kit.dart';
+import 'main.dart' show clinicDataRevision, clinicNow;
 import 'patients/medical.dart';
-import 'patients/patient_form.dart';
-import 'patients/search.dart';
+import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -23,20 +26,29 @@ Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime d
           builder: (_) => Dialog(
             clipBehavior: Clip.antiAlias,
             insetPadding: const EdgeInsets.all(24),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680), child: page),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560, maxHeight: 860), child: page),
           ))
       : await open<Arrival>(context, page);
   if (saved == null || !context.mounted) return saved;
   if (store is ApiClinicStore) store.bookingAccepted();
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حجز الموعد')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.appointmentBooked)));
   return saved;
 }
 
 String _clock(TimeOfDay time) =>
     '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
+/// Where the wheel starts: the next half hour when booking for today, so it is never a time that has
+/// passed, otherwise ten in the morning.
+TimeOfDay firstTime(DateTime day, DateTime now) {
+  final next = (now.hour * 60 + now.minute + 29) ~/ 30 * 30;
+  return DateUtils.isSameDay(day, now) && next >= 6 * 60 && next < 24 * 60
+      ? TimeOfDay(hour: next ~/ 60, minute: next % 60) : const TimeOfDay(hour: 10, minute: 0);
+}
+
+/// A booking on one screen (D69): one field finds a patient or names a new one, then the day, the time
+/// on a wheel, and the reason. The line above the button repeats what will be saved.
 class BookingPage extends StatefulWidget {
   const BookingPage({super.key, required this.store, required this.day, this.inDialog = false, this.draft,
     this.initialPatient});
@@ -54,53 +66,87 @@ class BookingPage extends StatefulWidget {
 }
 
 class _BookingPageState extends State<BookingPage> {
-  final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
+  final reason = TextEditingController();
   final note = TextEditingController();
   final suggestions = SuggestedFields();
 
-  /// Optional, like the note (D27).
-  AppointmentReason? reason;
-  bool reasonEdited = false;
-  late DateTime day = widget.day;
+  late final DateTime now = clinicNow(widget.store);
+
+  /// A past day on the list behind is not a day to book on, so the form starts from today (D74).
+  late DateTime day = DateUtils.dateOnly(widget.day.isBefore(DateUtils.dateOnly(now)) ? now : widget.day);
+  late TimeOfDay time = firstTime(day, now);
   bool dayEdited = false;
   bool timeEdited = false;
-  late bool isNew;
-  bool reviewing = false;
   bool saving = false;
   bool uncertain = false;
+
+  /// The existing patient chosen from the list. Null means the typed name is a new patient.
   Patient? selected;
-  TimeOfDay? time;
+
+  /// The last search found this exact name.
+  bool nameExists = false;
+
+  /// The reasons this clinic has used. The common ones follow them in the list.
+  List<String> usedReasons = const [];
   String? error;
 
   bool get locked => saving || uncertain;
+  String get typedName => name.text.trim();
+
+  /// A number typed where the name goes, which found nobody, must not become a name.
+  bool get typedPhone => selected == null && RegExp(r'^[\d\s()+-]{3,}$').hasMatch(foldArabic(name.text));
 
   @override
   void initState() {
     super.initState();
-    selected = widget.initialPatient;
-    isNew = selected == null;
-    final draft = widget.draft;
+    if (widget.initialPatient case final patient?) _choose(patient);
     // A fresh form has nothing the doctor typed, so nothing needs confirming.
-    if (draft != null) _fill(draft, selected);
+    if (widget.draft case final draft?) _fill(draft, widget.initialPatient);
+    unawaited(_loadReasons());
+  }
+
+  Future<void> _loadReasons() async {
+    try {
+      final used = await widget.store.appointmentReasons();
+      if (mounted) setState(() => usedReasons = used);
+    } on Exception {
+      // The common reasons remain, and any reason can be typed.
+    }
   }
 
   @override
   void dispose() {
     name.dispose();
     phone.dispose();
+    reason.dispose();
     note.dispose();
     super.dispose();
   }
 
+  List<String> get reasons {
+    final seen = <String>{};
+    return [for (final text in [...usedReasons, ...AppointmentReason.suggestions]) if (seen.add(foldArabic(text))) text];
+  }
+
+  bool get newReason {
+    final typed = foldArabic(reason.text);
+    return typed.isNotEmpty && !reasons.any((known) => foldArabic(known) == typed);
+  }
+
+  void _choose(Patient patient) {
+    selected = patient;
+    name.text = patient.name;
+    nameExists = false;
+  }
+
   Set<AssistantField> filledFields() => {
     AssistantField.date,
-    if (time != null) AssistantField.time,
-    if (isNew && name.text.trim().isNotEmpty) AssistantField.name,
-    if (isNew && phone.text.trim().isNotEmpty) AssistantField.phone,
-    if (!isNew && selected != null) AssistantField.name,
-    if (reason != null) AssistantField.reason,
+    if (timeEdited || suggestions.hint(AssistantField.time) != null) AssistantField.time,
+    if (typedName.isNotEmpty) AssistantField.name,
+    if (selected == null && phone.text.trim().isNotEmpty) AssistantField.phone,
+    if (reason.text.trim().isNotEmpty) AssistantField.reason,
     if (note.text.trim().isNotEmpty) AssistantField.note,
   };
 
@@ -111,22 +157,20 @@ class _BookingPageState extends State<BookingPage> {
     final spokenPhone = draft.fields[AssistantField.phone];
     if (patient != null) {
       void choose() {
-        isNew = false;
-        selected = patient;
+        _choose(patient);
         suggestions.filled(AssistantField.name, patient.name);
       }
-      final blank = isNew && name.text.trim().isEmpty && phone.text.trim().isEmpty;
-      if (blank || (!isNew && (selected == null || selected!.id == patient.id))) {
+      if ((typedName.isEmpty && phone.text.trim().isEmpty) || selected?.id == patient.id) {
         choose();
       } else {
-        changes.add(FieldChange('المريض', isNew ? name.text : selected!.name,
-            '${patient.name} — ${patient.phone}', choose));
+        changes.add(FieldChange('المريض', typedName, [patient.name, if (patient.phone.isNotEmpty) patient.phone]
+            .join(' — '), choose));
       }
     } else if (spokenName != null || spokenPhone != null) {
-      if (!isNew && selected != null) {
+      if (selected != null) {
         changes.add(FieldChange('المريض', selected!.name, 'مريض جديد ${spokenName ?? ''}'.trim(), () {
-          isNew = true;
           selected = null;
+          name.clear();
           for (final (field, controller) in [(AssistantField.name, name), (AssistantField.phone, phone)]) {
             final value = draft.fields[field];
             if (value != null) {
@@ -136,7 +180,6 @@ class _BookingPageState extends State<BookingPage> {
           }
         }));
       } else {
-        isNew = true;
         changes.addAll([
           offerText(suggestions, draft, AssistantField.name, 'الاسم', name),
           offerText(suggestions, draft, AssistantField.phone, 'الهاتف', phone),
@@ -146,41 +189,39 @@ class _BookingPageState extends State<BookingPage> {
     final date = draft.date;
     if (date != null && !DateUtils.isSameDay(date, day)) {
       void move() {
-        day = DateTime(date.year, date.month, date.day);
+        day = DateUtils.dateOnly(date);
         dayEdited = false;
         suggestions.filled(AssistantField.date, isoDate(date));
       }
       if (!dayEdited) {
         move();
       } else {
-        changes.add(FieldChange('اليوم', isoDate(day), isoDate(date), move));
+        changes.add(FieldChange('اليوم', fullDate(day), fullDate(date), move));
       }
     }
-    final spoken = draft.time;
-    if (spoken != null) {
+    if (draft.time case final spoken?) {
       final proposed = TimeOfDay(hour: spoken.hour, minute: spoken.minute);
       void set() {
         time = proposed;
         timeEdited = false;
         suggestions.filled(AssistantField.time, _clock(proposed), assumed: draft.assumed.contains(AssistantField.time));
       }
-      if (time == null || !timeEdited) {
+      if (!timeEdited) {
         set();
       } else if (proposed != time) {
-        changes.add(FieldChange('وقت الوصول', _clock(time!), _clock(proposed), set));
+        changes.add(FieldChange('وقت الوصول', _clock(time), _clock(proposed), set));
       }
     }
-    final spokenReason = AppointmentReason.parse(draft.fields[AssistantField.reason]);
-    if (spokenReason != null && spokenReason != reason) {
-      void choose() {
-        reason = spokenReason;
-        reasonEdited = false;
-        suggestions.filled(AssistantField.reason, spokenReason.wire);
+    final spokenReason = AppointmentReason.textOf(draft.fields[AssistantField.reason]);
+    if (spokenReason != null && spokenReason != reason.text) {
+      void set() {
+        reason.text = spokenReason;
+        suggestions.filled(AssistantField.reason, spokenReason);
       }
-      if (reason == null || !reasonEdited) {
-        choose();
+      if (suggestions.untouched(AssistantField.reason, reason.text)) {
+        set();
       } else {
-        changes.add(FieldChange('سبب الزيارة', reason!.label, spokenReason.label, choose));
+        changes.add(FieldChange('سبب الزيارة', reason.text, spokenReason, set));
       }
     }
     if (offerText(suggestions, draft, AssistantField.note, 'ملاحظة الموعد', note) case final change?) {
@@ -190,14 +231,14 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   Future<void> applyDraft(AssistantDraft draft) async {
-    if (locked || reviewing) return;
+    if (locked) return;
     Patient? patient;
     final id = draft.patientId;
     if (id != null) {
       try {
         patient = await widget.store.getPatient(id);
       } on Exception {
-        if (mounted) setState(() => error = 'تعذّر تحميل المريض المقترح.');
+        if (mounted) setState(() => error = context.strings.suggestedPatientFailed);
         return;
       }
     }
@@ -207,200 +248,196 @@ class _BookingPageState extends State<BookingPage> {
     if (changes.isNotEmpty && await confirmChanges(context, changes) && mounted) setState(() {});
   }
 
-  Future<void> review() async {
-    if (reviewing || saving || !form.currentState!.validate()) return;
-    final chosen = selected;
-    final arrival = time;
-    if ((!isNew && chosen == null) || arrival == null) {
-      setState(() => error = !isNew && chosen == null
-        ? 'اختر مريضًا للموعد.' : 'حدد وقت الوصول.');
+  Future<void> save() async {
+    if (saving) return;
+    final strings = context.strings;
+    final patient = selected;
+    if (patient == null && (typedName.isEmpty || typedPhone)) {
+      setState(() => error = typedName.isEmpty ? strings.enterPatientName : strings.enterNameNotPhone);
       return;
     }
-    DateTime at;
+    final store = widget.store;
+    final DateTime at;
     try {
-      at = widget.store is ApiClinicStore
-          ? (widget.store as ApiClinicStore).arrival(day, arrival.hour, arrival.minute)
-          : DateTime(day.year, day.month, day.day, arrival.hour, arrival.minute);
+      at = store is ApiClinicStore ? store.arrival(day, time.hour, time.minute)
+          : DateTime(day.year, day.month, day.day, time.hour, time.minute);
     } on ApiFailure catch (failure) {
       setState(() => error = failure.message);
       return;
     }
-    final newPatient = isNew;
-    final patientName = newPatient ? name.text.trim() : chosen!.name;
-    final patientPhone = newPatient ? phone.text.trim() : chosen!.phone;
-    setState(() => reviewing = true);
     FocusScope.of(context).unfocus();
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('مراجعة الموعد'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(patientName),
-            Text(patientPhone, textDirection: TextDirection.ltr),
-            Text(fullDate(day)),
-            Text('وقت الوصول: ${MaterialLocalizations.of(dialog).formatTimeOfDay(arrival, alwaysUse24HourFormat: true)}'),
-            if (reason != null) Text('السبب: ${reason!.label}'),
-            if (note.text.trim().isNotEmpty) Text('ملاحظة: ${note.text.trim()}'),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('تعديل')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('حفظ الموعد')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    setState(() => reviewing = false);
-    if (confirm != true) return;
     setState(() { saving = true; error = null; });
     try {
-      final saved = await widget.store.book(at, patient: newPatient ? null : chosen,
-        name: patientName, phone: patientPhone, reason: reason, note: note.text);
-      if (mounted) Navigator.pop(this.context, saved);
+      final saved = await store.book(at, patient: patient, name: typedName, phone: phone.text,
+          reason: reason.text, note: note.text);
+      if (mounted) Navigator.pop(context, saved);
     } on Exception catch (failure) {
-      if (mounted) setState(() {
-        saving = false;
-        uncertain = failure is ApiFailure && failure.uncertain;
-        error = failure is ApiFailure ? failure.message : 'تعذر حفظ الموعد. حاول مرة أخرى.';
-      });
+      if (mounted) {
+        setState(() {
+          saving = false;
+          uncertain = failure is ApiFailure && failure.uncertain;
+          error = failure is ApiFailure ? failure.message : strings.bookingFailed;
+        });
+      }
     }
+  }
+
+  void _edited(AssistantField field, [VoidCallback? change]) => setState(() {
+    change?.call();
+    suggestions.edited(field);
+    error = null;
+  });
+
+  /// What the patient field will do with its text.
+  Widget? _patientHint(BuildContext context) {
+    final strings = context.strings;
+    if (selected case final patient?) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FieldHint(strings.knownPatient(patient.phone.isEmpty ? strings.noPhone : '\u2066${patient.phone}\u2069'),
+            icon: Icons.check_circle_rounded, tone: GlassTone.ok),
+        // The patient's alerts, seen before the appointment is set.
+        if (patient.alerts.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 4),
+            child: AlertChips(patient.alerts)),
+      ]);
+    }
+    if (typedName.isEmpty) return null;
+    if (typedPhone) return FieldHint(strings.enterNameNotPhone, tone: GlassTone.warn);
+    if (nameExists) return FieldHint(strings.sameNameExists, icon: Icons.warning_rounded, tone: GlassTone.warn);
+    return FieldHint(strings.newPatientHint, icon: Icons.person_add_alt_1_rounded);
   }
 
   @override
   Widget build(BuildContext context) {
-    final labels = MaterialLocalizations.of(context);
+    final g = context.glass;
+    final strings = context.strings;
+    Widget suggested(AssistantField field) {
+      final hint = suggestions.hint(field);
+      return hint == null ? const SizedBox.shrink() : SuggestionHint(hint);
+    }
+    final summary = [
+      if (typedName.isNotEmpty) typedName,
+      fullDate(day),
+      // As the wheel shows it: twelve hours, with morning or evening.
+      '${time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod}:${'${time.minute}'.padLeft(2, '0')} '
+          '${time.hour < 12 ? strings.morning : strings.evening}',
+      if (reason.text.trim().isNotEmpty) reason.text.trim(),
+    ].join(' · ');
     return AssistantScope(
       screen: AssistantScreen.bookingCreate,
       viewedDate: day,
       filledFields: filledFields,
       onDraft: applyDraft,
-      // Keep the microphone above the review bar on phones.
-      micClearance: widget.inDialog ? 0 : 84,
+      // Keep the microphone above the booking bar on phones.
+      micClearance: widget.inDialog ? 0 : 112,
       child: Scaffold(
-        appBar: AppBar(title: const Text('موعد جديد'),
-          leading: widget.inDialog ? const CloseButton() : null),
-        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SafeArea(
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: Center(heightFactor: 1, child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+        backgroundColor: g.background,
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : DecoratedBox(
+          decoration: BoxDecoration(color: g.surface, border: Border(top: BorderSide(color: g.stroke))),
+          child: SafeArea(
+            minimum: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+            child: Center(heightFactor: 1, child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
-                  child: Notice(error!, error: true)),
-                FilledButton(
-                  onPressed: saving || reviewing ? null : review,
-                  child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة محاولة الحجز نفسه' : 'مراجعة الموعد'),
-                ),
-              ],
-            ),
-          )),
+                    child: Notice(error!, error: true)),
+                Row(children: [
+                  Icon(Icons.event_rounded, size: 20, color: g.brandStrong),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(summary, key: const ValueKey('booking-summary'), maxLines: 2,
+                      overflow: TextOverflow.ellipsis, style: TextStyle(color: g.ink2, fontSize: 14, height: 1.4))),
+                ]),
+                const SizedBox(height: 8),
+                PillButton(saving ? strings.saving : uncertain ? strings.retrySameBooking : strings.bookAppointment,
+                    icon: saving ? null : Icons.check_circle_rounded, filled: true, onTap: saving ? null : save),
+              ]),
+            )),
+          ),
         ),
-        body: Form(
-          key: form,
-          child: ReadingColumn(children: [
-            const Text('بيانات المريض', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, children: [
-              ChoiceChip(label: const Text('مريض جديد'), selected: isNew,
-                onSelected: locked ? null : (_) => setState(() { isNew = true; error = null; })),
-              ChoiceChip(label: const Text('مريض موجود'), selected: !isNew,
-                onSelected: locked ? null : (_) => setState(() { isNew = false; error = null; })),
-            ]),
-            const SizedBox(height: 12),
-            if (isNew) ...[
-              PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !locked,
-                onEdited: (field) => setState(() => suggestions.edited(field))),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('يكفي الاسم والهاتف للحجز السريع، ويمكن إكمال بقية البيانات لاحقًا من ملف المريض.',
-                    style: TextStyle(color: context.glass.ink2, fontSize: 13)),
-              ),
-            ] else ...[
-              OutlinedButton.icon(
-                icon: const Icon(Icons.search),
-                label: Text(selected?.name ?? 'ابحث واختر مريضًا'),
-                onPressed: locked ? null : () async {
-                  final patient = await open<Patient>(context, PatientSearch(store: widget.store, pick: true));
-                  if (mounted && patient != null) {
-                    setState(() { selected = patient; error = null; suggestions.edited(AssistantField.name); });
-                  }
-                },
-              ),
-              if (selected != null)
-                Align(alignment: AlignmentDirectional.centerStart,
-                  child: Text(selected!.phone, textDirection: TextDirection.ltr)),
-              // The patient's alerts, seen before the appointment is set.
-              if (selected != null && selected!.alerts.isNotEmpty) Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(alignment: AlignmentDirectional.centerStart, child: AlertChips(selected!.alerts)),
-              ),
-              if (suggestions.hint(AssistantField.name) case final hint?) SuggestionHint(hint),
-            ],
-            const SizedBox(height: 24),
-            const Text('وقت الوصول', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.calendar_today_outlined, size: 18),
-              label: Text(fullDate(day)),
-              onPressed: locked ? null : () async {
-                final picked = await showDatePicker(context: context, initialDate: day,
-                  firstDate: DateTime(2020), lastDate: DateTime(2100));
-                if (mounted && picked != null) {
-                  setState(() { day = picked; dayEdited = true; suggestions.edited(AssistantField.date); error = null; });
-                }
-              },
-            ),
-            if (suggestions.hint(AssistantField.date) case final hint?) SuggestionHint(hint),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.schedule),
-              label: Text(time == null ? 'حدد وقت الوصول' : labels.formatTimeOfDay(time!, alwaysUse24HourFormat: true)),
-              onPressed: locked ? null : () async {
-                final value = await showTimePicker(
-                  context: context,
-                  initialTime: time ?? TimeOfDay.fromDateTime(day),
-                  builder: (context, child) => MediaQuery(
-                    data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-                    child: child!,
-                  ),
-                );
-                if (mounted && value != null) {
-                  setState(() { time = value; timeEdited = true; suggestions.edited(AssistantField.time); error = null; });
-                }
-              },
-            ),
-            if (suggestions.hint(AssistantField.time) case final hint?) SuggestionHint(hint),
-            const SizedBox(height: 24),
-            const Text('سبب الزيارة (اختياري)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final value in AppointmentReason.values) ChoiceChip(
-                label: Text(value.label),
-                selected: reason == value,
-                onSelected: locked ? null : (on) => setState(() {
-                  reason = on ? value : null;
-                  reasonEdited = true;
-                  suggestions.edited(AssistantField.reason);
-                }),
-              ),
-            ]),
-            if (suggestions.hint(AssistantField.reason) case final hint?) SuggestionHint(hint),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: note,
+        body: HeaderPage(
+          maxWidth: 560,
+          header: HeaderBar(
+            leading: HeaderButton(icon: widget.inDialog ? Icons.close_rounded : Icons.arrow_back_rounded,
+                tooltip: widget.inDialog ? strings.close : strings.back, onTap: () => Navigator.maybePop(context)),
+            title: strings.newAppointment,
+          ),
+          children: [
+            SuggestField<Patient>(
+              controller: name,
+              label: strings.patient,
+              listTitle: strings.similarPatients,
+              placeholder: strings.patientPlaceholder,
+              icon: Icons.person_rounded,
               enabled: !locked,
-              maxLength: 200,
-              minLines: 1,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'ملاحظة للموعد (اختياري)'),
-              onChanged: (_) => setState(() => suggestions.edited(AssistantField.note)),
+              delay: const Duration(milliseconds: 250),
+              options: (typed) => typed.isEmpty ? const <Patient>[] : widget.store.search(typed),
+              textOf: (patient) => patient.name,
+              detailOf: (patient) => patient.phone,
+              failedText: strings.patientSearchFailed,
+              onFound: (found) => setState(() => nameExists = selected == null && typedName.isNotEmpty
+                  && found.any((patient) => foldArabic(patient.name) == foldArabic(name.text))),
+              onTyped: (_) => _edited(AssistantField.name, () { selected = null; nameExists = false; }),
+              onChosen: (patient) => _edited(AssistantField.name, () => _choose(patient)),
+              below: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ?_patientHint(context),
+                suggested(AssistantField.name),
+              ]),
             ),
-            if (suggestions.hint(AssistantField.note) case final hint?) SuggestionHint(hint),
+            if (selected == null && typedName.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FieldBlock(label: strings.newPatientPhone, below: suggested(AssistantField.phone),
+                child: Semantics(label: strings.newPatientPhone, child: TextField(
+                  key: const ValueKey('new-patient-phone'),
+                  controller: phone, enabled: !locked, maxLength: 40, keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 17),
+                  decoration: InputDecoration(counterText: '', hintText: '09xx xxx xxx',
+                      prefixIcon: Icon(Icons.call_rounded, color: g.brandStrong)),
+                  onChanged: (_) => _edited(AssistantField.phone),
+                ))),
+            ],
             const SizedBox(height: 18),
-          ]),
+            DayField(label: strings.day, day: day, today: now, enabled: !locked,
+              onChanged: (picked) => _edited(AssistantField.date, () {
+                day = picked;
+                dayEdited = true;
+                if (!timeEdited && suggestions.hint(AssistantField.time) == null) time = firstTime(day, now);
+              }),
+              below: suggested(AssistantField.date),
+            ),
+            const SizedBox(height: 18),
+            FieldBlock(label: strings.arrivalTime, below: suggested(AssistantField.time), child: TimeWheel(
+              value: time, enabled: !locked,
+              onChanged: (picked) => _edited(AssistantField.time, () { time = picked; timeEdited = true; }),
+            )),
+            const SizedBox(height: 18),
+            SuggestField<String>(
+              controller: reason,
+              label: strings.visitReason,
+              listTitle: strings.visitReasons,
+              placeholder: strings.visitReasonPlaceholder,
+              icon: Icons.medical_services_rounded,
+              enabled: !locked,
+              maxLength: 80,
+              // A known reason shows the whole list, so another can be chosen without clearing the field.
+              options: (typed) => typed.isEmpty || !newReason ? reasons
+                  : [for (final known in reasons) if (foldArabic(known).contains(foldArabic(typed))) known],
+              textOf: (text) => text,
+              onTyped: (_) => _edited(AssistantField.reason),
+              onChosen: (_) => _edited(AssistantField.reason),
+              below: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (newReason) FieldHint(strings.newReasonHint, icon: Icons.edit_rounded),
+                suggested(AssistantField.reason),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            FieldBlock(label: strings.appointmentNote, below: suggested(AssistantField.note),
+              child: Semantics(label: strings.appointmentNote, child: TextField(
+                key: const ValueKey('booking-note'),
+                controller: note, enabled: !locked, maxLength: 200, minLines: 1, maxLines: 3,
+                style: const TextStyle(fontSize: 17),
+                decoration: const InputDecoration(counterText: ''),
+                onChanged: (_) => _edited(AssistantField.note),
+              ))),
+          ],
         ),
       ),
     );

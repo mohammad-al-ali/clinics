@@ -14,6 +14,8 @@ class Patient {
 
   final String id;
   final String name;
+
+  /// Empty for a patient booked without one (D73).
   final String phone;
   final int version;
   final Sex? sex;
@@ -52,7 +54,7 @@ class Patient {
   }
 
   factory Patient.fromJson(Map input) => Patient(
-      input['id'] as String, input['name'] as String, input['phone'] as String,
+      input['id'] as String, input['name'] as String, input['phone'] as String? ?? '',
       version: input['version'] as int,
       sex: Sex.parse(input['sex']),
       birthDate: input['birthDate'] is String ? DateTime.parse(input['birthDate'] as String) : null,
@@ -151,12 +153,12 @@ class Arrival {
 
   /// [local] turns the server's instant into clinic-local time.
   factory Arrival.fromJson(Map item, DateTime Function(DateTime instant) local) => Arrival(
-    Patient(item['patientId'] as String, item['patientName'] as String, item['patientPhone'] as String),
+    Patient(item['patientId'] as String, item['patientName'] as String, item['patientPhone'] as String? ?? ''),
     local(DateTime.parse(item['arrivalAt'] as String)),
     id: item['id'] as String,
     status: ArrivalStatus.parse(item['status']) ?? ArrivalStatus.booked,
     version: item['version'] as int,
-    reason: AppointmentReason.parse(item['reason']),
+    reason: AppointmentReason.textOf(item['reason']),
     note: item['note'] as String?,
     statusNote: item['statusNote'] as String?,
     visitRecorded: item['visitRecorded'] == true,
@@ -169,7 +171,9 @@ class Arrival {
   final String id;
   final ArrivalStatus status;
   final int version;
-  final AppointmentReason? reason;
+
+  /// Why the patient is coming, as it was typed or chosen (D69).
+  final String? reason;
   final String? note;
 
   /// The optional reason given when the arrival was cancelled.
@@ -522,8 +526,13 @@ abstract interface class ClinicStore {
   FutureOr<Patient> getPatient(String id);
   FutureOr<Patient> updatePatient(Patient patient, PatientDetails details);
   FutureOr<Patient> createPatient(PatientDetails details);
-  FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+
+  /// For [patient], or for a new one by [name] with an optional [phone] (D73).
+  FutureOr<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, String? reason,
       String? note});
+
+  /// The visit reasons this clinic has used, most used first (D70).
+  FutureOr<List<String>> appointmentReasons();
 
   /// Changing back to BOOKED undoes a change (D27). [statusNote] is kept only for a cancellation.
   FutureOr<Arrival> changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote});
@@ -576,7 +585,7 @@ class DemoClinicStore implements ClinicStore {
   DemoClinicStore(DateTime day) : _now = day {
     _arrivals.addAll([
       Arrival(_patients[0], DateTime(day.year, day.month, day.day, 9, 30), id: 'a1',
-          reason: AppointmentReason.cleaning),
+          reason: AppointmentReason.cleaning.label),
       Arrival(_patients[2], DateTime(day.year, day.month, day.day, 11), id: 'a2'),
     ]);
   }
@@ -986,17 +995,24 @@ class DemoClinicStore implements ClinicStore {
   }
 
   @override
-  Arrival book(DateTime at, {Patient? patient, String? name, String? phone, AppointmentReason? reason,
+  List<String> appointmentReasons() {
+    final uses = <String, int>{};
+    for (final arrival in _arrivals) {
+      if (arrival.reason case final reason?) uses[reason] = (uses[reason] ?? 0) + 1;
+    }
+    return uses.keys.toList()..sort((a, b) => uses[b]!.compareTo(uses[a]!));
+  }
+
+  @override
+  Arrival book(DateTime at, {Patient? patient, String? name, String? phone, String? reason,
       String? note}) {
     final cleanName = name?.trim() ?? '';
     final cleanPhone = phone?.trim() ?? '';
-    if (patient == null && (cleanName.isEmpty || cleanPhone.isEmpty)) {
-      throw ArgumentError('A name and phone are required.');
-    }
+    if (patient == null && cleanName.isEmpty) throw ArgumentError('A name is required.');
     final selected = patient ??
         Patient('${_patients.length + 1}', cleanName, cleanPhone);
     final cleanNote = note?.trim();
-    final arrival = Arrival(selected, at, id: 'a${++_arrivalIds}', reason: reason,
+    final arrival = Arrival(selected, at, id: 'a${++_arrivalIds}', reason: _clean(reason),
         note: cleanNote == null || cleanNote.isEmpty ? null : cleanNote);
     if (patient == null) _patients.add(selected);
     _arrivals.add(arrival);

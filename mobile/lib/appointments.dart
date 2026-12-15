@@ -8,7 +8,9 @@ import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
+import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -83,10 +85,10 @@ class ArrivalStatusTag extends StatelessWidget {
 
 class ReasonTag extends StatelessWidget {
   const ReasonTag(this.reason, {super.key});
-  final AppointmentReason reason;
+  final String reason;
 
   @override
-  Widget build(BuildContext context) => Tag(reason.label, icon: Icons.medical_services_rounded);
+  Widget build(BuildContext context) => Tag(reason, icon: Icons.medical_services_rounded);
 }
 
 class ArrivalMenu extends StatelessWidget {
@@ -322,23 +324,6 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
 
   bool get changed => !DateUtils.isSameDay(day, widget.arrival.at) || time != TimeOfDay.fromDateTime(widget.arrival.at);
 
-  Future<void> pickDay() async {
-    final picked = await showDatePicker(context: context, initialDate: day,
-        firstDate: DateTime(2020), lastDate: DateTime(2100));
-    if (picked != null && mounted) {
-      setState(() { day = picked; suggestions.edited(AssistantField.date); error = null; });
-    }
-  }
-
-  Future<void> pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: time,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!));
-    if (picked != null && mounted) {
-      setState(() { time = picked; timeKept = false; suggestions.edited(AssistantField.time); error = null; });
-    }
-  }
-
   Future<void> save() async {
     final store = widget.store;
     final DateTime at;
@@ -367,11 +352,12 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
   Widget build(BuildContext context) {
     final g = context.glass;
     final current = widget.arrival.at;
-    final labels = MaterialLocalizations.of(context);
+    final strings = context.strings;
     return AlertDialog(
       shape: _windowShape,
       title: const Text('تغيير وقت الموعد'),
-      content: SingleChildScrollView(child: Column(
+      insetPadding: const EdgeInsets.all(16),
+      content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -379,16 +365,28 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
           Text('الموعد الحالي: ${fullDate(current)} · ${displayTime(context, current)}',
               style: TextStyle(color: g.ink2, fontSize: 13)),
           const SizedBox(height: 16),
-          PillButton(fullDate(day), icon: Icons.calendar_month_rounded, height: 50, onTap: saving ? null : pickDay),
+          DayField(label: strings.day, day: day, today: clinicNow(widget.store), enabled: !saving,
+            onChanged: (picked) => setState(() {
+              day = picked;
+              suggestions.edited(AssistantField.date);
+              error = null;
+            }),
+          ),
           if (suggestions.hint(AssistantField.date) case final hint?) SuggestionHint(hint),
-          const SizedBox(height: 10),
-          PillButton(labels.formatTimeOfDay(time, alwaysUse24HourFormat: true), icon: Icons.schedule_rounded,
-              height: 50, onTap: saving ? null : pickTime),
+          const SizedBox(height: 16),
+          FieldBlock(label: strings.arrivalTime, child: TimeWheel(value: time, enabled: !saving,
+            onChanged: (picked) => setState(() {
+              time = picked;
+              timeKept = false;
+              suggestions.edited(AssistantField.time);
+              error = null;
+            }),
+          )),
           if (timeKept) const SuggestionHint('لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.')
           else if (suggestions.hint(AssistantField.time) case final hint?) SuggestionHint(hint),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
         ],
-      )),
+      ))),
       actions: [_pills(
         PillButton('رجوع', height: 50, onTap: saving ? null : () => Navigator.pop(context)),
         PillButton(saving ? 'جارٍ الحفظ' : 'حفظ الوقت الجديد', filled: true, height: 50,
