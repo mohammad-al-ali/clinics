@@ -38,6 +38,7 @@ the clinic app applies it.
 - Status tags are always icon, word, and colour. Medical alerts appear once per screen (D25).
 - The tooth chart is never mirrored by RTL: the patient's right is on the viewer's left. FDI numbering (see [Dental records](DENTAL_RECORDS.md)).
 - Dates are the weekday with a numeric day/month/year («الثلاثاء 15/12/2026») in Western digits (D68).
+- Times use a twelve-hour clock with morning or evening («1:30 مساءً», D76): `displayTime` or `clockText` in the app, `ArabicFormat.time` on the server.
 - Touch targets are at least 44 px. Check screens at 360, 390, 768, 1024, and 1440 px in Arabic RTL.
 
 ## Implemented on 2026-11-26

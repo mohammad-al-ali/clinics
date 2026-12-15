@@ -326,12 +326,10 @@ class _AccountCardState extends State<AccountCard> {
       padding: const EdgeInsetsDirectional.only(top: 8),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+          Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(entry.title, style: TextStyle(fontWeight: FontWeight.w700, color: settled ? g.ink2 : g.ink)),
-            if (entry.reversed) const Padding(padding: EdgeInsetsDirectional.only(start: 6),
-                child: Tag('معكوس')),
-            if (entry.visitId != null) const Padding(padding: EdgeInsetsDirectional.only(start: 6),
-                child: Tag('أجر زيارة', icon: Icons.medical_services_outlined)),
+            if (entry.reversed) const Tag('معكوس'),
+            if (entry.visitId != null) const Tag('أجر زيارة', icon: Icons.medical_services_outlined),
           ]),
           Text([longDate(entry.date), if (entry.method != null) entry.method!.label, if (entry.note != null) entry.note!].join(' · '),
               style: TextStyle(color: g.ink2, fontSize: 13)),

@@ -654,7 +654,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.answer.kind").value("DATA"))
                 .andExpect(jsonPath("$.answer.text").value("غدًا: موعدان."))
                 .andExpect(jsonPath("$.answer.items.length()").value(2))
-                .andExpect(jsonPath("$.answer.items[0].title").value("10:30 · ليلى حسن"))
+                .andExpect(jsonPath("$.answer.items[0].title").value("10:30 صباحًا · ليلى حسن"))
                 .andExpect(jsonPath("$.answer.items[0].detail").value("محجوز"))
                 .andExpect(jsonPath("$.answer.action.label").value("عرض مواعيد الغد"))
                 .andExpect(jsonPath("$.answer.action.draft.target").value("TODAY"))
@@ -665,7 +665,7 @@ class AssistantIntegrationTest {
         modelCalls("answer_clinic_question", "{\"heard\": \"متى موعد ليلى الجاي\", \"metric\": \"NEXT_APPOINTMENT\", "
                 + "\"patient_name\": \"ليلى حسن\"}");
         ask(doctor, "متى موعد ليلى حسن الجاي؟", on("TODAY"))
-                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: الموعد القادم غدًا الساعة 10:30."));
+                .andExpect(jsonPath("$.answer.text").value("ليلى حسن: الموعد القادم غدًا الساعة 10:30 صباحًا."));
 
         modelCalls("answer_clinic_question", "{\"heard\": \"آخر زيارة لليلى\", \"metric\": \"LAST_VISIT\", "
                 + "\"about_open_record\": true}");

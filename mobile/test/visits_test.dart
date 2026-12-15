@@ -89,6 +89,8 @@ void main() {
     final saved = store.visits('1').single;
     expect([for (final item in saved.procedures) item.text], ['حشوة · 46', 'فحص']);
     expect(saved.notes, 'ألم عند البرودة');
+    await tester.tap(find.text('الزيارات'));
+    await tester.pumpAndSettle();
     await scrollTo(tester, '• حشوة · 46');
     expect(find.text('• حشوة · 46'), findsOneWidget);
   });

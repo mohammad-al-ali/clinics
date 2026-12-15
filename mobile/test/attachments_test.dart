@@ -26,6 +26,8 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
 Future<void> openAddSheet(WidgetTester tester) async {
   await tester.tap(find.text('نور سالم'));
   await tester.pumpAndSettle();
+  await tester.tap(find.text('الملفات'));
+  await tester.pumpAndSettle();
   await tester.scrollUntilVisible(find.text('إضافة ملف'), 200, scrollable: find.byType(Scrollable).first);
   await tester.tap(find.text('إضافة ملف'));
   await tester.pumpAndSettle();
@@ -59,6 +61,7 @@ void main() {
 
     attachmentPicker = (source) async => (name: 'ملف.exe', bytes: Uint8List.fromList([1, 2, 3, 4]));
     await tester.ensureVisible(find.text('إضافة ملف'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة ملف'));
     await tester.pumpAndSettle();

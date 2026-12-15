@@ -23,6 +23,12 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// The record shows its parts as tabs; the accounts are on «المال».
+Future<void> openMoneyTab(WidgetTester tester) async {
+  await tester.tap(find.text('المال'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> openRecord(WidgetTester tester) async {
   await tester.tap(find.text('نور سالم'));
   await tester.pumpAndSettle();
@@ -78,9 +84,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.balances('1')[Currency.syp], '-50000.00');
-    await scrollTo(tester, find.text('له 50,000 ل.س'));
+    await openMoneyTab(tester);
+    await scrollTo(tester, find.text('له 50,000 ل.س').first);
     expect(find.text('له 50,000 ل.س'), findsWidgets);
 
+    // The confirmation of the payment floats over the bottom of the page until it times out.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('عكس القيد'));
     await tester.pumpAndSettle();
     expect(find.textContaining('لن يُحذف شيء'), findsOneWidget);
@@ -93,6 +103,7 @@ void main() {
   testWidgets('an invalid amount is refused with a message', (tester) async {
     final store = await pumpApp(tester);
     await openRecord(tester);
+    await openMoneyTab(tester);
     await scrollTo(tester, find.text('إضافة مستحق'));
     await tester.tap(find.text('إضافة مستحق'));
     await tester.pumpAndSettle();

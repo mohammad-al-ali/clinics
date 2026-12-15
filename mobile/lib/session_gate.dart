@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'assistant/assistant_client.dart';
 import 'assistant/assistant_controller.dart';
+import 'clinic.dart' show pinProblem;
+import 'floating.dart';
+import 'kit.dart';
+import 'pickers.dart';
 import 'theme.dart';
 
 class SessionGate extends StatefulWidget {
@@ -21,6 +25,9 @@ class _SessionGateState extends State<SessionGate> {
   bool loading = true;
   String? error;
 
+  /// The last session ended by itself, so the sign-in screen says why it is back.
+  bool expired = false;
+
   @override
   void initState() {
     super.initState();
@@ -28,11 +35,12 @@ class _SessionGateState extends State<SessionGate> {
     restore();
   }
 
-  void expire() {
+  void expire({bool signedOut = false}) {
     if (!mounted) return;
     AssistantHost.maybeOf(context)?.detach();
     Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() { store = null; loading = false; });
+    // Several requests can fail together when a session ends; the later ones keep the reason.
+    setState(() { expired = (expired || store != null) && !signedOut; store = null; loading = false; });
   }
 
   Future<void> restore() async {
@@ -41,7 +49,7 @@ class _SessionGateState extends State<SessionGate> {
       final clinic = await api.current();
       if (!mounted) return;
       final signedIn = ApiClinicStore(api, clinic);
-      setState(() { store = signedIn; loading = false; });
+      setState(() { store = signedIn; loading = false; expired = false; });
       // The microphone appears only if the server reports the assistant as enabled.
       unawaited(AssistantHost.maybeOf(context)?.attach(ApiAssistantClient(api), signedIn));
     } on ApiFailure catch (failure) {
@@ -56,7 +64,7 @@ class _SessionGateState extends State<SessionGate> {
   Future<void> logout() async {
     try {
       await api.logout();
-      expire();
+      expire(signedOut: true);
     } on ApiFailure catch (failure) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message)));
@@ -72,37 +80,104 @@ class _SessionGateState extends State<SessionGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (loading) return const _Connecting();
     if (store != null) return widget.builder(store!, logout);
-    if (error != null) return Scaffold(body: Center(child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(error!),
-        TextButton(onPressed: restore, child: const Text('إعادة الاتصال')),
-      ],
-    )));
-    return AuthForm(api: api, onLogin: restore);
+    if (error case final message?) return _BrandPage(card: StateCard(icon: Icons.wifi_off_rounded,
+        tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
+        action: context.strings.retry, onAction: restore));
+    return AuthForm(api: api, onLogin: restore, notice: expired ? context.strings.sessionExpired : null);
   }
 }
 
+/// The app's mark on the brand colour.
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Container(width: 76, height: 76,
+      decoration: BoxDecoration(color: g.onBrand.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: g.onBrand.withValues(alpha: 0.85), width: 2)),
+      child: Icon(Icons.medical_services_rounded, size: 40, color: g.onBrand));
+  }
+}
+
+/// Shown while the saved session is checked.
+class _Connecting extends StatelessWidget {
+  const _Connecting();
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Scaffold(body: Container(
+      decoration: BoxDecoration(gradient: g.fill), alignment: Alignment.center,
+      child: Semantics(label: context.strings.connecting, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const _Logo(),
+        const SizedBox(height: 28),
+        SizedBox.square(dimension: 28, child: CircularProgressIndicator(color: g.onBrand, strokeWidth: 3)),
+      ])),
+    ));
+  }
+}
+
+/// The screens before sign-in: the app's mark on the brand header and one card that rises into it.
+class _BrandPage extends StatelessWidget {
+  const _BrandPage({required this.card, this.below = const []});
+
+  final Widget card;
+  final List<Widget> below;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    return Scaffold(body: HeaderPage(
+      maxWidth: 480,
+      header: Padding(padding: const EdgeInsets.only(top: 28, bottom: 16), child: Column(children: [
+        const _Logo(),
+        const SizedBox(height: 10),
+        Text(strings.appName, textAlign: TextAlign.center, style: TextStyle(color: g.onBrand, fontSize: 24,
+            fontWeight: FontWeight.w700, height: 1.35)),
+        Text(strings.appTagline, textAlign: TextAlign.center,
+            style: TextStyle(color: g.onBrand.withValues(alpha: 0.88), fontSize: 14.5)),
+      ])),
+      overlap: card,
+      children: [
+        ...below,
+        const SizedBox(height: 18),
+        Text(strings.testVersion, textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 13.5)),
+      ],
+    ));
+  }
+}
+
+/// Sign-in and the doctor's registration, in one card.
 class AuthForm extends StatefulWidget {
-  const AuthForm({super.key, required this.api, required this.onLogin});
+  const AuthForm({super.key, required this.api, required this.onLogin, this.notice});
   final ClinicApi api;
   final Future<void> Function() onLogin;
+
+  /// Why the sign-in screen is shown, such as an ended session.
+  final String? notice;
+
   @override
   State<AuthForm> createState() => _AuthFormState();
 }
 
 class _AuthFormState extends State<AuthForm> {
-  final form = GlobalKey<FormState>();
+  /// A new key for each of the two forms, so one does not open with the other's errors.
+  GlobalKey<FormState> form = GlobalKey<FormState>();
   final identifier = TextEditingController();
   final password = TextEditingController();
   final clinic = TextEditingController();
   final name = TextEditingController();
   bool registration = false;
   bool busy = false;
+  bool show = false;
   String timezone = 'Asia/Damascus';
-  String? message;
+  late String? message = widget.notice;
+  bool failed = false;
 
   @override
   void dispose() {
@@ -113,150 +188,131 @@ class _AuthFormState extends State<AuthForm> {
     super.dispose();
   }
 
+  /// Switches between the two forms. The phone or email stays, and the PIN does not.
+  void _switch({String? notice}) => setState(() {
+    registration = !registration;
+    form = GlobalKey<FormState>();
+    password.clear();
+    show = busy = failed = false;
+    message = notice;
+  });
+
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
+    final created = context.strings.accountCreated;
     setState(() { busy = true; message = null; });
     try {
       if (registration) {
         await widget.api.register(identifier.text, password.text, clinic.text, timezone, name: name.text);
-        if (mounted) setState(() {
-          registration = false;
-          busy = false;
-          password.clear();
-          message = 'تم إنشاء الحساب. سجّل الدخول للمتابعة.';
-        });
+        if (mounted) _switch(notice: created);
       } else {
         await widget.api.login(identifier.text, password.text);
         password.clear();
         await widget.onLogin();
       }
     } on ApiFailure catch (failure) {
-      if (mounted) setState(() { busy = false; message = failure.message; });
+      if (mounted) setState(() { busy = false; failed = true; message = failure.message; });
     }
   }
 
-  String get title => registration ? 'إنشاء حساب طبيب' : 'تسجيل الدخول';
+  void _forgotPin() => showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+    title: Text(dialog.strings.forgotPin),
+    content: SizedBox(width: 360, child: SingleChildScrollView(child: Text(dialog.strings.forgotPinHelp))),
+    actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.understood))],
+  ));
 
-  Widget brand({required bool withTitle}) {
+  String? _identifierProblem(String? value) {
+    final text = value!.trim();
+    if (text.contains('@')) return null;
+    return RegExp(r'[0-9٠-٩۰-۹]{9}').hasMatch(text.replaceAll(RegExp(r'[\s\-+().]'), ''))
+        ? null : context.strings.phoneOrEmailInvalid;
+  }
+
+  /// Sign-in accepts any stored secret, since accounts older than D61 keep a long password; a new account
+  /// must choose an eight-digit PIN that is not easy to guess.
+  String? _pinProblem(String? value) {
+    if (value == null || value.isEmpty) return context.strings.pinRequired;
+    if (!registration) return null;
+    return pinProblem(value, foldArabic(identifier.text).replaceAll(RegExp('[^0-9]'), ''));
+  }
+
+  Widget _field(String key, String label, TextEditingController controller, {required IconData icon,
+    required FormFieldValidator<String> validator, int? maxLength, String? hint, String? helper, Widget? suffix,
+    bool obscure = false, bool latin = false, TextInputType? keyboard, List<TextInputFormatter>? formatters,
+    Iterable<String>? autofill, bool last = false}) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: FieldBlock(label: label, child: Semantics(label: label, child: TextFormField(
+        key: ValueKey(key), controller: controller, enabled: !busy, maxLength: maxLength, obscureText: obscure,
+        keyboardType: keyboard, inputFormatters: formatters, autofillHints: autofill,
+        textDirection: latin ? TextDirection.ltr : null, autocorrect: !latin, enableSuggestions: !latin,
+        textInputAction: last ? TextInputAction.done : TextInputAction.next,
+        onFieldSubmitted: last ? (_) => submit() : null,
+        style: const TextStyle(fontSize: 17),
+        decoration: InputDecoration(counterText: '', hintText: hint, helperText: helper, helperMaxLines: 2,
+            errorMaxLines: 2, prefixIcon: Icon(icon, color: context.glass.brandStrong), suffixIcon: suffix),
+        validator: validator,
+      ))),
+    );
+
+  Widget _card(BuildContext context) {
     final g = context.glass;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 44, height: 44,
-            decoration: BoxDecoration(color: g.onBrand, borderRadius: BorderRadius.circular(14)),
-            child: Icon(Icons.medical_services_outlined, color: g.fillEnd)),
-          const SizedBox(width: 12),
-          Text('دفتر العيادة', style: TextStyle(
-            color: g.onBrand, fontSize: 18, fontWeight: FontWeight.w800)),
-        ]),
-        const SizedBox(height: 20),
-        Text(withTitle ? title : 'مواعيد العيادة وملفات المرضى في مكان واحد.', style: TextStyle(
-          color: g.onBrand, fontSize: 26, fontWeight: FontWeight.w800, height: 1.4)),
-        const SizedBox(height: 4),
-        Text('نسخة اختبار. استخدم بيانات وهمية.', style: TextStyle(color: g.onBrand.withValues(alpha: 0.85))),
-      ],
+    final strings = context.strings;
+    return Container(
+      decoration: floating(g),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+      child: AutofillGroup(child: Form(key: form, child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Semantics(header: true, child: Text(registration ? strings.createDoctorAccount : strings.signIn,
+              style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+          const SizedBox(height: 14),
+          if (registration) ...[
+            // Required (D63), so the staff list and the audit trail never show a phone number instead.
+            _field('auth-name', strings.yourName, name, icon: Icons.person_rounded, maxLength: 80,
+                autofill: const [AutofillHints.name],
+                validator: (value) => value!.trim().isEmpty ? strings.yourNameRequired : null),
+            _field('auth-clinic', strings.clinicName, clinic, icon: Icons.local_hospital_rounded, maxLength: 160,
+                validator: (value) => value!.trim().isEmpty ? strings.clinicNameRequired : null),
+            // The country sets the clinic's time zone.
+            Padding(padding: const EdgeInsets.only(bottom: 14), child: FieldBlock(label: strings.clinicCountry,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'Asia/Damascus', label: Text(strings.syria)),
+                  ButtonSegment(value: 'Asia/Baghdad', label: Text(strings.iraq)),
+                ],
+                selected: {timezone},
+                onSelectionChanged: busy ? null : (choice) => setState(() => timezone = choice.first),
+              ))),
+          ],
+          // One field for both identifiers (D60): the server reads an `@` as an email, else a phone.
+          _field('auth-identifier', strings.phoneOrEmail, identifier, icon: Icons.call_rounded, maxLength: 254,
+              hint: '0944 000 000', latin: true, keyboard: TextInputType.emailAddress,
+              autofill: const [AutofillHints.username], validator: _identifierProblem),
+          _field('auth-pin', strings.pin, password, icon: Icons.lock_rounded, latin: true, obscure: !show, last: true,
+              helper: registration ? strings.pinRules : null,
+              keyboard: registration ? TextInputType.number : TextInputType.visiblePassword,
+              formatters: registration
+                  ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)] : null,
+              autofill: [registration ? AutofillHints.newPassword : AutofillHints.password],
+              suffix: IconButton(tooltip: show ? strings.hidePin : strings.showPin,
+                  onPressed: () => setState(() => show = !show),
+                  icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 22)),
+              validator: _pinProblem),
+          if (message case final text?) Padding(padding: const EdgeInsets.only(bottom: 14),
+              child: Notice(text, error: failed)),
+          PillButton(busy ? strings.connecting : registration ? strings.createTheAccount : strings.enter,
+              filled: true, onTap: busy ? null : submit),
+          if (!registration) Padding(padding: const EdgeInsets.only(top: 6),
+              child: TextButton(onPressed: _forgotPin, child: Text(strings.forgotPin))),
+        ],
+      ))),
     );
   }
 
-  Widget fields({required bool withTitle}) => Form(key: form, child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (withTitle) ...[
-        Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 24),
-      ],
-      // One field for both identifiers (D60): the server reads an `@` as an email, else a phone.
-      TextFormField(controller: identifier, enabled: !busy, maxLength: 254,
-        decoration: const InputDecoration(labelText: 'رقم الهاتف أو البريد', counterText: '',
-          hintText: '0944000000', prefixIcon: Icon(Icons.phone_iphone_rounded)),
-        keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr,
-        autocorrect: false, textInputAction: TextInputAction.next,
-        validator: (value) {
-          final text = value!.trim();
-          if (text.contains('@')) return null;
-          return RegExp(r'[0-9٠-٩۰-۹]{9}').hasMatch(text.replaceAll(RegExp(r'[\s\-+().]'), ''))
-              ? null : 'أدخل رقم موبايل سوري أو بريدًا إلكترونيًا.';
-        }),
-      const SizedBox(height: 12),
-      // Sign-in accepts any stored secret, since accounts older than D61 keep a long password; a new
-      // account must choose the eight-digit PIN.
-      TextFormField(controller: password, enabled: !busy, obscureText: true,
-        decoration: InputDecoration(labelText: 'رمز الدخول',
-          helperText: registration ? 'ثمانية أرقام، غير متكررة ولا متتابعة.' : null,
-          prefixIcon: const Icon(Icons.lock_outline)),
-        keyboardType: registration ? TextInputType.number : TextInputType.visiblePassword,
-        inputFormatters: registration
-            ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)] : null,
-        textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
-        onFieldSubmitted: (_) => submit(),
-        validator: (value) {
-          if (value == null || value.isEmpty) return 'أدخل رمز الدخول.';
-          if (registration && !RegExp(r'^\d{8}$').hasMatch(value)) return 'الرمز ثمانية أرقام بالضبط.';
-          return null;
-        }),
-      if (registration) ...[
-        const SizedBox(height: 12),
-        // Required (D63), so the staff list and the audit trail never show a phone number instead.
-        TextFormField(controller: name, enabled: !busy, maxLength: 80,
-          decoration: const InputDecoration(labelText: 'اسمك', counterText: '',
-            prefixIcon: Icon(Icons.person_outline_rounded)),
-          validator: (value) => value!.trim().isEmpty ? 'أدخل اسمك.' : null),
-        const SizedBox(height: 12),
-        TextFormField(controller: clinic, enabled: !busy, maxLength: 160,
-          decoration: const InputDecoration(labelText: 'اسم العيادة', counterText: '',
-            prefixIcon: Icon(Icons.local_hospital_outlined)),
-          validator: (value) => value!.trim().isEmpty ? 'أدخل اسم العيادة.' : null),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          initialValue: timezone,
-          decoration: const InputDecoration(labelText: 'توقيت العيادة',
-            prefixIcon: Icon(Icons.public)),
-          items: const [
-            DropdownMenuItem(value: 'Asia/Damascus', child: Text('سوريا')),
-            DropdownMenuItem(value: 'Asia/Baghdad', child: Text('العراق')),
-          ],
-          onChanged: busy ? null : (value) => setState(() => timezone = value!),
-        ),
-      ],
-      const SizedBox(height: 20),
-      if (message != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Notice(message!)),
-      FilledButton(onPressed: busy ? null : submit,
-        child: Text(busy ? 'جارٍ الاتصال' : registration ? 'إنشاء الحساب' : 'دخول')),
-      const SizedBox(height: 4),
-      TextButton(onPressed: busy ? null : () => setState(() {
-        registration = !registration;
-        password.clear();
-        message = null;
-        form.currentState?.reset();
-      }), child: Text(registration ? 'لدي حساب' : 'إنشاء حساب')),
-    ],
-  ));
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: LayoutBuilder(builder: (context, box) {
-      // Wide windows split into a brand panel and the form; narrow ones stack them.
-      if (box.maxWidth >= 840) return Row(children: [
-        Expanded(child: SizedBox.expand(child: PageHeader(margin: EdgeInsets.zero, radius: 0, child: SafeArea(
-          child: Padding(padding: const EdgeInsets.all(48),
-            child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: false))),
-        )))),
-        Expanded(child: SafeArea(child: Center(child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
-            child: fields(withTitle: true)),
-        )))),
-      ]);
-      return ListView(padding: EdgeInsets.zero, children: [
-        PageHeader(child: SafeArea(bottom: false, child: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Padding(padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-            child: Align(alignment: AlignmentDirectional.centerStart, child: brand(withTitle: true))),
-        )))),
-        SafeArea(top: false, child: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Padding(padding: const EdgeInsets.all(24), child: fields(withTitle: false)),
-        ))),
-      ]);
-    }),
-  );
+  Widget build(BuildContext context) => _BrandPage(card: _card(context), below: [
+    const SizedBox(height: 14),
+    PillButton(registration ? context.strings.haveAccount : context.strings.createAccount,
+        onTap: busy ? null : _switch),
+  ]);
 }

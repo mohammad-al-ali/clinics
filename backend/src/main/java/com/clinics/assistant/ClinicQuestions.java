@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +42,6 @@ import tools.jackson.databind.JsonNode;
 @Component
 class ClinicQuestions {
     private static final int LISTED = 8;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final PatientMatcher matcher;
     private final PatientLookup patients;
@@ -192,7 +190,7 @@ class ClinicQuestions {
             ZoneId zone = zone(resolution);
             var items = new ArrayList<AnswerItem>();
             list.stream().limit(LISTED).forEach(appointment -> items.add(AnswerItem.row(
-                    TIME.format(appointment.arrivalAt().atZone(zone)) + " · " + appointment.patientName(),
+                    ArabicFormat.time(appointment.arrivalAt().atZone(zone).toLocalTime()) + " · " + appointment.patientName(),
                     status(appointment.status()))));
             if (list.size() > LISTED) items.add(AnswerItem.row("و" + (list.size() - LISTED) + " غيرها", null));
             String noun = ArabicFormat.dayAfterNoun(day, today);
@@ -218,7 +216,7 @@ class ClinicQuestions {
         }
         Appointment appointment = found.get();
         var local = appointment.arrivalAt().atZone(zone(resolution));
-        String when = ArabicFormat.day(local.toLocalDate(), resolution.today()) + " الساعة " + TIME.format(local);
+        String when = ArabicFormat.day(local.toLocalDate(), resolution.today()) + " الساعة " + ArabicFormat.time(local.toLocalTime());
         String text = patient == null ? "أقرب موعد: " + when + " · " + appointment.patientName() + "."
                 : patient.name() + ": الموعد القادم " + when + ".";
         String noun = ArabicFormat.dayAfterNoun(local.toLocalDate(), resolution.today());

@@ -1,11 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
 import 'theme.dart';
 
-String displayTime(BuildContext context, DateTime at) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: true,
-    );
+/// «1:30» of a twelve-hour clock, as on the time wheel. Show it with [dayPart] (D76).
+String clockDigits(TimeOfDay time) =>
+    '${time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod}:${'${time.minute}'.padLeft(2, '0')}';
+
+/// «صباحًا» before noon, otherwise «مساءً».
+String dayPart(BuildContext context, TimeOfDay time) =>
+    time.hour < 12 ? Strings.of(context).morning : Strings.of(context).evening;
+
+/// «1:30 مساءً», the one way the app writes a time in a line of text.
+String clockText(BuildContext context, TimeOfDay time) => '${clockDigits(time)} ${dayPart(context, time)}';
+
+String displayTime(BuildContext context, DateTime at) => clockText(context, TimeOfDay.fromDateTime(at));
 
 const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
 

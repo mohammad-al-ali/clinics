@@ -189,7 +189,6 @@ class _VisitPageState extends State<VisitPage> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = MaterialLocalizations.of(context);
     return AssistantScope(
       screen: AssistantScreen.visitCreate,
       patientId: widget.patient.id,
@@ -213,7 +212,7 @@ class _VisitPageState extends State<VisitPage> {
                 label: Text(fullDate(day), overflow: TextOverflow.ellipsis), onPressed: saving ? null : pickDay)),
             const SizedBox(width: 8),
             OutlinedButton.icon(icon: const Icon(Icons.schedule),
-                label: Text(labels.formatTimeOfDay(time, alwaysUse24HourFormat: true)),
+                label: Text(clockText(context, time)),
                 onPressed: saving ? null : pickTime),
           ]),
           const SizedBox(height: 24),

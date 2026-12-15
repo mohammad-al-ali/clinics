@@ -362,4 +362,132 @@ class StringsAr extends Strings {
 
   @override
   String get appointmentBooked => 'تم حجز الموعد';
+
+  @override
+  String get appTagline => 'إدارة عيادة الأسنان بسهولة';
+
+  @override
+  String get testVersion => 'نسخة اختبار. استخدم بيانات وهمية.';
+
+  @override
+  String get connecting => 'جارٍ الاتصال';
+
+  @override
+  String get connectionFailed => 'تعذّر الاتصال';
+
+  @override
+  String get sessionExpired => 'انتهت الجلسة. سجّل الدخول من جديد.';
+
+  @override
+  String get signIn => 'تسجيل الدخول';
+
+  @override
+  String get enter => 'دخول';
+
+  @override
+  String get phoneOrEmail => 'رقم الهاتف أو البريد';
+
+  @override
+  String get phoneOrEmailInvalid =>
+      'أدخل رقم موبايل سوري أو بريدًا إلكترونيًا.';
+
+  @override
+  String get pin => 'رمز الدخول';
+
+  @override
+  String get pinRequired => 'أدخل رمز الدخول.';
+
+  @override
+  String get pinRules => 'ثمانية أرقام، غير متكررة ولا متتابعة.';
+
+  @override
+  String get forgotPin => 'نسيت رمز الدخول؟';
+
+  @override
+  String get forgotPinHelp =>
+      'إن كنت موظفًا في عيادة، فاطلب من طبيبها رمزًا جديدًا. يضعه لك من شاشة الموظفين.\n\nوإن كنت طبيب العيادة، فلا يمكن استرجاع الرمز من التطبيق بعد. تواصل مع من جهّز لك التطبيق.';
+
+  @override
+  String get understood => 'حسنًا';
+
+  @override
+  String get createAccount => 'إنشاء حساب';
+
+  @override
+  String get createDoctorAccount => 'إنشاء حساب طبيب';
+
+  @override
+  String get createTheAccount => 'إنشاء الحساب';
+
+  @override
+  String get haveAccount => 'لدي حساب';
+
+  @override
+  String get accountCreated => 'تم إنشاء الحساب. اكتب رمزك للدخول.';
+
+  @override
+  String get yourName => 'اسمك';
+
+  @override
+  String get yourNameRequired => 'أدخل اسمك.';
+
+  @override
+  String get clinicName => 'اسم العيادة';
+
+  @override
+  String get clinicNameRequired => 'أدخل اسم العيادة.';
+
+  @override
+  String get clinicCountry => 'بلد العيادة';
+
+  @override
+  String get syria => 'سوريا';
+
+  @override
+  String get iraq => 'العراق';
+
+  @override
+  String get patientFile => 'ملف المريض';
+
+  @override
+  String get editPatient => 'تعديل بيانات المريض';
+
+  @override
+  String get callAction => 'اتصال';
+
+  @override
+  String get whatsAppAction => 'واتساب';
+
+  @override
+  String get bookAppointmentAction => 'حجز موعد';
+
+  @override
+  String get recordVisitAction => 'تسجيل زيارة';
+
+  @override
+  String get balanceDue => 'الرصيد المستحق';
+
+  @override
+  String get noBalanceDue => 'لا رصيد مستحق';
+
+  @override
+  String get recordPayment => 'تسجيل دفعة';
+
+  @override
+  String get tabOverview => 'نظرة عامة';
+
+  @override
+  String get tabVisits => 'الزيارات';
+
+  @override
+  String get tabMoney => 'المال';
+
+  @override
+  String get tabFiles => 'الملفات';
+
+  @override
+  String get patientLoadFailed => 'تعذّر تحميل ملف المريض.';
+
+  @override
+  String get medicalAlerts => 'تنبيهات طبية';
 }

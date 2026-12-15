@@ -752,6 +752,258 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تم حجز الموعد'**
   String get appointmentBooked;
+
+  /// No description provided for @appTagline.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة عيادة الأسنان بسهولة'**
+  String get appTagline;
+
+  /// No description provided for @testVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة اختبار. استخدم بيانات وهمية.'**
+  String get testVersion;
+
+  /// No description provided for @connecting.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الاتصال'**
+  String get connecting;
+
+  /// No description provided for @connectionFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال'**
+  String get connectionFailed;
+
+  /// No description provided for @sessionExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الجلسة. سجّل الدخول من جديد.'**
+  String get sessionExpired;
+
+  /// No description provided for @signIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدخول'**
+  String get signIn;
+
+  /// No description provided for @enter.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخول'**
+  String get enter;
+
+  /// No description provided for @phoneOrEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الهاتف أو البريد'**
+  String get phoneOrEmail;
+
+  /// No description provided for @phoneOrEmailInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقم موبايل سوري أو بريدًا إلكترونيًا.'**
+  String get phoneOrEmailInvalid;
+
+  /// No description provided for @pin.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز الدخول'**
+  String get pin;
+
+  /// No description provided for @pinRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رمز الدخول.'**
+  String get pinRequired;
+
+  /// No description provided for @pinRules.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثمانية أرقام، غير متكررة ولا متتابعة.'**
+  String get pinRules;
+
+  /// No description provided for @forgotPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسيت رمز الدخول؟'**
+  String get forgotPin;
+
+  /// No description provided for @forgotPinHelp.
+  ///
+  /// In ar, this message translates to:
+  /// **'إن كنت موظفًا في عيادة، فاطلب من طبيبها رمزًا جديدًا. يضعه لك من شاشة الموظفين.\n\nوإن كنت طبيب العيادة، فلا يمكن استرجاع الرمز من التطبيق بعد. تواصل مع من جهّز لك التطبيق.'**
+  String get forgotPinHelp;
+
+  /// No description provided for @understood.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسنًا'**
+  String get understood;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء حساب'**
+  String get createAccount;
+
+  /// No description provided for @createDoctorAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء حساب طبيب'**
+  String get createDoctorAccount;
+
+  /// No description provided for @createTheAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء الحساب'**
+  String get createTheAccount;
+
+  /// No description provided for @haveAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'لدي حساب'**
+  String get haveAccount;
+
+  /// No description provided for @accountCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إنشاء الحساب. اكتب رمزك للدخول.'**
+  String get accountCreated;
+
+  /// No description provided for @yourName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمك'**
+  String get yourName;
+
+  /// No description provided for @yourNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل اسمك.'**
+  String get yourNameRequired;
+
+  /// No description provided for @clinicName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم العيادة'**
+  String get clinicName;
+
+  /// No description provided for @clinicNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل اسم العيادة.'**
+  String get clinicNameRequired;
+
+  /// No description provided for @clinicCountry.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلد العيادة'**
+  String get clinicCountry;
+
+  /// No description provided for @syria.
+  ///
+  /// In ar, this message translates to:
+  /// **'سوريا'**
+  String get syria;
+
+  /// No description provided for @iraq.
+  ///
+  /// In ar, this message translates to:
+  /// **'العراق'**
+  String get iraq;
+
+  /// No description provided for @patientFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف المريض'**
+  String get patientFile;
+
+  /// No description provided for @editPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل بيانات المريض'**
+  String get editPatient;
+
+  /// No description provided for @callAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتصال'**
+  String get callAction;
+
+  /// No description provided for @whatsAppAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'واتساب'**
+  String get whatsAppAction;
+
+  /// No description provided for @bookAppointmentAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجز موعد'**
+  String get bookAppointmentAction;
+
+  /// No description provided for @recordVisitAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل زيارة'**
+  String get recordVisitAction;
+
+  /// No description provided for @balanceDue.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرصيد المستحق'**
+  String get balanceDue;
+
+  /// No description provided for @noBalanceDue.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا رصيد مستحق'**
+  String get noBalanceDue;
+
+  /// No description provided for @recordPayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل دفعة'**
+  String get recordPayment;
+
+  /// No description provided for @tabOverview.
+  ///
+  /// In ar, this message translates to:
+  /// **'نظرة عامة'**
+  String get tabOverview;
+
+  /// No description provided for @tabVisits.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزيارات'**
+  String get tabVisits;
+
+  /// No description provided for @tabMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'المال'**
+  String get tabMoney;
+
+  /// No description provided for @tabFiles.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملفات'**
+  String get tabFiles;
+
+  /// No description provided for @patientLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل ملف المريض.'**
+  String get patientLoadFailed;
+
+  /// No description provided for @medicalAlerts.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيهات طبية'**
+  String get medicalAlerts;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

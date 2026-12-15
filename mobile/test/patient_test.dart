@@ -1,6 +1,7 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/theme.dart' show appearance;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +16,15 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
   await tester.pumpAndSettle();
   return store;
+}
+
+/// The demo with only some permissions, as a secretary has.
+class _Limited extends DemoClinicStore {
+  _Limited(super.now, this.keys);
+  final Set<String> keys;
+
+  @override
+  bool can(String permission) => keys.contains(permission);
 }
 
 Finder barItem(String label) => find.descendant(of: find.byType(ShellBar), matching: find.text(label));
@@ -53,6 +63,50 @@ void main() {
     expect(whatsAppLink('+964 770 000 1111', '963'), 'https://wa.me/9647700001111');
     expect(whatsAppLink('00963944000111', null), 'https://wa.me/963944000111');
     expect(whatsAppLink('0944000111', null), isNull, reason: 'Without a country code the link would be wrong');
+  });
+
+  testWidgets('the record and each of its tabs fit phone, tablet and desktop widths in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: DemoClinicStore(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('نور سالم'));
+        await tester.pumpAndSettle();
+        expect(find.text('ملف المريض'), findsOneWidget);
+        for (final tab in const ['نظرة عامة', 'الزيارات', 'المال', 'الملفات']) {
+          await tester.ensureVisible(find.text(tab));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(tab));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$size $mode $tab');
+        }
+      }
+    }
+  });
+
+  testWidgets('a secretary without money sees no balance and no money tab, and one without visits no visits tab',
+      (tester) async {
+    final store = _Limited(day, {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'FILES_READ'});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نور سالم'));
+    await tester.pumpAndSettle();
+    expect(find.text('ملف المريض'), findsOneWidget);
+    expect(find.text('الرصيد المستحق'), findsNothing);
+    expect(find.text('المال'), findsNothing);
+    expect(find.text('الزيارات'), findsNothing);
+    expect(find.text('الملفات'), findsOneWidget);
+    expect(find.text('تسجيل زيارة'), findsNothing, reason: 'No VISITS_WRITE');
   });
 
   testWidgets('the full patient form asks for the four required fields and saves the rest', (tester) async {

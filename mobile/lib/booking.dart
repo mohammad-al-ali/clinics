@@ -209,7 +209,7 @@ class _BookingPageState extends State<BookingPage> {
       if (!timeEdited) {
         set();
       } else if (proposed != time) {
-        changes.add(FieldChange('وقت الوصول', _clock(time), _clock(proposed), set));
+        changes.add(FieldChange('وقت الوصول', clockText(context, time), clockText(context, proposed), set));
       }
     }
     final spokenReason = AppointmentReason.textOf(draft.fields[AssistantField.reason]);
@@ -317,9 +317,7 @@ class _BookingPageState extends State<BookingPage> {
     final summary = [
       if (typedName.isNotEmpty) typedName,
       fullDate(day),
-      // As the wheel shows it: twelve hours, with morning or evening.
-      '${time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod}:${'${time.minute}'.padLeft(2, '0')} '
-          '${time.hour < 12 ? strings.morning : strings.evening}',
+      clockText(context, time),
       if (reason.text.trim().isNotEmpty) reason.text.trim(),
     ].join(' · ');
     return AssistantScope(

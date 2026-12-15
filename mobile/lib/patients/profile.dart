@@ -12,8 +12,11 @@ import '../booking.dart';
 import '../clinic.dart';
 import '../codes.dart';
 import '../finance.dart';
+import '../floating.dart';
 import '../kit.dart';
+import '../l10n/strings.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
+import '../money.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../visits.dart';
@@ -65,6 +68,7 @@ class _PatientPageState extends State<PatientPage> {
   final appointmentsKey = GlobalKey();
   final visitsKey = GlobalKey();
   bool scrolled = false;
+  _Part part = _Part.overview;
 
   @override
   void initState() {
@@ -94,6 +98,7 @@ class _PatientPageState extends State<PatientPage> {
   void showSection() {
     if (scrolled || widget.section == null) return;
     scrolled = true;
+    if (widget.section == RecordSection.visits && store.can('VISITS_READ')) part = _Part.visits;
     final key = switch (widget.section!) {
       RecordSection.medical => medicalKey,
       RecordSection.appointments => appointmentsKey,
@@ -120,108 +125,249 @@ class _PatientPageState extends State<PatientPage> {
   Future<void> launch(String url) async {
     final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح التطبيق على هذا الجهاز.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
     }
   }
 
+  ClinicStore get store => widget.store;
+
+  /// The parts of the record this account may open, in the order of the tabs.
+  List<(_Part, String)> parts(Strings strings) => [
+    (_Part.overview, strings.tabOverview),
+    if (store.can('VISITS_READ')) (_Part.visits, strings.tabVisits),
+    if (store.can('FINANCE_READ')) (_Part.money, strings.tabMoney),
+    if (store.can('FILES_READ')) (_Part.files, strings.tabFiles),
+  ];
+
+  Widget back(BuildContext context) => HeaderButton(icon: Icons.arrow_back_rounded,
+      tooltip: context.strings.back, onTap: () => Navigator.maybePop(context));
+
   @override
-  Widget build(BuildContext context) => AssistantScope(
-    screen: AssistantScreen.patientRecord,
-    patientId: widget.patient.id,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('ملف المريض')),
-      body: FutureBuilder<(Patient, MedicalHistory)>(future: record, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return ReadingColumn(children: [
-          const Text('تعذّر تحميل ملف المريض.'),
-          TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
-        ]);
-        final g = context.glass;
-        final (current, history) = snapshot.data!;
-        showSection();
-        final store = widget.store;
-        final today = clinicNow(store);
-        final whatsApp = current.phone.isEmpty ? null : whatsAppLink(current.phone, store is ApiClinicStore ? store.countryCode : '963');
-        final summary = current.summary(today);
-        return ReadingColumn(children: [
-          Surface(padding: const EdgeInsets.all(20), child: Column(children: [
-            InitialAvatar(name: current.name, radius: 36),
-            const SizedBox(height: 12),
-            Text(current.name, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            if (summary.isNotEmpty) Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(summary, style: TextStyle(color: g.ink2, fontSize: 15)),
-            ),
-            if (history.alerts.isNotEmpty) Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: AlertChips(history.alerts),
-            ),
-            if (current.profileIncomplete) Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: ActionChip(
-                avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
-                backgroundColor: g.warnSoft,
-                side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
-                label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
-                    : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
-                onPressed: () => edit(current),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Divider(color: g.stroke2, height: 1),
-            const SizedBox(height: 12),
-            Row(children: [
-              Container(width: 40, height: 40,
-                decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
-                child: Icon(Icons.phone_outlined, color: g.brandStrong, size: 20)),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('رقم الهاتف', style: TextStyle(color: g.ink2, fontSize: 13)),
-                Text(current.phone.isEmpty ? context.strings.noPhone : current.phone,
-                  textDirection: current.phone.isEmpty ? null : TextDirection.ltr,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              ])),
-              if (current.phone.isNotEmpty) IconButton.filledTonal(tooltip: 'اتصال', icon: const Icon(Icons.call_outlined),
-                  onPressed: () => launch('tel:${current.phone.replaceAll(' ', '')}')),
-              const SizedBox(width: 8),
-              if (whatsApp != null) IconButton.filledTonal(tooltip: 'واتساب', icon: const Icon(Icons.chat_outlined),
-                  onPressed: () => launch(whatsApp)),
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    return AssistantScope(
+      screen: AssistantScreen.patientRecord,
+      patientId: widget.patient.id,
+      child: Scaffold(
+        body: FutureBuilder<(Patient, MedicalHistory)>(future: record, builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || snapshot.hasError) {
+            return HeaderPage(
+              maxWidth: 660,
+              header: HeaderBar(title: strings.patientFile, leading: back(context)),
+              children: [
+                const SizedBox(height: 16),
+                if (snapshot.hasError) StateCard(icon: Icons.error_outline_rounded, title: strings.patientLoadFailed,
+                    tone: GlassTone.danger, action: strings.retry, onAction: () => setState(load))
+                else const Center(child: CircularProgressIndicator()),
+              ],
+            );
+          }
+          final (current, history) = snapshot.data!;
+          return body(context, current, history);
+        }),
+      ),
+    );
+  }
+
+  Widget body(BuildContext context, Patient current, MedicalHistory history) {
+    final g = context.glass;
+    final strings = context.strings;
+    showSection();
+    final today = clinicNow(store);
+    final whatsApp = current.phone.isEmpty ? null
+        : whatsAppLink(current.phone, store is ApiClinicStore ? (store as ApiClinicStore).countryCode : '963');
+    final summary = current.summary(today);
+    final shown = parts(strings);
+    if (!shown.any((entry) => entry.$1 == part)) part = _Part.overview;
+
+    final quick = <Widget>[
+      if (current.phone.isNotEmpty) _QuickAction(icon: Icons.call_rounded, label: strings.callAction,
+          tone: GlassTone.ok, onTap: () => launch('tel:${current.phone.replaceAll(' ', '')}')),
+      if (whatsApp != null) _QuickAction(icon: Icons.chat_rounded, label: strings.whatsAppAction,
+          tone: GlassTone.ok, onTap: () => launch(whatsApp)),
+      if (store.can('APPOINTMENTS_WRITE')) _QuickAction(icon: Icons.event_available_rounded,
+          label: strings.bookAppointmentAction, tone: GlassTone.brand,
+          onTap: () => openBooking(context, store, today, patient: current)),
+      if (store.can('VISITS_WRITE')) _QuickAction(icon: Icons.medical_services_rounded,
+          label: strings.recordVisitAction, tone: GlassTone.brand, onTap: () => recordVisit(current)),
+    ];
+
+    return HeaderPage(
+      maxWidth: 660,
+      header: Column(children: [
+        HeaderBar(title: strings.patientFile, leading: back(context), actions: [
+          if (store.can('PATIENTS_WRITE')) HeaderButton(icon: Icons.edit_rounded, tooltip: strings.editPatient,
+              onTap: () => edit(current)),
+        ]),
+        const SizedBox(height: 14),
+        ExcludeSemantics(child: Container(width: 72, height: 72, alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: g.onBrand.withValues(alpha: 0.22),
+              border: Border.all(color: g.onBrand.withValues(alpha: 0.9), width: 3)),
+          child: Text(initialsOf(current.name), maxLines: 1, textScaler: TextScaler.noScaling,
+              style: TextStyle(color: g.onBrand, fontSize: 24, fontWeight: FontWeight.w700, height: 1.2)))),
+        const SizedBox(height: 10),
+        Text(current.name, textAlign: TextAlign.center,
+            style: TextStyle(color: g.onBrand, fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
+        if (summary.isNotEmpty) Text(summary, textAlign: TextAlign.center,
+            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 15, height: 1.4)),
+        Text(current.phone.isEmpty ? strings.noPhone : current.phone, textAlign: TextAlign.center,
+            textDirection: current.phone.isEmpty ? null : TextDirection.ltr,
+            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 15, height: 1.4)),
+      ]),
+      overlap: quick.isEmpty ? null : Container(
+        decoration: floating(g), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(children: [for (final action in quick) Expanded(child: action)]),
+      ),
+      children: [
+        const SizedBox(height: 14),
+        if (history.alerts.isNotEmpty) ...[
+          Container(
+            decoration: floating(g), padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                IconBubble(Icons.warning_rounded, tone: GlassTone.danger, size: 32),
+                const SizedBox(width: 10),
+                Text(strings.medicalAlerts, style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(height: 10),
+              AlertChips(history.alerts),
             ]),
-          ])),
+          ),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('تعديل بيانات المريض'),
-              onPressed: () => edit(current),
-            )),
-            const SizedBox(width: 12),
-            Expanded(child: FilledButton.icon(
-              icon: const Icon(Icons.event_available_outlined, size: 18),
-              label: const Text('حجز موعد'),
-              onPressed: () => openBooking(context, store, today, patient: current),
-            )),
-          ]),
-          const SizedBox(height: 16),
-          KeyedSubtree(key: medicalKey, child: MedicalCard(store: store, patient: current, history: history)),
+        ],
+        if (current.profileIncomplete) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: ActionChip(
+            avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
+            backgroundColor: g.warnSoft,
+            side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
+            label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
+                : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
+            onPressed: () => edit(current),
+          )),
           const SizedBox(height: 12),
-          KeyedSubtree(key: appointmentsKey, child: PatientAppointments(appointments: appointments, store: store,
-              today: today, onRetry: () => setState(load))),
+        ],
+        if (store.can('FINANCE_READ')) ...[
+          _BalanceCard(balances: balances, canRecord: store.can('FINANCE_WRITE'),
+              onRecord: () => openPaymentForm(context, store, current)),
           const SizedBox(height: 12),
-          KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: () => recordVisit(current),
-              onRetry: () => setState(load))),
-          const SizedBox(height: 12),
-          AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
-              onRetry: () => setState(load)),
-          const SizedBox(height: 12),
-          AttachmentsCard(store: store, patient: current, attachments: attachments, onRetry: () => setState(load)),
-          const SizedBox(height: 12),
-          _Details(patient: current),
-        ]);
-      }),
-    ),
-  );
+        ],
+        if (shown.length > 1) ...[
+          _PartTabs(parts: shown, current: part, onSelect: (value) => setState(() => part = value)),
+          const SizedBox(height: 14),
+        ],
+        ...switch (part) {
+          _Part.overview => [
+            KeyedSubtree(key: medicalKey, child: MedicalCard(store: store, patient: current, history: history)),
+            const SizedBox(height: 12),
+            KeyedSubtree(key: appointmentsKey, child: PatientAppointments(appointments: appointments, store: store,
+                today: today, onRetry: () => setState(load))),
+            const SizedBox(height: 12),
+            _Details(patient: current),
+          ],
+          _Part.visits => [
+            KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: () => recordVisit(current),
+                onRetry: () => setState(load))),
+          ],
+          _Part.money => [
+            AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
+                onRetry: () => setState(load)),
+          ],
+          _Part.files => [
+            AttachmentsCard(store: store, patient: current, attachments: attachments, onRetry: () => setState(load)),
+          ],
+        },
+        // Room to scroll the last card clear of the microphone.
+        const SizedBox(height: 72),
+      ],
+    );
+  }
+}
+
+enum _Part { overview, visits, money, files }
+
+/// One of the buttons that overlap the header: a coloured icon over a short word.
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({required this.icon, required this.label, required this.tone, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final GlassTone tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(radius: 18, onTap: onTap, label: label, child: Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      IconBubble(icon, tone: tone, size: 42),
+      const SizedBox(height: 6),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1,
+          style: TextStyle(color: context.glass.ink, fontSize: 13, fontWeight: FontWeight.w600))),
+    ]),
+  ));
+}
+
+/// What the patient owes, in each currency, with the way to record a payment. Shown only to those who
+/// may read the accounts (D33); while it loads or fails it takes no room, since the money tab says why.
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.balances, required this.canRecord, required this.onRecord});
+
+  final Future<Map<Currency, String>> balances;
+  final bool canRecord;
+  final VoidCallback onRecord;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<Currency, String>>(future: balances, builder: (context, snapshot) {
+    if (!snapshot.hasData) return const SizedBox.shrink();
+    final g = context.glass;
+    final strings = context.strings;
+    final owed = [
+      for (final currency in Currency.values)
+        if (toCents(snapshot.data![currency] ?? '0.00') != 0) balanceText(snapshot.data![currency]!, currency),
+    ];
+    return Container(
+      decoration: floating(g), padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 14),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(strings.balanceDue, style: TextStyle(color: g.ink2, fontSize: 14)),
+          Text(owed.isEmpty ? strings.noBalanceDue : owed.join(' · '),
+              style: TextStyle(color: g.ink, fontSize: 18, fontWeight: FontWeight.w700, height: 1.4)),
+        ])),
+        if (canRecord) ...[
+          const SizedBox(width: 10),
+          SizedBox(width: 166, child: PillButton(strings.recordPayment, icon: Icons.payments_rounded, filled: true,
+              height: 46, onTap: onRecord)),
+        ],
+      ]),
+    );
+  });
+}
+
+/// The parts of the record as one row of choices; the chosen one is filled.
+class _PartTabs extends StatelessWidget {
+  const _PartTabs({required this.parts, required this.current, required this.onSelect});
+
+  final List<(_Part, String)> parts;
+  final _Part current;
+  final ValueChanged<_Part> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Container(
+      decoration: floating(g, radius: 24), padding: const EdgeInsets.all(5),
+      child: Row(children: [
+        for (final (part, label) in parts) Expanded(child: Pressable(
+          radius: 19, selected: part == current, onTap: () => onSelect(part),
+          child: Container(
+            height: 44, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(color: part == current ? g.brand : null, borderRadius: BorderRadius.circular(19)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
+                color: part == current ? g.onBrand : g.ink2, fontSize: 15, fontWeight: FontWeight.w700))),
+          ),
+        )),
+      ]),
+    );
+  }
 }
 
 class _Details extends StatelessWidget {

@@ -1,4 +1,5 @@
 import 'package:clinics_mobile/api.dart';
+import 'package:clinics_mobile/l10n/strings.dart';
 import 'package:clinics_mobile/session_gate.dart';
 import 'package:clinics_mobile/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,14 +20,16 @@ void main() {
         key: ValueKey(size),
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
         theme: clinicsTheme(Brightness.light),
         home: AuthForm(api: api, onLogin: () async {}),
       ));
       await tester.pumpAndSettle();
       expect(find.text('تسجيل الدخول'), findsOneWidget);
       expect(find.text('دخول'), findsOneWidget);
-      await tester.ensureVisible(find.text('إنشاء حساب'));
+      // Below the fold on the smallest phone, where the page builds it only when scrolled to.
+      await tester.scrollUntilVisible(find.text('إنشاء حساب'), 120, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('إنشاء حساب'));
       await tester.pumpAndSettle();
       expect(find.text('إنشاء حساب طبيب'), findsOneWidget);
@@ -49,20 +52,59 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: clinicsTheme(Brightness.light),
       home: AuthForm(api: api, onLogin: () async {}),
     ));
     await tester.ensureVisible(find.text('إنشاء حساب'));
     await tester.tap(find.text('إنشاء حساب'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف أو البريد'), '0944000100');
-    await tester.enterText(find.widgetWithText(TextFormField, 'رمز الدخول'), '40719358');
-    await tester.enterText(find.widgetWithText(TextFormField, 'اسم العيادة'), 'عيادة');
+    await tester.enterText(find.byKey(const ValueKey('auth-identifier')), '0944000100');
+    await tester.enterText(find.byKey(const ValueKey('auth-pin')), '40719358');
+    await tester.enterText(find.byKey(const ValueKey('auth-clinic')), 'عيادة');
     await tester.ensureVisible(find.text('إنشاء الحساب'));
     await tester.tap(find.text('إنشاء الحساب'));
     await tester.pumpAndSettle();
     expect(find.text('أدخل اسمك.'), findsOneWidget);
+    expect(requests, isEmpty);
+  });
+
+  testWidgets('a guessable PIN is refused before it is sent, and the phone stays when switching forms',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final requests = <http.Request>[];
+    final api = ClinicApi(client: MockClient((request) async {
+      requests.add(request);
+      return http.Response('', 500);
+    }), origin: Uri.parse('https://clinic.example.test/'));
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
+      theme: clinicsTheme(Brightness.light),
+      home: AuthForm(api: api, onLogin: () async {}, notice: 'انتهت الجلسة. سجّل الدخول من جديد.'),
+    ));
+    expect(find.text('انتهت الجلسة. سجّل الدخول من جديد.'), findsOneWidget);
+    await tester.tap(find.text('نسيت رمز الدخول؟'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اطلب من طبيبها'), findsOneWidget);
+    await tester.tap(find.text('حسنًا'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('auth-identifier')), '0944000100');
+    await tester.tap(find.text('إنشاء حساب'));
+    await tester.pumpAndSettle();
+    expect(find.text('0944000100'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('auth-name')), 'د. تجريبي');
+    await tester.enterText(find.byKey(const ValueKey('auth-clinic')), 'عيادة');
+    for (final pin in ['12345678', '44000100']) {
+      await tester.enterText(find.byKey(const ValueKey('auth-pin')), pin);
+      await tester.tap(find.text('إنشاء الحساب'));
+      await tester.pumpAndSettle();
+    }
     expect(requests, isEmpty);
   });
 }

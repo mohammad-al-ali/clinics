@@ -2,6 +2,7 @@ package com.clinics.shared;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
@@ -35,6 +36,13 @@ public final class ArabicFormat {
     public static String date(LocalDate date, LocalDate today) {
         String text = weekday(date.getDayOfWeek()) + " " + date.getDayOfMonth() + " " + MONTHS[date.getMonthValue() - 1];
         return date.getYear() == today.getYear() ? text : text + " " + date.getYear();
+    }
+
+    /** «1:30 مساءً»: a twelve-hour clock, as everywhere in the app (D76). */
+    public static String time(LocalTime time) {
+        int hour = time.getHour() % 12 == 0 ? 12 : time.getHour() % 12;
+        String minute = (time.getMinute() < 10 ? "0" : "") + time.getMinute();
+        return hour + ":" + minute + (time.getHour() < 12 ? " صباحًا" : " مساءً");
     }
 
     /** «اليوم», «غدًا», «أمس», or the date, for use inside a sentence. */

@@ -81,8 +81,9 @@ engineering recommendation; pending means no choice has been made.
 | D73 | Time picker and new-patient phone (owner, 2026-12-15). <ul><li>Time is chosen on a scrolling wheel like a phone alarm: hour, minute, and morning or evening in three columns; the values above and below fade; each step gives a small tick and a vibration. The morning or evening rule of D69 stays. Replaces the hour grid proposed under D69.</li><li>When booking a new patient by name, the phone is optional.</li></ul>Built 2026-12-15: the server takes a new patient without a phone when booking; the full patient form still requires one. Minutes step by one, as in the owner's reference. A booking for today starts at the next half hour, any other day at 10 in the morning. |
 | D74 | Pickers (owner, 2026-12-15). The browser's or system's default calendar is rejected: sharp corners, clashing colours, English labels. Every picker and dialog is the app's own, in the app's language, shape, and brand colour. The calendar starts the week on Saturday, shows the month as numbers (D68), marks today, and disables past days when booking. |
 | D75 | Shell, home, and account as built from the approved mockups (2026-12-15). <ul><li>Four tabs: الرئيسية، المواعيد، المرضى، المزيد. The app opens on الرئيسية. Amends D26.</li><li>The account picture is in the top corner of every tab and opens «حسابي», which holds the photo, the app colour, light or dark, the language, the PIN, and sign-out.</li><li>The raised button in the middle of the phone's bar is the assistant's microphone when the server offers the assistant; otherwise it books an appointment. The second half is an engineering choice, open to the owner's change.</li><li>The colour and the light or dark choice are kept on the device, not in the account.</li><li>A person sets and sees only their own photo. Showing colleagues' photos in the staff list waits for the staff screen.</li><li>Money on الرئيسية appears only to who holds both FINANCE_READ and STATISTICS_READ (D33).</li></ul> |
+| D76 | Twelve-hour clock (owner, 2026-12-15). Every time shown to the user is «1:30 مساءً», as on the time wheel: lists, the patient's file, visits, messages, and the assistant's answers. Arrival cards put morning or evening under the time. The API and the assistant's fields keep their 24-hour format. |
 
-D32 to D75 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
+D32 to D76 replace D02, D03, D10, and D19. D46 to D53 date from 2026-11-30. Staff, offline synchronization, and
 several doctors and branches are now in scope in the order D37 gives. D04
 supersedes native iOS-first discussion. Specific AWS services
 remain undecided; D23 selects only the development model provider. D22 changes
@@ -147,6 +148,7 @@ See [Hosting](HOSTING.md) for limitations.
 12. Deployment is postponed (D57). When a demo needs it: a host whose terms allow a user in Syria, or Render's written confirmation; then the database host and how to pay from Syria (D52).
 13. The secretary's starting permissions (D55); proposed in `STAFF_ACCESS.md`.
 14. A dentist's review of tooth states and the dental diagnosis questions (D46, D49).
+15. How a clinic's doctor recovers a forgotten PIN. Staff get a new one from the doctor (D60); the doctor has no way yet, and the sign-in screen says so.
 15. The provider and per-message cost of automatic reminders (D47).
 16. Legal review of the privacy policy, terms, and patient consent wording.
 9. A stable HTTPS origin shared by the web app and the API, needed before the installable web app (D34, D35). Changing it later orphans unsynced data on devices. GitLab Pages cannot serve the connected app. AWS availability for Syria is not verified.

@@ -45,7 +45,7 @@ List<ArrivalAction> arrivalActions(Arrival arrival, {required bool dayHasCome, b
       ArrivalStatus.arrived || ArrivalStatus.cancelled => [ArrivalAction.restore],
     };
 
-/// The arrival time in a pill: Western digits, left to right.
+/// The arrival time in a pill: the time, with morning or evening under it so the name keeps its width.
 class TimePill extends StatelessWidget {
   const TimePill(this.at, {super.key, this.muted = false});
   final DateTime at;
@@ -54,15 +54,19 @@ class TimePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: muted ? g.glassSunken : g.brandSoft, borderRadius: BorderRadius.circular(999)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Text(displayTime(context, at), textDirection: TextDirection.ltr,
-          style: TextStyle(color: muted ? g.ink2 : g.brandStrong, fontWeight: FontWeight.w700, fontSize: 17,
-            fontFeatures: const [FontFeature.tabularFigures()])),
-      ),
-    );
+    final time = TimeOfDay.fromDateTime(at);
+    final color = muted ? g.ink2 : g.brandStrong;
+    return Semantics(label: clockText(context, time), excludeSemantics: true, child: Container(
+      constraints: const BoxConstraints(minWidth: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: muted ? g.glassSunken : g.brandSoft, borderRadius: BorderRadius.circular(18)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(clockDigits(time), textDirection: TextDirection.ltr, style: TextStyle(color: color, height: 1.25,
+            fontWeight: FontWeight.w700, fontSize: 17, fontFeatures: const [FontFeature.tabularFigures()])),
+        Text(dayPart(context, time), style: TextStyle(color: color, height: 1.25, fontSize: 12,
+            fontWeight: FontWeight.w500)),
+      ]),
+    ));
   }
 }
 
@@ -581,8 +585,7 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
           Text(fullDate(arrival.at), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(displayTime(context, arrival.at), textDirection: TextDirection.ltr,
-                style: TextStyle(color: g.ink2, fontSize: 13)),
+            Text(displayTime(context, arrival.at), style: TextStyle(color: g.ink2, fontSize: 13)),
             if (arrival.reason != null) ReasonTag(arrival.reason!),
             if (arrival.status != ArrivalStatus.booked) ArrivalStatusTag(arrival.status),
           ]),
