@@ -47,7 +47,7 @@ class _ColorsSpikeState extends State<ColorsSpike> {
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(fontFamily: 'Amiri', brightness: dark ? Brightness.dark : Brightness.light),
+    theme: ThemeData(fontFamily: 'Tajawal', brightness: dark ? Brightness.dark : Brightness.light),
     home: Scaffold(
       backgroundColor: dark ? const Color(0xff0b0d12) : const Color(0xffeceef2),
       body: SafeArea(child: LayoutBuilder(builder: (context, box) {

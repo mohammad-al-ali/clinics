@@ -105,8 +105,8 @@ seven-day artifacts. Chromium on Linux does not verify iPhone Safari.
 
 See [first milestone](../docs/FIRST_MILESTONE.md) for scope and the device test.
 
-The bundled [Amiri](https://github.com/google/fonts/tree/main/ofl/amiri) font
-(regular and bold) is distributed under its [SIL Open Font License](assets/fonts/amiri/OFL.txt).
+The bundled [Tajawal](https://github.com/google/fonts/tree/main/ofl/tajawal) font
+(regular, medium, and bold) is distributed under its [SIL Open Font License](assets/fonts/tajawal/OFL.txt).
 Colours, theme, and glass widgets come from the reusable package in
 [packages/glass_ui](../packages/glass_ui).
 

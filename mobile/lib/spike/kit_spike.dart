@@ -45,7 +45,7 @@ class Palette {
   ShadThemeData get theme => ShadThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
     radius: const BorderRadius.all(Radius.circular(14)),
-    textTheme: ShadTextTheme(family: 'Amiri'),
+    textTheme: ShadTextTheme(family: 'Tajawal'),
     colorScheme: ShadColorScheme(
       background: bg, foreground: ink,
       card: surface, cardForeground: ink,

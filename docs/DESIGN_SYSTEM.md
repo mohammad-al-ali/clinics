@@ -14,7 +14,7 @@ the clinic app applies it.
 - Light theme: frosted glass on a soft teal-mint background. Dark theme: glass on deep navy with a glow.
 - The brand colour is dynamic. The default is teal-mint; an app or a user can change it.
 - Everything must be visually consistent across screens.
-- The typeface is Amiri (D41).
+- The typeface is Tajawal (D65, replacing Amiri of D41).
 - Teeth are shown with an interactive 3D model that helps the dentist, not a static picture. A free model is preferred (D40, pending).
 - The product stays responsive across phones, tablets, and desktop web (D20).
 
@@ -31,7 +31,7 @@ the clinic app applies it.
 
 ## Implemented on 2026-11-26
 - The reusable Flutter package [packages/glass_ui](../packages/glass_ui/README.md): tokens, theme, and glass widgets.
-- The app uses it everywhere. The old blue theme, the curved header, every hard-coded colour, and Noto Sans Arabic are gone. Amiri (regular and bold) is bundled.
+- The app uses it everywhere. The old blue theme, the curved header, every hard-coded colour, and Noto Sans Arabic are gone. Tajawal (regular, medium, and bold) is bundled.
 - المزيد › المظهر switches light, dark, or the device setting, and the brand colour, at once. The choice is kept in memory only and resets when the app restarts.
 - CanvasKit is bundled in the web build (`--no-web-resources-cdn`), so the app makes no request to another host.
 - Checked: `flutter analyze` clean; 92 app tests and 15 package tests pass; the demo web build viewed in a desktop browser at 390 and 1440 px, light and dark, teal and blue.

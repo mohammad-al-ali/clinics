@@ -69,7 +69,7 @@ void main() {
   testWidgets('«لا تغيير» marks today\'s review and keeps the answers', (tester) async {
     final store = await pumpApp(tester);
     await tapText(tester, 'نور سالم');
-    expect(find.text('آخر مراجعة: 1 أيلول 2026'), findsOneWidget);
+    expect(find.text('آخر مراجعة: 01/09/2026'), findsOneWidget);
     await tapText(tester, 'لا تغيير');
     final history = store.medicalHistory('1');
     expect(history.version, 2);

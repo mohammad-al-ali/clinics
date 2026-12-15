@@ -17,8 +17,8 @@ dependencies:
 
 ```dart
 MaterialApp(
-  theme: glassTheme(brightness: Brightness.light, hue: 266, chroma: 0.20, fontFamily: 'Amiri'),
-  darkTheme: glassTheme(brightness: Brightness.dark, hue: 266, chroma: 0.20, fontFamily: 'Amiri'),
+  theme: glassTheme(brightness: Brightness.light, hue: 266, chroma: 0.20, fontFamily: 'Tajawal'),
+  darkTheme: glassTheme(brightness: Brightness.dark, hue: 266, chroma: 0.20, fontFamily: 'Tajawal'),
   home: const GlassBackdrop(child: HomePage()),
 );
 ```

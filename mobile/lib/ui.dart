@@ -7,16 +7,14 @@ String displayTime(BuildContext context, DateTime at) =>
       TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: true,
     );
 
-const _months = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول',
-  'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
 
-/// «الجمعة، 20 تشرين الثاني 2026»: the month names used in Syria and Iraq, and Western digits
-/// as everywhere else in the app. The server's assistant answers use the same names.
-String fullDate(DateTime day) => '${_weekdays[day.weekday - 1]}، ${day.day} ${_months[day.month - 1]} ${day.year}';
+/// «الثلاثاء 15/12/2026»: the weekday and a numeric day, month, and year (D68).
+String fullDate(DateTime day) => '${_weekdays[day.weekday - 1]} ${longDate(day)}';
 
-/// «12 نيسان 1992», for dates without a weekday, such as a birth date.
-String longDate(DateTime day) => '${day.day} ${_months[day.month - 1]} ${day.year}';
+/// «15/12/2026», for dates without a weekday, such as a birth date.
+String longDate(DateTime day) =>
+    '${'${day.day}'.padLeft(2, '0')}/${'${day.month}'.padLeft(2, '0')}/${day.year}';
 
 Future<T?> open<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(GlassPageRoute(builder: (_) => page));

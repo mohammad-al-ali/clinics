@@ -9,8 +9,8 @@ abstract final class GlassRadius {
 
 /// A Material theme built from one brand [hue] for the given [brightness].
 ///
-/// [fontFamily] must be registered by the app. [bodySize] is the body text size; the default 17
-/// suits faces that draw small, such as Amiri.
+/// [fontFamily] must be registered by the app. [bodySize] is the body text size; 16 suits Tajawal, the
+/// app's typeface (D65).
 ThemeData glassTheme({
   required Brightness brightness, double hue = 266, double chroma = 0.20, String? fontFamily, double bodySize = 17,
 }) {

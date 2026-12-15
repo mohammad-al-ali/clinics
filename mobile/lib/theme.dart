@@ -50,7 +50,8 @@ WindowClass windowClass(double width) => width < 600
     : width < 1024 ? WindowClass.medium : WindowClass.expanded;
 
 ThemeData clinicsTheme(Brightness brightness, {double hue = 266}) {
-  final base = glassTheme(brightness: brightness, hue: hue, chroma: chromaOf(hue), fontFamily: 'Amiri');
+  final base = glassTheme(brightness: brightness, hue: hue, chroma: chromaOf(hue), fontFamily: 'Tajawal',
+      bodySize: 16);
   // Floating, and lifted above the assistant microphone so messages are never covered.
   return base.copyWith(snackBarTheme: base.snackBarTheme.copyWith(
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 92)));
