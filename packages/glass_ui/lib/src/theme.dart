@@ -12,9 +12,9 @@ abstract final class GlassRadius {
 /// [fontFamily] must be registered by the app. [bodySize] is the body text size; the default 17
 /// suits faces that draw small, such as Amiri.
 ThemeData glassTheme({
-  required Brightness brightness, double hue = 188, String? fontFamily, double bodySize = 17,
+  required Brightness brightness, double hue = 266, double chroma = 0.20, String? fontFamily, double bodySize = 17,
 }) {
-  final g = GlassTokens.from(brightness: brightness, hue: hue);
+  final g = GlassTokens.from(brightness: brightness, hue: hue, chroma: chroma);
   final primary = g.isDark ? g.brand : g.brandStrong;
   TextStyle text(double size, FontWeight weight, {Color? color, double height = 1.5}) =>
       TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: weight, color: color ?? g.ink, height: height);

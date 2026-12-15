@@ -7,6 +7,7 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'floating.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'ui.dart';
@@ -16,12 +17,12 @@ bool arrivalDayHasCome(DateTime at, DateTime today) => !DateUtils.dateOnly(at).i
 
 /// What the doctor can do with an arrival, from its card button or its menu.
 enum ArrivalAction {
-  arrived('وصل', Icons.how_to_reg_outlined),
-  lateArrival('وصل متأخرًا', Icons.how_to_reg_outlined),
-  noShow('لم يحضر', Icons.person_off_outlined),
-  reschedule('تغيير الوقت', Icons.schedule),
-  cancel('إلغاء الموعد', Icons.event_busy_outlined),
-  restore('إرجاع إلى «محجوز»', Icons.undo);
+  arrived('وصل', Icons.how_to_reg_rounded),
+  lateArrival('وصل متأخرًا', Icons.how_to_reg_rounded),
+  noShow('لم يحضر', Icons.person_off_rounded),
+  reschedule('تغيير الوقت', Icons.schedule_rounded),
+  cancel('إلغاء الموعد', Icons.event_busy_rounded),
+  restore('إرجاع إلى «محجوز»', Icons.undo_rounded);
 
   const ArrivalAction(this.label, this.icon);
   final String label;
@@ -56,7 +57,7 @@ class TimePill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(displayTime(context, at), textDirection: TextDirection.ltr,
-          style: TextStyle(color: muted ? g.ink2 : g.brandStrong, fontWeight: FontWeight.w800, fontSize: 16,
+          style: TextStyle(color: muted ? g.ink2 : g.brandStrong, fontWeight: FontWeight.w700, fontSize: 17,
             fontFeatures: const [FontFeature.tabularFigures()])),
       ),
     );
@@ -71,12 +72,12 @@ class ArrivalStatusTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-    ArrivalStatus.booked => const Tag('محجوز', icon: Icons.schedule, tone: GlassTone.brand),
+    ArrivalStatus.booked => const Tag('محجوز', icon: Icons.schedule_rounded, tone: GlassTone.brand),
     ArrivalStatus.arrived => visitRecorded
-        ? const Tag('تمت الزيارة', icon: Icons.task_alt, tone: GlassTone.ok)
-        : const Tag('وصل', icon: Icons.how_to_reg_outlined, tone: GlassTone.ok),
-    ArrivalStatus.noShow => const Tag('لم يحضر', icon: Icons.person_off_outlined, tone: GlassTone.warn),
-    ArrivalStatus.cancelled => const Tag('ملغى', icon: Icons.event_busy_outlined),
+        ? const Tag('تمت الزيارة', icon: Icons.task_alt_rounded, tone: GlassTone.ok)
+        : const Tag('وصل', icon: Icons.how_to_reg_rounded, tone: GlassTone.ok),
+    ArrivalStatus.noShow => const Tag('لم يحضر', icon: Icons.person_off_rounded, tone: GlassTone.warn),
+    ArrivalStatus.cancelled => const Tag('ملغى', icon: Icons.event_busy_rounded),
   };
 }
 
@@ -85,7 +86,7 @@ class ReasonTag extends StatelessWidget {
   final AppointmentReason reason;
 
   @override
-  Widget build(BuildContext context) => Tag(reason.label, icon: Icons.medical_services_outlined);
+  Widget build(BuildContext context) => Tag(reason.label, icon: Icons.medical_services_rounded);
 }
 
 class ArrivalMenu extends StatelessWidget {
@@ -98,7 +99,9 @@ class ArrivalMenu extends StatelessWidget {
     final g = context.glass;
     return PopupMenuButton<ArrivalAction>(
       tooltip: 'إجراءات الموعد',
-      icon: Icon(Icons.more_vert, color: g.ink2),
+      // A soft round button on the floating card.
+      style: IconButton.styleFrom(backgroundColor: g.background, minimumSize: const Size(44, 44)),
+      icon: Icon(Icons.more_horiz_rounded, color: g.ink2),
       onSelected: onSelected,
       itemBuilder: (_) => [
         for (final action in actions) PopupMenuItem(value: action, child: Row(children: [
@@ -187,6 +190,16 @@ Future<void> _undo(ScaffoldMessengerState messenger, ClinicStore store, Arrival 
   clinicDataRevision.value++;
 }
 
+/// The corners of the windows here, in line with the floating cards and sheets.
+const _windowShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(32)));
+
+/// A window's two buttons as pills: going back, then the main one, twice as wide.
+Widget _pills(Widget back, Widget main) => Row(children: [
+  Expanded(child: back),
+  const SizedBox(width: 10),
+  Expanded(flex: 2, child: main),
+]);
+
 sealed class _CancelChoice {
   const _CancelChoice();
 }
@@ -223,6 +236,7 @@ class _CancelDialogState extends State<_CancelDialog> {
     final g = context.glass;
     final at = widget.arrival.at;
     return AlertDialog(
+      shape: _windowShape,
       title: Text('إلغاء موعد ${widget.arrival.patient.name}؟'),
       content: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -235,20 +249,17 @@ class _CancelDialogState extends State<_CancelDialog> {
           Text('إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.',
               style: TextStyle(color: g.ink2, fontSize: 13)),
           Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
-            icon: const Icon(Icons.schedule),
+            icon: const Icon(Icons.schedule_rounded),
             label: const Text('تغيير الوقت بدلًا من ذلك'),
             onPressed: () => Navigator.pop(context, const _RescheduleInstead()),
           )),
         ],
       )),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: g.danger),
-          onPressed: () => Navigator.pop(context, _Cancel(reason.text.trim().isEmpty ? null : reason.text.trim())),
-          child: const Text('إلغاء الموعد'),
-        ),
-      ],
+      actions: [_pills(
+        PillButton('رجوع', height: 50, onTap: () => Navigator.pop(context)),
+        PillButton('إلغاء الموعد', filled: true, fill: g.danger, height: 50,
+            onTap: () => Navigator.pop(context, _Cancel(reason.text.trim().isEmpty ? null : reason.text.trim()))),
+      )],
     );
   }
 }
@@ -358,6 +369,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
     final current = widget.arrival.at;
     final labels = MaterialLocalizations.of(context);
     return AlertDialog(
+      shape: _windowShape,
       title: const Text('تغيير وقت الموعد'),
       content: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -367,30 +379,21 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
           Text('الموعد الحالي: ${fullDate(current)} · ${displayTime(context, current)}',
               style: TextStyle(color: g.ink2, fontSize: 13)),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.calendar_today_outlined, size: 18),
-            label: Text(fullDate(day)),
-            onPressed: saving ? null : pickDay,
-          ),
+          PillButton(fullDate(day), icon: Icons.calendar_month_rounded, height: 50, onTap: saving ? null : pickDay),
           if (suggestions.hint(AssistantField.date) case final hint?) SuggestionHint(hint),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.schedule),
-            label: Text(labels.formatTimeOfDay(time, alwaysUse24HourFormat: true)),
-            onPressed: saving ? null : pickTime,
-          ),
+          const SizedBox(height: 10),
+          PillButton(labels.formatTimeOfDay(time, alwaysUse24HourFormat: true), icon: Icons.schedule_rounded,
+              height: 50, onTap: saving ? null : pickTime),
           if (timeKept) const SuggestionHint('لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.')
           else if (suggestions.hint(AssistantField.time) case final hint?) SuggestionHint(hint),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
         ],
       )),
-      actions: [
-        TextButton(onPressed: saving ? null : () => Navigator.pop(context), child: const Text('رجوع')),
-        FilledButton(
-          onPressed: saving || !changed ? null : save,
-          child: Text(saving ? 'جارٍ الحفظ' : 'حفظ الوقت الجديد'),
-        ),
-      ],
+      actions: [_pills(
+        PillButton('رجوع', height: 50, onTap: saving ? null : () => Navigator.pop(context)),
+        PillButton(saving ? 'جارٍ الحفظ' : 'حفظ الوقت الجديد', filled: true, height: 50,
+            onTap: saving || !changed ? null : save),
+      )],
     );
   }
 }
@@ -411,7 +414,9 @@ Future<void> openStatusDraft(BuildContext context, ClinicStore store, AssistantD
   if (!context.mounted) return;
   unawaited(() async {
     final pick = await showModalBottomSheet<_StatusPick>(context: context, showDragHandle: true,
-        isScrollControlled: true, builder: (_) => _StatusSheet(arrivals: own, today: today,
+        isScrollControlled: true, backgroundColor: context.glass.background,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+        builder: (_) => _StatusSheet(arrivals: own, today: today,
             proposed: ArrivalStatus.parse(draft.fields[AssistantField.status])));
     onClosed?.call();
     if (pick == null || !context.mounted) return;
@@ -519,8 +524,8 @@ class _StatusSheetState extends State<_StatusSheet> {
               for (final (index, status) in choices.indexed) Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: index == 0
-                    ? FilledButton(onPressed: () => pick(arrival, status), child: Text('تأكيد: ${_verb(status)}'))
-                    : OutlinedButton(onPressed: () => pick(arrival, status), child: Text(_verb(status))),
+                    ? PillButton('تأكيد: ${_verb(status)}', filled: true, height: 50, onTap: () => pick(arrival, status))
+                    : PillButton(_verb(status), height: 50, onTap: () => pick(arrival, status)),
               )
             else Padding(padding: const EdgeInsets.only(top: 8), child: Notice(why(arrival))),
           ],
@@ -529,8 +534,8 @@ class _StatusSheetState extends State<_StatusSheet> {
             TextField(controller: reason, maxLength: 120,
                 decoration: const InputDecoration(labelText: 'سبب الإلغاء (اختياري)')),
           ],
-          const SizedBox(height: 4),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق')),
+          const SizedBox(height: 12),
+          PillButton('إغلاق', height: 50, onTap: () => Navigator.pop(context)),
         ],
       )),
     );
@@ -570,8 +575,9 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Container(width: 40, height: 40,
-          decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
-          child: Icon(Icons.event_outlined, color: g.brandStrong, size: 20)),
+          decoration: BoxDecoration(color: IconTint.sky.color.withValues(alpha: g.isDark ? 0.22 : 0.14),
+              shape: BoxShape.circle),
+          child: Icon(Icons.event_rounded, color: IconTint.sky.color, size: 20)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fullDate(arrival.at), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -592,8 +598,10 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
   }
 
   @override
-  Widget build(BuildContext context) => Surface(
-    padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+  Widget build(BuildContext context) => Container(
+    decoration: floating(context.glass),
+    // With the 2 px border of the floating look, the same insets as the surface it replaced.
+    padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
     child: FutureBuilder<(List<Arrival>, List<Arrival>)>(future: widget.appointments, builder: (context, snapshot) {
       const title = Text('المواعيد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800));
       if (snapshot.connectionState != ConnectionState.done) {

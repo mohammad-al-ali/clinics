@@ -143,12 +143,12 @@ class _AppearanceSettings extends StatelessWidget {
                 width: 44, height: 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: GlassTokens.from(brightness: g.brightness, hue: option.hue).brand,
+                  color: GlassTokens.from(brightness: g.brightness, hue: option.hue, chroma: option.chroma).fillStart,
                   border: Border.all(color: appearance.hue == option.hue ? g.ink : g.stroke,
                       width: appearance.hue == option.hue ? 3 : 1),
                 ),
                 child: appearance.hue == option.hue ? Icon(Icons.check_rounded, color: g.isDark
-                    ? GlassTokens.from(brightness: g.brightness, hue: option.hue).onBrand : Colors.white) : null,
+                    ? GlassTokens.from(brightness: g.brightness, hue: option.hue, chroma: option.chroma).onBrand : Colors.white) : null,
               ),
             )),
           ),

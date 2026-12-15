@@ -5,15 +5,18 @@ import 'package:glass_ui/glass_ui.dart';
 // Read colours with `context.glass`; nothing in the app hard-codes one.
 export 'package:glass_ui/glass_ui.dart';
 
-/// The brand colours offered in المزيد, as OKLCH hues. The first is the default.
-const brandHues = <({double hue, String name})>[
-  (hue: 188, name: 'فيروزي'),
-  (hue: 250, name: 'أزرق'),
-  (hue: 295, name: 'بنفسجي'),
-  (hue: 150, name: 'أخضر'),
-  (hue: 350, name: 'وردي'),
-  (hue: 70, name: 'كهرماني'),
+/// The brand colours offered in المزيد: an OKLCH hue and its own chroma, the colours of the approved
+/// prototype (D62). The first is the default.
+const brandHues = <({double hue, double chroma, String name})>[
+  (hue: 266, chroma: 0.20, name: 'أزرق ملكي'),
+  (hue: 165, chroma: 0.10, name: 'أخضر زمردي'),
+  (hue: 300, chroma: 0.18, name: 'بنفسجي'),
+  (hue: 8, chroma: 0.17, name: 'وردي'),
+  (hue: 205, chroma: 0.09, name: 'فيروزي'),
 ];
+
+/// The chroma that goes with a hue from [brandHues].
+double chromaOf(double hue) => brandHues.firstWhere((b) => b.hue == hue, orElse: () => brandHues.first).chroma;
 
 /// The look the user chose: light, dark, or the device setting, and the brand colour.
 /// Kept in memory; it returns to the defaults when the app restarts.
@@ -46,8 +49,8 @@ WindowClass windowClass(double width) => width < 600
     ? WindowClass.compact
     : width < 1024 ? WindowClass.medium : WindowClass.expanded;
 
-ThemeData clinicsTheme(Brightness brightness, {double hue = 188}) {
-  final base = glassTheme(brightness: brightness, hue: hue, fontFamily: 'Amiri');
+ThemeData clinicsTheme(Brightness brightness, {double hue = 266}) {
+  final base = glassTheme(brightness: brightness, hue: hue, chroma: chromaOf(hue), fontFamily: 'Amiri');
   // Floating, and lifted above the assistant microphone so messages are never covered.
   return base.copyWith(snackBarTheme: base.snackBarTheme.copyWith(
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 92)));

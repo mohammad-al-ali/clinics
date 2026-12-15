@@ -2,8 +2,8 @@
 ///
 /// ```dart
 /// MaterialApp(
-///   theme: glassTheme(brightness: Brightness.light, hue: 188, fontFamily: 'Amiri'),
-///   darkTheme: glassTheme(brightness: Brightness.dark, hue: 188, fontFamily: 'Amiri'),
+///   theme: glassTheme(brightness: Brightness.light, hue: 266, chroma: 0.20, fontFamily: 'Amiri'),
+///   darkTheme: glassTheme(brightness: Brightness.dark, hue: 266, chroma: 0.20, fontFamily: 'Amiri'),
 ///   home: const GlassBackdrop(child: HomePage()),
 /// );
 /// ```

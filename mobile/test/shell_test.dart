@@ -1,5 +1,7 @@
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/theme.dart' show appearance;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +63,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
     expect(find.text('اسم المريض أو رقم الهاتف'), findsOneWidget);
+  });
+
+  testWidgets('the appointments and patients tabs fit phone, tablet and desktop widths in both themes',
+      (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final store = DemoClinicStore(day);
+        // A cancellation adds the fifth counter, the narrowest tiles.
+        store.changeStatus(store.today(day).last, ArrivalStatus.cancelled, statusNote: 'سافر');
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: store));
+        await tester.pumpAndSettle();
+        expect(find.text('ملغاة'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size $mode appointments');
+
+        await tester.tap(find.text('المرضى').first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size $mode patients');
+        await tester.enterText(find.byType(TextField), 'لا أحد بهذا الاسم');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expect(find.text('لم نجد مريضًا بهذا الاسم أو الرقم.'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size $mode no patients');
+      }
+    }
   });
 
   testWidgets('the more tab offers about and no sign-out in the demo', (tester) async {

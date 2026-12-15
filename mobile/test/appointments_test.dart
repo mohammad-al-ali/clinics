@@ -1,5 +1,6 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/floating.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,7 +98,7 @@ void main() {
     await tapText(tester, 'إلغاء الموعد');
     expect(find.text('إلغاء موعد عمر عادل؟'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'سافر');
-    await tester.tap(find.widgetWithText(FilledButton, 'إلغاء الموعد'));
+    await tester.tap(find.widgetWithText(PillButton, 'إلغاء الموعد'));
     await tester.pumpAndSettle();
 
     final cancelled = store.today(day).last;
@@ -134,8 +135,8 @@ void main() {
     await openMenu(tester, 'عمر عادل');
     await tapText(tester, 'تغيير الوقت');
     expect(find.text('تغيير وقت الموعد'), findsOneWidget);
-    final save = find.widgetWithText(FilledButton, 'حفظ الوقت الجديد');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull, reason: 'nothing changed yet');
+    final save = find.widgetWithText(PillButton, 'حفظ الوقت الجديد');
+    expect(tester.widget<PillButton>(save).onTap, isNull, reason: 'nothing changed yet');
 
     await tester.tap(find.text(fullDate(day)).last);
     await tester.pumpAndSettle();

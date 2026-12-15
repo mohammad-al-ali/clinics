@@ -4,32 +4,86 @@
     {
       "name": "clinics-web-demo",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "mobile/build/web"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "mobile/build/web"
+      ],
       "port": 8765
     },
     {
       "name": "design-system",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "design-system"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "design-system"
+      ],
       "port": 8766
     },
     {
       "name": "kit-spike",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "mobile/build/web-spike"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "mobile/build/web-spike"
+      ],
       "port": 8767
     },
     {
       "name": "tooth-spike",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8768", "--bind", "127.0.0.1", "--directory", "mobile/build/web-tooth"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8768",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "mobile/build/web-tooth"
+      ],
       "port": 8768
     },
     {
       "name": "staff-spike",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8769", "--bind", "127.0.0.1", "--directory", "mobile/build/web-staff"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8769",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "mobile/build/web-staff"
+      ],
       "port": 8769
+    },
+    {
+      "name": "colors-spike",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8770",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "mobile/build/web-colors"
+      ],
+      "port": 8770
     }
   ]
 }

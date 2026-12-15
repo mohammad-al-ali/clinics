@@ -7,6 +7,7 @@ import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'floating.dart';
 import 'main.dart' show clinicDataRevision;
 import 'patients/medical.dart';
 import 'patients/profile.dart';
@@ -100,12 +101,15 @@ class _TodayPageState extends State<TodayPage> {
       TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
     ]);
     final rows = snapshot.data!;
-    if (rows.isEmpty) return Surface(
-      padding: const EdgeInsets.all(24),
+    final g = context.glass;
+    if (rows.isEmpty) return Container(
+      decoration: floating(g),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Column(children: [
-        Icon(Icons.event_available_outlined, color: context.glass.brandStrong, size: 36),
-        const SizedBox(height: 8),
-        const Text('لا توجد مواعيد في هذا اليوم.'),
+        Icon(Icons.event_available_rounded, color: IconTint.sky.color, size: 40),
+        const SizedBox(height: 10),
+        Text('لا توجد مواعيد في هذا اليوم.', textAlign: TextAlign.center,
+            style: TextStyle(color: g.ink2, fontSize: 16)),
       ]),
     );
     final shown = filter == null ? rows : [for (final arrival in rows) if (arrival.status == filter) arrival];
@@ -113,12 +117,13 @@ class _TodayPageState extends State<TodayPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DayCounters(arrivals: rows, selected: filter, onSelected: (status) => setState(() => filter = status)),
       if (shown.isEmpty) Padding(
-        padding: const EdgeInsets.only(top: 20),
+        padding: const EdgeInsets.only(top: 28),
         child: Text('لا توجد مواعيد بهذه الحالة.', textAlign: TextAlign.center,
-            style: TextStyle(color: context.glass.ink2)),
+            style: TextStyle(color: g.ink3, fontSize: 16)),
       ),
+      if (shown.isNotEmpty) const SizedBox(height: 8),
       for (final arrival in shown) Padding(
-        padding: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.only(top: 14),
         child: ArrivalCard(arrival: arrival, dayHasCome: dayHasCome, busy: busy.contains(arrival.id),
           onAction: (action) => act(arrival, action),
           onOpen: () async {
@@ -142,17 +147,20 @@ class _TodayPageState extends State<TodayPage> {
       };
       final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(child: Text('قائمة المواعيد',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-          if (!compact) FilledButton.icon(
-            onPressed: newBooking, icon: const Icon(Icons.add), label: const Text('موعد جديد'),
-          ),
+          Expanded(child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: Text('قائمة المواعيد', style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700)),
+          )),
+          if (!compact) SizedBox(width: 190, child: PillButton('موعد جديد', icon: Icons.add_rounded, filled: true,
+              height: 50, onTap: newBooking)),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         arrivalList(),
-        const SizedBox(height: 20),
-        Text('نسخة اختبار. استخدم بيانات وهمية فقط.',
-          style: TextStyle(color: g.ink2, fontSize: 13.5)),
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8),
+          child: Text('نسخة اختبار. استخدم بيانات وهمية فقط.', style: TextStyle(color: g.ink3, fontSize: 13.5)),
+        ),
       ]);
       return AssistantScope(
         screen: AssistantScreen.today,
@@ -162,30 +170,41 @@ class _TodayPageState extends State<TodayPage> {
           if (date != null) show(date);
         },
         child: Scaffold(
+        // The main action floats at the bottom as a pill; at the end edge, clear of the microphone.
         floatingActionButton: compact ? FloatingActionButton.extended(
-          onPressed: newBooking, icon: const Icon(Icons.add), label: const Text('موعد جديد'),
+          onPressed: newBooking, backgroundColor: pillFill(g), elevation: 6,
+          icon: const Icon(Icons.add_rounded, size: 24),
+          label: const Text('موعد جديد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         ) : null,
         body: ListView(padding: EdgeInsets.zero, children: [
-            PageHeader(
-              child: SafeArea(bottom: false, child: PageWidth(
-                padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(clinicName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: g.onBrand.withValues(alpha: 0.85), fontSize: 13)),
-                      Text('مواعيد العيادة', style: TextStyle(
-                        color: g.onBrand, fontSize: 26, fontWeight: FontWeight.w800)),
-                    ])),
-                    HeaderAction(tooltip: 'بحث عن مريض', icon: Icons.search, onPressed: openSearch),
-                  ]),
-                  const SizedBox(height: 4),
-                  WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
+            // The title in the brand colour and the week on a floating card, as on the staff screen.
+            SafeArea(bottom: false, child: PageWidth(
+              padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(clinicName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: g.ink2, fontSize: 15)),
+                    Semantics(header: true, child: Text('مواعيد العيادة', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: g.brandStrong, fontSize: 32, fontWeight: FontWeight.w700, height: 1.2))),
+                  ])),
+                  const SizedBox(width: 12),
+                  // Named by its tooltip, as the icon button it replaces was.
+                  Pressable(radius: 22, onTap: openSearch, child: Tooltip(message: 'بحث عن مريض',
+                    child: Container(width: 44, height: 44, decoration: floating(g, radius: 22),
+                        child: Icon(Icons.search_rounded, size: 24, color: g.ink)),
+                  )),
                 ]),
-              )),
-            ),
+                const SizedBox(height: 16),
+                Container(
+                  decoration: floating(g),
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+                  child: WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
+                ),
+              ]),
+            )),
             SafeArea(top: false, child: PageWidth(
-              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, compact ? 96 : 32),
+              padding: EdgeInsets.fromLTRB(gutter, 22, gutter, compact ? 96 : 32),
               child: switch (window) {
                 WindowClass.compact => list,
                 WindowClass.medium => Align(alignment: Alignment.topCenter,
@@ -193,11 +212,12 @@ class _TodayPageState extends State<TodayPage> {
                 WindowClass.expanded => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: list),
                   const SizedBox(width: 24),
-                  SizedBox(width: 340, child: Surface(child: CalendarDatePicker(
-                    key: ValueKey(DateUtils.dateOnly(day)),
-                    initialDate: day, firstDate: DateTime(2020), lastDate: DateTime(2100),
-                    onDateChanged: show,
-                  ))),
+                  Container(width: 340, decoration: floating(g), padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: CalendarDatePicker(
+                      key: ValueKey(DateUtils.dateOnly(day)),
+                      initialDate: day, firstDate: DateTime(2020), lastDate: DateTime(2100),
+                      onDateChanged: show,
+                    )),
                 ]),
               },
             )),
@@ -225,17 +245,17 @@ class WeekStrip extends StatelessWidget {
     return Column(children: [
       Row(children: [
         // Chevrons mirror with the text direction, so «previous» uses chevron_left in RTL too.
-        IconButton(tooltip: 'الأسبوع السابق', color: g.onBrand,
-          icon: const Icon(Icons.chevron_left), onPressed: () => onDay(shifted(-7))),
+        IconButton(tooltip: 'الأسبوع السابق', color: g.ink2,
+          icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onDay(shifted(-7))),
         Expanded(child: TextButton.icon(
           onPressed: onPickDay,
-          style: TextButton.styleFrom(foregroundColor: g.onBrand, minimumSize: const Size(0, 44)),
-          icon: const Icon(Icons.calendar_today_outlined, size: 18),
+          style: TextButton.styleFrom(foregroundColor: g.ink, iconColor: g.brandStrong, minimumSize: const Size(0, 44)),
+          icon: const Icon(Icons.calendar_month_rounded, size: 20),
           label: Text(fullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         )),
-        IconButton(tooltip: 'الأسبوع التالي', color: g.onBrand,
-          icon: const Icon(Icons.chevron_right), onPressed: () => onDay(shifted(7))),
+        IconButton(tooltip: 'الأسبوع التالي', color: g.ink2,
+          icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onDay(shifted(7))),
       ]),
       Row(children: [
         for (var index = 0; index < 7; index++) Expanded(child: _DayCell(
@@ -260,29 +280,26 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final labels = MaterialLocalizations.of(context);
-    return Semantics(
-      button: true, selected: selected, label: fullDate(date), excludeSemantics: true,
-      child: InkWell(
-        onTap: () => onDay(date),
-        borderRadius: BorderRadius.circular(22),
-        child: Center(child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 44,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          // withValues keeps the animated fill from passing through grey.
-          decoration: BoxDecoration(color: selected ? g.onBrand : g.onBrand.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(22)),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(labels.narrowWeekdays[date.weekday % 7],
-              style: TextStyle(fontSize: 13.5, color: selected ? g.fillEnd : g.onBrand.withValues(alpha: 0.85))),
-            Text('${date.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
-              color: selected ? g.fillEnd : g.onBrand)),
-            const SizedBox(height: 2),
-            Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
-              color: !isToday ? Colors.transparent : selected ? g.brand : g.onBrand)),
-          ]),
-        )),
-      ),
+    final fill = pillFill(g);
+    return Pressable(
+      label: fullDate(date), selected: selected, radius: 22, onTap: () => onDay(date),
+      child: ExcludeSemantics(child: Center(child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 44,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        // withValues keeps the animated fill from passing through grey.
+        decoration: BoxDecoration(color: selected ? fill : fill.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(22)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(labels.narrowWeekdays[date.weekday % 7],
+            style: TextStyle(fontSize: 13.5, color: selected ? g.onBrand.withValues(alpha: 0.85) : g.ink2)),
+          Text('${date.day}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
+            color: selected ? g.onBrand : g.ink)),
+          const SizedBox(height: 2),
+          Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
+            color: !isToday ? Colors.transparent : selected ? g.onBrand : g.brandStrong)),
+        ]),
+      ))),
     );
   }
 }
@@ -300,61 +317,68 @@ class DayCounters extends StatelessWidget {
   Widget build(BuildContext context) {
     int count(ArrivalStatus status) => arrivals.where((arrival) => arrival.status == status).length;
     final cancelled = count(ArrivalStatus.cancelled);
-    final counters = <(ArrivalStatus?, String, int)>[
-      (null, 'الكل', arrivals.length),
-      (ArrivalStatus.booked, 'بالانتظار', count(ArrivalStatus.booked)),
-      (ArrivalStatus.arrived, 'وصلوا', count(ArrivalStatus.arrived)),
-      (ArrivalStatus.noShow, 'لم يحضروا', count(ArrivalStatus.noShow)),
-      if (cancelled > 0 || selected == ArrivalStatus.cancelled) (ArrivalStatus.cancelled, 'ملغاة', cancelled),
+    final counters = <(ArrivalStatus?, String, int, IconData, IconTint)>[
+      (null, 'الكل', arrivals.length, Icons.event_note_rounded, IconTint.sky),
+      (ArrivalStatus.booked, 'بالانتظار', count(ArrivalStatus.booked), Icons.schedule_rounded, IconTint.amber),
+      (ArrivalStatus.arrived, 'وصلوا', count(ArrivalStatus.arrived), Icons.how_to_reg_rounded, IconTint.teal),
+      (ArrivalStatus.noShow, 'لم يحضروا', count(ArrivalStatus.noShow), Icons.person_off_rounded, IconTint.coral),
+      if (cancelled > 0 || selected == ArrivalStatus.cancelled)
+        (ArrivalStatus.cancelled, 'ملغاة', cancelled, Icons.event_busy_rounded, IconTint.slate),
     ];
-    return Row(children: [
-      for (final (index, (status, label, value)) in counters.indexed) ...[
+    // Equal widths give equal heights, so the tiles line up without measuring.
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (index, (status, label, value, icon, tint)) in counters.indexed) ...[
         if (index > 0) const SizedBox(width: 8),
         Expanded(child: CounterTile(label: label, count: value, selected: selected == status,
-            onTap: () => onSelected(status))),
+            icon: icon, tint: tint, onTap: () => onSelected(status))),
       ],
     ]);
   }
 }
 
+/// A count that is also a filter, in the floating look of the staff screen. A wide tile reads like
+/// the staff screen's (icon, then the label and the count); a narrow one stacks them in the middle.
 class CounterTile extends StatelessWidget {
   const CounterTile({super.key, required this.label, required this.count, required this.selected,
-    required this.onTap});
+    required this.onTap, this.icon = Icons.event_note_rounded, this.tint = IconTint.sky});
 
   final String label;
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final IconData icon;
+  final IconTint tint;
 
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label: $count',
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? g.brandStrong : g.glassStrong,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: selected ? g.brandStrong : g.stroke2)),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('$count', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.1,
-                    color: selected ? g.onBrand : g.ink, fontFeatures: const [FontFeature.tabularFigures()])),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5,
-                    color: selected ? g.onBrand.withValues(alpha: 0.85) : g.ink2)),
-              ]),
-            ),
-          ),
-        ),
-      ),
+    final number = Text('$count', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.1,
+        color: g.ink, fontFeatures: const [FontFeature.tabularFigures()]));
+    final name = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13.5, color: g.ink2));
+    return Pressable(
+      label: '$label: $count', selected: selected, radius: 22, onTap: onTap,
+      child: ExcludeSemantics(child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 104;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: wide ? const EdgeInsets.fromLTRB(12, 14, 12, 12) : const EdgeInsets.fromLTRB(2, 10, 2, 8),
+          decoration: floating(g, radius: 22, selected: selected),
+          child: wide
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 28, color: tint.color),
+                  const SizedBox(height: 12),
+                  Row(children: [Expanded(child: name), const SizedBox(width: 4), number]),
+                ])
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 22, color: tint.color),
+                  const SizedBox(height: 6),
+                  number,
+                  name,
+                ]),
+        );
+      })),
     );
   }
 }
@@ -389,32 +413,32 @@ class ArrivalCard extends StatelessWidget {
       if (arrival.profileIncomplete) const IncompleteTag(),
     ];
     final g = context.glass;
-    final muted = TextStyle(color: g.ink2, fontSize: 13);
-    return Surface(child: InkWell(
-      onTap: onOpen,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 12),
+    final muted = TextStyle(color: g.ink2, fontSize: 14);
+    return Pressable(onTap: onOpen, child: Container(
+        decoration: floating(g),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 6), child: TimePill(arrival.at, muted: settled)),
+          Padding(padding: const EdgeInsets.only(top: 7), child: TimePill(arrival.at, muted: settled)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Row(children: [
                 Expanded(child: Text(arrival.patient.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: settled ? g.ink2 : g.ink))),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3,
+                        color: settled ? g.ink2 : g.ink))),
                 if (busy)
                   const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 20, height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2)))
                 else ...[
                   if (act != null && status == ArrivalStatus.booked && dayHasCome) Padding(
                     padding: const EdgeInsetsDirectional.only(start: 8),
+                    // A pill in the theme's primary colour, as the floating look's main action.
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44),
-                          padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0)),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: pillFill(g),
+                          elevation: 0, padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0)),
                       onPressed: () => act(ArrivalAction.arrived),
-                      icon: const Icon(Icons.how_to_reg_outlined, size: 18),
+                      icon: const Icon(Icons.how_to_reg_rounded, size: 20),
                       label: const Text('وصل'),
                     ),
                   ),
@@ -440,7 +464,6 @@ class ArrivalCard extends StatelessWidget {
             ),
           ])),
         ]),
-      ),
     ));
   }
 }

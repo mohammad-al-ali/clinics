@@ -118,7 +118,7 @@ class _PressableState extends State<Pressable> {
 /// it is shown faded and does nothing.
 class PillButton extends StatelessWidget {
   const PillButton(this.label, {super.key, this.onTap, this.filled = false, this.icon, this.height = 54,
-    this.lifted = false});
+    this.lifted = false, this.fill});
 
   final String label;
   final VoidCallback? onTap;
@@ -129,10 +129,13 @@ class PillButton extends StatelessWidget {
   /// A wide brand glow under a filled pill that floats over the page.
   final bool lifted;
 
+  /// Another fill for a filled pill, such as the danger colour for an action that removes something.
+  final Color? fill;
+
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final fill = pillFill(g);
+    final fill = this.fill ?? pillFill(g);
     final ink = filled ? g.onBrand : g.ink;
     return Opacity(opacity: onTap == null ? 0.4 : 1, child: Pressable(
       onTap: onTap, radius: height / 2,
