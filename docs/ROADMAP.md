@@ -7,6 +7,12 @@ continue [backend expansion](BACKEND_EXPANSION.md) while Flutter setup is pendin
 ## Current order (owner, 2026-11-30)
 This order replaces every stage below. See D46 to D53. Sizes: S, M, L; no dates.
 
+**Amended 2026-12-15 (D65 to D72).** The order is now: (1) the full redesign of
+every existing screen, with translation readiness, from the approved mockups in
+`design/mockups`; (2) the local SQLite database with background sync, and
+updating from inside the Android app; (3) increments 1.5 and 1.6; then the
+phases below. The design track paragraph below is superseded by D65.
+
 **Phase 0, operations.** 0.1 record the decisions (done). 0.2 CI runs backend and
 Flutter tests on every push (written; it has not run yet). 0.3 Dockerfile, health
 endpoint, and a staging deployment: postponed by the owner (D57); development

@@ -17,7 +17,7 @@ relevant to the task. [ROADMAP](docs/ROADMAP.md) defines delivery stages.
 - Use explicit module interfaces and shared application operations for manual and AI actions.
 - Do not build microservices or a dynamic plugin framework without a demonstrated need.
 - Enforce account, role, and clinic authorization on the server for every record operation. A secretary never receives financial data (D33).
-- Offline operation (D34) comes after the first sale (D46). Keep it possible: writes stay idempotent, and no path may bypass validation, authorization, or audit.
+- Offline operation (D34, D72) is built right after the redesign: a local SQLite database with background sync, Android first. Writes stay idempotent, and no path may bypass validation, authorization, or audit.
 - Public pages (patient link, documents, online booking; D50, D51) are the only unauthenticated routes that touch patient data. They show the minimum, never the medical history, notes, or files.
 - Never put credentials, patient records, recordings, or production exports in source control or diagnostic output.
 - Working stack: Flutter (web first), Spring Boot (Java), and MySQL, following the owner's experience/preferences and instruction to continue. See ARCHITECTURE and DECISIONS for rationale and unresolved details.
@@ -31,6 +31,6 @@ relevant to the task. [ROADMAP](docs/ROADMAP.md) defines delivery stages.
 - Report what changed, what was actually checked, and unresolved limitations.
 - Keep backend/openapi.yaml aligned with implementation; it is the authoritative HTTP contract.
 - Backend commands and verification are documented in [backend/README](backend/README.md). Tests require a dedicated MySQL database named clinics_test_*; do not substitute H2 and claim MySQL verification.
-- Current implementation priority is the "Current order" in [ROADMAP](docs/ROADMAP.md), set by the owner on 2026-11-30 (D46 to D53). Build a feature's server side first and its screens only from Figma frames the owner approved (D53). [BACKEND_MILESTONE](docs/BACKEND_MILESTONE.md) and [FIRST_MILESTONE](docs/FIRST_MILESTONE.md) describe earlier work.
+- Current implementation priority is the "Current order" in [ROADMAP](docs/ROADMAP.md), set by the owner on 2026-11-30 (D46 to D53) and amended on 2026-12-15 (D65 to D72): the redesign comes first. Build a feature's server side first and its screens only from Figma frames the owner approved (D53). [BACKEND_MILESTONE](docs/BACKEND_MILESTONE.md) and [FIRST_MILESTONE](docs/FIRST_MILESTONE.md) describe earlier work.
 - Appointments are arrival times with no fixed duration/end; do not introduce overlap rejection. This replaces earlier proposed duration/overlap rules.
 - Do not interpret a microphone test or simulated intent as a functioning AI assistant.
