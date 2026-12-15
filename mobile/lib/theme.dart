@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:glass_ui/glass_ui.dart';
 
@@ -5,24 +7,20 @@ import 'package:glass_ui/glass_ui.dart';
 // Read colours with `context.glass`; nothing in the app hard-codes one.
 export 'package:glass_ui/glass_ui.dart';
 
-/// The brand colours offered in المزيد: an OKLCH hue and its own chroma, the colours of the approved
-/// prototype (D62). The first is the default.
-const brandHues = <({double hue, double chroma, String name})>[
-  (hue: 266, chroma: 0.20, name: 'أزرق ملكي'),
-  (hue: 165, chroma: 0.10, name: 'أخضر زمردي'),
-  (hue: 300, chroma: 0.18, name: 'بنفسجي'),
-  (hue: 8, chroma: 0.17, name: 'وردي'),
-  (hue: 205, chroma: 0.09, name: 'فيروزي'),
-];
+/// The brand colour of a new installation: royal blue, as an OKLCH hue.
+const defaultHue = 266.0;
 
-/// The chroma that goes with a hue from [brandHues].
-double chromaOf(double hue) => brandHues.firstWhere((b) => b.hue == hue, orElse: () => brandHues.first).chroma;
+/// The ready brand colours of «حسابي» as OKLCH hues; the wheel offers every other one (D67).
+const brandHues = [defaultHue, 300.0, 345.0, 25.0, 55.0, 150.0, 190.0, 230.0];
 
-/// The look the user chose: light, dark, or the device setting, and the brand colour.
-/// Kept in memory; it returns to the defaults when the app restarts.
+/// The look the user chose: light, dark, or the device setting, and the brand colour. Kept on the
+/// device, not in the account; a device that cannot keep it starts with the defaults.
 class Appearance extends ChangeNotifier {
   ThemeMode _mode = ThemeMode.system;
-  double _hue = brandHues.first.hue;
+  double _hue = defaultHue;
+
+  /// Set by [load]; tests leave it out, so nothing is written.
+  Future<void> Function(String text)? _write;
 
   ThemeMode get mode => _mode;
   double get hue => _hue;
@@ -30,13 +28,31 @@ class Appearance extends ChangeNotifier {
   set mode(ThemeMode value) {
     if (value == _mode) return;
     _mode = value;
-    notifyListeners();
+    _changed();
   }
 
+  /// Any hue in degrees; 360 is 0.
   set hue(double value) {
-    if (value == _hue) return;
-    _hue = value;
+    final hue = value % 360;
+    if (hue == _hue) return;
+    _hue = hue;
+    _changed();
+  }
+
+  void _changed() {
     notifyListeners();
+    unawaited(_write?.call('${_mode.name} ${_hue.round()}'));
+  }
+
+  /// Restores the saved look, then saves every later change.
+  Future<void> load(Future<String?> Function() read, Future<void> Function(String text) write) async {
+    final saved = (await read())?.split(' ');
+    if (saved != null && saved.length == 2) {
+      _mode = ThemeMode.values.asNameMap()[saved[0]] ?? _mode;
+      _hue = (double.tryParse(saved[1]) ?? _hue) % 360;
+      notifyListeners();
+    }
+    _write = write;
   }
 }
 
@@ -49,9 +65,8 @@ WindowClass windowClass(double width) => width < 600
     ? WindowClass.compact
     : width < 1024 ? WindowClass.medium : WindowClass.expanded;
 
-ThemeData clinicsTheme(Brightness brightness, {double hue = 266}) {
-  final base = glassTheme(brightness: brightness, hue: hue, chroma: chromaOf(hue), fontFamily: 'Tajawal',
-      bodySize: 16);
+ThemeData clinicsTheme(Brightness brightness, {double hue = defaultHue}) {
+  final base = glassTheme(brightness: brightness, hue: hue, fontFamily: 'Tajawal', bodySize: 16);
   // Floating, and lifted above the assistant microphone so messages are never covered.
   return base.copyWith(snackBarTheme: base.snackBarTheme.copyWith(
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 92)));

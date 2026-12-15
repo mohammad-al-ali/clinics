@@ -31,7 +31,7 @@ void main() {
     store.recordPayment('1', amount: '20.00', currency: Currency.usd, date: day);
     await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المزيد')));
+    await tester.tap(find.descendant(of: find.byType(ShellBar), matching: find.text('المزيد')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('الإحصاءات'));
     await tester.pumpAndSettle();

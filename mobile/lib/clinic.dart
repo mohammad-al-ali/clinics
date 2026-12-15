@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'money.dart';
@@ -468,7 +470,31 @@ String? pinProblem(String pin, String? phone) {
   return null;
 }
 
+/// Who is signed in, for the header and «حسابي».
+class Account {
+  const Account({required this.name, required this.clinicName, this.phone, this.jobTitle, this.isClinicDoctor = false});
+
+  final String name;
+  final String clinicName;
+  final String? phone;
+  final String? jobTitle;
+  final bool isClinicDoctor;
+}
+
 abstract interface class ClinicStore {
+  /// The signed-in account, as it was at sign-in.
+  Account get me;
+
+  /// The caller's own picture once [loadPhoto] has read it; null shows the initials.
+  ValueListenable<Uint8List?> get photo;
+  FutureOr<void> loadPhoto();
+
+  /// Replaces the caller's picture (JPEG, PNG, or WebP, at most 1 MiB); null removes it.
+  FutureOr<void> setPhoto(Uint8List? bytes);
+
+  /// Replaces the caller's own PIN after checking [current]; the account's other sessions end.
+  FutureOr<void> changeOwnPin(String current, String pin);
+
   /// Whether the signed-in account holds [permission]. Only hides what the account cannot use; the
   /// server decides on every request (D61).
   bool can(String permission);
@@ -561,6 +587,26 @@ class DemoClinicStore implements ClinicStore {
   /// The demo's clock, so screens that need today agree with its arrivals.
   DateTime get now => _now;
   int _arrivalIds = 2;
+
+  @override
+  Account get me => Account(name: _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
+      clinicName: 'عيادة الأسنان التجريبية');
+
+  @override
+  final ValueNotifier<Uint8List?> photo = ValueNotifier(null);
+
+  @override
+  void loadPhoto() {}
+
+  @override
+  void setPhoto(Uint8List? bytes) => photo.value = bytes;
+
+  /// The demo has no sign-in, so it only checks the new PIN.
+  @override
+  void changeOwnPin(String current, String pin) {
+    if (current.isEmpty) _refuse('INVALID_CURRENT_PASSWORD');
+    if (pin.length != 8 || pinProblem(pin, me.phone) != null) _refuse('WEAK_PASSWORD');
+  }
 
   /// The demo signs in as the clinic's doctor, who holds every permission.
   @override

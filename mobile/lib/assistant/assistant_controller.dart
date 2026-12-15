@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../api.dart';
 import '../clinic.dart';
+import '../shell.dart' show ShellBar;
 import '../theme.dart';
 import 'assistant_client.dart';
 import 'assistant_models.dart';
@@ -536,6 +537,9 @@ class AssistantScopeState extends State<AssistantScope> {
   bool get isCurrentRoute => (ModalRoute.of(context)?.isCurrent ?? true)
       && (context.getInheritedWidgetOfExactType<AssistantVisibility>()?.visible ?? true);
 
+  /// On a tab above the phone's bottom bar, the microphone sits in the bar's middle.
+  bool get docked => (context.getInheritedWidgetOfExactType<AssistantVisibility>()?.bottomBar ?? 0) > 0;
+
   /// Space to keep below the microphone: the screen's own bar plus any bottom navigation bar.
   double get clearance => widget.micClearance
       + (context.getInheritedWidgetOfExactType<AssistantVisibility>()?.bottomBar ?? 0);
@@ -585,6 +589,10 @@ class AssistantHost extends StatelessWidget {
         if (!assistant.visible || media.viewInsets.bottom > 0) return const SizedBox.shrink();
         final wide = windowClass(media.size.width) != WindowClass.compact;
         final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0);
+        if (assistant.currentScope?.docked ?? false) return Positioned(
+          left: 0, right: 0, bottom: ShellBar.buttonBottom(context),
+          child: Center(child: AssistantButton(assistant: assistant, docked: true)),
+        );
         return PositionedDirectional(
           // The side rail sits at the start edge on wide windows.
           start: wide ? null : 16, end: wide ? 24 : null, bottom: bottom,
@@ -600,8 +608,10 @@ class AssistantHost extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final wide = windowClass(media.size.width) != WindowClass.compact;
+        final docked = assistant.currentScope?.docked ?? false;
         final micClear = assistant.visible ? 60 + 12 : 0;
-        final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0) + micClear;
+        final bottom = docked ? ShellBar.buttonBottom(context) + micClear + 44 + 8
+            : 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0) + micClear;
         final card = _NoteCard(assistant: assistant, note: note);
         return wide
             ? PositionedDirectional(end: 24, bottom: bottom, width: 420, child: card)
@@ -641,9 +651,7 @@ class _NoteCard extends StatelessWidget {
       // Opaque in both themes: the note floats over page content, and the soft tones are
       // translucent in the dark theme.
       color: note.warning ? Color.alphaBlend(g.warnSoft, g.surface) : g.surface,
-      elevation: 6,
-      shadowColor: g.shadowColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: note.warning ? g.warn.withValues(alpha: 0.4) : g.stroke2)),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 8),
@@ -694,8 +702,11 @@ class _AssistantInherited extends InheritedWidget {
 
 /// Press and hold to speak; a short tap toggles listening for those who cannot hold.
 class AssistantButton extends StatefulWidget {
-  const AssistantButton({super.key, required this.assistant});
+  const AssistantButton({super.key, required this.assistant, this.docked = false});
   final AssistantController assistant;
+
+  /// In the bottom bar: the typing button and the status go above the microphone, not beside it.
+  final bool docked;
 
   @override
   State<AssistantButton> createState() => _AssistantButtonState();
@@ -748,7 +759,8 @@ class _AssistantButtonState extends State<AssistantButton> {
     final listening = assistant.phase == AssistantPhase.listening;
     final analyzing = assistant.phase == AssistantPhase.analyzing;
     final status = listening ? 'أستمع… ${assistant.seconds} ث' : analyzing ? 'أجهّز الطلب…' : null;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    final gap = widget.docked ? const EdgeInsets.only(bottom: 8) : const EdgeInsetsDirectional.only(start: 10);
+    final parts = [
       // container: its own node. Without it the label merges into the screen's root node,
       // and screen readers announce the whole screen as this button.
       Semantics(
@@ -765,8 +777,7 @@ class _AssistantButtonState extends State<AssistantButton> {
             key: const ValueKey('assistant-mic'),
             // The two ends of the brand fill: both are made to carry onBrand in either theme.
             color: listening ? g.fillStart : g.fillEnd,
-            shape: const CircleBorder(),
-            elevation: 6,
+            shape: CircleBorder(side: widget.docked ? BorderSide(color: g.background, width: 4) : BorderSide.none),
             child: SizedBox(width: 60, height: 60, child: Center(child: analyzing
                 ? SizedBox(width: 26, height: 26,
                     child: CircularProgressIndicator(strokeWidth: 3, color: g.onBrand))
@@ -775,7 +786,7 @@ class _AssistantButtonState extends State<AssistantButton> {
         ),
       ),
       if (status == null) Padding(
-        padding: const EdgeInsetsDirectional.only(start: 10),
+        padding: gap,
         // Typing, for a noisy room or a device without a microphone.
         child: Semantics(
           container: true,
@@ -787,7 +798,6 @@ class _AssistantButtonState extends State<AssistantButton> {
             key: const ValueKey('assistant-keyboard'),
             color: g.surface,
             shape: CircleBorder(side: BorderSide(color: g.stroke2)),
-            elevation: 4,
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: assistant.openInput,
@@ -798,7 +808,7 @@ class _AssistantButtonState extends State<AssistantButton> {
         ),
       ),
       if (status != null) Padding(
-        padding: const EdgeInsetsDirectional.only(start: 10),
+        padding: gap,
         child: Material(
           // Inverse pill, like the snack bar: ink fill with background-coloured text.
           color: g.ink,
@@ -819,6 +829,9 @@ class _AssistantButtonState extends State<AssistantButton> {
           ),
         ),
       ),
-    ]);
+    ];
+    return widget.docked
+        ? Column(mainAxisSize: MainAxisSize.min, children: parts.reversed.toList())
+        : Row(mainAxisSize: MainAxisSize.min, children: parts);
   }
 }

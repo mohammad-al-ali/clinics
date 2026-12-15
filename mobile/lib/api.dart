@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:timezone/data/latest.dart' as data;
@@ -18,6 +19,7 @@ import 'codes.dart';
 String? apiMessage(String code) => switch (code) {
   'INVALID_CREDENTIALS' => 'رقم الهاتف أو رمز الدخول غير صحيح.',
   'WEAK_PASSWORD' => 'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.',
+  'INVALID_CURRENT_PASSWORD' => 'الرمز الحالي غير صحيح.',
   'INVALID_PHONE' => 'أدخل رقم موبايل سوري، مثل 0944000000.',
   'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
   'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
@@ -27,6 +29,8 @@ String? apiMessage(String code) => switch (code) {
   'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
   'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
   'ATTACHMENT_TOO_LARGE' => 'حجم الملف أكبر من 5 ميغابايت.',
+  'PHOTO_TOO_LARGE' => 'الصورة أكبر من ميغابايت واحد.',
+  'UNSUPPORTED_PHOTO_TYPE' => 'اختر صورة من نوع JPEG أو PNG أو WebP.',
   'ALREADY_REVERSED' => 'سبق عكس هذا القيد.',
   'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
   'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
@@ -181,6 +185,15 @@ class ApiClinicStore implements ClinicStore {
   ApiClinicStore(this.api, Map<String, dynamic> clinic)
       : clinicName = clinic['name'] as String,
         timezone = clinic['timezone'] as String,
+        me = Account(
+          // A server older than the name in this answer gives the clinic's name instead.
+          name: clinic['accountName'] as String? ?? clinic['name'] as String,
+          clinicName: clinic['name'] as String,
+          phone: clinic['accountPhone'] as String?,
+          jobTitle: clinic['jobTitle'] as String?,
+          isClinicDoctor: clinic['role'] == 'DOCTOR',
+        ),
+        _hasPhoto = clinic['hasPhoto'] == true,
         permissions = {for (final key in clinic['permissions'] as List? ?? const []) key as String} {
     data.initializeTimeZones();
     location = tz.getLocation(timezone);
@@ -189,6 +202,32 @@ class ApiClinicStore implements ClinicStore {
   final ClinicApi api;
   final String clinicName;
   final String timezone;
+
+  @override
+  final Account me;
+  bool _hasPhoto;
+
+  @override
+  final ValueNotifier<Uint8List?> photo = ValueNotifier(null);
+
+  @override
+  Future<void> loadPhoto() async {
+    if (!_hasPhoto || photo.value != null) return;
+    photo.value = await api.request('GET', '/api/auth/photo', raw: true) as Uint8List;
+  }
+
+  @override
+  Future<void> setPhoto(Uint8List? bytes) async {
+    if (bytes == null) {
+      await api.request('DELETE', '/api/auth/photo');
+    } else {
+      // The server reads the type from the bytes; the name and the type here are only labels.
+      await api.multipart('/api/auth/photo', [http.MultipartFile.fromBytes('file', bytes, filename: 'photo')],
+          timeout: const Duration(seconds: 60));
+    }
+    _hasPhoto = bytes != null;
+    photo.value = bytes;
+  }
 
   /// The keys the account held at sign-in. A change by the doctor shows after the next sign-in.
   final Set<String> permissions;
@@ -219,6 +258,11 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   bool can(String permission) => permissions.contains(permission);
+
+  @override
+  Future<void> changeOwnPin(String current, String pin) async {
+    await api.request('POST', '/api/auth/password', body: {'currentPassword': current, 'newPassword': pin});
+  }
 
   @override
   Future<List<StaffMember>> staff() async =>

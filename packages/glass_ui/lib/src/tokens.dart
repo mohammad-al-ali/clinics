@@ -39,7 +39,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
         brandStrong: oklch(0.42, chroma * 0.85, hue),
         brandSoft: oklch(0.93, chroma * 0.22, hue),
         fillStart: oklch(0.52, chroma, hue),
-        fillEnd: oklch(0.50, chroma, hue + 38),
+        fillEnd: oklch(0.50, chroma, _fillEndHue(hue)),
         onBrand: Colors.white,
         background: oklch(0.968, 0.01, hue),
         surface: Colors.white,
@@ -67,7 +67,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       brandStrong: oklch(0.86, chroma * 0.4, hue),
       brandSoft: oklch(0.31, chroma * 0.42, hue),
       fillStart: oklch(0.60, chroma, hue),
-      fillEnd: oklch(0.52, chroma, hue + 38),
+      fillEnd: oklch(0.52, chroma, _fillEndHue(hue)),
       onBrand: Colors.white,
       background: oklch(0.165, 0.03, hue),
       surface: surface,
@@ -169,6 +169,10 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     );
   }
 }
+
+/// Where the brand fill ends: further round the wheel, so blue runs into violet. Warm hues run back
+/// towards red instead, because forwards they would turn olive.
+double _fillEndHue(double hue) => hue % 360 >= 20 && hue % 360 < 125 ? hue - 32 : hue + 38;
 
 extension GlassContext on BuildContext {
   /// The glass tokens of the current theme.

@@ -8,6 +8,7 @@ import 'booking.dart';
 import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicDataRevision;
 import 'patients/medical.dart';
 import 'patients/profile.dart';
@@ -29,6 +30,7 @@ class TodayPage extends StatefulWidget {
 class _TodayPageState extends State<TodayPage> {
   late Future<List<Arrival>> arrivals;
   late DateTime day;
+  ShellController? shell;
 
   /// The counter the doctor tapped; null shows every arrival.
   ArrivalStatus? filter;
@@ -50,15 +52,28 @@ class _TodayPageState extends State<TodayPage> {
     super.dispose();
   }
 
+  /// The shell may ask for a day, such as from الرئيسية or a spoken request.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    shell = ShellScope.maybeOf(context);
+    final wanted = shell?.tab == ShellTab.appointments ? shell?.takeWantedDay() : null;
+    if (wanted != null) _setDay(wanted);
+    shell?.viewedDay = day;
+  }
+
   void load() { arrivals = Future.sync(() => widget.store.today(day)); }
 
   void refresh() { if (mounted) setState(load); }
 
-  void show(DateTime date) => setState(() {
+  void _setDay(DateTime date) {
     day = DateTime(date.year, date.month, date.day, day.hour, day.minute);
+    shell?.viewedDay = day;
     filter = null;
     load();
-  });
+  }
+
+  void show(DateTime date) => setState(() => _setDay(date));
 
   Future<void> act(Arrival arrival, ArrivalAction action) async {
     if (busy.contains(arrival.id)) return;
@@ -80,7 +95,7 @@ class _TodayPageState extends State<TodayPage> {
 
   /// Switches to the المرضى tab, or opens search when shown outside the shell.
   Future<void> openSearch() async {
-    final shell = ShellScope.maybeOf(context);
+    final shell = this.shell;
     if (shell != null) {
       shell.go(ShellTab.patients);
       return;
@@ -136,29 +151,25 @@ class _TodayPageState extends State<TodayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final store = widget.store;
-    final clinicName = store is ApiClinicStore ? store.clinicName : 'عيادة الأسنان التجريبية';
+    final strings = context.strings;
     return LayoutBuilder(builder: (context, box) {
       final g = context.glass;
       final window = windowClass(box.maxWidth);
-      final compact = window == WindowClass.compact;
-      final gutter = switch (window) {
-        WindowClass.compact => 16.0, WindowClass.medium => 24.0, WindowClass.expanded => 32.0,
-      };
       final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 8),
-            child: Text('قائمة المواعيد', style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700)),
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: Text('قائمة المواعيد', style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700)),
           )),
-          if (!compact) SizedBox(width: 190, child: PillButton('موعد جديد', icon: Icons.add_rounded, filled: true,
-              height: 50, onTap: newBooking)),
+          if (widget.store.can('APPOINTMENTS_WRITE')) SizedBox(width: window == WindowClass.compact ? 158 : 190,
+              child: PillButton(strings.newAppointment, icon: Icons.add_rounded, filled: true, height: 46,
+                  onTap: newBooking)),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         arrivalList(),
         const SizedBox(height: 22),
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
+          padding: const EdgeInsetsDirectional.only(start: 6),
           child: Text('نسخة اختبار. استخدم بيانات وهمية فقط.', style: TextStyle(color: g.ink3, fontSize: 13.5)),
         ),
       ]);
@@ -169,60 +180,38 @@ class _TodayPageState extends State<TodayPage> {
           final date = draft.date;
           if (date != null) show(date);
         },
-        child: Scaffold(
-        // The main action floats at the bottom as a pill; at the end edge, clear of the microphone.
-        floatingActionButton: compact ? FloatingActionButton.extended(
-          onPressed: newBooking, backgroundColor: pillFill(g), elevation: 6,
-          icon: const Icon(Icons.add_rounded, size: 24),
-          label: const Text('موعد جديد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        ) : null,
-        body: ListView(padding: EdgeInsets.zero, children: [
-            // The title in the brand colour and the week on a floating card, as on the staff screen.
-            SafeArea(bottom: false, child: PageWidth(
-              padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(clinicName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: g.ink2, fontSize: 15)),
-                    Semantics(header: true, child: Text('مواعيد العيادة', maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: g.brandStrong, fontSize: 32, fontWeight: FontWeight.w700, height: 1.2))),
-                  ])),
-                  const SizedBox(width: 12),
-                  // Named by its tooltip, as the icon button it replaces was.
-                  Pressable(radius: 22, onTap: openSearch, child: Tooltip(message: 'بحث عن مريض',
-                    child: Container(width: 44, height: 44, decoration: floating(g, radius: 22),
-                        child: Icon(Icons.search_rounded, size: 24, color: g.ink)),
+        child: Scaffold(body: HeaderPage(
+          header: HeaderBar(
+            leading: const AccountButton(),
+            title: 'مواعيد العيادة',
+            subtitle: widget.store.me.clinicName,
+            actions: [HeaderButton(icon: Icons.search_rounded, tooltip: strings.searchPatient, onTap: openSearch)],
+          ),
+          overlap: Container(
+            decoration: floating(g),
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+            child: WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
+          ),
+          children: [
+            const SizedBox(height: 18),
+            switch (window) {
+              WindowClass.compact => list,
+              WindowClass.medium => Align(alignment: Alignment.topCenter,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)),
+              WindowClass.expanded => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: list),
+                const SizedBox(width: 24),
+                Container(width: 340, decoration: floating(g), padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: CalendarDatePicker(
+                    key: ValueKey(DateUtils.dateOnly(day)),
+                    initialDate: day, firstDate: DateTime(2020), lastDate: DateTime(2100),
+                    onDateChanged: show,
                   )),
-                ]),
-                const SizedBox(height: 16),
-                Container(
-                  decoration: floating(g),
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
-                  child: WeekStrip(day: day, today: widget.now(), onDay: show, onPickDay: pickDay),
-                ),
               ]),
-            )),
-            SafeArea(top: false, child: PageWidth(
-              padding: EdgeInsets.fromLTRB(gutter, 22, gutter, compact ? 96 : 32),
-              child: switch (window) {
-                WindowClass.compact => list,
-                WindowClass.medium => Align(alignment: Alignment.topCenter,
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)),
-                WindowClass.expanded => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: list),
-                  const SizedBox(width: 24),
-                  Container(width: 340, decoration: floating(g), padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: CalendarDatePicker(
-                      key: ValueKey(DateUtils.dateOnly(day)),
-                      initialDate: day, firstDate: DateTime(2020), lastDate: DateTime(2100),
-                      onDateChanged: show,
-                    )),
-                ]),
-              },
-            )),
-        ]),
-      ));
+            },
+          ],
+        )),
+      );
     });
   }
 }

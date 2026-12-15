@@ -15,6 +15,8 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   final store = DemoClinicStore(day);
   await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
   await tester.pumpAndSettle();
+  // The app opens on الرئيسية; these tests are about the day list.
+  await tapText(tester, 'المواعيد');
   return store;
 }
 

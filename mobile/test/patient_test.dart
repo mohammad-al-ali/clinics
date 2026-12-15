@@ -17,7 +17,7 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   return store;
 }
 
-Finder barItem(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder barItem(String label) => find.descendant(of: find.byType(ShellBar), matching: find.text(label));
 
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);

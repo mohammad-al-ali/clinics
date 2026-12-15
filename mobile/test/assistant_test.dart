@@ -339,7 +339,7 @@ void main() {
 
   testWidgets('the more tab shows what the assistant can do without a request', (tester) async {
     final (_, client, _) = await pumpApp(tester);
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المزيد')));
+    await tester.tap(find.descendant(of: find.byType(ShellBar), matching: find.text('المزيد')));
     await tester.pumpAndSettle();
     expect(find.byKey(mic), findsOneWidget, reason: 'The microphone stays on every tab');
     await tapText(tester, 'ماذا يستطيع المساعد؟');
@@ -352,7 +352,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.sent.single.transcript, 'مواعيد بكرا');
     expect(client.sent.single.context.screen, AssistantScreen.more);
-    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0,
+    expect(tester.widget<ShellBar>(find.byType(ShellBar)).selected, ShellTab.appointments,
         reason: 'A day draft returns to the appointments tab');
     expect(find.text('لا توجد مواعيد في هذا اليوم.'), findsOneWidget);
   });

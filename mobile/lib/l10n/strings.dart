@@ -1,0 +1,552 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'strings_ar.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of Strings
+/// returned by `Strings.of(context)`.
+///
+/// Applications need to include `Strings.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/strings.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: Strings.localizationsDelegates,
+///   supportedLocales: Strings.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the Strings.supportedLocales
+/// property.
+abstract class Strings {
+  Strings(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static Strings of(BuildContext context) {
+    return Localizations.of<Strings>(context, Strings)!;
+  }
+
+  static const LocalizationsDelegate<Strings> delegate = _StringsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('ar')];
+
+  /// No description provided for @appName.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفتر العيادة'**
+  String get appName;
+
+  /// No description provided for @demoClinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيادة الأسنان التجريبية'**
+  String get demoClinic;
+
+  /// No description provided for @tabHome.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرئيسية'**
+  String get tabHome;
+
+  /// No description provided for @tabAppointments.
+  ///
+  /// In ar, this message translates to:
+  /// **'المواعيد'**
+  String get tabAppointments;
+
+  /// No description provided for @tabPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'المرضى'**
+  String get tabPatients;
+
+  /// No description provided for @tabMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزيد'**
+  String get tabMore;
+
+  /// No description provided for @newAppointment.
+  ///
+  /// In ar, this message translates to:
+  /// **'موعد جديد'**
+  String get newAppointment;
+
+  /// No description provided for @newPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض جديد'**
+  String get newPatient;
+
+  /// No description provided for @payment.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفعة'**
+  String get payment;
+
+  /// No description provided for @visit.
+  ///
+  /// In ar, this message translates to:
+  /// **'زيارة'**
+  String get visit;
+
+  /// No description provided for @goodMorning.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباح الخير'**
+  String get goodMorning;
+
+  /// No description provided for @goodEvening.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساء الخير'**
+  String get goodEvening;
+
+  /// No description provided for @searchPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'بحث عن مريض'**
+  String get searchPatient;
+
+  /// No description provided for @back.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get back;
+
+  /// No description provided for @retry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retry;
+
+  /// No description provided for @cancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get cancel;
+
+  /// No description provided for @save.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ'**
+  String get save;
+
+  /// No description provided for @todayAppointments.
+  ///
+  /// In ar, this message translates to:
+  /// **'مواعيد اليوم'**
+  String get todayAppointments;
+
+  /// No description provided for @waiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'بالانتظار'**
+  String get waiting;
+
+  /// No description provided for @arrivedCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلوا'**
+  String get arrivedCount;
+
+  /// No description provided for @collectedToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقبوض اليوم'**
+  String get collectedToday;
+
+  /// No description provided for @thousand.
+  ///
+  /// In ar, this message translates to:
+  /// **'{amount} ألف'**
+  String thousand(String amount);
+
+  /// No description provided for @million.
+  ///
+  /// In ar, this message translates to:
+  /// **'{amount} مليون'**
+  String million(String amount);
+
+  /// No description provided for @nextPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض التالي'**
+  String get nextPatient;
+
+  /// No description provided for @patientArrived.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصل المريض'**
+  String get patientArrived;
+
+  /// No description provided for @callPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتصال بالمريض'**
+  String get callPatient;
+
+  /// No description provided for @showAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض الكل'**
+  String get showAll;
+
+  /// No description provided for @noAppointmentsToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا مواعيد اليوم'**
+  String get noAppointmentsToday;
+
+  /// No description provided for @noAppointmentsTodayHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف موعدًا وسيظهر هنا.'**
+  String get noAppointmentsTodayHint;
+
+  /// No description provided for @allSeenToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أحد بالانتظار الآن'**
+  String get allSeenToday;
+
+  /// No description provided for @allSeenTodayHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل مواعيد اليوم لها حالة.'**
+  String get allSeenTodayHint;
+
+  /// No description provided for @loadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل المواعيد.'**
+  String get loadFailed;
+
+  /// No description provided for @cannotOpenApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح التطبيق على هذا الجهاز.'**
+  String get cannotOpenApp;
+
+  /// No description provided for @myAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسابي'**
+  String get myAccount;
+
+  /// No description provided for @clinicDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'طبيب العيادة'**
+  String get clinicDoctor;
+
+  /// No description provided for @staffMember.
+  ///
+  /// In ar, this message translates to:
+  /// **'موظف'**
+  String get staffMember;
+
+  /// No description provided for @appColor.
+  ///
+  /// In ar, this message translates to:
+  /// **'لون التطبيق'**
+  String get appColor;
+
+  /// No description provided for @colorWheelHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسحب على العجلة لاختيار أي لون. يضبط التطبيق الدرجات ليبقى النص واضحًا.'**
+  String get colorWheelHint;
+
+  /// No description provided for @colorWheel.
+  ///
+  /// In ar, this message translates to:
+  /// **'عجلة الألوان'**
+  String get colorWheel;
+
+  /// No description provided for @colorBlue.
+  ///
+  /// In ar, this message translates to:
+  /// **'أزرق ملكي'**
+  String get colorBlue;
+
+  /// No description provided for @colorViolet.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنفسجي'**
+  String get colorViolet;
+
+  /// No description provided for @colorPink.
+  ///
+  /// In ar, this message translates to:
+  /// **'وردي'**
+  String get colorPink;
+
+  /// No description provided for @colorRed.
+  ///
+  /// In ar, this message translates to:
+  /// **'أحمر'**
+  String get colorRed;
+
+  /// No description provided for @colorOrange.
+  ///
+  /// In ar, this message translates to:
+  /// **'برتقالي'**
+  String get colorOrange;
+
+  /// No description provided for @colorGreen.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخضر'**
+  String get colorGreen;
+
+  /// No description provided for @colorTeal.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيروزي'**
+  String get colorTeal;
+
+  /// No description provided for @colorSky.
+  ///
+  /// In ar, this message translates to:
+  /// **'سماوي'**
+  String get colorSky;
+
+  /// No description provided for @appearance.
+  ///
+  /// In ar, this message translates to:
+  /// **'المظهر'**
+  String get appearance;
+
+  /// No description provided for @themeAuto.
+  ///
+  /// In ar, this message translates to:
+  /// **'تلقائي'**
+  String get themeAuto;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In ar, this message translates to:
+  /// **'داكن'**
+  String get themeDark;
+
+  /// No description provided for @language.
+  ///
+  /// In ar, this message translates to:
+  /// **'اللغة'**
+  String get language;
+
+  /// No description provided for @languageName.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية'**
+  String get languageName;
+
+  /// No description provided for @changePin.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير رمز الدخول'**
+  String get changePin;
+
+  /// No description provided for @currentPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الحالي'**
+  String get currentPin;
+
+  /// No description provided for @newPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الجديد'**
+  String get newPin;
+
+  /// No description provided for @pinHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'8 أرقام'**
+  String get pinHint;
+
+  /// No description provided for @showPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار الرمز'**
+  String get showPin;
+
+  /// No description provided for @hidePin.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء الرمز'**
+  String get hidePin;
+
+  /// No description provided for @pinChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر رمز الدخول. ستحتاج الأجهزة الأخرى إلى الدخول من جديد.'**
+  String get pinChanged;
+
+  /// No description provided for @signOut.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج'**
+  String get signOut;
+
+  /// No description provided for @signOutQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج؟'**
+  String get signOutQuestion;
+
+  /// No description provided for @signOutHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستحتاج إلى رقم هاتفك ورمز الدخول للدخول مرة أخرى.'**
+  String get signOutHint;
+
+  /// No description provided for @leave.
+  ///
+  /// In ar, this message translates to:
+  /// **'خروج'**
+  String get leave;
+
+  /// No description provided for @changePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الصورة'**
+  String get changePhoto;
+
+  /// No description provided for @takePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقاط صورة'**
+  String get takePhoto;
+
+  /// No description provided for @choosePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار من المعرض'**
+  String get choosePhoto;
+
+  /// No description provided for @removePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الصورة'**
+  String get removePhoto;
+
+  /// No description provided for @photoSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت الصورة'**
+  String get photoSaved;
+
+  /// No description provided for @photoRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُذفت الصورة'**
+  String get photoRemoved;
+
+  /// No description provided for @photoFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح الصورة. حاول بصورة أخرى.'**
+  String get photoFailed;
+}
+
+class _StringsDelegate extends LocalizationsDelegate<Strings> {
+  const _StringsDelegate();
+
+  @override
+  Future<Strings> load(Locale locale) {
+    return SynchronousFuture<Strings>(lookupStrings(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ar'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_StringsDelegate old) => false;
+}
+
+Strings lookupStrings(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ar':
+      return StringsAr();
+  }
+
+  throw FlutterError(
+    'Strings.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

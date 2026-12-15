@@ -9,6 +9,9 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
+import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
+import 'kit.dart';
+import 'l10n/strings.dart';
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
 import 'patients/profile.dart';
@@ -34,17 +37,23 @@ export 'patients/medical.dart';
 export 'patients/patient_form.dart';
 export 'patients/profile.dart';
 export 'patients/search.dart';
+export 'home.dart';
 export 'more.dart';
+export 'profile.dart';
 export 'shell.dart';
 export 'staff.dart';
 export 'today.dart';
 export 'ui.dart';
 
-void main() => runApp(ClinicsApp(now: DateTime.now,
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await appearance.load(readAppearance, writeAppearance);
+  runApp(ClinicsApp(now: DateTime.now,
     connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true),
     // The browser always loads the newest build, so only the installed app checks for updates.
     updates: kIsWeb || updateUrl.isEmpty || appBuild <= 0 ? null
         : UpdateService(source: HttpUpdateSource(Uri.parse(updateUrl)))));
+}
 
 /// Bumped after every save, so lists underneath refresh when they are shown again.
 final clinicDataRevision = ValueNotifier<int>(0);
@@ -84,11 +93,11 @@ class _ClinicsAppState extends State<ClinicsApp> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: appearance,
     builder: (context, _) => MaterialApp(
-      title: 'دفتر العيادة',
+      onGenerateTitle: (context) => context.strings.appName,
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: Strings.supportedLocales,
+      localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: clinicsTheme(Brightness.light, hue: appearance.hue),
       darkTheme: clinicsTheme(Brightness.dark, hue: appearance.hue),
       themeMode: appearance.mode,

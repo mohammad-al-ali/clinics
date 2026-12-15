@@ -65,6 +65,33 @@ void main() {
     ]);
   });
 
+  test('the signed-in account has its own name, and its photo is read once and replaced', () async {
+    final requests = <String>[];
+    final api = ClinicApi(origin: origin, client: MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf') {
+        return response({'token': 'test', 'headerName': 'X-CSRF-TOKEN'});
+      }
+      requests.add('${request.method} ${request.url.path}');
+      return request.method == 'GET' ? http.Response.bytes([1, 2, 3], 200) : http.Response('', 204);
+    }));
+    addTearDown(api.close);
+    final store = ApiClinicStore(api, {...clinic, 'accountName': 'رنا', 'accountPhone': '+963944000101',
+      'role': 'SECRETARY', 'jobTitle': 'سكرتيرة', 'hasPhoto': true});
+    expect((store.me.name, store.me.phone, store.me.jobTitle, store.me.isClinicDoctor),
+        ('رنا', '+963944000101', 'سكرتيرة', false));
+    await store.loadPhoto();
+    await store.loadPhoto();
+    expect(store.photo.value, [1, 2, 3]);
+    await store.setPhoto(Uint8List.fromList([9]));
+    await store.setPhoto(null);
+    await store.loadPhoto();
+    expect(store.photo.value, isNull);
+    expect(requests, ['GET /api/auth/photo', 'POST /api/auth/photo', 'DELETE /api/auth/photo']);
+
+    final older = ApiClinicStore(api, clinic);
+    expect(older.me.name, clinic['name'], reason: 'A server without the name still opens');
+  });
+
   test('ambiguous booking failure reuses the retry key and clinic timezone', () async {
     final keys = <String>[];
     final bodies = <String>[];

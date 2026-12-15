@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:clinics_mobile/api.dart';
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/l10n/strings.dart';
 import 'package:clinics_mobile/more.dart';
 import 'package:clinics_mobile/staff.dart';
 import 'package:clinics_mobile/theme.dart';
@@ -21,8 +22,8 @@ Future<void> pumpPage(WidgetTester tester, Widget page,
   await tester.pumpWidget(MaterialApp(
     key: ValueKey((size, brightness)),
     locale: const Locale('ar'),
-    supportedLocales: const [Locale('ar')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: Strings.supportedLocales,
+    localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
     theme: clinicsTheme(brightness),
     home: page,
   ));

@@ -24,7 +24,7 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-Finder barItem(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder barItem(String label) => find.descendant(of: find.byType(ShellBar), matching: find.text(label));
 
 void main() {
   testWidgets('a recorded history shows its alerts on the record, the day list and the patient list', (tester) async {
@@ -49,7 +49,10 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('مميعات دم +1'), findsOneWidget, reason: 'The day list shows the first alert and a count');
+    expect(find.text('مميعات دم +1'), findsOneWidget, reason: 'Home shows the first alert and a count');
+    await tester.tap(barItem('المواعيد'));
+    await tester.pumpAndSettle();
+    expect(find.text('مميعات دم +1'), findsOneWidget, reason: 'The day list does too');
     await tester.tap(barItem('المرضى'));
     await tester.pumpAndSettle();
     expect(find.text('مميعات دم +1'), findsOneWidget);

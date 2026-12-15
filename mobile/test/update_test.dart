@@ -121,6 +121,6 @@ void main() {
     await tester.pumpWidget(ClinicsApp(now: () => DateTime(2026, 11, 6), store: DemoClinicStore(DateTime(2026, 11, 6))));
     await tester.pumpAndSettle();
     expect(find.text('تحديث مطلوب'), findsNothing);
-    expect(find.text('قائمة المواعيد'), findsOneWidget);
+    expect(find.text('المريض التالي'), findsOneWidget);
   });
 }

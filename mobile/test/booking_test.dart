@@ -31,6 +31,7 @@ void main() {
     final store = DemoClinicStore(day);
     await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
     await tester.pumpAndSettle();
+    await tapText(tester, 'المواعيد');
     expect(Directionality.of(tester.element(find.byType(TodayPage))), TextDirection.rtl);
     await tapText(tester, 'موعد جديد');
     await tester.enterText(find.byType(TextFormField).at(0), 'مريض تجريبي');

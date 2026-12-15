@@ -6,6 +6,8 @@ import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../clinic.dart';
 import '../floating.dart';
+import '../kit.dart';
+import '../shell.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
@@ -68,21 +70,16 @@ class _PatientSearchState extends State<PatientSearch> {
       if (value != null) setQuery(value);
     },
     child: Scaffold(
-      body: ReadingColumn(children: [
-        // The large title in the brand colour, as on the staff screen.
-        Row(children: [
-          if (!widget.asTab && Navigator.canPop(context)) ...[
-            Pressable(label: 'رجوع', radius: 22, onTap: () => Navigator.maybePop(context), child: Container(
-              width: 44, height: 44, decoration: floating(g, radius: 22),
-              child: Icon(Icons.arrow_back_rounded, size: 22, color: g.ink),
-            )),
-            const SizedBox(width: 14),
-          ],
-          Expanded(child: Semantics(header: true, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: g.brandStrong, fontSize: 32, fontWeight: FontWeight.w700, height: 1.2)))),
-        ]),
-        const SizedBox(height: 18),
-        AnimatedContainer(
+      body: HeaderPage(
+        maxWidth: 660,
+        header: HeaderBar(
+          leading: widget.asTab ? const AccountButton() : Navigator.canPop(context)
+              ? HeaderButton(icon: Icons.arrow_back_rounded, tooltip: context.strings.back,
+                  onTap: () => Navigator.maybePop(context)) : null,
+          title: title,
+          subtitle: widget.asTab ? widget.store.me.clinicName : null,
+        ),
+        overlap: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: floating(g, selected: focus.hasFocus),
           child: TextField(
@@ -106,6 +103,7 @@ class _PatientSearchState extends State<PatientSearch> {
             },
           ),
         ),
+        children: [
         if (!widget.pick) ...[
           const SizedBox(height: 14),
           PillButton('إضافة مريض جديد', icon: Icons.person_add_alt_1_rounded, height: 50, onTap: () async {
