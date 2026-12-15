@@ -34,6 +34,11 @@ public class AppointmentController {
         return appointments.forDay(clinics.current(auth), date);
     }
 
+    @GetMapping("/reasons")
+    public List<String> reasons(Authentication auth) {
+        return appointments.reasons(clinics.current(auth));
+    }
+
     @GetMapping("/{id}")
     public AppointmentService.Appointment get(Authentication auth, @PathVariable UUID id) {
         return appointments.get(clinics.current(auth), id.toString());

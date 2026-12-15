@@ -94,8 +94,8 @@ class BookArrivalAction implements AssistantAction {
                     Stream.concat(patients.stream().map(Choice::patient),
                             Stream.of(Choice.newPatient(name, phone))).toList());
             case PatientMatcher.None ignored -> {
+                // A new patient's phone is optional when booking (D73), so it is never asked for here.
                 if (name == null) missing.add(AssistantField.NAME);
-                if (phone == null) missing.add(AssistantField.PHONE);
                 yield Outcome.ready(new Draft(target(), null, PatientMatch.NEW,
                         fields.withName(name).withPhone(phone), List.copyOf(missing), assumed));
             }

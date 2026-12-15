@@ -32,7 +32,7 @@ and is listed against the clinic's IANA timezone.
 - Email/password login uses Spring Security form processing and server sessions.
 - CSRF applies to all writes, including registration/login; clients refresh tokens after login/logout.
 - Passwords are hashed with BCrypt. No credentials or hashes are returned.
-- Patient name/phone are required; shared numbers and duplicate names are allowed, without auto-merging.
+- Patient name/phone are required (a quick booking needs only the name since D73); shared numbers and duplicate names are allowed, without auto-merging.
 - Search and reads are scoped server-side; foreign resources return 404.
 - Booking an existing patient or a new minimal patient is a single transaction.
 - Creation requires a UUID retry key. Identical normalized retries return the same record; changed requests conflict.

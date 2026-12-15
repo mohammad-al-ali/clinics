@@ -48,8 +48,8 @@ public class PatientService implements PatientLookup {
                                @Size(max=120) String address, @Size(max=80) String occupation,
                                ReferralSource referralSource, @Size(max=1000) String notes) {}
 
-    /** Name and phone only, for booking a new patient quickly; the record stays incomplete. */
-    public record NewPatient(@NotBlank @Size(max=160) String name, @NotBlank @Size(max=40) String phone) {}
+    /** A name, and a phone when it is known (D73), for booking a new patient quickly; the record stays incomplete. */
+    public record NewPatient(@NotBlank @Size(max=160) String name, @Size(max=40) String phone) {}
 
     public record Update(@NotBlank @Size(max=160) String name, @NotBlank @Size(max=40) String phone,
                          @NotNull Sex sex, @NotNull LocalDate birthDate, Boolean birthDateEstimated,
@@ -116,14 +116,14 @@ public class PatientService implements PatientLookup {
         return visible(actor, load(actor.clinicId(), id));
     }
 
-    /** A patient booked quickly by name and phone. Sex and birth date are completed later. */
+    /** A patient booked quickly. Sex, birth date, and a missing phone are completed later. */
     @Transactional
     public Patient createQuick(Actor actor, NewPatient input) {
         actor.require(Permission.PATIENTS_WRITE);
         String id = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
                 .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
-                .param("phone", input.phone().strip()).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+                .param("phone", optional(input.phone())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
         audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
     }

@@ -625,6 +625,44 @@ class BackendIntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
     }
 
+    /** D69, D70, D73. */
+    @Test
+    void aBookingTakesAnyReasonAndANewPatientWithoutAPhoneAndTheClinicsReasonsBecomeSuggestions() throws Exception {
+        Doctor doctor = doctor("one@example.test");
+        Doctor other = doctor("two@example.test");
+        String key = UUID.randomUUID().toString();
+        var request = Map.of("newPatient", Map.of("name", " مريض بلا هاتف ", "phone", "  "),
+                "arrivalAt", "2026-11-10T10:00:00+03:00", "reason", " تلبيسة مؤقتة ");
+        JsonNode booked = body(book(doctor, key, request).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reason").value("تلبيسة مؤقتة"))
+                .andExpect(jsonPath("$.patientPhone").doesNotExist())
+                .andExpect(jsonPath("$.patientProfileIncomplete").value(true)).andReturn());
+        // The same booking without the blank phone is the same request, so a retry returns it.
+        assertThat(body(book(doctor, key, Map.of("newPatient", Map.of("name", "مريض بلا هاتف"),
+                "arrivalAt", "2026-11-10T10:00:00+03:00", "reason", "تلبيسة مؤقتة")).andExpect(status().isCreated())
+                .andReturn()).path("id").asString()).isEqualTo(booked.path("id").asString());
+        String patient = booked.path("patientId").asString();
+        mvc.perform(get("/api/patients/" + patient).session(doctor.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("مريض بلا هاتف")).andExpect(jsonPath("$.phone").doesNotExist());
+        mvc.perform(get("/api/patients").param("q", "بلا هاتف").session(doctor.session()))
+                .andExpect(jsonPath("$.total").value(1));
+
+        for (String reason : List.of("حشوة", "FILLING", "   ")) {
+            book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
+                    "arrivalAt", "2026-11-11T10:00:00+03:00", "reason", reason)).andExpect(status().isCreated());
+        }
+        book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient, "arrivalAt", "2026-11-11T10:00:00+03:00",
+                "reason", "س".repeat(81))).andExpect(status().isBadRequest());
+        book(doctor, UUID.randomUUID().toString(), Map.of("newPatient", Map.of("phone", "0944000111"),
+                "arrivalAt", "2026-11-11T10:00:00+03:00")).andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/appointments/reasons").session(doctor.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0]").value("حشوة"))
+                .andExpect(jsonPath("$[1]").value("تلبيسة مؤقتة"));
+        mvc.perform(get("/api/appointments/reasons").session(other.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     @Test
     void statusChangesFollowTheAllowedStepsCanBeUndoneAndAreAudited() throws Exception {
         Doctor doctor = doctor("one@example.test");
@@ -632,7 +670,7 @@ class BackendIntegrationTest {
         String patient = patient(doctor, "Synthetic", "000").path("id").asString();
         String past = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
                 "arrivalAt", "2026-11-10T10:00:00+03:00", "reason", "FILLING", "note", " سن يؤلم "))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.reason").value("FILLING"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.reason").value("حشوة"))
                 .andExpect(jsonPath("$.note").value("سن يؤلم")).andReturn()).path("id").asString();
         String future = body(book(doctor, UUID.randomUUID().toString(), Map.of("patientId", patient,
                 "arrivalAt", LocalDate.now().plusDays(3) + "T10:00:00+03:00")).andReturn()).path("id").asString();

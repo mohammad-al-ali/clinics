@@ -198,7 +198,7 @@ class AssistantIntegrationTest {
                 .andExpect(jsonPath("$.draft.patientMatch").value("NEW"))
                 .andExpect(jsonPath("$.draft.fields.name").value("سامر جديد"))
                 .andExpect(jsonPath("$.draft.fields.date").value(today().toString()))
-                .andExpect(jsonPath("$.draft.missingFields", containsInAnyOrder("TIME", "PHONE")));
+                .andExpect(jsonPath("$.draft.missingFields", containsInAnyOrder("TIME")));
     }
 
     @Test

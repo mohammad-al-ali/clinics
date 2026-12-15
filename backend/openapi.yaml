@@ -425,7 +425,7 @@ paths:
                 patientId: {type: string, format: uuid}
                 newPatient: {$ref: '#/components/schemas/NewPatientInput'}
                 arrivalAt: {type: string, format: date-time, example: '2026-11-10T10:00:00+03:00'}
-                reason: {$ref: '#/components/schemas/AppointmentReason'}
+                reason: {type: string, maxLength: 80, example: 'حشوة', description: 'Free text (D69). An AppointmentReason code is stored as its Arabic name.'}
                 note: {type: string, maxLength: 200}
               oneOf:
                 - required: [patientId]
@@ -443,6 +443,21 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/appointments/reasons:
+    get:
+      operationId: listAppointmentReasons
+      tags: [Appointments]
+      description: >-
+        Requires APPOINTMENTS_READ. The visit reasons the clinic's bookings have used, most used first, at most 100,
+        for the booking form's suggestions. A new reason appears once a booking carries it.
+      responses:
+        '200':
+          description: Reasons as they were typed.
+          content:
+            application/json:
+              schema: {type: array, items: {type: string, maxLength: 80}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/patients/{id}/appointments:
     parameters:
       - {$ref: '#/components/parameters/Id'}
@@ -1341,11 +1356,11 @@ components:
     NewPatientInput:
       type: object
       additionalProperties: false
-      required: [name, phone]
-      description: Quick booking of a new patient. The record stays incomplete until sex and birth date are entered.
+      required: [name]
+      description: Quick booking of a new patient, with a phone when it is known. The record stays incomplete until sex and birth date are entered.
       properties:
         name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
-        phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
+        phone: {type: string, maxLength: 40, example: '+9640000000000', description: Optional (D73). Blank means none.}
     PatientUpdate:
       type: object
       additionalProperties: false
@@ -1363,11 +1378,11 @@ components:
         version: {type: integer, format: int64, minimum: 0}
     Patient:
       type: object
-      required: [id, name, phone, birthDateEstimated, profileIncomplete, medicalHistoryRecorded, createdAt, version]
+      required: [id, name, birthDateEstimated, profileIncomplete, medicalHistoryRecorded, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
-        phone: {type: string}
+        phone: {type: string, description: Absent for a patient booked without one.}
         sex: {$ref: '#/components/schemas/Sex'}
         birthDate: {type: string, format: date}
         birthDateEstimated: {type: boolean}
@@ -1382,18 +1397,18 @@ components:
         version: {type: integer, format: int64, minimum: 0}
     Appointment:
       type: object
-      required: [id, patientId, patientName, patientPhone, arrivalAt, status, version, patientProfileIncomplete, visitRecorded]
+      required: [id, patientId, patientName, arrivalAt, status, version, patientProfileIncomplete, visitRecorded]
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
         patientName: {type: string}
-        patientPhone: {type: string}
+        patientPhone: {type: string, description: Absent for a patient booked without one.}
         arrivalAt: {type: string, format: date-time}
         status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED, NO_SHOW]}
         version: {type: integer, format: int64, minimum: 0}
         patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: Absent for a caller without MEDICAL_READ.}
         patientProfileIncomplete: {type: boolean}
-        reason: {$ref: '#/components/schemas/AppointmentReason'}
+        reason: {type: string, maxLength: 80, description: Free text.}
         note: {type: string}
         statusNote: {type: string, description: Optional reason given when the arrival was cancelled.}
         visitRecorded: {type: boolean, description: 'In the day list only: the patient has a visit recorded that day.'}
@@ -1462,7 +1477,7 @@ components:
       enum: [CHECKUP, CLEANING, FILLING, ROOT_CANAL, EXTRACTION, CROWN, BRIDGE, DENTURE, ORTHODONTICS, XRAY, CONSULTATION]
     AppointmentReason:
       type: string
-      description: Why the patient is coming (D27).
+      description: 'The common visit reasons the assistant recognises. A booking stores free text (D69).'
       enum: [CHECKUP, CLEANING, FILLING, EXTRACTION, ROOT_CANAL, PROSTHODONTICS, ORTHODONTICS, EMERGENCY, FOLLOW_UP, OTHER]
     AssistantScreen:
       type: string

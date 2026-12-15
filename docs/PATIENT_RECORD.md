@@ -22,7 +22,7 @@ The owner did not choose guardian or second-phone fields.
 - **Full form:** creating a patient (`POST /api/patients`) and editing one (`PUT /api/patients/{id}`) both use the full form.
   - Name, phone, sex, and birth date are required by the server, not only the client.
   - Editing an older or quickly booked patient therefore asks for sex and birth date.
-- **Quick booking:** booking a new patient (`newPatient` in `POST /api/appointments`) needs only name and phone.
+- **Quick booking:** booking a new patient (`newPatient` in `POST /api/appointments`) needs only a name; the phone is optional (D73).
   - The record is then incomplete: `profileIncomplete` is true while sex or birth date is missing. It is derived, not stored.
   - The booking request fingerprint keeps its format, so retries of older bookings still match.
 - **Optional fields:** empty ones are stored as NULL and left out of the JSON.
@@ -46,7 +46,7 @@ The owner did not choose guardian or second-phone fields.
 - **List:**
   - Each row shows age and sex, and an amber «ناقص» tag on incomplete records.
   - An empty search offers «إضافة «…» كمريض جديد» with the typed name or phone filled in.
-- **Booking:** a new patient still needs only name and phone, with a line saying the rest can be completed from the record.
+- **Booking:** a new patient needs only a name. One field finds an existing patient or names a new one, and warns when the typed name already exists (D69).
 
 ## Medical history and alerts (D25)
 

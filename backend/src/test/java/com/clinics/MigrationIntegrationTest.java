@@ -100,6 +100,9 @@ class MigrationIntegrationTest {
             // V15 (D65) adds the accounts' own photos, and no existing account has one.
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_photos", Integer.class)).isZero();
 
+            // V16 (D69) turns a stored reason code into the words the app showed for it.
+            assertThat(jdbc.queryForObject("SELECT reason FROM appointments", String.class)).isEqualTo("حشوة");
+
             // One active DOCTOR membership per clinic, for the clinic's doctor, with no stored keys.
             assertThat(jdbc.queryForList("SELECT clinic_id, account_id, role, status, treats_patients, "
                     + "CAST(created_at AS CHAR) AS created_at FROM clinic_memberships ORDER BY clinic_id"))

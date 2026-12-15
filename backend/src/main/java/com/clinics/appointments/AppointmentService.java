@@ -42,17 +42,20 @@ public class AppointmentService implements AppointmentLookup {
     }
 
     public record Booking(UUID patientId, @Valid PatientService.NewPatient newPatient,
-            @NotNull OffsetDateTime arrivalAt, AppointmentReason reason, @Size(max = 200) String note) {}
+            @NotNull OffsetDateTime arrivalAt, @Size(max = 80) String reason, @Size(max = 200) String note) {}
     public record Schedule(@NotNull OffsetDateTime arrivalAt, @NotNull @Min(0) Long version) {}
     public enum ArrivalStatus { BOOKED, ARRIVED, CANCELLED, NO_SHOW }
     /** BOOKED undoes a change; statusNote is the optional reason for a cancellation. */
     public record StatusChange(@NotNull ArrivalStatus status, @NotNull @Min(0) Long version,
             @Size(max = 120) String statusNote) {}
-    /** {@code patientAlerts} is null, and so left out, for a caller without MEDICAL_READ. */
+    /**
+     * {@code patientAlerts} is null, and so left out, for a caller without MEDICAL_READ, and
+     * {@code patientPhone} for a patient booked without one.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Appointment(String id, String patientId, String patientName, String patientPhone,
             Instant arrivalAt, ArrivalStatus status, long version, List<MedicalCondition> patientAlerts,
-            boolean patientProfileIncomplete, AppointmentReason reason, String note, String statusNote,
+            boolean patientProfileIncomplete, String reason, String note, String statusNote,
             boolean visitRecorded) {
         Appointment withoutAlerts() {
             return new Appointment(id, patientId, patientName, patientPhone, arrivalAt, status, version, null,
@@ -78,8 +81,7 @@ public class AppointmentService implements AppointmentLookup {
             rs.getObject("arrival_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
             ArrivalStatus.valueOf(rs.getString("status")), rs.getLong("version"),
             MedicalCondition.alerts(MedicalCondition.parse(rs.getString("conditions"))), rs.getBoolean("incomplete"),
-            rs.getString("reason") == null ? null : AppointmentReason.valueOf(rs.getString("reason")),
-            rs.getString("note"), rs.getString("status_note"), rs.getBoolean("visit_recorded"));
+            rs.getString("reason"), rs.getString("note"), rs.getString("status_note"), rs.getBoolean("visit_recorded"));
 
     /** Booking a new patient also creates the patient, so it needs PATIENTS_WRITE as well. */
     @Transactional
@@ -92,11 +94,11 @@ public class AppointmentService implements AppointmentLookup {
         String clinicId = actor.clinicId();
         LocalDateTime arrival = arrival(request.arrivalAt());
         var normalized = request.newPatient() == null ? null
-                : new PatientService.NewPatient(request.newPatient().name().strip(), request.newPatient().phone().strip());
-        String note = request.note() == null || request.note().isBlank() ? null : request.note().strip();
+                : new PatientService.NewPatient(request.newPatient().name().strip(), stripped(request.newPatient().phone()));
+        String note = stripped(request.note());
         String hash = fingerprint(new RequestFingerprint(request.patientId(), normalized,
                 arrival.toInstant(ZoneOffset.UTC).toString(),
-                request.reason() == null ? null : request.reason().name(), note));
+                stripped(request.reason()), note));
 
         // A per-clinic lock serializes retries across threads/processes sharing MySQL.
         // It is not an overlap lock: equal or nearby arrival times are intentionally allowed.
@@ -120,7 +122,7 @@ public class AppointmentService implements AppointmentLookup {
         String id = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO appointments (id, clinic_id, patient_id, arrival_at, status, reason, note, idempotency_key, "
                 + "request_hash, created_at) VALUES (:id, :clinic, :patient, :arrival, 'BOOKED', :reason, :note, :key, :hash, :now)")
-                .param("reason", request.reason() == null ? null : request.reason().name()).param("note", note)
+                .param("reason", AppointmentReason.text(request.reason())).param("note", note)
                 .param("id", id).param("clinic", clinicId).param("patient", patientId).param("arrival", arrival)
                 .param("key", idempotencyKey.toString()).param("hash", hash)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
@@ -251,6 +253,21 @@ public class AppointmentService implements AppointmentLookup {
                 .param("status", target.name()).param("note", note).param("clinic", clinicId).param("id", id).update();
         audit.record(actor, AuditService.Action.APPOINTMENT_STATUS_CHANGED, id, current.version() + 1);
         return visible(actor, load(clinicId, id));
+    }
+
+    /**
+     * The reasons this clinic has used, most used first, for the booking form's suggestions (D70). A new
+     * one is there as soon as a booking carries it. Spellings the column compares as equal appear once.
+     */
+    public List<String> reasons(Actor actor) {
+        actor.require(Permission.APPOINTMENTS_READ);
+        return jdbc.sql("SELECT MIN(reason) AS text FROM appointments WHERE clinic_id = :clinic AND reason IS NOT NULL "
+                        + "GROUP BY reason ORDER BY COUNT(*) DESC, MAX(created_at) DESC, text LIMIT 100")
+                .param("clinic", actor.clinicId()).query(String.class).list();
+    }
+
+    private static String stripped(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private void lockClinic(String clinicId) {

@@ -213,6 +213,8 @@ class StaffAccessIntegrationTest {
                 .header("Idempotency-Key", UUID.randomUUID().toString())));
         matrix.put("GET /api/patients/{id}/appointments", new Operation(200, EVERYONE,
                 f -> get("/api/patients/" + f.patient() + "/appointments").session(f.caller().session())));
+        matrix.put("GET /api/appointments/reasons", new Operation(200, EVERYONE,
+                f -> get("/api/appointments/reasons").session(f.caller().session())));
         matrix.put("GET /api/appointments/{id}", new Operation(200, EVERYONE,
                 f -> get("/api/appointments/" + f.appointment()).session(f.caller().session())));
         matrix.put("PUT /api/appointments/{id}/schedule", new Operation(200, EVERYONE,
