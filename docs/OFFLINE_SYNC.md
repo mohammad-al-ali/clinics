@@ -1,7 +1,7 @@
 # Offline operation and synchronization
 
-Status: **proposal for the owner's review**, written on 2026-12-16. Nothing here is built.
-It specifies what D34 and D72 ask for. The owner's own words (D34, D72) are in
+Status: **proposal for the owner's review**, written on 2026-12-16 and amended the same day
+with the owner's answers (D78). Nothing here is built. It specifies what D34 and D72 ask for. The owner's own words (D34, D72) are in
 [What is confirmed](#what-is-confirmed); everything else is a proposal, and the questions
 that change cost, data handling or the user's experience are in
 [Questions for the owner](#questions-for-the-owner).
@@ -16,6 +16,9 @@ that change cost, data handling or the user's experience are in
   may not see.
 - No path may skip validation, authorization or audit (AGENTS): an offline write is replayed
   through the same server operations as an online one.
+- Answers of 2026-12-16 (D78): the browser gets offline operation too, not only Android;
+  nothing marks an item as unsynced; and after a successful sign-in the phone's own fingerprint,
+  face or screen lock protects the stored data.
 
 ## What the code does today (checked on 2026-12-16)
 - The app talks to the server through one interface, `ClinicStore`. `ApiClinicStore` calls the
@@ -34,15 +37,21 @@ that change cost, data handling or the user's experience are in
 
 ### Shape
 ```
- screens ──▶ ClinicStore ◀── SyncedClinicStore (Android)  ──▶ local SQLite ──▶ outbox ──▶ API
-                         ◀── ApiClinicStore     (browser)   ──────────────────────────────▶ API
-                         ◀── DemoClinicStore    (tests, demo)
+ screens ──▶ ClinicStore ◀── SyncedClinicStore (Android, web) ──▶ local SQLite ──▶ outbox ──▶ API
+                         ◀── ApiClinicStore                   ────────────────────────────▶ API (no offline)
+                         ◀── DemoClinicStore                  (tests, demo)
 ```
 - `SyncedClinicStore` is a third implementation of `ClinicStore`. Reads come from the local
   database. Writes validate on the device, apply to the local database at once, and queue the
   operation in an **outbox**. A background worker sends the outbox in order and pulls changes.
-- The browser keeps `ApiClinicStore` and stays online-only (D72, proposed). Nothing in the web
-  build depends on SQLite.
+- One `SyncedClinicStore` serves Android and the browser (D78); only the storage under it
+  differs. Android uses native SQLite (SQLCipher). The browser uses SQLite compiled to WebAssembly,
+  kept in the browser's private origin storage (OPFS, with IndexedDB as the fallback). The
+  outbox, the merge rules and the sync protocol are written once.
+- Web needs more care than Android: the browser can clear site data, has no background job
+  when the tab is closed (a service worker can wake it only on some browsers), and Safari
+  evicts storage of sites not opened for seven days. So the web outbox is pushed as early as
+  possible, and the user is warned (below) before closing a tab or signing out with unsent work.
 - There is no separate sync screen. The shared operations stay the single place where rules live
   (AGENTS): the device applies the same checks the server will, but the server decides.
 
@@ -123,13 +132,21 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 - Battery: work is skipped while the outbox is empty and the last pull found nothing new.
 
 ### Security on the device
-- The database is encrypted (SQLCipher, key kept in the Android Keystore). A plain SQLite file
-  would put every patient record on the phone in the clear. The web build stores nothing.
+- **Fingerprint, face or screen lock (D78).** After a successful sign-in, the app offers to use
+  the phone's own biometric or screen lock to open it (the `local_auth` package, to be checked).
+  It is asked when the app opens and when it returns from the background after a few minutes.
+  There is no separate app PIN. Signing in with the clinic PIN stays the way in when the
+  biometric fails or the phone has none.
+- The database is encrypted on Android (SQLCipher, key kept in the Android Keystore). A plain
+  SQLite file would put every patient record on the phone in the clear.
+- **Web.** The browser has no dependable encryption of local data, so the data on it is
+  protected only by the computer's own login. A browser can use the same biometric prompt
+  through WebAuthn as a gate to open the app, but a gate is not encryption. See the questions.
 - Signing out with unsynced operations warns first, and offers to sync, or to discard on purpose.
   Signing in as a different account or clinic wipes the previous clinic's local data first.
 - A disabled account or removed permission: at the next contact the server says so, and the
   device deletes what that account may no longer see. Until that contact, data already on a lost
-  phone is protected only by the device lock and the encryption (see the question below).
+  phone is protected by the screen lock, the biometric and the encryption.
 - Logs and diagnostics never contain records (AGENTS); the outbox payloads are in the encrypted
   database only.
 
@@ -147,38 +164,50 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
    mismatch rules, tests, `openapi.yaml`.
 2. **Server:** `sync_log`, the changes feed and the snapshot, permission filtering, tests.
 3. **Device, read-only:** local database, snapshot and pull, `SyncedClinicStore` reads, behind a
-   setting; Android only.
+   setting; Android first.
 4. **Device writes, in order of risk:** appointments (book, status, time), then payments and
    charges, then patients, then visits, then the medical history. Each one with its tests.
 5. **Notices and conflicts:** the outbox states, the merge for patient edits, the badge and list.
-6. **Protection:** encryption, wipe on switching accounts, the sign-out warning, the offline
-   lock chosen by the owner.
+6. **Protection:** encryption, the biometric/screen-lock gate, wipe on switching accounts, the
+   sign-out warning.
 7. **Background running and hardening:** WorkManager, backoff, the clock check, a long
    airplane-mode test on a real phone.
+8. **Web:** the same store over SQLite in WebAssembly, the tab-close and sign-out warnings, and
+   the checks on Safari (mobile) and Chrome. Needs the stable HTTPS origin first.
 
 ## Libraries to check before choosing (nothing has been verified or downloaded)
-- Local database: `drift` over `sqlite3` (types and migrations), or `sqflite`. Encryption needs
-  SQLCipher's build of the native library.
+- Local database: `drift` over `sqlite3` (types and migrations; it also runs on the web with
+  WebAssembly), or `sqflite` (no web). Encryption on Android needs SQLCipher's build of the
+  native library.
+- Biometric or screen lock: `local_auth`; on the web, WebAuthn.
 - Connectivity: `connectivity_plus`. Background work: `workmanager`.
 - For each: maintenance, licence and fit are checked, and the download is approved by the owner
   first (the machine is slow and the connection is limited).
 
+## Decided by the owner (2026-12-16, D78)
+1. **Platform:** Android and the browser both work offline. (The proposal had been Android only.)
+2. **No mark on unsynced items.** Nothing tells the user that an appointment, payment or visit has
+   not reached the server yet. Consequence the owner should keep in mind: a payment recorded on
+   one phone may not appear on another until the first one syncs. Rejections and conflicts
+   still show a notice (D72).
+3. **Protection on the phone:** after a successful sign-in, the phone's fingerprint, face or
+   screen lock opens the app. No separate app PIN.
+
 ## Questions for the owner
-Asked in the review; answers go to DECISIONS and this document is updated.
-1. **Platform.** Android first, and the browser stays online-only (D72, proposed). iPhone and
-   Windows are not part of this work.
-2. **A mark on unsynced items.** D72 says sync is not shown to the user. A small «لم يُزامَن بعد»
-   tag on an appointment, a payment or a visit that has not reached the server tells the doctor
-   what the other devices cannot see yet. Without it, a payment may look saved while the
-   secretary's phone does not have it. Proposed: show the tag, and nothing else about sync.
-3. **Protecting patient data on the phone** (pending item 10): the encrypted database plus
-   (a) the phone's own lock only, or (b) a separate app PIN as well, asked after a few minutes
-   in the background.
+Each one changes the build or the risk; answers go to DECISIONS.
+1. **Order.** Android first and the web after it, as in the increments above (web needs the
+   stable HTTPS origin anyway), or both together?
+2. **A phone with no screen lock at all.** Proposed: offline storage is not turned on there, and
+   the app works online only, with a message saying why.
+3. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
+   device by a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the
+   computer supports it. A shared reception computer would otherwise keep patient records in
+   its browser.
 4. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
 5. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
 
 ## Not decided here
-- Several doctors, branches and web offline (D37, D56 and D34: later).
+- Several doctors and branches (D37, D56: later).
 - A stable HTTPS origin for the connected app (DECISIONS pending 9): the device stores that
   address, and changing it later orphans unsynced data.
 - Reminders, which are sent by the server and do not need the device.
