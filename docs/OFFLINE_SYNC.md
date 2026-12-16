@@ -192,19 +192,19 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
    still show a notice (D72).
 3. **Protection on the phone:** after a successful sign-in, the phone's fingerprint, face or
    screen lock opens the app. No separate app PIN.
+4. **Order:** Android first, then the web, as in the increments above.
 
 ## Questions for the owner
-Each one changes the build or the risk; answers go to DECISIONS.
-1. **Order.** Android first and the web after it, as in the increments above (web needs the
-   stable HTTPS origin anyway), or both together?
-2. **A phone with no screen lock at all.** Proposed: offline storage is not turned on there, and
+Each one changes the build or the risk; answers go to DECISIONS. Questions 1 and 2 were put
+to the owner in abstract terms and the owner asked for real examples; they are asked again with them.
+1. **A phone with no screen lock at all.** Proposed: offline storage is not turned on there, and
    the app works online only, with a message saying why.
-3. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
+2. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
    device by a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the
    computer supports it. A shared reception computer would otherwise keep patient records in
    its browser.
-4. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
-5. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
+3. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
+4. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
 
 ## Not decided here
 - Several doctors and branches (D37, D56: later).
