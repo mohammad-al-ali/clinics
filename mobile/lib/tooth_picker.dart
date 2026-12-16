@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'codes.dart';
+import 'floating.dart';
+import 'kit.dart';
 import 'theme.dart';
 
 
@@ -47,7 +49,7 @@ class _ToothPickerState extends State<ToothPicker> {
   void useTyped() {
     final code = Fdi.parse(typed.text);
     if (code == null) {
-      setState(() => typedError = 'رقم السن من رقمين، مثل 46 أو 84.');
+      setState(() => typedError = context.strings.toothInvalid);
       return;
     }
     choose(code);
@@ -55,31 +57,24 @@ class _ToothPickerState extends State<ToothPicker> {
 
   Widget quadrantButton(int number) {
     final g = context.glass;
+    final on = quadrant == number;
     return Expanded(child: Padding(
       padding: const EdgeInsets.all(4),
-      child: Semantics(
-        button: true, selected: quadrant == number, label: 'الربع $number: ${Fdi.quadrantLabel(number)}',
-        excludeSemantics: true,
-        child: Material(
-          color: quadrant == number ? g.brandStrong : g.brandSoft,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => setState(() => quadrant = number),
-            // At least 68 high, and taller when the larger type needs it.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 68),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('$number', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
-                      color: quadrant == number ? g.onBrand : g.brandStrong)),
-                  Text(Fdi.quadrantLabel(number), style: TextStyle(fontSize: 13.5,
-                      color: quadrant == number ? g.onBrand.withValues(alpha: 0.85) : g.ink2)),
-                ])),
-              ),
-            ),
-          ),
+      child: Pressable(
+        radius: 18, selected: on, label: context.strings.quadrantSemantics(number, Fdi.quadrantLabel(number)),
+        onTap: () => setState(() => quadrant = number),
+        // At least 68 high, and taller when the larger type needs it.
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(
+            color: on ? null : g.brandSoft, gradient: on ? g.fill : null, borderRadius: BorderRadius.circular(18)),
+          child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('$number', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
+                color: on ? g.onBrand : g.brandStrong)),
+            Text(Fdi.quadrantLabel(number), style: TextStyle(fontSize: 13.5,
+                color: on ? g.onBrand.withValues(alpha: 0.9) : g.ink2)),
+          ])),
         ),
       ),
     ));
@@ -87,50 +82,60 @@ class _ToothPickerState extends State<ToothPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
     final rows = Fdi.chart(primary: primaryTeeth);
     return SafeArea(child: Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('اختر السن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Semantics(header: true, child: Text(strings.pickTooth,
+            style: TextStyle(color: g.ink, fontSize: 19, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
-        Text('كما تنظر إلى المريض: يمين المريض على يسارك.',
-            style: TextStyle(color: context.glass.ink2, fontSize: 13)),
-        const SizedBox(height: 12),
-        SegmentedButton<bool>(
-          segments: const [ButtonSegment(value: false, label: Text('دائمة')),
-            ButtonSegment(value: true, label: Text('لبنية'))],
-          selected: {primaryTeeth},
-          onSelectionChanged: (value) => setState(() { primaryTeeth = value.first; quadrant = null; }),
-        ),
+        Text(strings.pickToothHint, style: TextStyle(color: g.ink2, fontSize: 14)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: ChoicePill(label: strings.permanentTeeth, selected: !primaryTeeth, height: 46,
+              onTap: () => setState(() { primaryTeeth = false; quadrant = null; }))),
+          const SizedBox(width: 10),
+          Expanded(child: ChoicePill(label: strings.primaryTeeth, selected: primaryTeeth, height: 46,
+              onTap: () => setState(() { primaryTeeth = true; quadrant = null; }))),
+        ]),
         const SizedBox(height: 12),
         Directionality(textDirection: TextDirection.ltr, child: Column(children: [
           for (final row in rows) Row(children: [for (final number in row) quadrantButton(number)]),
         ])),
         if (quadrant != null) ...[
           const SizedBox(height: 12),
-          Text('أسنان الربع $quadrant', style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(strings.quadrantTeeth(quadrant!), style: TextStyle(color: g.ink, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Directionality(textDirection: TextDirection.ltr, child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final code in Fdi.teeth(quadrant!)) SizedBox(width: 56, height: 48, child: widget.current == code
-                ? FilledButton(onPressed: () => choose(code), style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                    child: Text(code))
-                : OutlinedButton(onPressed: () => choose(code), style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                    child: Text(code))),
+            for (final code in Fdi.teeth(quadrant!)) Pressable(
+              radius: 18, selected: widget.current == code, onTap: () => choose(code),
+              child: Container(
+                width: 58, height: 48, alignment: Alignment.center,
+                decoration: widget.current == code
+                    ? BoxDecoration(gradient: g.fill, borderRadius: BorderRadius.circular(18))
+                    : floating(g, radius: 18),
+                child: Text(code, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
+                    color: widget.current == code ? g.onBrand : g.ink)),
+              ),
+            ),
           ])),
         ],
         const SizedBox(height: 16),
-        Row(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: TextField(
             controller: typed, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: 'أو اكتب الرقم', errorText: typedError),
+            decoration: InputDecoration(labelText: strings.orTypeNumber, errorText: typedError),
             onSubmitted: (_) => useTyped(),
           )),
           const SizedBox(width: 8),
-          FilledButton.tonal(onPressed: useTyped, child: const Text('تأكيد')),
+          Padding(padding: const EdgeInsets.only(top: 2),
+              child: SizedBox(width: 104, child: PillButton(strings.confirmAction, filled: true, height: 52, onTap: useTyped))),
         ]),
         const SizedBox(height: 8),
-        TextButton(onPressed: () => choose(null), child: const Text('بدون سن')),
+        TextButton(onPressed: () => choose(null), child: Text(strings.noTooth)),
       ])),
     ));
   }

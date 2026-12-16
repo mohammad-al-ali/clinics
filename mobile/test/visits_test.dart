@@ -1,5 +1,6 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/l10n/strings.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/theme.dart';
 import 'package:clinics_mobile/tooth_picker.dart';
@@ -49,7 +50,7 @@ void main() {
     await pumpApp(tester);
     ToothChoice? result;
     await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
         theme: clinicsTheme(Brightness.light),
         home: Builder(builder: (context) => Scaffold(body: Center(child: ElevatedButton(
             onPressed: () async => result = await pickTooth(context), child: const Text('فتح')))))));
@@ -91,8 +92,39 @@ void main() {
     expect(saved.notes, 'ألم عند البرودة');
     await tester.tap(find.text('الزيارات'));
     await tester.pumpAndSettle();
-    await scrollTo(tester, '• حشوة · 46');
-    expect(find.text('• حشوة · 46'), findsOneWidget);
+    await scrollTo(tester, 'حشوة · 46');
+    expect(find.text('حشوة · 46'), findsOneWidget);
+  });
+
+  testWidgets('the visit form, tooth picker and record tabs fit phone, tablet and desktop in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: DemoClinicStore(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('المرضى').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('نور سالم').first);
+        await tester.pumpAndSettle();
+        await tapText(tester, 'الملفات');
+        expect(tester.takeException(), isNull, reason: '$size $mode files');
+        await tapText(tester, 'الزيارات');
+        await tapText(tester, 'تسجيل زيارة');
+        await tapText(tester, 'حشوة');
+        await tapText(tester, 'السن');
+        await tester.tap(find.text('4'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size $mode tooth picker');
+        await tapText(tester, '46');
+        expect(find.text('السن 46'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size $mode visit form');
+      }
+    }
   });
 
   testWidgets('an empty visit is refused', (tester) async {

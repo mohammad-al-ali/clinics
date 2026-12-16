@@ -284,7 +284,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
             child: Row(children: [
               for (final (index, value) in Sex.values.indexed) Expanded(child: Padding(
                 padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 10),
-                child: _Choice(label: value.label, selected: sex == value, onTap: busy ? null : () {
+                child: ChoicePill(label: value.label, selected: sex == value, onTap: busy ? null : () {
                   setState(() => sex = sex == value ? null : value);
                   field.didChange(sex);
                   edited(AssistantField.sex);
@@ -454,26 +454,6 @@ class _Section extends StatelessWidget {
     child: Semantics(header: true, child: Text(title,
         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: context.glass.ink))),
   );
-}
-
-/// One answer among a few, such as the sex: a pill that fills with the brand tint when chosen.
-class _Choice extends StatelessWidget {
-  const _Choice({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return Pressable(radius: 24, selected: selected, onTap: onTap, child: Container(
-      height: 52, alignment: Alignment.center,
-      decoration: floating(g, radius: 24, selected: selected, color: selected ? g.brandSoft : null),
-      child: Text(label, style: TextStyle(color: selected ? g.brandStrong : g.ink2, fontSize: 17,
-          fontWeight: FontWeight.w700)),
-    ));
-  }
 }
 
 class PatientEdit extends StatefulWidget {

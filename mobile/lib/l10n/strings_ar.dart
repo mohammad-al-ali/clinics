@@ -686,4 +686,158 @@ class StringsAr extends Strings {
 
   @override
   String get highRiskLabel => 'خطر عالٍ';
+
+  @override
+  String get procedures => 'الإجراءات';
+
+  @override
+  String get otherProcedure => 'إجراء آخر';
+
+  @override
+  String get addProcedure => 'إضافة الإجراء';
+
+  @override
+  String get removeProcedure => 'حذف الإجراء';
+
+  @override
+  String get toothWord => 'السن';
+
+  @override
+  String toothNumber(String code) {
+    return 'السن $code';
+  }
+
+  @override
+  String get visitNotes => 'ملاحظات (اختياري)';
+
+  @override
+  String get visitFee => 'أجر الزيارة (اختياري)';
+
+  @override
+  String get saveVisit => 'حفظ الزيارة';
+
+  @override
+  String get visitSaved => 'تم حفظ الزيارة';
+
+  @override
+  String get visitNeedsItem => 'أضف إجراءً واحدًا على الأقل أو اكتب ملاحظات.';
+
+  @override
+  String get visitFeeInvalid =>
+      'الأجر: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String get confirmVisitTitle => 'حفظ الزيارة؟';
+
+  @override
+  String get confirmVisitBody =>
+      'الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.';
+
+  @override
+  String confirmVisitFee(String amount) {
+    return 'سيُضاف أجر $amount إلى حساب المريض.';
+  }
+
+  @override
+  String get reviewAction => 'مراجعة';
+
+  @override
+  String get visitMaybeSaved =>
+      'قد تكون الزيارة حُفظت. افتح قائمة زيارات المريض وتحقق قبل أن تسجّلها مرة أخرى.';
+
+  @override
+  String get visitSaveFailed => 'تعذّر حفظ الزيارة. حاول مجددًا.';
+
+  @override
+  String get visitsLoadFailed => 'تعذّر تحميل الزيارات.';
+
+  @override
+  String get noVisitsYet => 'لا توجد زيارات مسجّلة بعد.';
+
+  @override
+  String get noVisitsHint => 'سجّل أول زيارة بعد المعاينة.';
+
+  @override
+  String get showAllVisits => 'عرض كل الزيارات';
+
+  @override
+  String get addFile => 'إضافة ملف';
+
+  @override
+  String get uploadingFile => 'جارٍ الرفع';
+
+  @override
+  String get filesLoadFailed => 'تعذّر تحميل الملفات.';
+
+  @override
+  String get noFilesYet => 'لا توجد ملفات بعد.';
+
+  @override
+  String get noFilesHint => 'أضف أشعة أو صورة أو تقريرًا.';
+
+  @override
+  String get takePhotoHint => 'للأشعة وصور الفم';
+
+  @override
+  String get fromGallery => 'من المعرض';
+
+  @override
+  String get fromFiles => 'من الملفات';
+
+  @override
+  String get fromFilesHint => 'PDF أو JPG أو PNG حتى 5 ميغابايت';
+
+  @override
+  String get cameraUnavailable =>
+      'تعذّر فتح الكاميرا أو الملفات على هذا الجهاز.';
+
+  @override
+  String get fileAdded => 'أُضيف الملف';
+
+  @override
+  String get fileUploadFailed => 'تعذّر رفع الملف. حاول مجددًا.';
+
+  @override
+  String get pdfUnavailable =>
+      'فتح ملفات PDF غير متاح على هذا الجهاز بعد، وهو متاح في المتصفح.';
+
+  @override
+  String get fileOpenFailed => 'تعذّر فتح الملف.';
+
+  @override
+  String get imageShowFailed => 'تعذّر عرض الصورة.';
+
+  @override
+  String get pickTooth => 'اختر السن';
+
+  @override
+  String get pickToothHint => 'كما تنظر إلى المريض: يمين المريض على يسارك.';
+
+  @override
+  String get permanentTeeth => 'دائمة';
+
+  @override
+  String get primaryTeeth => 'لبنية';
+
+  @override
+  String quadrantTeeth(int number) {
+    return 'أسنان الربع $number';
+  }
+
+  @override
+  String quadrantSemantics(int number, String label) {
+    return 'الربع $number: $label';
+  }
+
+  @override
+  String get orTypeNumber => 'أو اكتب الرقم';
+
+  @override
+  String get confirmAction => 'تأكيد';
+
+  @override
+  String get noTooth => 'بدون سن';
+
+  @override
+  String get toothInvalid => 'رقم السن من رقمين، مثل 46 أو 84.';
 }

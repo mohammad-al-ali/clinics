@@ -7,6 +7,8 @@ import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
 import 'finance.dart';
+import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'money.dart';
@@ -28,7 +30,7 @@ Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Pati
       : await open<DentalVisit>(context, page);
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ الزيارة')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.visitSaved)));
   return saved;
 }
 
@@ -142,13 +144,13 @@ class _VisitPageState extends State<VisitPage> {
     if (saving || uncertain) return;
     if (custom.text.trim().isNotEmpty) addCustom();
     if (rows.isEmpty && notes.text.trim().isEmpty) {
-      setState(() => error = 'أضف إجراءً واحدًا على الأقل أو اكتب ملاحظات.');
+      setState(() => error = context.strings.visitNeedsItem);
       return;
     }
     final store = widget.store;
     final feeAmount = fee.text.trim().isEmpty ? null : parseAmount(fee.text);
     if (fee.text.trim().isNotEmpty && feeAmount == null) {
-      setState(() => error = 'الأجر: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.');
+      setState(() => error = context.strings.visitFeeInvalid);
       return;
     }
     final DateTime at;
@@ -160,12 +162,12 @@ class _VisitPageState extends State<VisitPage> {
       return;
     }
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('حفظ الزيارة؟'),
-      content: Text('الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.'
-          '${feeAmount == null ? '' : '\nسيُضاف أجر ${formatMoney(feeAmount, feeCurrency)} إلى حساب المريض.'}'),
+      title: Text(dialog.strings.confirmVisitTitle),
+      content: Text(dialog.strings.confirmVisitBody
+          + (feeAmount == null ? '' : '\n${dialog.strings.confirmVisitFee(formatMoney(feeAmount, feeCurrency))}')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('مراجعة')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('حفظ الزيارة')),
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.reviewAction)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.saveVisit)),
       ],
     ));
     if (confirm != true || !mounted) return;
@@ -181,14 +183,20 @@ class _VisitPageState extends State<VisitPage> {
       setState(() {
         saving = false;
         uncertain = failure is ApiFailure && failure.uncertain;
-        error = uncertain ? 'قد تكون الزيارة حُفظت. افتح قائمة زيارات المريض وتحقق قبل أن تسجّلها مرة أخرى.'
-            : failure is ApiFailure ? failure.message : 'تعذّر حفظ الزيارة. حاول مجددًا.';
+        error = uncertain ? context.strings.visitMaybeSaved
+            : failure is ApiFailure ? failure.message : context.strings.visitSaveFailed;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    Widget card(List<Widget> children) => Container(
+      decoration: floating(g), padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
     return AssistantScope(
       screen: AssistantScreen.visitCreate,
       patientId: widget.patient.id,
@@ -196,83 +204,139 @@ class _VisitPageState extends State<VisitPage> {
       onDraft: applyDraft,
       micClearance: widget.inDialog ? 0 : 84,
       child: Scaffold(
-        appBar: AppBar(title: const Text('تسجيل زيارة'), leading: widget.inDialog ? const CloseButton() : null),
-        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SafeArea(
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Notice(error!, error: true)),
-            FilledButton(onPressed: saving || uncertain ? null : save, child: Text(saving ? 'جارٍ الحفظ' : 'حفظ الزيارة')),
-          ]),
-        ),
-        body: ReadingColumn(children: [
-          Text(widget.patient.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                label: Text(fullDate(day), overflow: TextOverflow.ellipsis), onPressed: saving ? null : pickDay)),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(icon: const Icon(Icons.schedule),
-                label: Text(clockText(context, time)),
-                onPressed: saving ? null : pickTime),
-          ]),
-          const SizedBox(height: 24),
-          const Text('الإجراءات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final procedure in VisitProcedure.values) ActionChip(
-              label: Text(procedure.label),
-              onPressed: saving ? null : () => setState(() {
-                rows.add(_Row(procedure.label));
-                error = null;
-              }),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: TextField(controller: custom, enabled: !saving,
-                decoration: const InputDecoration(labelText: 'إجراء آخر'), onSubmitted: (_) => addCustom())),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(tooltip: 'إضافة الإجراء', icon: const Icon(Icons.add), onPressed: saving ? null : addCustom),
-          ]),
-          if (suggestions.hint(AssistantField.procedures) case final hint?) SuggestionHint(hint),
-          for (final (index, row) in rows.indexed) Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Surface(padding: const EdgeInsets.fromLTRB(16, 4, 4, 4), child: Row(children: [
-              Expanded(child: Text(row.description, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-              TextButton.icon(
-                icon: const Icon(Icons.pin_outlined, size: 18),
-                label: Text(row.tooth == null ? 'السن' : 'السن ${row.tooth}', textDirection: TextDirection.rtl),
-                onPressed: saving ? null : () => chooseTooth(row),
+        backgroundColor: g.background,
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SaveBar(
+            label: strings.saveVisit, busy: saving, error: error, onSave: uncertain ? null : save),
+        body: HeaderPage(
+          maxWidth: 640,
+          header: HeaderBar(title: strings.recordVisitAction, subtitle: widget.patient.name,
+              leading: HeaderButton(icon: widget.inDialog ? Icons.close_rounded : Icons.arrow_back_rounded,
+                  tooltip: widget.inDialog ? strings.close : strings.back, onTap: () => Navigator.maybePop(context))),
+          children: [
+            Row(children: [
+              Expanded(flex: 3, child: _WhenPill(icon: Icons.calendar_today_rounded, text: fullDate(day),
+                  onTap: saving ? null : pickDay)),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: _WhenPill(icon: Icons.schedule_rounded, text: clockText(context, time),
+                  onTap: saving ? null : pickTime)),
+            ]),
+            const SizedBox(height: 12),
+            card([
+              Semantics(header: true, child: Text(strings.procedures,
+                  style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final procedure in VisitProcedure.values) _AddPill(
+                  label: procedure.label,
+                  onTap: saving ? null : () => setState(() {
+                    rows.add(_Row(procedure.label));
+                    error = null;
+                  }),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: TextField(controller: custom, enabled: !saving,
+                    decoration: InputDecoration(labelText: strings.otherProcedure), onSubmitted: (_) => addCustom())),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(tooltip: strings.addProcedure, icon: const Icon(Icons.add_rounded),
+                    onPressed: saving ? null : addCustom),
+              ]),
+              if (suggestions.hint(AssistantField.procedures) case final hint?) SuggestionHint(hint),
+              for (final (index, row) in rows.indexed) Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Container(
+                  decoration: floating(g, radius: 18, color: g.brandSoft),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+                  child: Row(children: [
+                    Expanded(child: Text(row.description,
+                        style: TextStyle(color: g.ink, fontSize: 15.5, fontWeight: FontWeight.w600))),
+                    TextButton.icon(
+                      icon: const Icon(Icons.pin_outlined, size: 18),
+                      label: Text(row.tooth == null ? strings.toothWord : strings.toothNumber(row.tooth!),
+                          textDirection: TextDirection.rtl),
+                      onPressed: saving ? null : () => chooseTooth(row),
+                    ),
+                    IconButton(tooltip: strings.removeProcedure, icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: saving ? null : () => setState(() => rows.removeAt(index))),
+                  ]),
+                ),
               ),
-              IconButton(tooltip: 'حذف الإجراء', icon: const Icon(Icons.close, size: 20),
-                  onPressed: saving ? null : () => setState(() => rows.removeAt(index))),
-            ])),
-          ),
-          const SizedBox(height: 24),
-          TextField(controller: notes, enabled: !saving, minLines: 2, maxLines: 6, maxLength: 4000,
-              decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)'),
-              onChanged: (_) => setState(() => suggestions.edited(AssistantField.notes))),
-          if (suggestions.hint(AssistantField.notes) case final hint?) SuggestionHint(hint),
-          const SizedBox(height: 16),
-          TextField(controller: fee, enabled: !saving, textDirection: TextDirection.ltr,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'أجر الزيارة (اختياري)', suffixText: feeCurrency.symbol)),
-          if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
-          const SizedBox(height: 8),
-          CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() => feeCurrency = value)),
-          const SizedBox(height: 12),
-        ]),
+            ]),
+            const SizedBox(height: 12),
+            card([
+              TextField(controller: notes, enabled: !saving, minLines: 2, maxLines: 6, maxLength: 4000,
+                  decoration: InputDecoration(labelText: strings.visitNotes),
+                  onChanged: (_) => setState(() => suggestions.edited(AssistantField.notes))),
+              if (suggestions.hint(AssistantField.notes) case final hint?) SuggestionHint(hint),
+              const SizedBox(height: 16),
+              TextField(controller: fee, enabled: !saving, textDirection: TextDirection.ltr,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: strings.visitFee, suffixText: feeCurrency.symbol)),
+              if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
+              const SizedBox(height: 10),
+              CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() => feeCurrency = value)),
+            ]),
+            const SizedBox(height: 12),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// The record's visits, latest first. Append-only, so there is no edit or delete.
+/// The day or the time of the visit, as a pill that opens its picker.
+class _WhenPill extends StatelessWidget {
+  const _WhenPill({required this.icon, required this.text, required this.onTap});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Opacity(opacity: onTap == null ? 0.5 : 1, child: Pressable(radius: 26, onTap: onTap, child: Container(
+      height: 52, padding: const EdgeInsets.symmetric(horizontal: 14), decoration: floating(g, radius: 26),
+      child: Row(children: [
+        Icon(icon, size: 20, color: g.brandStrong),
+        const SizedBox(width: 8),
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1,
+            style: TextStyle(color: g.ink, fontSize: 15.5, fontWeight: FontWeight.w700)))),
+      ]),
+    )));
+  }
+}
+
+/// A procedure to add with one press.
+class _AddPill extends StatelessWidget {
+  const _AddPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Opacity(opacity: onTap == null ? 0.5 : 1, child: Pressable(radius: 22, onTap: onTap, child: Container(
+      constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: floating(g, radius: 22),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.add_rounded, size: 18, color: g.brandStrong),
+        const SizedBox(width: 6),
+        Flexible(child: Text(label, style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w600))),
+      ]),
+    )));
+  }
+}
+
+/// The record's visits, latest first. Append-only, so there is no edit or delete. Without [onRecord] the
+/// account may read visits but not add them.
 class VisitsCard extends StatefulWidget {
   const VisitsCard({super.key, required this.visits, required this.onRecord, required this.onRetry});
 
   final Future<List<DentalVisit>> visits;
-  final VoidCallback onRecord;
+  final VoidCallback? onRecord;
   final VoidCallback onRetry;
 
   @override
@@ -280,56 +344,60 @@ class VisitsCard extends StatefulWidget {
 }
 
 class _VisitsCardState extends State<VisitsCard> {
-  static const _shown = 3;
+  static const _shown = 5;
   bool all = false;
 
-  Widget visit(DentalVisit item) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${fullDate(item.occurredAt)} · ${displayTime(context, item.occurredAt)}',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-      for (final procedure in item.procedures) Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text('• ${procedure.text}', style: const TextStyle(fontSize: 14)),
-      ),
-      if (item.notes != null) Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(item.notes!, style: TextStyle(color: context.glass.ink2, fontSize: 13)),
-      ),
-    ]),
-  );
+  Widget visit(DentalVisit item) {
+    final g = context.glass;
+    return Container(
+      decoration: floating(g, radius: 22), padding: const EdgeInsets.all(14),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const IconBubble(Icons.medical_services_rounded, size: 40),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${fullDate(item.occurredAt)} · ${displayTime(context, item.occurredAt)}',
+              style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+          for (final procedure in item.procedures) Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 7), child: Icon(Icons.circle, size: 6, color: g.brandStrong)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(procedure.text, style: TextStyle(color: g.ink, fontSize: 15))),
+            ]),
+          ),
+          if (item.notes != null) Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(item.notes!, style: TextStyle(color: g.ink2, fontSize: 14)),
+          ),
+        ])),
+      ]),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Surface(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-    child: FutureBuilder<List<DentalVisit>>(future: widget.visits, builder: (context, snapshot) {
-      final header = Row(children: [
-        const Expanded(child: Text('الزيارات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-        TextButton.icon(onPressed: widget.onRecord, icon: const Icon(Icons.add, size: 18), label: const Text('تسجيل زيارة')),
-      ]);
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    return FutureBuilder<List<DentalVisit>>(future: widget.visits, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return Column(children: [header, const Padding(padding: EdgeInsets.all(8),
-            child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)))]);
+        return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
       }
       if (snapshot.hasError) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          header, const Text('تعذّر تحميل الزيارات.'),
-          TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
-        ]);
+        return StateCard(icon: Icons.error_outline_rounded, title: strings.visitsLoadFailed, tone: GlassTone.danger,
+            action: strings.retry, onAction: widget.onRetry);
       }
       final items = snapshot.data!;
       final shown = all ? items : items.take(_shown).toList();
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        header,
-        if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('لا توجد زيارات مسجّلة بعد.', style: TextStyle(color: context.glass.ink2))),
-        for (final (index, item) in shown.indexed) ...[
-          if (index > 0) Divider(color: context.glass.stroke2, height: 1),
-          visit(item),
+        if (widget.onRecord != null) ...[
+          PillButton(strings.recordVisitAction, icon: Icons.add_rounded, filled: true, height: 50, onTap: widget.onRecord),
+          const SizedBox(height: 12),
         ],
+        if (items.isEmpty) StateCard(icon: Icons.medical_services_rounded, title: strings.noVisitsYet,
+            hint: widget.onRecord == null ? null : strings.noVisitsHint),
+        for (final item in shown) Padding(padding: const EdgeInsets.only(bottom: 10), child: visit(item)),
         if (!all && items.length > _shown) Align(alignment: AlignmentDirectional.centerStart,
-            child: TextButton(onPressed: () => setState(() => all = true), child: const Text('عرض كل الزيارات'))),
+            child: TextButton(onPressed: () => setState(() => all = true), child: Text(strings.showAllVisits))),
       ]);
-    }),
-  );
+    });
+  }
 }

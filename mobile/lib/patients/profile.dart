@@ -265,7 +265,7 @@ class _PatientPageState extends State<PatientPage> {
             _Details(patient: current),
           ],
           _Part.visits => [
-            KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: () => recordVisit(current),
+            KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: store.can('VISITS_WRITE') ? () => recordVisit(current) : null,
                 onRetry: () => setState(load))),
           ],
           _Part.money => [
@@ -273,7 +273,8 @@ class _PatientPageState extends State<PatientPage> {
                 onRetry: () => setState(load)),
           ],
           _Part.files => [
-            AttachmentsCard(store: store, patient: current, attachments: attachments, onRetry: () => setState(load)),
+            AttachmentsCard(store: store, patient: current, attachments: attachments, onRetry: () => setState(load),
+                canAdd: store.can('FILES_WRITE')),
           ],
         },
         // Room to scroll the last card clear of the microphone.

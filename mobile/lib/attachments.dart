@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'clinic.dart';
+import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicDataRevision;
 import 'open_bytes_native.dart' if (dart.library.js_interop) 'open_bytes_web.dart';
 import 'theme.dart';
@@ -44,13 +46,16 @@ String sizeText(int bytes) => bytes >= 1024 * 1024
 /// zoomable viewer and PDFs in the browser.
 class AttachmentsCard extends StatefulWidget {
   const AttachmentsCard({super.key, required this.store, required this.patient, required this.attachments,
-    required this.onRetry, this.picker});
+    required this.onRetry, this.picker, this.canAdd = true});
 
   final ClinicStore store;
   final Patient patient;
   final Future<List<Attachment>> attachments;
   final VoidCallback onRetry;
   final FilePicker? picker;
+
+  /// Whether this account may add files; without it the list is only read.
+  final bool canAdd;
 
   @override
   State<AttachmentsCard> createState() => _AttachmentsCardState();
@@ -64,22 +69,25 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> add() async {
+    final strings = context.strings;
     final source = await showModalBottomSheet<FileSource>(context: context, showDragHandle: true,
-        builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('التقاط صورة'),
-              subtitle: const Text('للأشعة وصور الفم'), onTap: () => Navigator.pop(sheet, FileSource.camera)),
-          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('من المعرض'),
-              onTap: () => Navigator.pop(sheet, FileSource.gallery)),
-          ListTile(leading: const Icon(Icons.folder_open_outlined), title: const Text('من الملفات'),
-              subtitle: const Text('PDF أو JPG أو PNG حتى 5 ميغابايت'),
-              onTap: () => Navigator.pop(sheet, FileSource.files)),
-        ])));
+        builder: (sheet) => SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: SettingCard(children: [
+            SettingRow(icon: Icons.photo_camera_rounded, title: strings.takePhoto, subtitle: strings.takePhotoHint,
+                onTap: () => Navigator.pop(sheet, FileSource.camera)),
+            SettingRow(icon: Icons.photo_library_rounded, title: strings.fromGallery, tone: GlassTone.ok,
+                onTap: () => Navigator.pop(sheet, FileSource.gallery)),
+            SettingRow(icon: Icons.folder_open_rounded, title: strings.fromFiles, subtitle: strings.fromFilesHint,
+                tone: GlassTone.warn, onTap: () => Navigator.pop(sheet, FileSource.files)),
+          ]),
+        )));
     if (source == null || !mounted) return;
     PickedFile? file;
     try {
       file = await (widget.picker ?? attachmentPicker)(source);
     } on Exception {
-      if (mounted) say('تعذّر فتح الكاميرا أو الملفات على هذا الجهاز.');
+      if (mounted) say(context.strings.cameraUnavailable);
       return;
     }
     if (file == null || !mounted) return;
@@ -93,9 +101,9 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
     try {
       await widget.store.uploadAttachment(widget.patient.id, filename: file.name, bytes: file.bytes);
       clinicDataRevision.value++;
-      if (mounted) say('أُضيف الملف');
+      if (mounted) say(context.strings.fileAdded);
     } on Exception catch (failure) {
-      if (mounted) say(failure is ApiFailure ? failure.message : 'تعذّر رفع الملف. حاول مجددًا.');
+      if (mounted) say(failure is ApiFailure ? failure.message : context.strings.fileUploadFailed);
     } finally {
       if (mounted) setState(() => uploading = false);
     }
@@ -110,59 +118,55 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
       if (attachment.isImage) {
         unawaited(navigator.push(GlassPageRoute<void>(builder: (_) => ImageViewer(attachment: attachment, bytes: bytes))));
       } else if (!await openBytes(bytes, attachment.mediaType, attachment.filename)) {
-        messenger.showSnackBar(const SnackBar(content: Text('فتح ملفات PDF غير متاح على هذا الجهاز بعد، وهو متاح في المتصفح.')));
+        messenger.showSnackBar(SnackBar(content: Text(context.strings.pdfUnavailable)));
       }
     } on Exception catch (failure) {
-      messenger.showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message : 'تعذّر فتح الملف.')));
+      messenger.showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message : context.strings.fileOpenFailed)));
     }
   }
 
   @override
-  Widget build(BuildContext context) => Surface(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-    child: FutureBuilder<List<Attachment>>(future: widget.attachments, builder: (context, snapshot) {
-      final header = Row(children: [
-        const Expanded(child: Text('الملفات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-        TextButton.icon(onPressed: uploading ? null : add, icon: const Icon(Icons.add, size: 18),
-            label: Text(uploading ? 'جارٍ الرفع' : 'إضافة ملف')),
-      ]);
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    return FutureBuilder<List<Attachment>>(future: widget.attachments, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return Column(children: [header, const Padding(padding: EdgeInsets.all(8),
-            child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)))]);
+        return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
       }
       if (snapshot.hasError) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          header, const Text('تعذّر تحميل الملفات.'),
-          TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
-        ]);
+        return StateCard(icon: Icons.error_outline_rounded, title: strings.filesLoadFailed, tone: GlassTone.danger,
+            action: strings.retry, onAction: widget.onRetry);
       }
       final g = context.glass;
       final items = snapshot.data!;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        header,
-        if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('لا توجد ملفات بعد. أضف أشعة أو صورة أو تقريرًا.', style: TextStyle(color: g.ink2))),
-        for (final item in items) InkWell(
-          onTap: () => view(item),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
-            Container(width: 40, height: 40,
-                decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
-                child: Icon(item.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined,
-                    color: g.brandStrong, size: 20)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.filename, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('${longDate(item.createdAt)} · ${sizeText(item.sizeBytes)}',
-                  style: TextStyle(color: g.ink2, fontSize: 13)),
-            ])),
-            Icon(Icons.chevron_right, color: g.ink2),
-          ])),
-        ),
+        if (widget.canAdd) ...[
+          PillButton(uploading ? strings.uploadingFile : strings.addFile, icon: Icons.add_rounded, filled: true,
+              height: 50, onTap: uploading ? null : add),
+          const SizedBox(height: 12),
+        ],
+        if (items.isEmpty) StateCard(icon: Icons.folder_open_rounded, title: strings.noFilesYet,
+            hint: widget.canAdd ? strings.noFilesHint : null),
+        for (final item in items) Padding(padding: const EdgeInsets.only(bottom: 10), child: Pressable(
+          radius: 22, onTap: () => view(item),
+          child: Container(
+            decoration: floating(g, radius: 22), padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              IconBubble(item.isImage ? Icons.image_rounded : Icons.picture_as_pdf_rounded, size: 44,
+                  tone: item.isImage ? GlassTone.brand : GlassTone.danger),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item.filename, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w600)),
+                Text('${longDate(item.createdAt)} · ${sizeText(item.sizeBytes)}',
+                    style: TextStyle(color: g.ink2, fontSize: 13.5)),
+              ])),
+              Icon(Icons.chevron_right_rounded, color: g.ink3),
+            ]),
+          ),
+        )),
       ]);
-    }),
-  );
+    });
+  }
 }
 
 /// A photo or scan you can pinch and drag.
@@ -182,7 +186,7 @@ class ImageViewer extends StatelessWidget {
       appBar: AppBar(title: Text(attachment.filename, overflow: TextOverflow.ellipsis)),
       body: InteractiveViewer(maxScale: 8, child: Center(child: Image.memory(bytes, fit: BoxFit.contain,
           semanticLabel: attachment.filename,
-          errorBuilder: (context, _, _) => Text('تعذّر عرض الصورة.', style: TextStyle(color: context.glass.ink))))),
+          errorBuilder: (context, _, _) => Text(context.strings.imageShowFailed, style: TextStyle(color: context.glass.ink))))),
     ),
   );
 }

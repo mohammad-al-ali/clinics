@@ -1370,6 +1370,288 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'خطر عالٍ'**
   String get highRiskLabel;
+
+  /// No description provided for @procedures.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجراءات'**
+  String get procedures;
+
+  /// No description provided for @otherProcedure.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجراء آخر'**
+  String get otherProcedure;
+
+  /// No description provided for @addProcedure.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة الإجراء'**
+  String get addProcedure;
+
+  /// No description provided for @removeProcedure.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الإجراء'**
+  String get removeProcedure;
+
+  /// No description provided for @toothWord.
+  ///
+  /// In ar, this message translates to:
+  /// **'السن'**
+  String get toothWord;
+
+  /// No description provided for @toothNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'السن {code}'**
+  String toothNumber(String code);
+
+  /// No description provided for @visitNotes.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظات (اختياري)'**
+  String get visitNotes;
+
+  /// No description provided for @visitFee.
+  ///
+  /// In ar, this message translates to:
+  /// **'أجر الزيارة (اختياري)'**
+  String get visitFee;
+
+  /// No description provided for @saveVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الزيارة'**
+  String get saveVisit;
+
+  /// No description provided for @visitSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ الزيارة'**
+  String get visitSaved;
+
+  /// No description provided for @visitNeedsItem.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف إجراءً واحدًا على الأقل أو اكتب ملاحظات.'**
+  String get visitNeedsItem;
+
+  /// No description provided for @visitFeeInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأجر: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String get visitFeeInvalid;
+
+  /// No description provided for @confirmVisitTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الزيارة؟'**
+  String get confirmVisitTitle;
+
+  /// No description provided for @confirmVisitBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.'**
+  String get confirmVisitBody;
+
+  /// No description provided for @confirmVisitFee.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُضاف أجر {amount} إلى حساب المريض.'**
+  String confirmVisitFee(String amount);
+
+  /// No description provided for @reviewAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة'**
+  String get reviewAction;
+
+  /// No description provided for @visitMaybeSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'قد تكون الزيارة حُفظت. افتح قائمة زيارات المريض وتحقق قبل أن تسجّلها مرة أخرى.'**
+  String get visitMaybeSaved;
+
+  /// No description provided for @visitSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الزيارة. حاول مجددًا.'**
+  String get visitSaveFailed;
+
+  /// No description provided for @visitsLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الزيارات.'**
+  String get visitsLoadFailed;
+
+  /// No description provided for @noVisitsYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد زيارات مسجّلة بعد.'**
+  String get noVisitsYet;
+
+  /// No description provided for @noVisitsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل أول زيارة بعد المعاينة.'**
+  String get noVisitsHint;
+
+  /// No description provided for @showAllVisits.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض كل الزيارات'**
+  String get showAllVisits;
+
+  /// No description provided for @addFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة ملف'**
+  String get addFile;
+
+  /// No description provided for @uploadingFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الرفع'**
+  String get uploadingFile;
+
+  /// No description provided for @filesLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الملفات.'**
+  String get filesLoadFailed;
+
+  /// No description provided for @noFilesYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ملفات بعد.'**
+  String get noFilesYet;
+
+  /// No description provided for @noFilesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف أشعة أو صورة أو تقريرًا.'**
+  String get noFilesHint;
+
+  /// No description provided for @takePhotoHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'للأشعة وصور الفم'**
+  String get takePhotoHint;
+
+  /// No description provided for @fromGallery.
+  ///
+  /// In ar, this message translates to:
+  /// **'من المعرض'**
+  String get fromGallery;
+
+  /// No description provided for @fromFiles.
+  ///
+  /// In ar, this message translates to:
+  /// **'من الملفات'**
+  String get fromFiles;
+
+  /// No description provided for @fromFilesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'PDF أو JPG أو PNG حتى 5 ميغابايت'**
+  String get fromFilesHint;
+
+  /// No description provided for @cameraUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح الكاميرا أو الملفات على هذا الجهاز.'**
+  String get cameraUnavailable;
+
+  /// No description provided for @fileAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف الملف'**
+  String get fileAdded;
+
+  /// No description provided for @fileUploadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر رفع الملف. حاول مجددًا.'**
+  String get fileUploadFailed;
+
+  /// No description provided for @pdfUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح ملفات PDF غير متاح على هذا الجهاز بعد، وهو متاح في المتصفح.'**
+  String get pdfUnavailable;
+
+  /// No description provided for @fileOpenFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح الملف.'**
+  String get fileOpenFailed;
+
+  /// No description provided for @imageShowFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر عرض الصورة.'**
+  String get imageShowFailed;
+
+  /// No description provided for @pickTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر السن'**
+  String get pickTooth;
+
+  /// No description provided for @pickToothHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كما تنظر إلى المريض: يمين المريض على يسارك.'**
+  String get pickToothHint;
+
+  /// No description provided for @permanentTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'دائمة'**
+  String get permanentTeeth;
+
+  /// No description provided for @primaryTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'لبنية'**
+  String get primaryTeeth;
+
+  /// No description provided for @quadrantTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسنان الربع {number}'**
+  String quadrantTeeth(int number);
+
+  /// No description provided for @quadrantSemantics.
+  ///
+  /// In ar, this message translates to:
+  /// **'الربع {number}: {label}'**
+  String quadrantSemantics(int number, String label);
+
+  /// No description provided for @orTypeNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو اكتب الرقم'**
+  String get orTypeNumber;
+
+  /// No description provided for @confirmAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد'**
+  String get confirmAction;
+
+  /// No description provided for @noTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون سن'**
+  String get noTooth;
+
+  /// No description provided for @toothInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم السن من رقمين، مثل 46 أو 84.'**
+  String get toothInvalid;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

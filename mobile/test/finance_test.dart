@@ -127,7 +127,7 @@ void main() {
     await tester.enterText(fee, '75');
     await tester.tap(find.text('دولار'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة'));
+    await tester.tap(find.text('حفظ الزيارة'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'سيُضاف أجر 75 $'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);

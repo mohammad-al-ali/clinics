@@ -360,14 +360,15 @@ class _RenderOverlap extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// The bar at the foot of a form: one pill to save, always in reach. It steps aside while the keyboard is
-/// open, so pass `null` for the bottom bar then.
+/// The bar at the foot of a form: one pill to save, always in reach, with a failure above it. It steps aside
+/// while the keyboard is open, so pass `null` for the bottom bar then. Without [onSave] the pill is off.
 class SaveBar extends StatelessWidget {
-  const SaveBar({super.key, required this.label, required this.busy, required this.onSave});
+  const SaveBar({super.key, required this.label, required this.busy, required this.onSave, this.error});
 
   final String label;
   final bool busy;
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -379,10 +380,34 @@ class SaveBar extends StatelessWidget {
         // Without the height factor the bar would take the whole height of the page.
         child: Center(heightFactor: 1, child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 660),
-          child: PillButton(busy ? context.strings.saving : label, filled: true,
-              icon: busy ? null : Icons.check_circle_rounded, onTap: busy ? null : onSave),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Notice(error!, error: true)),
+            PillButton(busy ? context.strings.saving : label, filled: true,
+                icon: busy ? null : Icons.check_circle_rounded, onTap: busy ? null : onSave),
+          ]),
         )),
       ),
+    ));
+  }
+}
+
+/// One answer among a few, such as the sex: a pill that fills with the brand tint when chosen.
+class ChoicePill extends StatelessWidget {
+  const ChoicePill({super.key, required this.label, required this.selected, required this.onTap, this.height = 52});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Pressable(radius: height / 2, selected: selected, onTap: onTap, child: Container(
+      height: height, alignment: Alignment.center,
+      decoration: floating(g, radius: height / 2, selected: selected, color: selected ? g.brandSoft : null),
+      child: Text(label, style: TextStyle(color: selected ? g.brandStrong : g.ink2, fontSize: 17,
+          fontWeight: FontWeight.w700)),
     ));
   }
 }
