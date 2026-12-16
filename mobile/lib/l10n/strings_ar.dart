@@ -840,4 +840,136 @@ class StringsAr extends Strings {
 
   @override
   String get toothInvalid => 'رقم السن من رقمين، مثل 46 أو 84.';
+
+  @override
+  String get paymentAdded => 'سُجّلت الدفعة';
+
+  @override
+  String get chargeAdded => 'أُضيف المستحق';
+
+  @override
+  String get addChargeAction => 'إضافة مستحق';
+
+  @override
+  String get amountLabel => 'المبلغ';
+
+  @override
+  String get paymentMethodLabel => 'طريقة الدفع';
+
+  @override
+  String get paymentNoteOptional => 'ملاحظة (اختياري)';
+
+  @override
+  String get reviewAndSave => 'مراجعة وحفظ';
+
+  @override
+  String get amountInvalid =>
+      'اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String get confirmPaymentTitle => 'تسجيل الدفعة؟';
+
+  @override
+  String get confirmChargeTitle => 'إضافة مستحق؟';
+
+  @override
+  String balanceAfterThat(String balance) {
+    return 'الرصيد بعد ذلك: $balance';
+  }
+
+  @override
+  String get ledgerImmutable =>
+      'لا يُعدَّل القيد ولا يُحذف بعد الحفظ، وتصحيحه يكون بقيد عكسي.';
+
+  @override
+  String get moneySaveFailed => 'تعذّر الحفظ. حاول مجددًا.';
+
+  @override
+  String balanceAfterPayment(String balance) {
+    return 'الرصيد بعد الدفعة: $balance';
+  }
+
+  @override
+  String balanceAfterCharge(String balance) {
+    return 'الرصيد بعد الإضافة: $balance';
+  }
+
+  @override
+  String get accountLoadFailed => 'تعذّر تحميل الحساب.';
+
+  @override
+  String get reversePaymentTitle => 'عكس الدفعة؟';
+
+  @override
+  String get reverseChargeTitle => 'عكس المستحق؟';
+
+  @override
+  String get reverseExplain =>
+      'لن يُحذف شيء: يُضاف قيد عكسي يعيد الرصيد إلى ما كان عليه، ويبقى القيد الأصلي ظاهرًا.';
+
+  @override
+  String get reasonOptional => 'السبب (اختياري)';
+
+  @override
+  String get reverseEntry => 'عكس القيد';
+
+  @override
+  String get reversalAdded => 'أُضيف القيد العكسي';
+
+  @override
+  String get reverseFailed => 'تعذّر عكس القيد.';
+
+  @override
+  String get tagReversed => 'معكوس';
+
+  @override
+  String get tagVisitFee => 'أجر زيارة';
+
+  @override
+  String get noEntriesYet => 'لا توجد قيود بعد.';
+
+  @override
+  String get showAllEntries => 'عرض كل القيود';
+
+  @override
+  String get statsTitle => 'الإحصاءات';
+
+  @override
+  String get statsMaxRange => 'الفترة القصوى 93 يومًا.';
+
+  @override
+  String get statsLoadFailed => 'تعذّر تحميل الإحصاءات.';
+
+  @override
+  String get statsAppointments => 'المواعيد';
+
+  @override
+  String get statAll => 'الكل';
+
+  @override
+  String get statArrived => 'وصلوا';
+
+  @override
+  String get statWaiting => 'بالانتظار';
+
+  @override
+  String get statNoShow => 'لم يحضروا';
+
+  @override
+  String get statCancelled => 'ملغاة';
+
+  @override
+  String get statsActivity => 'النشاط';
+
+  @override
+  String get statVisits => 'الزيارات';
+
+  @override
+  String get statNewPatients => 'مرضى جدد';
+
+  @override
+  String get statsCollected => 'المقبوض';
+
+  @override
+  String get statsPerCurrency => 'كل عملة على حدة، دون تحويل بينهما.';
 }

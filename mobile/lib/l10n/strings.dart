@@ -1652,6 +1652,252 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'رقم السن من رقمين، مثل 46 أو 84.'**
   String get toothInvalid;
+
+  /// No description provided for @paymentAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّلت الدفعة'**
+  String get paymentAdded;
+
+  /// No description provided for @chargeAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف المستحق'**
+  String get chargeAdded;
+
+  /// No description provided for @addChargeAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مستحق'**
+  String get addChargeAction;
+
+  /// No description provided for @amountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ'**
+  String get amountLabel;
+
+  /// No description provided for @paymentMethodLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'طريقة الدفع'**
+  String get paymentMethodLabel;
+
+  /// No description provided for @paymentNoteOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة (اختياري)'**
+  String get paymentNoteOptional;
+
+  /// No description provided for @reviewAndSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة وحفظ'**
+  String get reviewAndSave;
+
+  /// No description provided for @amountInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String get amountInvalid;
+
+  /// No description provided for @confirmPaymentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدفعة؟'**
+  String get confirmPaymentTitle;
+
+  /// No description provided for @confirmChargeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مستحق؟'**
+  String get confirmChargeTitle;
+
+  /// No description provided for @balanceAfterThat.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرصيد بعد ذلك: {balance}'**
+  String balanceAfterThat(String balance);
+
+  /// No description provided for @ledgerImmutable.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يُعدَّل القيد ولا يُحذف بعد الحفظ، وتصحيحه يكون بقيد عكسي.'**
+  String get ledgerImmutable;
+
+  /// No description provided for @moneySaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الحفظ. حاول مجددًا.'**
+  String get moneySaveFailed;
+
+  /// No description provided for @balanceAfterPayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرصيد بعد الدفعة: {balance}'**
+  String balanceAfterPayment(String balance);
+
+  /// No description provided for @balanceAfterCharge.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرصيد بعد الإضافة: {balance}'**
+  String balanceAfterCharge(String balance);
+
+  /// No description provided for @accountLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الحساب.'**
+  String get accountLoadFailed;
+
+  /// No description provided for @reversePaymentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عكس الدفعة؟'**
+  String get reversePaymentTitle;
+
+  /// No description provided for @reverseChargeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عكس المستحق؟'**
+  String get reverseChargeTitle;
+
+  /// No description provided for @reverseExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يُحذف شيء: يُضاف قيد عكسي يعيد الرصيد إلى ما كان عليه، ويبقى القيد الأصلي ظاهرًا.'**
+  String get reverseExplain;
+
+  /// No description provided for @reasonOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (اختياري)'**
+  String get reasonOptional;
+
+  /// No description provided for @reverseEntry.
+  ///
+  /// In ar, this message translates to:
+  /// **'عكس القيد'**
+  String get reverseEntry;
+
+  /// No description provided for @reversalAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف القيد العكسي'**
+  String get reversalAdded;
+
+  /// No description provided for @reverseFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر عكس القيد.'**
+  String get reverseFailed;
+
+  /// No description provided for @tagReversed.
+  ///
+  /// In ar, this message translates to:
+  /// **'معكوس'**
+  String get tagReversed;
+
+  /// No description provided for @tagVisitFee.
+  ///
+  /// In ar, this message translates to:
+  /// **'أجر زيارة'**
+  String get tagVisitFee;
+
+  /// No description provided for @noEntriesYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قيود بعد.'**
+  String get noEntriesYet;
+
+  /// No description provided for @showAllEntries.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض كل القيود'**
+  String get showAllEntries;
+
+  /// No description provided for @statsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإحصاءات'**
+  String get statsTitle;
+
+  /// No description provided for @statsMaxRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفترة القصوى 93 يومًا.'**
+  String get statsMaxRange;
+
+  /// No description provided for @statsLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الإحصاءات.'**
+  String get statsLoadFailed;
+
+  /// No description provided for @statsAppointments.
+  ///
+  /// In ar, this message translates to:
+  /// **'المواعيد'**
+  String get statsAppointments;
+
+  /// No description provided for @statAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get statAll;
+
+  /// No description provided for @statArrived.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلوا'**
+  String get statArrived;
+
+  /// No description provided for @statWaiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'بالانتظار'**
+  String get statWaiting;
+
+  /// No description provided for @statNoShow.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يحضروا'**
+  String get statNoShow;
+
+  /// No description provided for @statCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغاة'**
+  String get statCancelled;
+
+  /// No description provided for @statsActivity.
+  ///
+  /// In ar, this message translates to:
+  /// **'النشاط'**
+  String get statsActivity;
+
+  /// No description provided for @statVisits.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزيارات'**
+  String get statVisits;
+
+  /// No description provided for @statNewPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرضى جدد'**
+  String get statNewPatients;
+
+  /// No description provided for @statsCollected.
+  ///
+  /// In ar, this message translates to:
+  /// **'المقبوض'**
+  String get statsCollected;
+
+  /// No description provided for @statsPerCurrency.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل عملة على حدة، دون تحويل بينهما.'**
+  String get statsPerCurrency;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

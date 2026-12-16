@@ -2,6 +2,7 @@ import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/money.dart';
+import 'package:clinics_mobile/theme.dart' show appearance;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,10 +74,10 @@ void main() {
     await scrollTo(tester, find.text('تسجيل دفعة'));
     await tester.tap(find.text('تسجيل دفعة'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'المبلغ'), '٥٠٠٠٠');
+    await tester.enterText(find.byType(TextField).first, '٥٠٠٠٠');
     await tester.pumpAndSettle();
     expect(find.textContaining('الرصيد بعد الدفعة: له 50,000 ل.س'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'مراجعة وحفظ'));
+    await tester.tap(find.text('مراجعة وحفظ'));
     await tester.pumpAndSettle();
     expect(find.text('تسجيل الدفعة؟'), findsOneWidget);
     expect(store.ledger('1'), isEmpty, reason: 'nothing is saved before confirming');
@@ -107,11 +108,63 @@ void main() {
     await scrollTo(tester, find.text('إضافة مستحق'));
     await tester.tap(find.text('إضافة مستحق'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'المبلغ'), '1.234');
-    await tester.tap(find.widgetWithText(FilledButton, 'مراجعة وحفظ'));
+    await tester.enterText(find.byType(TextField).first, '1.234');
+    await tester.tap(find.text('مراجعة وحفظ'));
     await tester.pumpAndSettle();
     expect(find.text('اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'), findsOneWidget);
     expect(store.ledger('1'), isEmpty);
+  });
+
+  testWidgets('the account, the payment form and the statistics fit phone, tablet and desktop in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final store = DemoClinicStore(day);
+        store.recordPayment('1', amount: '50000.00', currency: Currency.syp, date: day);
+        store.addCharge('1', amount: '20.50', currency: Currency.usd);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: store));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('المرضى').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('نور سالم').first);
+        await tester.pumpAndSettle();
+        await openMoneyTab(tester);
+        expect(tester.takeException(), isNull, reason: '$size $mode account');
+        await scrollTo(tester, find.text('تسجيل دفعة'));
+        await tester.tap(find.text('تسجيل دفعة'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, '1000');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('الرصيد بعد الدفعة'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size $mode payment form');
+      }
+    }
+  });
+
+  testWidgets('the statistics screen fits every width in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: DemoClinicStore(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('المزيد').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('الإحصاءات'));
+        await tester.pumpAndSettle();
+        expect(find.text('المقبوض'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size $mode statistics');
+      }
+    }
   });
 
   testWidgets('a visit fee becomes a charge on the account', (tester) async {

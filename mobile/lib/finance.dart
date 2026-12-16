@@ -6,6 +6,8 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'money.dart';
 import 'pickers.dart';
@@ -29,11 +31,12 @@ Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Pa
       : await open<LedgerEntry>(context, page);
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(charge ? 'أُضيف المستحق' : 'سُجّلت الدفعة')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(charge ? context.strings.chargeAdded : context.strings.paymentAdded)));
   return saved;
 }
 
-/// The currency choice: two segments, the last used first.
+/// The currency choice: one pill per currency, the last used first.
 class CurrencyChoice extends StatelessWidget {
   const CurrencyChoice({super.key, required this.value, required this.onChanged, this.enabled = true});
 
@@ -44,12 +47,13 @@ class CurrencyChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final order = [lastCurrency, ...Currency.values.where((currency) => currency != lastCurrency)];
-    return SegmentedButton<Currency>(
-      showSelectedIcon: false,
-      segments: [for (final currency in order) ButtonSegment(value: currency, label: Text(currency.label))],
-      selected: {value},
-      onSelectionChanged: enabled ? (selection) => onChanged(selection.first) : null,
-    );
+    return Row(children: [
+      for (final (index, currency) in order.indexed) ...[
+        if (index > 0) const SizedBox(width: 10),
+        Expanded(child: ChoicePill(label: currency.label, selected: value == currency, height: 46,
+            onTap: enabled ? () => onChanged(currency) : null)),
+      ],
+    ]);
   }
 }
 
@@ -154,24 +158,23 @@ class _PaymentPageState extends State<PaymentPage> {
     if (saving) return;
     final value = parsed;
     if (value == null) {
-      setState(() => error = 'اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.');
+      setState(() => error = context.strings.amountInvalid);
       return;
     }
     final label = formatMoney(value, currency);
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(widget.charge ? 'إضافة مستحق؟' : 'تسجيل الدفعة؟'),
+      title: Text(widget.charge ? dialog.strings.confirmChargeTitle : dialog.strings.confirmPaymentTitle),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.patient.name),
         Text(label, textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        if (afterText != null) Text('الرصيد بعد ذلك: $afterText', style: TextStyle(color: dialog.glass.ink2)),
+        if (afterText != null) Text(dialog.strings.balanceAfterThat(afterText!), style: TextStyle(color: dialog.glass.ink2)),
         const SizedBox(height: 8),
-        Text('لا يُعدَّل القيد ولا يُحذف بعد الحفظ، وتصحيحه يكون بقيد عكسي.',
-            style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
+        Text(dialog.strings.ledgerImmutable, style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('مراجعة')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('حفظ')),
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.reviewAction)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.save)),
       ],
     ));
     if (confirm != true || !mounted) return;
@@ -189,14 +192,23 @@ class _PaymentPageState extends State<PaymentPage> {
         saving = false;
         uncertain = failure is ApiFailure && failure.uncertain;
         // The same entry is sent again with the same key, so pressing save again cannot count it twice.
-        error = failure is ApiFailure ? failure.message : 'تعذّر الحفظ. حاول مجددًا.';
+        error = failure is ApiFailure ? failure.message : context.strings.moneySaveFailed;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
     final after = afterText;
+    Widget card(List<Widget> children) => Container(
+      decoration: floating(g), padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    Widget heading(String text) => Padding(padding: const EdgeInsets.only(bottom: 10),
+        child: Semantics(header: true, child: Text(text,
+            style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))));
     return AssistantScope(
       screen: AssistantScreen.paymentCreate,
       patientId: widget.patient.id,
@@ -204,58 +216,96 @@ class _PaymentPageState extends State<PaymentPage> {
       onDraft: applyDraft,
       micClearance: widget.inDialog ? 0 : 84,
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.charge ? 'إضافة مستحق' : 'تسجيل دفعة'),
-            leading: widget.inDialog ? const CloseButton() : null),
-        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SafeArea(
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Notice(error!, error: true)),
-            FilledButton(onPressed: saving ? null : save,
-                child: Text(saving ? 'جارٍ الحفظ' : uncertain ? 'إعادة المحاولة' : 'مراجعة وحفظ')),
-          ]),
-        ),
-        body: ReadingColumn(children: [
-          Text(widget.patient.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: amount, enabled: !saving, autofocus: widget.draft == null,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-            decoration: InputDecoration(labelText: 'المبلغ', suffixText: currency.symbol),
-            onChanged: (_) { suggestions.edited(AssistantField.amount); error = null; },
+        backgroundColor: g.background,
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SaveBar(
+            label: uncertain ? strings.retry : strings.reviewAndSave, busy: saving, error: error, onSave: save),
+        body: HeaderPage(
+          maxWidth: 560,
+          header: HeaderBar(
+            title: widget.charge ? strings.addChargeAction : strings.recordPayment, subtitle: widget.patient.name,
+            leading: HeaderButton(icon: widget.inDialog ? Icons.close_rounded : Icons.arrow_back_rounded,
+                tooltip: widget.inDialog ? strings.close : strings.back, onTap: () => Navigator.maybePop(context)),
           ),
-          if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
-          const SizedBox(height: 12),
-          CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() {
-            currency = value;
-            suggestions.edited(AssistantField.currency);
-          })),
-          if (suggestions.hint(AssistantField.currency) case final hint?) SuggestionHint(hint),
-          if (!widget.charge) ...[
-            const SizedBox(height: 20),
-            const Text('طريقة الدفع', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final value in PaymentMethod.values) ChoiceChip(
-                label: Text(value.label), selected: method == value,
-                onSelected: saving ? null : (_) => setState(() { method = value; suggestions.edited(AssistantField.method); }),
+          children: [
+            card([
+              heading(strings.amountLabel),
+              TextField(
+                controller: amount, enabled: !saving, autofocus: widget.draft == null,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+                decoration: InputDecoration(hintText: '0', suffixText: currency.symbol),
+                onChanged: (_) { suggestions.edited(AssistantField.amount); error = null; },
+              ),
+              if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
+              const SizedBox(height: 12),
+              CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() {
+                currency = value;
+                suggestions.edited(AssistantField.currency);
+              })),
+              if (suggestions.hint(AssistantField.currency) case final hint?) SuggestionHint(hint),
+              if (after != null) Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Notice(widget.charge ? strings.balanceAfterCharge(after) : strings.balanceAfterPayment(after)),
               ),
             ]),
-            if (suggestions.hint(AssistantField.method) case final hint?) SuggestionHint(hint),
+            if (!widget.charge) ...[
+              const SizedBox(height: 12),
+              card([
+                heading(strings.paymentMethodLabel),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final value in PaymentMethod.values) _MethodPill(
+                    label: value.label, selected: method == value,
+                    onTap: saving ? null : () => setState(() { method = value; suggestions.edited(AssistantField.method); }),
+                  ),
+                ]),
+                if (suggestions.hint(AssistantField.method) case final hint?) SuggestionHint(hint),
+              ]),
+            ],
+            const SizedBox(height: 12),
+            card([
+              Pressable(radius: 26, onTap: saving ? null : pickDay, child: Container(
+                height: 52, padding: const EdgeInsets.symmetric(horizontal: 14), decoration: floating(g, radius: 26),
+                child: Row(children: [
+                  Icon(Icons.calendar_today_rounded, size: 20, color: g.brandStrong),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(fullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: g.ink, fontSize: 15.5, fontWeight: FontWeight.w700))),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              TextField(controller: note, enabled: !saving, maxLength: 200,
+                  decoration: InputDecoration(labelText: strings.paymentNoteOptional)),
+            ]),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 20),
-          OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18),
-              label: Text(fullDate(day)), onPressed: saving ? null : pickDay),
-          const SizedBox(height: 12),
-          TextField(controller: note, enabled: !saving, maxLength: 200,
-              decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
-          if (after != null) Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Notice('الرصيد بعد ${widget.charge ? 'الإضافة' : 'الدفعة'}: $after'),
-          ),
-        ]),
+        ),
       ),
     );
+  }
+}
+
+/// One payment method: a pill that takes the brand tint when chosen.
+class _MethodPill extends StatelessWidget {
+  const _MethodPill({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Opacity(opacity: onTap == null ? 0.5 : 1, child: Pressable(radius: 22, selected: selected, onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: floating(g, radius: 22, selected: selected, color: selected ? g.brandSoft : null),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (selected) ...[Icon(Icons.check_rounded, size: 18, color: g.brandStrong), const SizedBox(width: 6)],
+          Flexible(child: Text(label, style: TextStyle(color: selected ? g.brandStrong : g.ink, fontSize: 15.5,
+              fontWeight: FontWeight.w700))),
+        ]),
+      ),
+    ));
   }
 }
 
@@ -290,112 +340,104 @@ class _AccountCardState extends State<AccountCard> {
   Future<void> reverse(LedgerEntry entry) async {
     final reason = TextEditingController();
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: Text('عكس ${entry.isPayment ? 'الدفعة' : 'المستحق'}؟'),
+      title: Text(entry.isPayment ? dialog.strings.reversePaymentTitle : dialog.strings.reverseChargeTitle),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('لن يُحذف شيء: يُضاف قيد عكسي يعيد الرصيد إلى ما كان عليه، ويبقى القيد الأصلي ظاهرًا.',
-            style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
+        Text(dialog.strings.reverseExplain, style: TextStyle(color: dialog.glass.ink2, fontSize: 13)),
         const SizedBox(height: 12),
-        TextField(controller: reason, maxLength: 200, decoration: const InputDecoration(labelText: 'السبب (اختياري)')),
+        TextField(controller: reason, maxLength: 200, decoration: InputDecoration(labelText: dialog.strings.reasonOptional)),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('رجوع')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('عكس القيد')),
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.back)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.reverseEntry)),
       ],
     ));
     final text = reason.text;
     reason.dispose();
     if (confirm != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
     try {
       await widget.store.reverseEntry(widget.patient.id, entry.id, reason: text);
-      messenger.showSnackBar(const SnackBar(content: Text('أُضيف القيد العكسي')));
+      messenger.showSnackBar(SnackBar(content: Text(strings.reversalAdded)));
     } on Exception catch (failure) {
-      messenger.showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message : 'تعذّر عكس القيد.')));
+      messenger.showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message : strings.reverseFailed)));
     }
     clinicDataRevision.value++;
   }
 
   Widget row(LedgerEntry entry) {
     final g = context.glass;
+    final strings = context.strings;
     final settled = entry.reversed || entry.isReversal;
     final color = entry.isPayment ? g.ok : g.ink;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 8),
-      child: Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(entry.title, style: TextStyle(fontWeight: FontWeight.w700, color: settled ? g.ink2 : g.ink)),
-            if (entry.reversed) const Tag('معكوس'),
-            if (entry.visitId != null) const Tag('أجر زيارة', icon: Icons.medical_services_outlined),
-          ]),
-          Text([longDate(entry.date), if (entry.method != null) entry.method!.label, if (entry.note != null) entry.note!].join(' · '),
-              style: TextStyle(color: g.ink2, fontSize: 13)),
-        ])),
-        Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: settled ? g.ink2 : color,
-                decoration: entry.reversed ? TextDecoration.lineThrough : null)),
-        if (!entry.isReversal && !entry.reversed) IconButton(
-          tooltip: 'عكس القيد', icon: Icon(Icons.undo, size: 20, color: g.ink2), onPressed: () => reverse(entry))
-        else const SizedBox(width: 48),
-      ]),
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        decoration: floating(g, radius: 22), padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+        child: Row(children: [
+          IconBubble(entry.isPayment ? Icons.south_west_rounded : Icons.north_east_rounded, size: 40,
+              tone: settled ? GlassTone.neutral : entry.isPayment ? GlassTone.ok : GlassTone.warn),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(entry.title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700,
+                  color: settled ? g.ink2 : g.ink)),
+              if (entry.reversed) Tag(strings.tagReversed),
+              if (entry.visitId != null) Tag(strings.tagVisitFee, icon: Icons.medical_services_outlined),
+            ]),
+            Text([longDate(entry.date), if (entry.method != null) entry.method!.label, if (entry.note != null) entry.note!].join(' · '),
+                style: TextStyle(color: g.ink2, fontSize: 13.5)),
+          ])),
+          const SizedBox(width: 8),
+          Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: settled ? g.ink2 : color,
+                  decoration: entry.reversed ? TextDecoration.lineThrough : null)),
+          if (widget.store.can('FINANCE_WRITE') && !entry.isReversal && !entry.reversed) IconButton(
+            tooltip: strings.reverseEntry, icon: Icon(Icons.undo_rounded, size: 20, color: g.ink2),
+            onPressed: () => reverse(entry))
+          else const SizedBox(width: 48),
+        ]),
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Surface(
-    padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-    child: FutureBuilder<(Map<Currency, String>, List<LedgerEntry>)>(
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    return FutureBuilder<(Map<Currency, String>, List<LedgerEntry>)>(
       future: data,
       builder: (context, snapshot) {
-        const title = Padding(padding: EdgeInsetsDirectional.only(end: 8),
-            child: Text('الحساب', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)));
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            title,
-            Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 24, height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2)))),
-          ]);
+          return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
         }
         if (snapshot.hasError) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            title, const SizedBox(height: 8), const Text('تعذّر تحميل الحساب.'),
-            TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
-          ]);
+          return StateCard(icon: Icons.error_outline_rounded, title: strings.accountLoadFailed, tone: GlassTone.danger,
+              action: strings.retry, onAction: widget.onRetry);
         }
         final (balances, entries) = snapshot.data!;
         final shown = all ? entries : entries.take(_shown).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          title,
-          const SizedBox(height: 8),
-          Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Row(children: [
+          Row(children: [
             for (final (index, currency) in Currency.values.indexed) ...[
-              if (index > 0) const SizedBox(width: 8),
+              if (index > 0) const SizedBox(width: 10),
               Expanded(child: _BalanceTile(currency: currency, amount: balances[currency] ?? '0.00')),
             ],
-          ])),
-          Padding(padding: const EdgeInsetsDirectional.only(top: 12, end: 8), child: Row(children: [
-            Expanded(child: FilledButton.icon(
-              icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('تسجيل دفعة'),
-              onPressed: () => openPaymentForm(context, widget.store, widget.patient),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(
-              icon: const Icon(Icons.add, size: 18), label: const Text('إضافة مستحق'),
-              onPressed: () => openPaymentForm(context, widget.store, widget.patient, charge: true),
-            )),
-          ])),
+          ]),
+          if (widget.store.can('FINANCE_WRITE')) Padding(padding: const EdgeInsets.only(top: 12),
+            child: PillButton(strings.addChargeAction, icon: Icons.add_rounded, height: 50,
+                onTap: () => openPaymentForm(context, widget.store, widget.patient, charge: true))),
           if (entries.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
-              child: Text('لا توجد قيود بعد.', style: TextStyle(color: context.glass.ink2))),
+              child: StateCard(icon: Icons.receipt_long_rounded, title: strings.noEntriesYet)),
           for (final entry in shown) row(entry),
           if (!all && entries.length > _shown) Align(alignment: AlignmentDirectional.centerStart,
-              child: TextButton(onPressed: () => setState(() => all = true), child: const Text('عرض كل القيود'))),
+              child: TextButton(onPressed: () => setState(() => all = true), child: Text(strings.showAllEntries))),
         ]);
       },
-    ),
-  );
+    );
+  }
 }
 
 class _BalanceTile extends StatelessWidget {
@@ -407,18 +449,20 @@ class _BalanceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final cents = toCents(amount);
+    final tone = cents > 0 ? GlassTone.warn : cents < 0 ? GlassTone.ok : GlassTone.neutral;
+    final colors = g.tone(tone);
     return Semantics(
       label: '${currency.label}: ${balanceText(amount, currency)}', excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: cents > 0 ? g.warnSoft : cents < 0 ? g.okSoft : g.glassSunken,
-            borderRadius: BorderRadius.circular(14)),
-        child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(currency.label, style: TextStyle(color: g.ink2, fontSize: 13.5)),
-          const SizedBox(height: 2),
-          Text(balanceText(amount, currency), textDirection: TextDirection.rtl,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800,
-                  color: cents > 0 ? g.warn : cents < 0 ? g.ok : g.ink2)),
-        ])),
+      child: Container(
+        decoration: floating(g, radius: 22, color: Color.alphaBlend(colors.background, g.surface)),
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(currency.label, style: TextStyle(color: g.ink2, fontSize: 14)),
+          const SizedBox(height: 4),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(balanceText(amount, currency), textDirection: TextDirection.rtl,
+              maxLines: 1, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                  color: cents == 0 ? g.ink2 : colors.foreground))),
+        ]),
       ),
     );
   }

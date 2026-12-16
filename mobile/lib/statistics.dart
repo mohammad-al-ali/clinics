@@ -5,6 +5,8 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'floating.dart';
+import 'kit.dart';
 import 'main.dart' show clinicNow;
 import 'money.dart';
 import 'theme.dart';
@@ -76,92 +78,128 @@ class _StatisticsPageState extends State<StatisticsPage> {
         initialDateRange: DateTimeRange(start: days.$1, end: days.$2));
     if (picked == null || !mounted) return;
     if (picked.duration.inDays >= 93) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الفترة القصوى 93 يومًا.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.statsMaxRange)));
       return;
     }
     setState(() { period = StatsPeriod.custom; days = (picked.start, picked.end); activity = _load(); });
   }
 
   @override
-  Widget build(BuildContext context) => AssistantScope(
-    screen: AssistantScreen.statistics,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('الإحصاءات')),
-      body: ReadingColumn(children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final value in StatsPeriod.values) ChoiceChip(
-            label: Text(value.label), selected: period == value, onSelected: (_) => choose(value)),
-        ]),
-        const SizedBox(height: 8),
-        Text(days.$1 == days.$2 ? fullDate(days.$1) : '${longDate(days.$1)} – ${longDate(days.$2)}',
-            style: TextStyle(color: context.glass.ink2)),
-        const SizedBox(height: 16),
-        FutureBuilder<ClinicActivity>(future: activity, builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-          }
-          if (snapshot.hasError) {
-            return Column(children: [
-              Text(snapshot.error is ApiFailure ? snapshot.error.toString() : 'تعذّر تحميل الإحصاءات.'),
-              TextButton(onPressed: () => setState(() => activity = _load()), child: const Text('إعادة المحاولة')),
-            ]);
-          }
-          final data = snapshot.data!;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _Section('المواعيد', [
-              _Stat('الكل', data.appointments), _Stat('وصلوا', data.arrived),
-              _Stat('بالانتظار', data.booked), _Stat('لم يحضروا', data.noShow), _Stat('ملغاة', data.cancelled),
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    return AssistantScope(
+      screen: AssistantScreen.statistics,
+      child: Scaffold(
+        backgroundColor: g.background,
+        body: HeaderPage(
+          maxWidth: 760,
+          header: HeaderBar(
+            title: strings.statsTitle,
+            subtitle: days.$1 == days.$2 ? fullDate(days.$1) : '${longDate(days.$1)} – ${longDate(days.$2)}',
+            leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: strings.back,
+                onTap: () => Navigator.maybePop(context)),
+          ),
+          children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final value in StatsPeriod.values) _PeriodPill(
+                label: value.label, selected: period == value, onTap: () => choose(value)),
             ]),
             const SizedBox(height: 16),
-            _Section('النشاط', [_Stat('الزيارات', data.visits), _Stat('مرضى جدد', data.newPatients)]),
-            const SizedBox(height: 16),
-            Surface(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('المقبوض', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              for (final currency in Currency.values) Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(children: [
-                  Expanded(child: Text(currency.label)),
-                  Text(formatMoney(data.collected[currency] ?? '0.00', currency), textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            FutureBuilder<ClinicActivity>(future: activity, builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+              }
+              if (snapshot.hasError) {
+                return StateCard(icon: Icons.error_outline_rounded, tone: GlassTone.danger,
+                    title: snapshot.error is ApiFailure ? snapshot.error.toString() : strings.statsLoadFailed,
+                    action: strings.retry, onAction: () => setState(() => activity = _load()));
+              }
+              final data = snapshot.data!;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SectionTitle(strings.statsAppointments),
+                _Tiles([
+                  _Stat(strings.statAll, data.appointments, Icons.event_rounded, GlassTone.brand),
+                  _Stat(strings.statArrived, data.arrived, Icons.check_circle_rounded, GlassTone.ok),
+                  _Stat(strings.statWaiting, data.booked, Icons.schedule_rounded, GlassTone.warn),
+                  _Stat(strings.statNoShow, data.noShow, Icons.person_off_rounded, GlassTone.danger),
+                  _Stat(strings.statCancelled, data.cancelled, Icons.event_busy_rounded, GlassTone.neutral),
                 ]),
-              ),
-              Text('كل عملة على حدة، دون تحويل بينهما.', style: TextStyle(color: context.glass.ink2, fontSize: 13.5)),
-            ])),
-          ]);
-        }),
-      ]),
-    ),
-  );
+                const SizedBox(height: 8),
+                SectionTitle(strings.statsActivity),
+                _Tiles([
+                  _Stat(strings.statVisits, data.visits, Icons.medical_services_rounded, GlassTone.brand),
+                  _Stat(strings.statNewPatients, data.newPatients, Icons.person_add_rounded, GlassTone.ok),
+                ]),
+                const SizedBox(height: 8),
+                SectionTitle(strings.statsCollected),
+                for (final currency in Currency.values) Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    decoration: floating(g, radius: 22), padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      IconBubble(Icons.payments_rounded, size: 40, tone: currency == Currency.usd ? GlassTone.ok : GlassTone.brand),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(currency.label, style: TextStyle(color: g.ink2, fontSize: 15.5))),
+                      Text(formatMoney(data.collected[currency] ?? '0.00', currency), textDirection: TextDirection.ltr,
+                          style: TextStyle(color: g.ink, fontSize: 19, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
+                Padding(padding: const EdgeInsetsDirectional.only(start: 6, top: 2),
+                    child: Text(strings.statsPerCurrency, style: TextStyle(color: g.ink2, fontSize: 13.5))),
+                const SizedBox(height: 12),
+              ]);
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One period to look at: a pill that takes the brand tint when chosen.
+class _PeriodPill extends StatelessWidget {
+  const _PeriodPill({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Pressable(radius: 22, selected: selected, onTap: onTap, child: Container(
+      constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: floating(g, radius: 22, selected: selected, color: selected ? g.brandSoft : null),
+      child: Text(label, style: TextStyle(color: selected ? g.brandStrong : g.ink2, fontSize: 15.5,
+          fontWeight: FontWeight.w700)),
+    ));
+  }
 }
 
 class _Stat {
-  const _Stat(this.label, this.value);
+  const _Stat(this.label, this.value, this.icon, this.tone);
   final String label;
   final int value;
+  final IconData icon;
+  final GlassTone tone;
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.stats);
-  final String title;
+/// Tiles three to a row, each read aloud as «label: value».
+class _Tiles extends StatelessWidget {
+  const _Tiles(this.stats);
   final List<_Stat> stats;
 
   @override
-  Widget build(BuildContext context) => Surface(padding: const EdgeInsets.all(16), child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
-      Wrap(spacing: 12, runSpacing: 12, children: [
-        for (final stat in stats) SizedBox(width: 96, child: Semantics(
-          label: '${stat.label}: ${stat.value}', excludeSemantics: true,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${stat.value}',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: context.glass.brandStrong)),
-            Text(stat.label, style: TextStyle(color: context.glass.ink2, fontSize: 13)),
-          ]),
-        )),
-      ]),
-    ],
-  ));
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    const gap = 10.0;
+    final width = (box.maxWidth - gap * 2) / 3;
+    return Wrap(spacing: gap, runSpacing: gap, children: [
+      for (final stat in stats) SizedBox(width: width, child: Semantics(
+        label: '${stat.label}: ${stat.value}', excludeSemantics: true,
+        child: StatTile(icon: stat.icon, value: '${stat.value}', label: stat.label, tone: stat.tone),
+      )),
+    ]);
+  });
 }
