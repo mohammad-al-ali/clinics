@@ -13,8 +13,8 @@ every existing screen, with translation readiness, from the approved mockups in
 rescheduling with the app's own calendar and time wheel, sign-in and registration, the
 twelve-hour clock of D76, the patient list, the patient record with its tabs and the
 new-patient and edit form, the medical history, the visit form, the tooth picker, the
-files, the account and payment form, and the statistics; next: staff, more, update and the
-assistant); (2) the local SQLite database with background sync, and
+files, the account and payment form, the statistics, staff and more; next: the update screen
+and the assistant); (2) the local SQLite database with background sync, and
 updating from inside the Android app; (3) increments 1.5 and 1.6; then the
 phases below. The design track paragraph below is superseded by D65.
 

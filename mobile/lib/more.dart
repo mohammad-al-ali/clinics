@@ -28,10 +28,10 @@ class MorePage extends StatelessWidget {
         header: HeaderBar(leading: const AccountButton(), title: context.strings.tabMore, subtitle: store.me.clinicName),
         children: [
           SettingCard(children: [
-            if (store.can('STAFF_MANAGE')) SettingRow(icon: Icons.groups_rounded, title: 'الموظفون',
-                subtitle: 'الفريق وصلاحياتهم ورموز دخولهم', onTap: () => open<void>(context, StaffPage(store: store))),
-            SettingRow(icon: Icons.bar_chart_rounded, tone: GlassTone.ok, title: 'الإحصاءات',
-                subtitle: 'المواعيد والزيارات والمرضى والمقبوض',
+            if (store.can('STAFF_MANAGE')) SettingRow(icon: Icons.groups_rounded, title: context.strings.staffTitle,
+                subtitle: context.strings.staffRowHint, onTap: () => open<void>(context, StaffPage(store: store))),
+            SettingRow(icon: Icons.bar_chart_rounded, tone: GlassTone.ok, title: context.strings.statsTitle,
+                subtitle: context.strings.statsRowHint,
                 onTap: () => open<void>(context, StatisticsPage(store: store))),
           ]),
           if (assistant != null) ListenableBuilder(listenable: assistant, builder: (context, _) =>
@@ -39,23 +39,23 @@ class MorePage extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 14),
                 child: SettingCard(children: [SettingRow(
                   icon: Icons.lightbulb_rounded, tone: GlassTone.warn,
-                  title: 'ماذا يستطيع المساعد؟',
-                  subtitle: 'أمثلة لما تقوله أو تكتبه له',
+                  title: context.strings.assistantHelpTitle,
+                  subtitle: context.strings.assistantHelpHint,
                   onTap: assistant.showHelp,
                 )]),
               )),
           const SizedBox(height: 14),
           SettingCard(children: [
             if (updates != null) _UpdateRow(service: updates),
-            SettingRow(icon: Icons.info_rounded, title: 'حول التطبيق', onTap: () => showAboutDialog(
+            SettingRow(icon: Icons.info_rounded, title: context.strings.aboutApp, onTap: () => showAboutDialog(
               context: context,
               applicationName: context.strings.appName,
-              applicationVersion: appBuild > 0 ? '$appVersion ($appBuild)' : 'نسخة تجريبية',
-              applicationLegalese: 'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.',
+              applicationVersion: appBuild > 0 ? '$appVersion ($appBuild)' : context.strings.demoVersion,
+              applicationLegalese: context.strings.demoLegalese,
             )),
           ]),
           const SizedBox(height: 18),
-          Text('نسخة تجريبية. استخدم بيانات وهمية فقط.', textAlign: TextAlign.center,
+          Text(context.strings.demoNotice, textAlign: TextAlign.center,
               style: TextStyle(color: context.glass.ink3, fontSize: 13.5)),
         ],
       )),
@@ -71,13 +71,14 @@ class _UpdateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: service, builder: (context, _) {
     final newer = service.status == UpdateStatus.optional || service.status == UpdateStatus.required;
-    final subtitle = service.checking ? 'جارٍ التحقق…'
-        : newer ? 'يتوفر الإصدار ${service.info!.versionName}'
-        : service.failed ? 'تعذّر التحقق. تأكد من الاتصال'
-        : service.status == UpdateStatus.current ? 'أنت على أحدث إصدار' : 'اضغط للتحقق من وجود تحديث';
+    final strings = context.strings;
+    final subtitle = service.checking ? strings.updateChecking
+        : newer ? strings.updateAvailable(service.info!.versionName)
+        : service.failed ? strings.updateCheckFailed
+        : service.status == UpdateStatus.current ? strings.updateCurrent : strings.updateTapToCheck;
     return SettingRow(
       icon: newer ? Icons.system_update_alt_rounded : Icons.update_rounded,
-      title: newer ? 'تحديث إلى ${service.info!.versionName}' : 'الإصدار $appVersion ($appBuild)',
+      title: newer ? strings.updateTo(service.info!.versionName) : strings.versionLine('$appVersion ($appBuild)'),
       subtitle: subtitle,
       onTap: service.checking ? null : newer ? service.install : service.check,
     );

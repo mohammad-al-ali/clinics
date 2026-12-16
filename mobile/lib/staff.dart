@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart' show ApiFailure;
 import 'clinic.dart';
 import 'floating.dart';
+import 'kit.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -136,60 +137,64 @@ class _StaffPageState extends State<StaffPage> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final list = members;
     final shown = list?.where(_shown).toList() ?? const [];
     return Scaffold(
-      body: SafeArea(child: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Stack(children: [
-          ListView(padding: EdgeInsets.fromLTRB(18, 14, 18, list == null ? 24 : 120), children: [
+      backgroundColor: g.background,
+      bottomNavigationBar: list == null ? null : SafeArea(child: DecoratedBox(
+        decoration: BoxDecoration(color: g.surface, border: Border(top: BorderSide(color: g.stroke))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Center(heightFactor: 1, child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: PillButton(strings.addStaff, icon: Icons.person_add_alt_1_rounded, filled: true,
+                onTap: () => _edit(null)),
+          )),
+        ),
+      )),
+      body: HeaderPage(
+        maxWidth: 560,
+        header: HeaderBar(
+          title: strings.staffTitle, subtitle: widget.store.me.clinicName,
+          leading: Navigator.canPop(context)
+              ? HeaderButton(icon: Icons.arrow_back_rounded, tooltip: strings.back, onTap: () => Navigator.maybePop(context))
+              : null,
+        ),
+        children: [
+          if (list == null && error == null)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 48), child: Center(child: CircularProgressIndicator()))
+          else if (list == null) ...[
+            Notice(error!, error: true),
+            const SizedBox(height: 8),
+            Align(alignment: AlignmentDirectional.centerStart,
+                child: TextButton(onPressed: () {
+                  setState(() => error = null);
+                  _load();
+                }, child: Text(strings.retry))),
+          ] else ...[
             Row(children: [
-              if (Navigator.canPop(context)) ...[
-                Pressable(label: 'رجوع', radius: 22, onTap: () => Navigator.maybePop(context), child: Container(
-                  width: 44, height: 44, decoration: floating(g, radius: 22),
-                  child: Icon(Icons.arrow_back_rounded, size: 22, color: g.ink),
-                )),
-                const SizedBox(width: 14),
-              ],
-              Expanded(child: Semantics(header: true, child: Text('الموظفون',
-                  style: TextStyle(color: g.brandStrong, fontSize: 32, fontWeight: FontWeight.w700, height: 1.2)))),
+              Expanded(child: _tile(_Filter.all, 'الفريق', list.length, Icons.groups_rounded, IconTint.sky)),
+              const SizedBox(width: 10),
+              Expanded(child: _tile(_Filter.active, 'نشط', list.where((m) => m.active).length,
+                  Icons.check_circle_rounded, IconTint.teal)),
+              const SizedBox(width: 10),
+              Expanded(child: _tile(_Filter.money, 'يرى المال', list.where((m) => m.hasFinance).length,
+                  Icons.account_balance_wallet_rounded, IconTint.amber)),
             ]),
-            const SizedBox(height: 18),
-            if (list == null && error == null)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 48), child: Center(child: CircularProgressIndicator()))
-            else if (list == null) ...[
-              Notice(error!, error: true),
-              const SizedBox(height: 8),
-              Align(alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(onPressed: () {
-                    setState(() => error = null);
-                    _load();
-                  }, child: const Text('إعادة المحاولة'))),
-            ] else ...[
-              Row(children: [
-                Expanded(child: _tile(_Filter.all, 'الفريق', list.length, Icons.groups_rounded, IconTint.sky)),
-                const SizedBox(width: 10),
-                Expanded(child: _tile(_Filter.active, 'نشط', list.where((m) => m.active).length,
-                    Icons.check_circle_rounded, IconTint.teal)),
-                const SizedBox(width: 10),
-                Expanded(child: _tile(_Filter.money, 'يرى المال', list.where((m) => m.hasFinance).length,
-                    Icons.account_balance_wallet_rounded, IconTint.amber)),
-              ]),
-              const SizedBox(height: 22),
-              Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8), child: Text(
-                switch (filter) { _Filter.all => 'كل الفريق', _Filter.active => 'النشطون', _Filter.money => 'من يصله المال' },
-                style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700),
-              )),
-              for (final member in shown) Padding(padding: const EdgeInsets.only(bottom: 14), child: _card(member)),
-              if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Text(
-                  list.isEmpty ? 'لا أحد في الفريق بعد. أضف أول موظف.' : 'لا أحد في هذه القائمة.',
-                  textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 16))),
-            ],
-          ]),
-          if (list != null) PositionedDirectional(start: 28, end: 28, bottom: 18, child: PillButton('إضافة موظف',
-              icon: Icons.person_add_alt_1_rounded, filled: true, lifted: true, height: 60, onTap: () => _edit(null))),
-        ]),
-      ))),
+            const SizedBox(height: 22),
+            Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8), child: Text(
+              switch (filter) { _Filter.all => 'كل الفريق', _Filter.active => 'النشطون', _Filter.money => 'من يصله المال' },
+              style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700),
+            )),
+            for (final member in shown) Padding(padding: const EdgeInsets.only(bottom: 14), child: _card(member)),
+            if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Text(
+                list.isEmpty ? 'لا أحد في الفريق بعد. أضف أول موظف.' : 'لا أحد في هذه القائمة.',
+                textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 16))),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
     );
   }
 
@@ -240,9 +245,9 @@ class _StaffPageState extends State<StaffPage> {
                   style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
               Text('$title  ·  ${_ltr(contact)}', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: g.ink2, fontSize: 15)),
+              const SizedBox(height: 6),
+              Tag(status, tone: tone),
             ])),
-            const SizedBox(width: 8),
-            Tag(status, tone: tone),
           ]),
           if (!m.isClinicDoctor) ...[
             const SizedBox(height: 12),

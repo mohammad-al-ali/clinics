@@ -1898,6 +1898,108 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'كل عملة على حدة، دون تحويل بينهما.'**
   String get statsPerCurrency;
+
+  /// No description provided for @staffTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموظفون'**
+  String get staffTitle;
+
+  /// No description provided for @staffRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفريق وصلاحياتهم ورموز دخولهم'**
+  String get staffRowHint;
+
+  /// No description provided for @addStaff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة موظف'**
+  String get addStaff;
+
+  /// No description provided for @statsRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المواعيد والزيارات والمرضى والمقبوض'**
+  String get statsRowHint;
+
+  /// No description provided for @assistantHelpTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا يستطيع المساعد؟'**
+  String get assistantHelpTitle;
+
+  /// No description provided for @assistantHelpHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمثلة لما تقوله أو تكتبه له'**
+  String get assistantHelpHint;
+
+  /// No description provided for @aboutApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'حول التطبيق'**
+  String get aboutApp;
+
+  /// No description provided for @demoVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة تجريبية'**
+  String get demoVersion;
+
+  /// No description provided for @demoLegalese.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.'**
+  String get demoLegalese;
+
+  /// No description provided for @demoNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة تجريبية. استخدم بيانات وهمية فقط.'**
+  String get demoNotice;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق…'**
+  String get updateChecking;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتوفر الإصدار {version}'**
+  String updateAvailable(String version);
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التحقق. تأكد من الاتصال'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateCurrent.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنت على أحدث إصدار'**
+  String get updateCurrent;
+
+  /// No description provided for @updateTapToCheck.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط للتحقق من وجود تحديث'**
+  String get updateTapToCheck;
+
+  /// No description provided for @updateTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث إلى {version}'**
+  String updateTo(String version);
+
+  /// No description provided for @versionLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار {version}'**
+  String versionLine(String version);
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

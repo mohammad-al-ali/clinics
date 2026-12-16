@@ -972,4 +972,62 @@ class StringsAr extends Strings {
 
   @override
   String get statsPerCurrency => 'كل عملة على حدة، دون تحويل بينهما.';
+
+  @override
+  String get staffTitle => 'الموظفون';
+
+  @override
+  String get staffRowHint => 'الفريق وصلاحياتهم ورموز دخولهم';
+
+  @override
+  String get addStaff => 'إضافة موظف';
+
+  @override
+  String get statsRowHint => 'المواعيد والزيارات والمرضى والمقبوض';
+
+  @override
+  String get assistantHelpTitle => 'ماذا يستطيع المساعد؟';
+
+  @override
+  String get assistantHelpHint => 'أمثلة لما تقوله أو تكتبه له';
+
+  @override
+  String get aboutApp => 'حول التطبيق';
+
+  @override
+  String get demoVersion => 'نسخة تجريبية';
+
+  @override
+  String get demoLegalese =>
+      'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.';
+
+  @override
+  String get demoNotice => 'نسخة تجريبية. استخدم بيانات وهمية فقط.';
+
+  @override
+  String get updateChecking => 'جارٍ التحقق…';
+
+  @override
+  String updateAvailable(String version) {
+    return 'يتوفر الإصدار $version';
+  }
+
+  @override
+  String get updateCheckFailed => 'تعذّر التحقق. تأكد من الاتصال';
+
+  @override
+  String get updateCurrent => 'أنت على أحدث إصدار';
+
+  @override
+  String get updateTapToCheck => 'اضغط للتحقق من وجود تحديث';
+
+  @override
+  String updateTo(String version) {
+    return 'تحديث إلى $version';
+  }
+
+  @override
+  String versionLine(String version) {
+    return 'الإصدار $version';
+  }
 }
