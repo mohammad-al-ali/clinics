@@ -132,11 +132,15 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 - Battery: work is skipped while the outbox is empty and the last pull found nothing new.
 
 ### Security on the device
-- **Fingerprint, face or screen lock (D78).** After a successful sign-in, the app offers to use
-  the phone's own biometric or screen lock to open it (the `local_auth` package, to be checked).
-  It is asked when the app opens and when it returns from the background after a few minutes.
-  There is no separate app PIN. Signing in with the clinic PIN stays the way in when the
-  biometric fails or the phone has none.
+- **Fingerprint, face or screen lock (D78).** The sign-in screen stays the first screen of the
+  app. On a phone that has a biometric or a screen lock, that screen asks for it first (the
+  `local_auth` package, to be checked), and the clinic PIN stays below it as the other way in.
+  The first sign-in on a phone is always with the PIN, to prove who the user is; after it the
+  app offers to use the biometric next time.
+- The biometric opens the app and the local database, with or without internet. It does not
+  replace the server session: when that session has expired and the phone is online, the app
+  asks for the PIN once, and only to sync. Until then the user keeps working and the work waits
+  in the outbox. There is no separate app PIN.
 - The database is encrypted on Android (SQLCipher, key kept in the Android Keystore). A plain
   SQLite file would put every patient record on the phone in the clear.
 - **Web.** The browser has no dependable encryption of local data, so the data on it is
