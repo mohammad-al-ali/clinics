@@ -886,6 +886,126 @@ class BackendIntegrationTest {
                 + "('PAYMENT_RECORDED', 'CHARGE_ADDED', 'LEDGER_ENTRY_REVERSED')", Long.class)).isEqualTo(7);
     }
 
+    private static final Map<String, Object> FORM = Map.of("name", "مريض تجريبي", "phone", "000000",
+            "sex", "FEMALE", "birthDate", "1990-01-15");
+
+    private org.springframework.test.web.servlet.ResultActions create(Doctor doctor, String path, String key,
+            Object request) throws Exception {
+        var builder = post(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(request));
+        if (key != null) builder.header("Idempotency-Key", key);
+        return mvc.perform(builder);
+    }
+
+    @Test
+    void aDeviceThatWasOfflineCreatesRecordsWithItsOwnIdsAndMaySendThemAgain() throws Exception {
+        Doctor doctor = doctor("offline-one@example.test");
+        // Created offline in this order: the patient, then a booking and a payment that point at it.
+        String patient = UUID.randomUUID().toString();
+        create(doctor, "/api/patients", patient, FORM).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(patient));
+        String booking = UUID.randomUUID().toString();
+        create(doctor, "/api/appointments", booking, Map.of("patientId", patient, "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(booking));
+        String payment = UUID.randomUUID().toString();
+        Map<String, Object> pay = Map.of("amount", "50000", "currency", "SYP", "method", "CASH");
+        create(doctor, "/api/patients/" + patient + "/payments", payment, pay).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(payment));
+
+        // The connection dropped before the answers arrived, so everything is sent again: nothing doubles.
+        create(doctor, "/api/patients", patient, FORM).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(patient));
+        create(doctor, "/api/appointments", booking, Map.of("patientId", patient, "arrivalAt", "2026-11-10T10:00:00+03:00"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(booking));
+        create(doctor, "/api/patients/" + patient + "/payments", payment, pay).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(payment));
+        assertThat(count("patients")).isEqualTo(1);
+        assertThat(count("appointments")).isEqualTo(1);
+        assertThat(count("ledger_entries")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action = 'PATIENT_CREATED'", Long.class))
+                .isEqualTo(1);
+        balance(doctor, patient, "-50000.00", "0.00");
+
+        // A different request under a used id is refused, and the stored record is not changed.
+        create(doctor, "/api/patients", patient, Map.of("name", "اسم آخر", "phone", "111", "sex", "MALE",
+                "birthDate", "1980-02-02")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        mvc.perform(get("/api/patients/" + patient).session(doctor.session()))
+                .andExpect(jsonPath("$.name").value("مريض تجريبي"));
+    }
+
+    @Test
+    void aVisitWithItsFeeIsSentAgainWithoutRecordingItTwice() throws Exception {
+        Doctor doctor = doctor("offline-two@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        String visit = UUID.randomUUID().toString();
+        String fee = UUID.randomUUID().toString();
+        Map<String, Object> request = Map.of("occurredAt", "2026-10-15T10:00:00+03:00",
+                "procedures", List.of(Map.of("description", "حشوة", "toothCode", "46")),
+                "fee", Map.of("amount", "75000", "currency", "SYP"), "feeEntryId", fee);
+        String path = "/api/patients/" + patient + "/visits";
+        create(doctor, path, visit, request).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(visit))
+                .andExpect(jsonPath("$.procedures[0].toothCode").value("46"));
+        // The fee has the id the device gave it, so the device can refer to it before it hears back.
+        mvc.perform(get("/api/patients/" + patient + "/ledger").session(doctor.session()))
+                .andExpect(jsonPath("$[0].id").value(fee)).andExpect(jsonPath("$[0].visitId").value(visit));
+
+        create(doctor, path, visit, request).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(visit))
+                .andExpect(jsonPath("$.procedures.length()").value(1));
+        assertThat(count("dental_visits")).isEqualTo(1);
+        assertThat(count("ledger_entries")).isEqualTo(1);
+        balance(doctor, patient, "75000.00", "0.00");
+
+        Map<String, Object> other = Map.of("occurredAt", "2026-10-15T10:00:00+03:00", "notes", "ملاحظة أخرى");
+        create(doctor, path, visit, other).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        // Without a key a visit behaves as before: another request is another visit.
+        create(doctor, path, null, other).andExpect(status().isCreated());
+        assertThat(count("dental_visits")).isEqualTo(2);
+    }
+
+    @Test
+    void aReversalSentAgainIsTheSameReversalAndAnotherOneIsRefused() throws Exception {
+        Doctor doctor = doctor("offline-three@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        String entry = body(create(doctor, "/api/patients/" + patient + "/payments", UUID.randomUUID().toString(),
+                Map.of("amount", "50000", "currency", "SYP")).andExpect(status().isCreated()).andReturn()).path("id").asString();
+        String path = "/api/patients/" + patient + "/ledger/" + entry + "/reversal";
+        String key = UUID.randomUUID().toString();
+        Map<String, Object> reason = Map.of("reason", "خطأ في المبلغ");
+        create(doctor, path, key, reason).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(key));
+        // Sent again after it was recorded: the same reversal, not "already reversed".
+        create(doctor, path, key, reason).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(key));
+        create(doctor, path, key, Map.of("reason", "سبب آخر")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        // Another key for an entry that is already reversed is still refused.
+        create(doctor, path, UUID.randomUUID().toString(), reason).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_REVERSED"));
+        balance(doctor, patient, "0.00", "0.00");
+        assertThat(count("ledger_entries")).isEqualTo(2);
+    }
+
+    @Test
+    void anIdThatBelongsToAnotherClinicIsRefusedWithoutRevealingTheRecord() throws Exception {
+        Doctor first = doctor("offline-four@example.test");
+        Doctor second = doctor("offline-five@example.test");
+        String id = UUID.randomUUID().toString();
+        create(first, "/api/patients", id, FORM).andExpect(status().isCreated());
+        // The second clinic picks the same id: it gets the same refusal as for any other request that
+        // reuses an id, and the first clinic's patient is neither returned nor changed.
+        create(second, "/api/patients", id, FORM).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        // A booking key is the booking's id, so it cannot be another clinic's either.
+        String key = UUID.randomUUID().toString();
+        Map<String, Object> booking = Map.of("newPatient", Map.of("name", "اسم", "phone", "000"),
+                "arrivalAt", "2026-11-10T10:00:00+03:00");
+        create(first, "/api/appointments", key, booking).andExpect(status().isCreated());
+        create(second, "/api/appointments", key, booking).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        mvc.perform(get("/api/patients/" + id).session(second.session())).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM patients WHERE clinic_id = ?", Long.class, second.clinic()))
+                .isZero();
+    }
+
     private Doctor doctor(String email) throws Exception {
         var registered = registrations.register(new RegistrationService.Registration(email, PASSWORD, "عيادة تجريبية", "Asia/Baghdad", "الدكتورة تجريبية"));
         var result = mvc.perform(post("/api/auth/login").with(csrf()).param("email", email).param("password", PASSWORD))

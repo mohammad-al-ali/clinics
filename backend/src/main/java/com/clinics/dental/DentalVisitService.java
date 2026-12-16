@@ -19,13 +19,16 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.Fingerprints;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class DentalVisitService implements VisitLookup {
@@ -37,12 +40,16 @@ public class DentalVisitService implements VisitLookup {
     private final LedgerService ledger;
     private final AuditService audit;
 
-    public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit) {
+    public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit,
+            ObjectMapper json) {
+        this.json = json;
         this.jdbc = jdbc;
         this.patients = patients;
         this.ledger = ledger;
         this.audit = audit;
     }
+
+    private final ObjectMapper json;
 
     /**
      * {@code fee} adds a charge to the patient's account in the same transaction (D28). The visit
@@ -50,14 +57,14 @@ public class DentalVisitService implements VisitLookup {
      */
     public record Input(@NotNull JsonNode occurredAt, JsonNode notes,
                         @Size(max = 50) List<@NotNull ProcedureInput> procedures,
-                        @jakarta.validation.Valid LedgerService.Money fee) {}
+                        @jakarta.validation.Valid LedgerService.Money fee, UUID feeEntryId) {}
     public record ProcedureInput(JsonNode description, JsonNode toothCode) {}
     public record Procedure(String description, String toothCode) {}
     public record Visit(String id, Instant occurredAt, Instant createdAt, String notes, List<Procedure> procedures) {}
 
     /** A visit with a fee also adds a charge, so it needs FINANCE_WRITE as well. */
     @Transactional
-    public Visit record(Actor actor, UUID patient, Input request) {
+    public Visit record(Actor actor, UUID patient, UUID key, Input request) {
         actor.require(Permission.VISITS_WRITE);
         if (request.fee() != null) actor.require(Permission.FINANCE_WRITE);
         String clinic = actor.clinicId();
@@ -72,15 +79,25 @@ public class DentalVisitService implements VisitLookup {
             throw ApiException.invalid("Enter notes or at least one performed procedure.");
         }
 
-        String id = UUID.randomUUID().toString();
+        // With a key the visit's id is the key; the same request sent again returns the stored visit.
+        String id = key == null ? UUID.randomUUID().toString() : key.toString();
+        String hash = key == null ? null : Fingerprints.of(json, request);
+        if (key != null) {
+            var again = repeat(clinic, patient, id, hash);
+            if (again.isPresent()) return again.get();
+        }
+        try {
         jdbc.sql("""
-                INSERT INTO dental_visits (id, clinic_id, patient_id, occurred_at, created_at, notes)
-                VALUES (:id, :clinic, :patient, :occurred, :created, :notes)
+                INSERT INTO dental_visits (id, clinic_id, patient_id, occurred_at, created_at, notes, request_hash)
+                VALUES (:id, :clinic, :patient, :occurred, :created, :notes, :hash)
                 """)
                 .param("id", id).param("clinic", clinic).param("patient", patient.toString())
                 .param("occurred", LocalDateTime.ofInstant(occurred, ZoneOffset.UTC))
                 .param("created", LocalDateTime.ofInstant(created, ZoneOffset.UTC))
-                .param("notes", notes).update();
+                .param("notes", notes).param("hash", hash).update();
+        } catch (DuplicateKeyException taken) {
+            return repeat(clinic, patient, id, hash).orElseThrow(Fingerprints::idInUse);
+        }
         for (int index = 0; index < procedures.size(); index++) {
             Procedure procedure = procedures.get(index);
             jdbc.sql("""
@@ -90,9 +107,33 @@ public class DentalVisitService implements VisitLookup {
                     .param("visit", id).param("position", index)
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
-        if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.fee(), occurred);
+        if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.feeEntryId(), request.fee(), occurred);
         audit.record(actor, AuditService.Action.VISIT_RECORDED, id, 0);
         return new Visit(id, occurred, created, notes, procedures);
+    }
+
+    private record Stored(String hash) {}
+
+    /** The stored visit when the same request made it; the id of another request or clinic is refused. */
+    private Optional<Visit> repeat(String clinic, UUID patient, String id, String hash) {
+        var stored = jdbc.sql("SELECT patient_id, request_hash FROM dental_visits WHERE clinic_id = :clinic AND id = :id")
+                .param("clinic", clinic).param("id", id)
+                .query((rs, row) -> java.util.Map.entry(rs.getString("patient_id"), new Stored(rs.getString("request_hash"))))
+                .optional();
+        if (stored.isEmpty()) return Optional.empty();
+        if (hash == null || !hash.equals(stored.get().getValue().hash())
+                || !stored.get().getKey().equals(patient.toString())) {
+            throw Fingerprints.idInUse();
+        }
+        var visits = jdbc.sql("SELECT id, occurred_at, created_at, notes FROM dental_visits WHERE clinic_id = :clinic AND id = :id")
+                .param("clinic", clinic).param("id", id)
+                .query((rs, row) -> new Visit(rs.getString("id"),
+                        rs.getObject("occurred_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        rs.getString("notes"), List.of())).single();
+        var procedures = jdbc.sql("SELECT description, tooth_code FROM dental_visit_procedures WHERE visit_id = :id ORDER BY line_number")
+                .param("id", id).query((rs, row) -> new Procedure(rs.getString("description"), rs.getString("tooth_code"))).list();
+        return Optional.of(new Visit(visits.id(), visits.occurredAt(), visits.createdAt(), visits.notes(), procedures));
     }
 
     @Transactional(readOnly = true)

@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
@@ -24,6 +25,7 @@ import com.clinics.patients.MedicalCondition;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.Fingerprints;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -119,13 +121,18 @@ public class AppointmentService implements AppointmentLookup {
             patientId = request.patientId().toString();
             patients.requireExists(clinicId, patientId);
         }
-        String id = UUID.randomUUID().toString();
+        // The booking's id is its key, so a device that was offline already knows it (OFFLINE_SYNC.md).
+        String id = idempotencyKey.toString();
+        try {
         jdbc.sql("INSERT INTO appointments (id, clinic_id, patient_id, arrival_at, status, reason, note, idempotency_key, "
                 + "request_hash, created_at) VALUES (:id, :clinic, :patient, :arrival, 'BOOKED', :reason, :note, :key, :hash, :now)")
                 .param("reason", AppointmentReason.text(request.reason())).param("note", note)
                 .param("id", id).param("clinic", clinicId).param("patient", patientId).param("arrival", arrival)
                 .param("key", idempotencyKey.toString()).param("hash", hash)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        } catch (DuplicateKeyException taken) {
+            throw Fingerprints.idInUse();
+        }
         // Only a new booking is audited; a retry with the same key returned earlier.
         audit.record(actor, AuditService.Action.APPOINTMENT_BOOKED, id, 0);
         return visible(actor, load(clinicId, id));

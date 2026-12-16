@@ -38,8 +38,9 @@ public class LedgerController {
     @PostMapping("/ledger/{entryId}/reversal")
     @ResponseStatus(HttpStatus.CREATED)
     public LedgerService.Entry reverse(Authentication auth, @PathVariable UUID id, @PathVariable UUID entryId,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
             @Valid @RequestBody(required = false) LedgerService.ReversalInput request) {
-        return ledger.reverse(clinics.current(auth), id, entryId, request);
+        return ledger.reverse(clinics.current(auth), id, entryId, key, request);
     }
 
     @GetMapping("/ledger")

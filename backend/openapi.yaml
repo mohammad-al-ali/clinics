@@ -283,8 +283,16 @@ paths:
       description: >-
         Requires PATIENTS_WRITE and CSRF. The full patient form (D24): name, phone, sex, and birth date are required; the rest is
         optional. An age entered instead of a date is sent as an estimated birth date. Duplicates and shared
-        family phone numbers are allowed.
+        family phone numbers are allowed. With an Idempotency-Key the key is the patient's id and the same
+        request sent again returns the stored patient (201, no second audit event); another request under
+        that key, or another clinic's id, returns 409 IDEMPOTENCY_CONFLICT.
         Records an audit event (PATIENT_CREATED) in the same transaction.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: A UUID the device chooses. It becomes the id of the created record (OFFLINE_SYNC.md); the same request sent again returns that record with 201, and a different request or another clinic's id returns 409 IDEMPOTENCY_CONFLICT. Without it the server chooses the id and nothing is repeatable.
+          schema: {type: string, format: uuid}
       requestBody:
         required: true
         content:
@@ -292,7 +300,7 @@ paths:
             schema: {$ref: '#/components/schemas/PatientInput'}
       responses:
         '201':
-          description: Patient created.
+          description: Patient created, or the one the same request created before.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Patient'}
@@ -403,8 +411,9 @@ paths:
         or newPatient. New patient and booking commit together. Arrival requires
         an explicit UTC offset; no end time or overlap constraint. Equal arrival
         times are allowed. Same key and normalized request return the existing
-        booking's current state with 201; changed request returns 409. Keys are
-        retained with bookings. Never retry a timed-out booking with a new key.
+        booking's current state with 201; changed request returns 409. The key is the
+        booking's id, so a device can refer to it before it hears back; a key that is another clinic's
+        booking returns 409 as well. Keys are retained with bookings. Never retry a timed-out booking with a new key.
         Reason and note are optional and are part of the compared request.
         A new booking records audit events (APPOINTMENT_BOOKED, and PATIENT_CREATED for a new patient); a replay
         records none.
@@ -625,8 +634,16 @@ paths:
       description: >-
         Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF; a request with a fee also requires
         FINANCE_WRITE and is refused whole without it. Atomically records a completed visit, its procedures, and
-        an optional fee charge. No automatic retry; another POST creates another visit.
+        an optional fee charge. Without an Idempotency-Key there is no retry: another POST creates another visit.
+        With one, the key is the visit's id and the same request sent again returns the stored visit with 201 and
+        no second charge; another request under that key returns 409 IDEMPOTENCY_CONFLICT.
         Records an audit event (VISIT_RECORDED) with the visit's id only.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: A UUID the device chooses. It becomes the id of the created record (OFFLINE_SYNC.md); the same request sent again returns that record with 201, and a different request or another clinic's id returns 409 IDEMPOTENCY_CONFLICT. Without it the server chooses the id and nothing is repeatable.
+          schema: {type: string, format: uuid}
       requestBody:
         required: true
         content:
@@ -675,7 +692,7 @@ paths:
       tags: [Finance]
       description: >-
         Requires FINANCE_WRITE, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key. Adds a payment to the patient's
-        account (D28). Repeating the same request with the same key returns the same entry; a different request
+        account (D28). The key is the entry's id. Repeating the same request with the same key returns the same entry; a different request
         with that key returns 409. Entries are never edited or deleted; correct a mistake with a reversal.
       parameters:
         - in: header
@@ -758,7 +775,15 @@ paths:
         Requires FINANCE_WRITE and FINANCE_READ (the answer copies a stored amount), a patient of the caller's
         clinic, and CSRF. Adds an entry that copies the original with today's date and
         the reason, so the balance returns to what it was. The original is kept. Reversing an entry that was already
-        reversed returns 409 ALREADY_REVERSED; reversing a reversal returns 400.
+        reversed returns 409 ALREADY_REVERSED; reversing a reversal returns 400. With an Idempotency-Key the key is
+        the reversing entry's id, and the same reversal sent again returns it (201) instead of ALREADY_REVERSED;
+        another request under that key returns 409 IDEMPOTENCY_CONFLICT.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: A UUID the device chooses. It becomes the id of the created record (OFFLINE_SYNC.md); the same request sent again returns that record with 201, and a different request or another clinic's id returns 409 IDEMPOTENCY_CONFLICT. Without it the server chooses the id and nothing is repeatable.
+          schema: {type: string, format: uuid}
       requestBody:
         required: false
         content:
@@ -1155,6 +1180,7 @@ components:
         notes: {type: string, nullable: true, maxLength: 4000}
         procedures: {type: array, nullable: true, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
         fee: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Optional. Adds a charge to the patient account in the same transaction (D28).'}
+        feeEntryId: {type: string, format: uuid, nullable: true, description: 'Optional id for the fee charge, so a device that recorded the visit offline can refer to the charge before it hears back. Part of the compared request.'}
     DentalVisit:
       type: object
       required: [id, occurredAt, createdAt, notes, procedures]

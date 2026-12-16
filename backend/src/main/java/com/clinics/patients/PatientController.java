@@ -23,8 +23,10 @@ public class PatientController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PatientService.Patient create(Authentication auth, @Valid @RequestBody PatientService.PatientInput input) {
-        return patients.create(clinics.current(auth), input);
+    public PatientService.Patient create(Authentication auth,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
+            @Valid @RequestBody PatientService.PatientInput input) {
+        return patients.create(clinics.current(auth), key, input);
     }
 
     @GetMapping

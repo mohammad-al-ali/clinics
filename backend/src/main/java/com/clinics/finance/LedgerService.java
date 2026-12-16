@@ -18,12 +18,14 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.Fingerprints;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -87,27 +89,27 @@ public class LedgerService implements LedgerLookup {
     public Entry recordPayment(Actor actor, UUID patient, UUID key, PaymentInput input) {
         actor.require(Permission.FINANCE_WRITE);
         PaymentMethod method = input.method() == null ? PaymentMethod.CASH : input.method();
-        return add(actor, patient, key, Kind.PAYMENT, input.amount(), input.currency(), method, input.date(),
+        return add(actor, patient, key, null, Kind.PAYMENT, input.amount(), input.currency(), method, input.date(),
                 input.note(), null, AuditService.Action.PAYMENT_RECORDED);
     }
 
     @Transactional
     public Entry addCharge(Actor actor, UUID patient, UUID key, ChargeInput input) {
         actor.require(Permission.FINANCE_WRITE);
-        return add(actor, patient, key, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
+        return add(actor, patient, key, null, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
                 input.note(), null, AuditService.Action.CHARGE_ADDED);
     }
 
     /** The fee of a visit, added in the visit's own transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void chargeVisit(Actor actor, UUID patient, String visitId, Money fee, Instant occurredAt) {
+    public void chargeVisit(Actor actor, UUID patient, String visitId, UUID entryId, Money fee, Instant occurredAt) {
         actor.require(Permission.FINANCE_WRITE);
         LocalDate date = occurredAt.atZone(ZoneId.of(actor.clinic().timezone())).toLocalDate();
-        add(actor, patient, null, Kind.CHARGE, fee.amount(), fee.currency(), null, date, null, visitId,
+        add(actor, patient, null, entryId, Kind.CHARGE, fee.amount(), fee.currency(), null, date, null, visitId,
                 AuditService.Action.CHARGE_ADDED);
     }
 
-    private Entry add(Actor actor, UUID patient, UUID key, Kind kind, String amountText,
+    private Entry add(Actor actor, UUID patient, UUID key, UUID entryId, Kind kind, String amountText,
             Currency currency, PaymentMethod method, LocalDate date, String note, String visitId,
             AuditService.Action action) {
         String clinic = actor.clinicId();
@@ -133,7 +135,9 @@ public class LedgerService implements LedgerLookup {
                 return existing.get().entry();
             }
         }
-        String id = UUID.randomUUID().toString();
+        // With a key the entry's id is the key; the fee of a visit may bring its own id (OFFLINE_SYNC.md).
+        String id = key != null ? key.toString() : entryId != null ? entryId.toString() : UUID.randomUUID().toString();
+        try {
         jdbc.sql("""
                 INSERT INTO ledger_entries (id, clinic_id, patient_id, kind, amount, currency, entry_date, method,
                     visit_id, note, idempotency_key, request_hash, created_at, created_by)
@@ -145,23 +149,39 @@ public class LedgerService implements LedgerLookup {
                 .param("day", day).param("method", method == null ? null : method.name()).param("visit", visitId)
                 .param("note", cleanNote).param("key", key == null ? null : key.toString()).param("hash", hash)
                 .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", actor.accountId()).update();
+        } catch (DuplicateKeyException taken) {
+            throw Fingerprints.idInUse();
+        }
         audit.record(actor, action, id, 0);
         return get(clinic, patient, id);
     }
 
     /** Copies the entry with today's date and a reason; the original stays, and the balance nets to zero. */
     @Transactional
-    public Entry reverse(Actor actor, UUID patient, UUID entryId, ReversalInput input) {
+    public Entry reverse(Actor actor, UUID patient, UUID entryId, UUID key, ReversalInput input) {
         actor.require(Permission.FINANCE_WRITE, Permission.FINANCE_READ);
         String clinic = actor.clinicId();
         patients.requireExists(clinic, patient.toString());
+        String reason = input == null || input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
+        if (key != null) {
+            // The same reversal sent again returns the stored one, before "already reversed" is looked at.
+            var sent = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.id = :id")
+                    .param("clinic", clinic).param("id", key.toString()).query(MAPPER).optional();
+            if (sent.isPresent()) {
+                Entry stored = sent.get();
+                boolean same = entryId.toString().equals(stored.reversesId())
+                        && java.util.Objects.equals(reason, stored.note());
+                if (!same) throw Fingerprints.idInUse();
+                return stored;
+            }
+        }
         Entry original = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id FOR UPDATE")
                 .param("clinic", clinic).param("patient", patient.toString()).param("id", entryId.toString())
                 .query(MAPPER).optional().orElseThrow(ApiException::notFound);
         if (original.reversesId() != null) throw ApiException.invalid("A reversal cannot be reversed.");
         if (original.reversed()) throw ApiException.conflict("ALREADY_REVERSED", "This entry was already reversed.");
-        String reason = input == null || input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
-        String id = UUID.randomUUID().toString();
+        String id = key == null ? UUID.randomUUID().toString() : key.toString();
+        try {
         jdbc.sql("""
                 INSERT INTO ledger_entries (id, clinic_id, patient_id, kind, amount, currency, entry_date, method,
                     reverses_id, note, created_at, created_by)
@@ -174,6 +194,9 @@ public class LedgerService implements LedgerLookup {
                 .param("method", original.method() == null ? null : original.method().name())
                 .param("reverses", original.id()).param("note", reason)
                 .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", actor.accountId()).update();
+        } catch (DuplicateKeyException taken) {
+            throw Fingerprints.idInUse();
+        }
         audit.record(actor, AuditService.Action.LEDGER_ENTRY_REVERSED, id, 0);
         return get(clinic, patient, id);
     }

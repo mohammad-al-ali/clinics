@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -15,11 +16,14 @@ import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.Fingerprints;
 import com.clinics.shared.ArabicText;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -34,9 +38,11 @@ public class PatientService implements PatientLookup {
     private static final int CANDIDATES = 50;
     private final JdbcClient jdbc;
     private final AuditService audit;
-    public PatientService(JdbcClient jdbc, AuditService audit) {
+    private final ObjectMapper json;
+    public PatientService(JdbcClient jdbc, AuditService audit, ObjectMapper json) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.json = json;
     }
 
     /**
@@ -95,25 +101,53 @@ public class PatientService implements PatientLookup {
             rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC), rs.getLong("version"),
             MedicalCondition.alerts(MedicalCondition.parse(rs.getString("conditions"))), rs.getString("conditions") != null);
 
+    /**
+     * With a {@code key} the patient's id is the key, and sending the same request again returns the
+     * stored patient instead of a second one (OFFLINE_SYNC.md). The key reused for another request
+     * is refused.
+     */
     @Transactional
-    public Patient create(Actor actor, PatientInput input) {
+    public Patient create(Actor actor, UUID key, PatientInput input) {
         actor.require(Permission.PATIENTS_WRITE);
         checkBirthDate(actor, input.birthDate());
-        String id = UUID.randomUUID().toString();
-        jdbc.sql("""
-                INSERT INTO patients (id, clinic_id, name, phone, sex, birth_date, birth_date_estimated, address,
-                                      occupation, referral_source, notes, created_at)
-                VALUES (:id, :clinic, :name, :phone, :sex, :birth, :estimated, :address, :occupation, :referral,
-                        :notes, :now)
-                """)
-                .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
-                .param("phone", input.phone().strip()).param("sex", input.sex().name())
-                .param("birth", input.birthDate()).param("estimated", Boolean.TRUE.equals(input.birthDateEstimated()))
-                .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
-                .param("referral", input.referralSource() == null ? null : input.referralSource().name())
-                .param("notes", optional(input.notes())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        String id = key == null ? UUID.randomUUID().toString() : key.toString();
+        String hash = key == null ? null : Fingerprints.of(json, input);
+        if (key != null) {
+            var again = repeat(actor, id, hash);
+            if (again.isPresent()) return again.get();
+        }
+        try {
+            jdbc.sql("""
+                    INSERT INTO patients (id, clinic_id, name, phone, sex, birth_date, birth_date_estimated, address,
+                                          occupation, referral_source, notes, request_hash, created_at)
+                    VALUES (:id, :clinic, :name, :phone, :sex, :birth, :estimated, :address, :occupation, :referral,
+                            :notes, :hash, :now)
+                    """)
+                    .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
+                    .param("phone", input.phone().strip()).param("sex", input.sex().name())
+                    .param("birth", input.birthDate()).param("estimated", Boolean.TRUE.equals(input.birthDateEstimated()))
+                    .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
+                    .param("referral", input.referralSource() == null ? null : input.referralSource().name())
+                    .param("notes", optional(input.notes())).param("hash", hash)
+                    .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        } catch (DuplicateKeyException taken) {
+            // A request with the same key got in between, or the id is another clinic's record.
+            return repeat(actor, id, hash).orElseThrow(Fingerprints::idInUse);
+        }
         audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
+    }
+
+    private record Stored(String hash) {}
+
+    /** The patient of this clinic with that id when the same request made it; a different request is refused. */
+    private Optional<Patient> repeat(Actor actor, String id, String hash) {
+        var stored = jdbc.sql("SELECT request_hash FROM patients WHERE clinic_id = :clinic AND id = :id")
+                .param("clinic", actor.clinicId()).param("id", id)
+                .query((rs, row) -> new Stored(rs.getString("request_hash"))).optional();
+        if (stored.isEmpty()) return Optional.empty();
+        if (hash == null || !hash.equals(stored.get().hash())) throw Fingerprints.idInUse();
+        return Optional.of(visible(actor, load(actor.clinicId(), id)));
     }
 
     /** A patient booked quickly. Sex, birth date, and a missing phone are completed later. */

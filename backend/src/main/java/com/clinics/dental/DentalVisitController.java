@@ -25,8 +25,9 @@ public class DentalVisitController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DentalVisitService.Visit record(Authentication auth, @PathVariable UUID id,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID key,
             @Valid @RequestBody DentalVisitService.Input request) {
-        return visits.record(clinics.current(auth), id, request);
+        return visits.record(clinics.current(auth), id, key, request);
     }
 
     @GetMapping

@@ -1,7 +1,7 @@
 # Offline operation and synchronization
 
 Status: **approved by the owner on 2026-12-16** (D78); the design follows the owner's answers.
-Nothing is built yet except what the increments list marks done. It specifies what D34 and D72
+Only the increments marked done are built. It specifies what D34 and D72
 ask for. The owner's own words are in [What is confirmed](#what-is-confirmed); the answers of
 2026-12-16 are in [Decided by the owner](#decided-by-the-owner-2026-12-16-d78).
 
@@ -55,13 +55,15 @@ ask for. The owner's own words are in [What is confirmed](#what-is-confirmed); t
   (AGENTS): the device applies the same checks the server will, but the server decides.
 
 ### Server changes (small, additive)
-1. **Client-chosen ids.** Every create (patient, appointment, visit, payment, charge, reversal)
-   accepts an optional `id` (UUID). The server stores it as the primary key. Sending the same
-   id with the same body again returns the stored record (`200`, same body); the same id with a
-   different body gives `409 IDEMPOTENCY_MISMATCH`. This makes every create safely repeatable,
-   which an unreliable connection needs, and it removes any id remapping: a patient created
-   offline already has the id that its appointments and visits point to. The existing
-   `Idempotency-Key` header keeps working.
+1. **Client-chosen ids (built, 2026-12-16).** The `Idempotency-Key` header, a UUID the device
+   chooses, becomes the id of what is created: the patient, the booking, a payment or charge, the
+   visit and a reversal (a visit's fee charge takes `feeEntryId`). Booking, payments and charges
+   already required the header; the patient, the visit and the reversal take it as an option, so
+   the current app is unchanged. Sending the same request again returns the stored record
+   (`201`, no second audit event); another request under the same key, or an id that is another
+   clinic's, gives `409 IDEMPOTENCY_CONFLICT` (the same answer for both, so it reveals nothing).
+   A patient created offline already has the id its appointments and visits point to, so no id is
+   remapped. Existing rows keep their own ids and keys.
 2. **A change log.** A `sync_log` table (`clinic_id`, `seq` auto-increment, `entity`,
    `entity_id`) gets one row in the same transaction as every change to a synced entity.
    `GET /api/sync/changes?after=<seq>&limit=…` returns the current state of the entities that
@@ -175,8 +177,8 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 - Before an increment is called done it runs on a real Android phone in airplane mode.
 
 ## Increments (each small, reviewable, and shippable)
-1. **Server, no behaviour change for users:** client-chosen ids on every create, replay and
-   mismatch rules, tests, `openapi.yaml`.
+1. **Server, no behaviour change for users (done):** client-chosen ids on every create, replay and
+   mismatch rules, tests, `openapi.yaml`, migration V17 (a request hash on patients and visits).
 2. **Server:** `sync_log`, the changes feed and the snapshot, permission filtering, tests.
 3. **Device, read-only:** local database, snapshot and pull, `SyncedClinicStore` reads, behind a
    setting; Android first.
