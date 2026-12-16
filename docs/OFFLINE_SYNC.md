@@ -151,8 +151,8 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
   work waits in the outbox.
 - **Closing the offline hole.** A phone that has not reached the server can still open the data
   after the doctor has disabled that account, removed a permission or changed the PIN. So a
-  phone may stay offline for a limited time (see the questions); after it the app asks for a
-  sync before opening. The same rule covers a lost phone.
+  phone may stay offline for 7 days (owner, 2026-12-16); after it the app asks for a sync before
+  opening. The same rule covers a lost phone.
 - The database is encrypted on Android (SQLCipher, key kept in the Android Keystore). A plain
   SQLite file would put every patient record on the phone in the clear.
 - **Web.** The browser has no dependable encryption of local data, so the data on it is
@@ -209,17 +209,17 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 3. **Protection on the phone:** after a successful sign-in, the phone's fingerprint, face or
    screen lock opens the app, with the person's own PIN as the other way in. No separate app PIN.
 4. **Order:** Android first, then the web, as in the increments above.
+5. **Offline limit:** a phone may stay offline for 7 days. After that the app refuses to open
+   until it syncs.
 
 ## Questions for the owner
 Each one changes the build or the risk; answers go to DECISIONS.
-1. **How long a phone may stay offline.** After it, the app refuses to open until it syncs, so a
-   disabled secretary cannot keep working on old data. Proposed: 7 days.
-2. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
+1. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
    device by a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the
    computer supports it. A shared reception computer would otherwise keep patient records in
    its browser.
-3. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
-4. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
+2. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
+3. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
 
 ## Not decided here
 - Several doctors and branches (D37, D56: later).
