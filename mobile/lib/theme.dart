@@ -107,20 +107,3 @@ class Notice extends StatelessWidget {
     ));
   }
 }
-
-/// The brand panel at the top of a screen: the one loud surface (title, date, week strip).
-/// Text and icons inside it use `context.glass.onBrand`.
-class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.child, this.margin = const EdgeInsets.fromLTRB(12, 8, 12, 0),
-    this.radius = GlassRadius.lg});
-
-  final Widget child;
-  final EdgeInsetsGeometry margin;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: margin,
-    child: GlassHero(padding: EdgeInsets.zero, radius: radius, child: child),
-  );
-}

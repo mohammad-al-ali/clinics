@@ -387,10 +387,10 @@ class _Details extends StatelessWidget {
       if (patient.referralSource != null) (Icons.campaign_outlined, 'كيف عرف العيادة', patient.referralSource!.label),
       if (patient.notes != null) (Icons.notes_outlined, 'ملاحظات', patient.notes!),
     ];
-    return Surface(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Column(
+    return Container(decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('البيانات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        Semantics(header: true, child: Text('البيانات', style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
         if (rows.isEmpty) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),

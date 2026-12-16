@@ -14,7 +14,9 @@ rescheduling with the app's own calendar and time wheel, sign-in and registratio
 twelve-hour clock of D76, the patient list, the patient record with its tabs and the
 new-patient and edit form, the medical history, the visit form, the tooth picker, the
 files, the account and payment form, the statistics, staff, more, the update screens and the
-assistant's windows; then the clean-up); (2) the local SQLite database with background sync, and
+assistant's windows, and the clean-up: the trial screens in `mobile/lib/spike` and the
+unused glass widgets are removed; `shadcn_ui` is no longer used by any screen, and its removal
+awaits the owner's word); (2) the local SQLite database with background sync, and
 updating from inside the Android app; (3) increments 1.5 and 1.6; then the
 phases below. The design track paragraph below is superseded by D65.
 

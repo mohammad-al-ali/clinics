@@ -36,12 +36,9 @@ MaterialApp(
 | `GlassTokens` | Every colour for one brightness, as a `ThemeExtension` |
 | `glassTheme()` | A Material 3 `ThemeData` with buttons, fields, chips, navigation, dialogs |
 | `GlassBackdrop`, `GlassPageRoute` | The background with three soft lights |
-| `GlassSurface` | Frosted panel; `strong`, `sunken`, `selected`, optional real `blur` |
-| `GlassHero` | The one brand-filled panel of a screen |
-| `GlassButton` | The gradient primary button; one per screen |
 | `GlassTag`, `GlassTone` | Status labels: neutral, brand, ok, warn, danger |
 
 ## Limits
 
-- `GlassSurface(blur: true)` uses `BackdropFilter`, which is costly. Keep it for a few fixed surfaces.
+- The app's own cards, pills and headers live in `mobile/lib` (`kit.dart`, `floating.dart`); this package keeps only the tokens, the theme and the few widgets listed above.
 - Token values mirror `design-system/tokens.css`. Change both together.

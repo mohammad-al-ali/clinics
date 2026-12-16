@@ -4,7 +4,7 @@ Status: on 2026-11-26 the owner chose a glass visual direction (D39) from his
 own references and asked for a system that any app can reuse. This replaces
 the blue curved-header design (D19) and every earlier palette and mockup.
 
-**Change on 2026-12-01 (D53, D54, D58):** the glass look below is superseded. The new direction is in the Figma file "Clinics — Design System" (solid surfaces, a user-selected brand colour, light and dark), built with `shadcn_ui` and `fl_chart` over Material. It is tried in `mobile/lib/spike`; the app still shows the glass theme until the re-skin. The rest of this document describes the current app.
+**Change on 2026-12-01 (D53, D54, D58):** the glass look below is superseded. The new direction is in the Figma file "Clinics — Design System" (solid surfaces, a user-selected brand colour, light and dark), built with `shadcn_ui` and `fl_chart` over Material. The trial screens in `mobile/lib/spike` were removed after the re-skin (2026-12-16), and the app's cards, pills and headers are its own kit in `mobile/lib` (`kit.dart`, `floating.dart`). The rest of this document describes the earlier glass app.
 
 **Change on 2026-12-15 (D65 to D75):** the approved direction is the one in `design/mockups`: flat and colourful, no glass, shadow, or glow. Where this document says otherwise, the mockups and those decisions win.
 - Tokens: [tokens.dart](../packages/glass_ui/lib/src/tokens.dart), all derived from one hue the user picks.
