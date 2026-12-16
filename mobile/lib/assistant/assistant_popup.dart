@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../floating.dart';
+import '../kit.dart';
 import '../theme.dart';
 import 'assistant_models.dart';
 
@@ -41,30 +43,27 @@ Future<AssistantChoice?> showAssistantChoices(BuildContext context, {required St
       heard: heard,
       typed: typed,
       body: [
-        for (final choice in choices) Semantics(button: true, child: ListTile(
-          contentPadding: EdgeInsets.zero,
+        for (final choice in choices) Padding(padding: const EdgeInsets.only(bottom: 8), child: _ChoiceRow(
           leading: switch (choice.kind) {
             'PATIENT' => InitialAvatar(name: choice.name ?? ''),
-            'NEW_PATIENT' => CircleAvatar(backgroundColor: dialog.glass.brandSoft,
-                child: Icon(Icons.person_add_alt_1_outlined, color: dialog.glass.brandStrong)),
-            _ => CircleAvatar(backgroundColor: dialog.glass.brandSoft,
-                child: Icon(Icons.bolt_outlined, color: dialog.glass.brandStrong)),
+            'NEW_PATIENT' => const IconBubble(Icons.person_add_alt_1_rounded, size: 44),
+            _ => const IconBubble(Icons.bolt_rounded, size: 44, tone: GlassTone.warn),
           },
-          title: Text(switch (choice.kind) {
+          title: switch (choice.kind) {
             'PATIENT' => choice.name ?? '',
-            'NEW_PATIENT' => 'مريض جديد',
+            'NEW_PATIENT' => dialog.strings.assistantNewPatientChoice,
             _ => choice.label ?? choice.action ?? '',
-          }),
+          },
           subtitle: switch (choice.kind) {
-            'PATIENT' when choice.phone != null => Text(choice.phone!, textDirection: TextDirection.ltr,
-                textAlign: TextAlign.end),
-            'NEW_PATIENT' => Text([choice.name, choice.phone].whereType<String>().join(' · ')),
+            'PATIENT' => choice.phone,
+            'NEW_PATIENT' => [choice.name, choice.phone].whereType<String>().join(' · '),
             _ => null,
           },
+          phone: choice.kind == 'PATIENT',
           onTap: () => Navigator.pop(dialog, choice),
         )),
       ],
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء'))],
+      actions: [PillButton(dialog.strings.cancel, height: 46, onTap: () => Navigator.pop(dialog))],
     ));
 
 /// A text box for a typed request, with examples from the capability list.
@@ -97,13 +96,12 @@ class AssistantAnswerDialog extends StatelessWidget {
       if (followUps.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('وطلبتَ أيضًا:', style: TextStyle(color: context.glass.ink2)),
+          Text(context.strings.assistantAlsoAsked, style: TextStyle(color: context.glass.ink2)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final followUp in followUps) OutlinedButton.icon(
-              onPressed: () => Navigator.pop(context, RunFollowUp(followUp)),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(followUp.label),
+            for (final followUp in followUps) _Suggestion(
+              icon: Icons.play_arrow_rounded, label: followUp.label,
+              onTap: () => Navigator.pop(context, RunFollowUp(followUp)),
             ),
           ]),
         ]),
@@ -111,13 +109,11 @@ class AssistantAnswerDialog extends StatelessWidget {
     ],
     typing: true,
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق')),
-      if (retry != null) OutlinedButton(onPressed: () => Navigator.pop(context, SendRequest(retry!)),
-          child: const Text('حاول مجددًا')),
-      if (answer.hasAction) FilledButton(
-        onPressed: () => Navigator.pop(context, const OpenAnswerAction()),
-        child: Text(answer.actionLabel!),
-      ),
+      PillButton(context.strings.close, height: 46, onTap: () => Navigator.pop(context)),
+      if (retry != null) PillButton(context.strings.assistantRetry, height: 46,
+          onTap: () => Navigator.pop(context, SendRequest(retry!))),
+      if (answer.hasAction) PillButton(answer.actionLabel!, filled: true, height: 46,
+          onTap: () => Navigator.pop(context, const OpenAnswerAction())),
     ],
   );
 
@@ -171,7 +167,6 @@ class _WindowState extends State<_Window> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final tone = g.tone(widget.tone);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -181,15 +176,15 @@ class _WindowState extends State<_Window> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              CircleAvatar(backgroundColor: tone.background, child: Icon(widget.icon, color: tone.foreground)),
+              IconBubble(widget.icon, size: 44, tone: widget.tone),
               const SizedBox(width: 12),
-              Expanded(child: Text(widget.title,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: g.ink))),
+              Expanded(child: Semantics(header: true, child: Text(widget.title,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: g.ink)))),
             ]),
             if (widget.heard.isNotEmpty) Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('${widget.typed ? 'طلبت' : 'سمعت'}: «${widget.heard}»',
-                  style: TextStyle(color: g.ink2)),
+              child: Text(widget.typed ? context.strings.assistantYouAsked(widget.heard)
+                  : context.strings.assistantYouSaid(widget.heard), style: TextStyle(color: g.ink2)),
             ),
             Flexible(child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 12),
@@ -203,16 +198,17 @@ class _WindowState extends State<_Window> {
                 maxLength: 500,
                 onSubmitted: (_) => _send(),
                 decoration: InputDecoration(
-                  hintText: 'اكتب طلبًا آخر…',
+                  hintText: context.strings.assistantTypeAnother,
                   counterText: '',
                   isDense: true,
-                  suffixIcon: IconButton(tooltip: 'إرسال', icon: Icon(Icons.send_rounded, color: g.brandStrong),
+                  suffixIcon: IconButton(tooltip: context.strings.assistantSend, icon: Icon(Icons.send_rounded, color: g.brandStrong),
                       onPressed: _send),
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: widget.actions),
+            // The main action first, one under the other, so a long label is never cut.
+            for (final action in widget.actions.reversed) Padding(padding: const EdgeInsets.only(bottom: 8), child: action),
           ]),
         ),
       ),
@@ -245,7 +241,7 @@ class _InputDialogState extends State<_InputDialog> {
   @override
   Widget build(BuildContext context) => _Window(
     icon: Icons.keyboard_alt_outlined,
-    title: 'اكتب طلبك',
+    title: context.strings.assistantTypeRequest,
     body: [
       TextField(
         controller: _text,
@@ -255,23 +251,21 @@ class _InputDialogState extends State<_InputDialog> {
         maxLength: 500,
         textInputAction: TextInputAction.send,
         onSubmitted: (_) => _send(),
-        decoration: const InputDecoration(hintText: 'مثل: احجز لليلى حسن بكرا الساعة عشرة', counterText: ''),
+        decoration: InputDecoration(hintText: context.strings.assistantExampleHint, counterText: ''),
       ),
       if (widget.examples.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Text('أمثلة:', style: TextStyle(color: context.glass.ink2)),
+        Text(context.strings.assistantExamples, style: TextStyle(color: context.glass.ink2)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final example in widget.examples) ActionChip(
-            label: Text(example),
-            onPressed: () => Navigator.pop(context, example),
-          ),
+          for (final example in widget.examples) _Suggestion(
+            icon: Icons.send_rounded, label: example, onTap: () => Navigator.pop(context, example)),
         ]),
       ],
     ],
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-      FilledButton.icon(onPressed: _send, icon: const Icon(Icons.send_rounded), label: const Text('إرسال')),
+      PillButton(context.strings.cancel, height: 46, onTap: () => Navigator.pop(context)),
+      PillButton(context.strings.assistantSend, icon: Icons.send_rounded, filled: true, height: 46, onTap: _send),
     ],
   );
 }
@@ -304,13 +298,64 @@ class _Item extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final example in item.examples) ActionChip(
-            avatar: Icon(Icons.send_rounded, size: 16, color: g.brandStrong),
-            label: Text(example),
-            onPressed: () => Navigator.pop(context, SendRequest(example)),
-          ),
+          for (final example in item.examples) _Suggestion(
+            icon: Icons.send_rounded, label: example, onTap: () => Navigator.pop(context, SendRequest(example))),
         ]),
       ]),
     );
+  }
+}
+
+/// A request to run with one press: an example or another thing that was asked.
+class _Suggestion extends StatelessWidget {
+  const _Suggestion({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Pressable(radius: 22, onTap: onTap, child: Container(
+      constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: floating(g, radius: 22),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18, color: g.brandStrong),
+        const SizedBox(width: 8),
+        Flexible(child: Text(label, style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w600))),
+      ]),
+    ));
+  }
+}
+
+/// One answer to pick: a patient, a new patient or an action.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({required this.leading, required this.title, required this.onTap, this.subtitle, this.phone = false});
+
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+
+  /// The subtitle is a phone number: digits keep their order inside Arabic text.
+  final bool phone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Pressable(radius: 20, onTap: onTap, child: Container(
+      constraints: const BoxConstraints(minHeight: 60), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: floating(g, radius: 20),
+      child: Row(children: [
+        leading,
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+          if (subtitle != null && subtitle!.isNotEmpty) Text(subtitle!,
+              textDirection: phone ? TextDirection.ltr : null, style: TextStyle(color: g.ink2, fontSize: 14)),
+        ])),
+      ]),
+    ));
   }
 }

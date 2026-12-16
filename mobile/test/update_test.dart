@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:clinics_mobile/clinic.dart';
+import 'package:clinics_mobile/floating.dart' show PillButton;
 import 'package:clinics_mobile/main.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:clinics_mobile/theme.dart' show appearance;
+import 'package:material_ui/material_ui.dart' show ThemeMode, Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -95,7 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('يتوفر إصدار جديد 0.2.0'), findsOneWidget);
     expect(find.text('تحديث مطلوب'), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'تحديث'));
+    await tester.tap(find.widgetWithText(PillButton, 'تحديث'));
     expect(opened.single.toString(), 'https://example.test/clinics/clinics.apk');
     await tester.tap(find.text('لاحقًا'));
     await tester.pumpAndSettle();
@@ -110,6 +112,27 @@ void main() {
     expect(find.text('تحديث مطلوب'), findsOneWidget);
     expect(find.text('تحديث الآن'), findsOneWidget);
     expect(find.text('لاحقًا'), findsNothing);
+  });
+
+  testWidgets('the update card and the required screen fit phone, tablet and desktop in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(320, 568), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        for (final minimum in const [10, 18]) {
+          final service = UpdateService(source: FakeSource(info(minimum: minimum)), build: 15);
+          await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode, minimum)), now: () => DateTime(2026, 11, 6),
+              store: DemoClinicStore(DateTime(2026, 11, 6)), updates: service));
+          await tester.pumpAndSettle();
+          expect(find.textContaining(minimum == 10 ? 'يتوفر إصدار جديد' : 'تحديث مطلوب'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: '$size $mode $minimum');
+        }
+      }
+    }
   });
 
   testWidgets('without a service nothing changes', (tester) async {

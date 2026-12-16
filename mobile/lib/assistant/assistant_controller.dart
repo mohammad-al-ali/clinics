@@ -6,6 +6,8 @@ import 'package:uuid/uuid.dart';
 import '../api.dart';
 import '../clinic.dart';
 import '../shell.dart' show ShellBar;
+import '../floating.dart';
+import '../kit.dart' show StringsContext;
 import '../theme.dart';
 import 'assistant_client.dart';
 import 'assistant_models.dart';
@@ -648,12 +650,12 @@ class _NoteCard extends StatelessWidget {
     final tone = note.warning ? g.warn : g.brandStrong;
     return Material(
       key: const ValueKey('assistant-note'),
+      type: MaterialType.transparency,
       // Opaque in both themes: the note floats over page content, and the soft tones are
       // translucent in the dark theme.
-      color: note.warning ? Color.alphaBlend(g.warnSoft, g.surface) : g.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: note.warning ? g.warn.withValues(alpha: 0.4) : g.stroke2)),
-      child: Padding(
+      child: Container(
+        decoration: floating(g, radius: 22, color: note.warning ? Color.alphaBlend(g.warnSoft, g.surface) : g.surface),
+        child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 8),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -666,8 +668,8 @@ class _NoteCard extends StatelessWidget {
               container: true,
               liveRegion: true,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (note.heard.isNotEmpty) Text('${note.typed ? 'طلبت' : 'سمعت'}: «${note.heard}»',
-                    style: TextStyle(color: g.ink2, fontSize: 13)),
+                if (note.heard.isNotEmpty) Text(note.typed ? context.strings.assistantYouAsked(note.heard)
+                    : context.strings.assistantYouSaid(note.heard), style: TextStyle(color: g.ink2, fontSize: 13)),
                 Text(note.message, style: TextStyle(fontWeight: FontWeight.w600, color: g.ink)),
               ]),
             )),
@@ -675,18 +677,29 @@ class _NoteCard extends StatelessWidget {
               tooltip: null,
               onPressed: assistant.hideNote,
               icon: Icon(Icons.close_rounded, color: g.ink2, size: 20,
-                  semanticLabel: 'إخفاء الملاحظة'),
+                  semanticLabel: context.strings.assistantHideNote),
               visualDensity: VisualDensity.compact,
             ),
           ]),
-          if (note.followUps.isNotEmpty) Wrap(spacing: 8, children: [
-            for (final followUp in note.followUps) TextButton.icon(
-              onPressed: () => unawaited(assistant.runFollowUp(followUp)),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(followUp.label),
-            ),
-          ]),
+          if (note.followUps.isNotEmpty) Padding(
+            padding: const EdgeInsetsDirectional.only(end: 10, bottom: 4),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final followUp in note.followUps) Pressable(
+                radius: 22, onTap: () => unawaited(assistant.runFollowUp(followUp)),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44), padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: floating(g, radius: 22),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.play_arrow_rounded, size: 20, color: g.brandStrong),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(followUp.label, style: TextStyle(color: g.ink, fontWeight: FontWeight.w600))),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
         ]),
+        ),
       ),
     );
   }

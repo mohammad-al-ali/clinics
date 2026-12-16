@@ -1030,4 +1030,69 @@ class StringsAr extends Strings {
   String versionLine(String version) {
     return 'الإصدار $version';
   }
+
+  @override
+  String updateOptionalTitle(String version) {
+    return 'يتوفر إصدار جديد $version';
+  }
+
+  @override
+  String get updateLater => 'لاحقًا';
+
+  @override
+  String get updateButton => 'تحديث';
+
+  @override
+  String get updateRequiredTitle => 'تحديث مطلوب';
+
+  @override
+  String updateRequiredBody(String version) {
+    return 'هذه النسخة لم تعد مدعومة. ثبّت الإصدار $version لتتابع العمل. بياناتك محفوظة على الخادم ولن تضيع.';
+  }
+
+  @override
+  String get updateNowButton => 'تحديث الآن';
+
+  @override
+  String get updateRecheck => 'ثبّتُّ التحديث، تحقق مجددًا';
+
+  @override
+  String get updateCheckingShort => 'جارٍ التحقق';
+
+  @override
+  String get assistantAlsoAsked => 'وطلبتَ أيضًا:';
+
+  @override
+  String get assistantRetry => 'حاول مجددًا';
+
+  @override
+  String get assistantTypeAnother => 'اكتب طلبًا آخر…';
+
+  @override
+  String get assistantSend => 'إرسال';
+
+  @override
+  String get assistantTypeRequest => 'اكتب طلبك';
+
+  @override
+  String get assistantExampleHint => 'مثل: احجز لليلى حسن بكرا الساعة عشرة';
+
+  @override
+  String get assistantExamples => 'أمثلة:';
+
+  @override
+  String get assistantNewPatientChoice => 'مريض جديد';
+
+  @override
+  String assistantYouAsked(String text) {
+    return 'طلبت: «$text»';
+  }
+
+  @override
+  String assistantYouSaid(String text) {
+    return 'سمعت: «$text»';
+  }
+
+  @override
+  String get assistantHideNote => 'إخفاء الملاحظة';
 }

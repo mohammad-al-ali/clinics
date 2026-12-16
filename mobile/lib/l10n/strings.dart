@@ -2000,6 +2000,120 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'الإصدار {version}'**
   String versionLine(String version);
+
+  /// No description provided for @updateOptionalTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتوفر إصدار جديد {version}'**
+  String updateOptionalTitle(String version);
+
+  /// No description provided for @updateLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقًا'**
+  String get updateLater;
+
+  /// No description provided for @updateButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث'**
+  String get updateButton;
+
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث مطلوب'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه النسخة لم تعد مدعومة. ثبّت الإصدار {version} لتتابع العمل. بياناتك محفوظة على الخادم ولن تضيع.'**
+  String updateRequiredBody(String version);
+
+  /// No description provided for @updateNowButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث الآن'**
+  String get updateNowButton;
+
+  /// No description provided for @updateRecheck.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثبّتُّ التحديث، تحقق مجددًا'**
+  String get updateRecheck;
+
+  /// No description provided for @updateCheckingShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق'**
+  String get updateCheckingShort;
+
+  /// No description provided for @assistantAlsoAsked.
+  ///
+  /// In ar, this message translates to:
+  /// **'وطلبتَ أيضًا:'**
+  String get assistantAlsoAsked;
+
+  /// No description provided for @assistantRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول مجددًا'**
+  String get assistantRetry;
+
+  /// No description provided for @assistantTypeAnother.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب طلبًا آخر…'**
+  String get assistantTypeAnother;
+
+  /// No description provided for @assistantSend.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get assistantSend;
+
+  /// No description provided for @assistantTypeRequest.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب طلبك'**
+  String get assistantTypeRequest;
+
+  /// No description provided for @assistantExampleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل: احجز لليلى حسن بكرا الساعة عشرة'**
+  String get assistantExampleHint;
+
+  /// No description provided for @assistantExamples.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمثلة:'**
+  String get assistantExamples;
+
+  /// No description provided for @assistantNewPatientChoice.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض جديد'**
+  String get assistantNewPatientChoice;
+
+  /// No description provided for @assistantYouAsked.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبت: «{text}»'**
+  String assistantYouAsked(String text);
+
+  /// No description provided for @assistantYouSaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'سمعت: «{text}»'**
+  String assistantYouSaid(String text);
+
+  /// No description provided for @assistantHideNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء الملاحظة'**
+  String get assistantHideNote;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
