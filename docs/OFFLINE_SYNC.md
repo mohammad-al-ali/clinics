@@ -1,10 +1,9 @@
 # Offline operation and synchronization
 
-Status: **proposal for the owner's review**, written on 2026-12-16 and amended the same day
-with the owner's answers (D78). Nothing here is built. It specifies what D34 and D72 ask for. The owner's own words (D34, D72) are in
-[What is confirmed](#what-is-confirmed); everything else is a proposal, and the questions
-that change cost, data handling or the user's experience are in
-[Questions for the owner](#questions-for-the-owner).
+Status: **approved by the owner on 2026-12-16** (D78); the design follows the owner's answers.
+Nothing is built yet except what the increments list marks done. It specifies what D34 and D72
+ask for. The owner's own words are in [What is confirmed](#what-is-confirmed); the answers of
+2026-12-16 are in [Decided by the owner](#decided-by-the-owner-2026-12-16-d78).
 
 ## What is confirmed
 - Appointments, patients, visits, payments and the medical history work without internet and
@@ -212,14 +211,14 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 5. **Offline limit:** a phone may stay offline for 7 days. After that the app refuses to open
    until it syncs.
 
+6. **The browser's local data is not encrypted:** offline on the web is turned on per device by
+   a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the computer
+   supports it. A shared reception computer keeps no patient records in its browser.
+7. **Sign-out with unsynced data:** warn and offer to sync; discard only on purpose.
+8. **Local scope:** every patient, appointments from 30 days back to 12 months ahead.
+
 ## Questions for the owner
-Each one changes the build or the risk; answers go to DECISIONS.
-1. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
-   device by a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the
-   computer supports it. A shared reception computer would otherwise keep patient records in
-   its browser.
-2. **Sign-out with unsynced data.** Proposed: warn and offer to sync; discard only on purpose.
-3. **Local scope.** Proposed: every patient, appointments from 30 days back to 12 months ahead.
+None open. Implementation starts with increment 1.
 
 ## Not decided here
 - Several doctors and branches (D37, D56: later).
