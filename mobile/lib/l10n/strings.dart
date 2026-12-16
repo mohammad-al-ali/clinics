@@ -1004,6 +1004,252 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تنبيهات طبية'**
   String get medicalAlerts;
+
+  /// No description provided for @basicData.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات الأساسية'**
+  String get basicData;
+
+  /// No description provided for @fullNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم الكامل *'**
+  String get fullNameRequired;
+
+  /// No description provided for @patientNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المريض'**
+  String get patientNameLabel;
+
+  /// No description provided for @phoneRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الهاتف *'**
+  String get phoneRequired;
+
+  /// No description provided for @phoneLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الهاتف'**
+  String get phoneLabel;
+
+  /// No description provided for @patientNameMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل اسم المريض.'**
+  String get patientNameMissing;
+
+  /// No description provided for @enterPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقم الهاتف.'**
+  String get enterPhone;
+
+  /// No description provided for @chooseSex.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الجنس.'**
+  String get chooseSex;
+
+  /// No description provided for @sexRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجنس *'**
+  String get sexRequired;
+
+  /// No description provided for @birthDateRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الميلاد *'**
+  String get birthDateRequired;
+
+  /// No description provided for @birthDateHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم/شهر/سنة'**
+  String get birthDateHint;
+
+  /// No description provided for @enterBirthDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل تاريخ الميلاد، أو اختر «أعرف العمر فقط».'**
+  String get enterBirthDate;
+
+  /// No description provided for @birthDateFormat.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب التاريخ هكذا: 15/3/1990'**
+  String get birthDateFormat;
+
+  /// No description provided for @birthDateRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ بين 1900 واليوم.'**
+  String get birthDateRange;
+
+  /// No description provided for @ageRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمر بالسنوات *'**
+  String get ageRequired;
+
+  /// No description provided for @ageHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُحفظ تاريخ ميلاد تقريبي'**
+  String get ageHelper;
+
+  /// No description provided for @enterAge.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل العمر بالسنوات، من 0 إلى 120.'**
+  String get enterAge;
+
+  /// No description provided for @knowBirthDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعرف تاريخ الميلاد'**
+  String get knowBirthDate;
+
+  /// No description provided for @knowAgeOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعرف العمر فقط'**
+  String get knowAgeOnly;
+
+  /// No description provided for @moreData.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيانات إضافية (اختيارية)'**
+  String get moreData;
+
+  /// No description provided for @moreDataHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المنطقة، المهنة، كيف عرف العيادة، ملاحظات'**
+  String get moreDataHint;
+
+  /// No description provided for @cityOrArea.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدينة أو المنطقة'**
+  String get cityOrArea;
+
+  /// No description provided for @occupationLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المهنة'**
+  String get occupationLabel;
+
+  /// No description provided for @referralQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'كيف عرف العيادة؟'**
+  String get referralQuestion;
+
+  /// No description provided for @notesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظات'**
+  String get notesLabel;
+
+  /// No description provided for @medicalOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ الطبي (اختياري)'**
+  String get medicalOptional;
+
+  /// No description provided for @medicalOptionalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأمراض والحساسية والأدوية. يمكن إكماله لاحقًا من الملف.'**
+  String get medicalOptionalHint;
+
+  /// No description provided for @noKnownConditions.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حالات معروفة'**
+  String get noKnownConditions;
+
+  /// No description provided for @currentMedications.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأدوية الحالية'**
+  String get currentMedications;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجاهل التغييرات؟'**
+  String get discardChanges;
+
+  /// No description provided for @notSavedYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُحفظ البيانات التي أدخلتها.'**
+  String get notSavedYet;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة التعديل'**
+  String get keepEditing;
+
+  /// No description provided for @discard.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجاهل'**
+  String get discard;
+
+  /// No description provided for @saveEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ التعديل'**
+  String get saveEdit;
+
+  /// No description provided for @savePatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ المريض'**
+  String get savePatient;
+
+  /// No description provided for @patientAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة المريض'**
+  String get patientAdded;
+
+  /// No description provided for @patientAddedNoMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة المريض، لكن تعذّر حفظ التاريخ الطبي. أعد إدخاله من الملف.'**
+  String get patientAddedNoMedical;
+
+  /// No description provided for @saveUncertain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التأكد من الحفظ. ابحث عن المريض قبل المحاولة مجددًا.'**
+  String get saveUncertain;
+
+  /// No description provided for @patientSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ المريض. حاول مرة أخرى.'**
+  String get patientSaveFailed;
+
+  /// No description provided for @openHisFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح ملفه'**
+  String get openHisFile;
+
+  /// No description provided for @similarPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوجد مريض بالاسم نفسه، رقمه {phone}. تأكّد أنه شخص آخر.'**
+  String similarPatient(String phone);
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

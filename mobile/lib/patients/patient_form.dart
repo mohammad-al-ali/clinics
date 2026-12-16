@@ -8,7 +8,10 @@ import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
 import '../clinic.dart';
 import '../codes.dart';
+import '../floating.dart';
+import '../kit.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
+import '../pickers.dart' show FieldBlock, FieldHint;
 import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
@@ -34,18 +37,18 @@ class PatientFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     TextFormField(controller: name, focusNode: nameFocus, enabled: enabled, maxLength: 160,
-      decoration: InputDecoration(labelText: required ? 'الاسم الكامل *' : 'اسم المريض', counterText: '',
+      decoration: InputDecoration(labelText: required ? context.strings.fullNameRequired : context.strings.patientNameLabel, counterText: '',
         prefixIcon: const Icon(Icons.person_outline), helperText: suggestions.hint(AssistantField.name)),
       textInputAction: TextInputAction.next,
       onChanged: (_) => onEdited(AssistantField.name),
-      validator: (value) => value!.trim().isEmpty ? 'أدخل اسم المريض.' : null),
+      validator: (value) => value!.trim().isEmpty ? context.strings.patientNameMissing : null),
     const SizedBox(height: 12),
     TextFormField(controller: phone, enabled: enabled, maxLength: 40,
       textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
-      decoration: InputDecoration(labelText: required ? 'رقم الهاتف *' : 'رقم الهاتف', counterText: '',
+      decoration: InputDecoration(labelText: required ? context.strings.phoneRequired : context.strings.phoneLabel, counterText: '',
         prefixIcon: const Icon(Icons.phone_outlined), helperText: suggestions.hint(AssistantField.phone)),
       onChanged: (_) => onEdited(AssistantField.phone),
-      validator: (value) => value!.trim().isEmpty ? 'أدخل رقم الهاتف.' : null),
+      validator: (value) => value!.trim().isEmpty ? context.strings.enterPhone : null),
   ]);
 }
 
@@ -223,11 +226,11 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
 
   Future<void> _confirmLeave() async {
     final discard = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('تجاهل التغييرات؟'),
-      content: const Text('لم تُحفظ البيانات التي أدخلتها.'),
+      title: Text(dialog.strings.discardChanges),
+      content: Text(dialog.strings.notSavedYet),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('متابعة التعديل')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('تجاهل')),
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.keepEditing)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.discard)),
       ],
     ));
     if (discard == true && mounted) await leave();
@@ -240,94 +243,114 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     return 'العمر: $years سنة';
   }
 
-  Widget fields({Widget? afterName, FocusNode? nameFocus}) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    const _Section('البيانات الأساسية'),
-    PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !busy, onEdited: edited,
-        required: true, nameFocus: nameFocus),
-    ?afterName,
-    const SizedBox(height: 12),
-    FormField<Sex>(
-      validator: (_) => sex == null ? 'اختر الجنس.' : null,
-      builder: (field) => InputDecorator(
-        decoration: InputDecoration(labelText: 'الجنس *', errorText: field.errorText, border: InputBorder.none,
-            filled: false, contentPadding: const EdgeInsets.only(top: 8),
-            helperText: suggestions.hint(AssistantField.sex)),
-        child: SegmentedButton<Sex>(
-          segments: [for (final value in Sex.values) ButtonSegment(value: value, label: Text(value.label))],
-          selected: {?sex},
-          emptySelectionAllowed: true,
-          showSelectedIcon: false,
-          onSelectionChanged: busy ? null : (selection) {
-            setState(() => sex = selection.isEmpty ? null : selection.first);
-            field.didChange(sex);
-            edited(AssistantField.sex);
+  /// One group of the form on its own card.
+  Widget _card(Widget child, {EdgeInsets padding = const EdgeInsets.all(16)}) =>
+      Container(decoration: floating(context.glass), padding: padding, child: child);
+
+  /// A folded group: its title and one line say what is inside.
+  Widget _folded({required Key key, required bool open, required ValueChanged<bool> onChanged,
+      required String title, required String subtitle, required List<Widget> children}) => _card(Theme(
+    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+    child: ExpansionTile(
+      key: key,
+      initiallyExpanded: open,
+      onExpansionChanged: onChanged,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      shape: const Border(), collapsedShape: const Border(),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle),
+      children: children,
+    ),
+  ), padding: EdgeInsets.zero);
+
+  Widget fields({Widget? afterName, FocusNode? nameFocus}) {
+    final strings = context.strings;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _card(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _Section(strings.basicData),
+        PatientFields(name: name, phone: phone, suggestions: suggestions, enabled: !busy, onEdited: edited,
+            required: true, nameFocus: nameFocus),
+        ?afterName,
+        const SizedBox(height: 14),
+        FormField<Sex>(
+          validator: (_) => sex == null ? strings.chooseSex : null,
+          builder: (field) => FieldBlock(
+            label: strings.sexRequired,
+            below: field.errorText != null || suggestions.hint(AssistantField.sex) != null
+                ? FieldHint(field.errorText ?? suggestions.hint(AssistantField.sex)!,
+                    icon: field.errorText != null ? Icons.error_rounded : Icons.info_rounded,
+                    tone: field.errorText != null ? GlassTone.danger : GlassTone.brand) : null,
+            child: Row(children: [
+              for (final (index, value) in Sex.values.indexed) Expanded(child: Padding(
+                padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 10),
+                child: _Choice(label: value.label, selected: sex == value, onTap: busy ? null : () {
+                  setState(() => sex = sex == value ? null : value);
+                  field.didChange(sex);
+                  edited(AssistantField.sex);
+                }),
+              )),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (!ageOnly) TextFormField(
+          key: const ValueKey('birth-date'),
+          controller: birth, enabled: !busy, keyboardType: TextInputType.datetime, textDirection: TextDirection.ltr,
+          decoration: InputDecoration(labelText: strings.birthDateRequired, hintText: strings.birthDateHint,
+              prefixIcon: const Icon(Icons.cake_outlined),
+              helperText: suggestions.hint(AssistantField.birthDate) ?? _ageHint()),
+          onChanged: (_) => edited(AssistantField.birthDate),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) return strings.enterBirthDate;
+            final date = parseBirthDate(value);
+            if (date == null) return strings.birthDateFormat;
+            if (date.year < 1900 || date.isAfter(today)) return strings.birthDateRange;
+            return null;
+          },
+        ) else TextFormField(
+          key: const ValueKey('age'),
+          controller: age, enabled: !busy, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
+          decoration: InputDecoration(labelText: strings.ageRequired, prefixIcon: const Icon(Icons.cake_outlined),
+              helperText: suggestions.hint(AssistantField.age) ?? strings.ageHelper),
+          onChanged: (_) => edited(AssistantField.age),
+          validator: (value) {
+            final years = int.tryParse(value?.trim() ?? '');
+            return years == null || years < 0 || years > 120 ? strings.enterAge : null;
           },
         ),
-      ),
-    ),
-    const SizedBox(height: 12),
-    if (!ageOnly) TextFormField(
-      key: const ValueKey('birth-date'),
-      controller: birth, enabled: !busy, keyboardType: TextInputType.datetime, textDirection: TextDirection.ltr,
-      decoration: InputDecoration(labelText: 'تاريخ الميلاد *', hintText: 'يوم/شهر/سنة',
-          prefixIcon: const Icon(Icons.cake_outlined),
-          helperText: suggestions.hint(AssistantField.birthDate) ?? _ageHint()),
-      onChanged: (_) => edited(AssistantField.birthDate),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'أدخل تاريخ الميلاد، أو اختر «أعرف العمر فقط».';
-        final date = parseBirthDate(value);
-        if (date == null) return 'اكتب التاريخ هكذا: 15/3/1990';
-        if (date.year < 1900 || date.isAfter(today)) return 'التاريخ بين 1900 واليوم.';
-        return null;
-      },
-    ) else TextFormField(
-      key: const ValueKey('age'),
-      controller: age, enabled: !busy, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
-      decoration: InputDecoration(labelText: 'العمر بالسنوات *', prefixIcon: const Icon(Icons.cake_outlined),
-          helperText: suggestions.hint(AssistantField.age) ?? 'يُحفظ تاريخ ميلاد تقريبي'),
-      onChanged: (_) => edited(AssistantField.age),
-      validator: (value) {
-        final years = int.tryParse(value?.trim() ?? '');
-        return years == null || years < 0 || years > 120 ? 'أدخل العمر بالسنوات، من 0 إلى 120.' : null;
-      },
-    ),
-    Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: TextButton(
-        onPressed: busy ? null : () => setState(() {
-          ageOnly = !ageOnly;
-          _dirty = true;
-        }),
-        child: Text(ageOnly ? 'أعرف تاريخ الميلاد' : 'أعرف العمر فقط'),
-      ),
-    ),
-    const SizedBox(height: 4),
-    Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        key: ValueKey('more-$moreOpen'),
-        initiallyExpanded: moreOpen,
-        onExpansionChanged: (open) => moreOpen = open,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        title: const Text('بيانات إضافية (اختيارية)', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('المنطقة، المهنة، كيف عرف العيادة، ملاحظات'),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: busy ? null : () => setState(() {
+              ageOnly = !ageOnly;
+              _dirty = true;
+            }),
+            child: Text(ageOnly ? strings.knowBirthDate : strings.knowAgeOnly),
+          ),
+        ),
+      ])),
+      const SizedBox(height: 12),
+      _folded(
+        key: ValueKey('more-$moreOpen'), open: moreOpen, onChanged: (open) => moreOpen = open,
+        title: strings.moreData, subtitle: strings.moreDataHint,
         children: [
           TextFormField(controller: address, enabled: !busy, maxLength: 120,
-            decoration: InputDecoration(labelText: 'المدينة أو المنطقة', counterText: '',
+            decoration: InputDecoration(labelText: strings.cityOrArea, counterText: '',
                 prefixIcon: const Icon(Icons.place_outlined), helperText: suggestions.hint(AssistantField.address)),
             onChanged: (_) => edited(AssistantField.address)),
           const SizedBox(height: 12),
           TextFormField(controller: occupation, enabled: !busy, maxLength: 80,
-            decoration: InputDecoration(labelText: 'المهنة', counterText: '',
+            decoration: InputDecoration(labelText: strings.occupationLabel, counterText: '',
                 prefixIcon: const Icon(Icons.work_outline), helperText: suggestions.hint(AssistantField.occupation)),
             onChanged: (_) => edited(AssistantField.occupation)),
           const SizedBox(height: 12),
           DropdownButtonFormField<ReferralSource?>(
             initialValue: referral,
+            isExpanded: true,
             key: ValueKey(referral),
-            decoration: InputDecoration(labelText: 'كيف عرف العيادة؟', prefixIcon: const Icon(Icons.campaign_outlined),
+            decoration: InputDecoration(labelText: strings.referralQuestion,
+                prefixIcon: const Icon(Icons.campaign_outlined),
                 helperText: suggestions.hint(AssistantField.referralSource)),
             items: [
               const DropdownMenuItem(value: null, child: Text('—')),
@@ -340,44 +363,40 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
           ),
           const SizedBox(height: 12),
           TextFormField(controller: notes, enabled: !busy, maxLength: 1000, minLines: 2, maxLines: 5,
-            decoration: InputDecoration(labelText: 'ملاحظات', prefixIcon: const Icon(Icons.notes_outlined),
+            decoration: InputDecoration(labelText: strings.notesLabel, prefixIcon: const Icon(Icons.notes_outlined),
                 helperText: suggestions.hint(AssistantField.notes)),
             onChanged: (_) => edited(AssistantField.notes)),
         ],
       ),
-    ),
-    if (withMedical) Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        key: ValueKey('medical-$medicalOpen'),
-        initiallyExpanded: medicalOpen,
-        onExpansionChanged: (open) => medicalOpen = open,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        title: const Text('التاريخ الطبي (اختياري)', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('الأمراض والحساسية والأدوية. يمكن إكماله لاحقًا من الملف.'),
-        children: [
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: medicalNoneKnown,
-            onChanged: busy ? null : (checked) => setState(() {
-              medicalNoneKnown = checked == true;
-              if (medicalNoneKnown) medicalSelected = {};
-              _dirty = true;
-            }),
-            title: const Text('لا توجد حالات معروفة'),
-          ),
-          if (!medicalNoneKnown) MedicalChecklist(selected: medicalSelected, sex: sex, enabled: !busy,
-              onChanged: (value) => setState(() { medicalSelected = value; _dirty = true; })),
-          const SizedBox(height: 12),
-          TextFormField(controller: medications, enabled: !busy, maxLength: 500,
-            decoration: const InputDecoration(labelText: 'الأدوية الحالية', prefixIcon: Icon(Icons.medication_outlined)),
-            onChanged: (_) => setState(() => _dirty = true)),
-        ],
-      ),
-    ),
-  ]);
+      if (withMedical) ...[
+        const SizedBox(height: 12),
+        _folded(
+          key: ValueKey('medical-$medicalOpen'), open: medicalOpen, onChanged: (open) => medicalOpen = open,
+          title: strings.medicalOptional, subtitle: strings.medicalOptionalHint,
+          children: [
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: medicalNoneKnown,
+              onChanged: busy ? null : (checked) => setState(() {
+                medicalNoneKnown = checked == true;
+                if (medicalNoneKnown) medicalSelected = {};
+                _dirty = true;
+              }),
+              title: Text(strings.noKnownConditions),
+            ),
+            if (!medicalNoneKnown) MedicalChecklist(selected: medicalSelected, sex: sex, enabled: !busy,
+                onChanged: (value) => setState(() { medicalSelected = value; _dirty = true; })),
+            const SizedBox(height: 12),
+            TextFormField(controller: medications, enabled: !busy, maxLength: 500,
+              decoration: InputDecoration(labelText: strings.currentMedications,
+                  prefixIcon: const Icon(Icons.medication_outlined)),
+              onChanged: (_) => setState(() => _dirty = true)),
+          ],
+        ),
+      ],
+    ]);
+  }
 
   Widget page({required String title, required AssistantScreen screen, String? patientId,
       required String saveLabel, required Future<void> Function() onSave, Widget? afterName, FocusNode? nameFocus}) {
@@ -394,23 +413,31 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
           if (!didPop && !busy) unawaited(_confirmLeave());
         },
         child: Scaffold(
-          appBar: AppBar(title: Text(title)),
           body: Form(
             key: form,
             autovalidateMode: AutovalidateMode.onUnfocus,
-            child: ReadingColumn(children: [
-              fields(afterName: afterName, nameFocus: nameFocus),
-              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
-              const SizedBox(height: 24),
-            ]),
+            child: HeaderPage(
+              maxWidth: 660,
+              header: HeaderBar(title: title, leading: HeaderButton(icon: Icons.arrow_back_rounded,
+                  tooltip: context.strings.back, onTap: () => Navigator.maybePop(context))),
+              children: [
+                fields(afterName: afterName, nameFocus: nameFocus),
+                if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
           // The save button stays in reach; it steps aside while the keyboard is open.
           bottomNavigationBar: keyboard ? null : SafeArea(child: DecoratedBox(
-            decoration: BoxDecoration(color: context.glass.glassStrong,
-                border: Border(top: BorderSide(color: context.glass.stroke2))),
+            decoration: BoxDecoration(color: context.glass.surface,
+                border: Border(top: BorderSide(color: context.glass.stroke))),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: FilledButton(onPressed: busy ? null : onSave, child: Text(busy ? 'جارٍ الحفظ' : saveLabel)),
+              child: Center(heightFactor: 1, child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 660),
+                child: PillButton(busy ? context.strings.saving : saveLabel, filled: true,
+                    icon: busy ? null : Icons.check_circle_rounded, onTap: busy ? null : onSave),
+              )),
             ),
           )),
         ),
@@ -435,8 +462,29 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.glass.ink)),
+    child: Semantics(header: true, child: Text(title,
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: context.glass.ink))),
   );
+}
+
+/// One answer among a few, such as the sex: a pill that fills with the brand tint when chosen.
+class _Choice extends StatelessWidget {
+  const _Choice({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return Pressable(radius: 24, selected: selected, onTap: onTap, child: Container(
+      height: 52, alignment: Alignment.center,
+      decoration: floating(g, radius: 24, selected: selected, color: selected ? g.brandSoft : null),
+      child: Text(label, style: TextStyle(color: selected ? g.brandStrong : g.ink2, fontSize: 17,
+          fontWeight: FontWeight.w700)),
+    ));
+  }
 }
 
 class PatientEdit extends StatefulWidget {
@@ -479,8 +527,8 @@ class _PatientEditState extends State<PatientEdit> with _PatientForm {
   }
 
   @override
-  Widget build(BuildContext context) => page(title: 'تعديل بيانات المريض', screen: AssistantScreen.patientEdit,
-      patientId: widget.patient.id, saveLabel: 'حفظ التعديل', onSave: save);
+  Widget build(BuildContext context) => page(title: context.strings.editPatient, screen: AssistantScreen.patientEdit,
+      patientId: widget.patient.id, saveLabel: context.strings.saveEdit, onSave: save);
 }
 
 /// Adds a patient without booking. The manual path for the create_patient action.
@@ -548,13 +596,13 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
     setState(() { busy = true; error = null; });
     try {
       final patient = await store.createPatient(checked);
-      var note = 'تمت إضافة المريض';
+      var note = context.strings.patientAdded;
       if (medicalTouched) {
         try {
           await store.saveMedicalHistory(patient.id, conditions: medicalNoneKnown ? const [] : medicalSelected.toList(),
               medications: medications.text, version: 0);
         } on Exception {
-          note = 'تمت إضافة المريض، لكن تعذّر حفظ التاريخ الطبي. أعد إدخاله من الملف.';
+          note = context.strings.patientAddedNoMedical;
         }
       }
       clinicDataRevision.value++;
@@ -568,27 +616,28 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       if (mounted) setState(() {
         busy = false;
         // There is no retry key for patients; a blind retry could add a duplicate.
-        error = failure.uncertain ? 'تعذّر التأكد من الحفظ. ابحث عن المريض قبل المحاولة مجددًا.' : failure.message;
+        error = failure.uncertain ? context.strings.saveUncertain : failure.message;
       });
     } on Exception {
-      if (mounted) setState(() { busy = false; error = 'تعذّر حفظ المريض. حاول مرة أخرى.'; });
+      if (mounted) setState(() { busy = false; error = context.strings.patientSaveFailed; });
     }
   }
 
   @override
-  Widget build(BuildContext context) => page(title: 'مريض جديد', screen: AssistantScreen.patientCreate,
-      saveLabel: 'حفظ المريض', onSave: save, nameFocus: nameFocus,
+  Widget build(BuildContext context) => page(title: context.strings.newPatient, screen: AssistantScreen.patientCreate,
+      saveLabel: context.strings.savePatient, onSave: save, nameFocus: nameFocus,
       afterName: similar == null ? null : Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Surface(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Container(
+          decoration: floating(context.glass, radius: 18, color: context.glass.warnSoft),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
           child: Row(children: [
             Icon(Icons.warning_amber_rounded, color: context.glass.warn),
             const SizedBox(width: 8),
-            Expanded(child: Text('يوجد مريض بالاسم نفسه، رقمه ${similar!.phone}. تأكّد أنه شخص آخر.',
+            Expanded(child: Text(context.strings.similarPatient(similar!.phone),
                 style: TextStyle(color: context.glass.ink))),
             TextButton(onPressed: () => open<void>(context, PatientPage(patient: similar!, store: store)),
-                child: const Text('فتح ملفه')),
+                child: Text(context.strings.openHisFile)),
           ]),
         ),
       ));

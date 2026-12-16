@@ -490,4 +490,132 @@ class StringsAr extends Strings {
 
   @override
   String get medicalAlerts => 'تنبيهات طبية';
+
+  @override
+  String get basicData => 'البيانات الأساسية';
+
+  @override
+  String get fullNameRequired => 'الاسم الكامل *';
+
+  @override
+  String get patientNameLabel => 'اسم المريض';
+
+  @override
+  String get phoneRequired => 'رقم الهاتف *';
+
+  @override
+  String get phoneLabel => 'رقم الهاتف';
+
+  @override
+  String get patientNameMissing => 'أدخل اسم المريض.';
+
+  @override
+  String get enterPhone => 'أدخل رقم الهاتف.';
+
+  @override
+  String get chooseSex => 'اختر الجنس.';
+
+  @override
+  String get sexRequired => 'الجنس *';
+
+  @override
+  String get birthDateRequired => 'تاريخ الميلاد *';
+
+  @override
+  String get birthDateHint => 'يوم/شهر/سنة';
+
+  @override
+  String get enterBirthDate => 'أدخل تاريخ الميلاد، أو اختر «أعرف العمر فقط».';
+
+  @override
+  String get birthDateFormat => 'اكتب التاريخ هكذا: 15/3/1990';
+
+  @override
+  String get birthDateRange => 'التاريخ بين 1900 واليوم.';
+
+  @override
+  String get ageRequired => 'العمر بالسنوات *';
+
+  @override
+  String get ageHelper => 'يُحفظ تاريخ ميلاد تقريبي';
+
+  @override
+  String get enterAge => 'أدخل العمر بالسنوات، من 0 إلى 120.';
+
+  @override
+  String get knowBirthDate => 'أعرف تاريخ الميلاد';
+
+  @override
+  String get knowAgeOnly => 'أعرف العمر فقط';
+
+  @override
+  String get moreData => 'بيانات إضافية (اختيارية)';
+
+  @override
+  String get moreDataHint => 'المنطقة، المهنة، كيف عرف العيادة، ملاحظات';
+
+  @override
+  String get cityOrArea => 'المدينة أو المنطقة';
+
+  @override
+  String get occupationLabel => 'المهنة';
+
+  @override
+  String get referralQuestion => 'كيف عرف العيادة؟';
+
+  @override
+  String get notesLabel => 'ملاحظات';
+
+  @override
+  String get medicalOptional => 'التاريخ الطبي (اختياري)';
+
+  @override
+  String get medicalOptionalHint =>
+      'الأمراض والحساسية والأدوية. يمكن إكماله لاحقًا من الملف.';
+
+  @override
+  String get noKnownConditions => 'لا توجد حالات معروفة';
+
+  @override
+  String get currentMedications => 'الأدوية الحالية';
+
+  @override
+  String get discardChanges => 'تجاهل التغييرات؟';
+
+  @override
+  String get notSavedYet => 'لم تُحفظ البيانات التي أدخلتها.';
+
+  @override
+  String get keepEditing => 'متابعة التعديل';
+
+  @override
+  String get discard => 'تجاهل';
+
+  @override
+  String get saveEdit => 'حفظ التعديل';
+
+  @override
+  String get savePatient => 'حفظ المريض';
+
+  @override
+  String get patientAdded => 'تمت إضافة المريض';
+
+  @override
+  String get patientAddedNoMedical =>
+      'تمت إضافة المريض، لكن تعذّر حفظ التاريخ الطبي. أعد إدخاله من الملف.';
+
+  @override
+  String get saveUncertain =>
+      'تعذّر التأكد من الحفظ. ابحث عن المريض قبل المحاولة مجددًا.';
+
+  @override
+  String get patientSaveFailed => 'تعذّر حفظ المريض. حاول مرة أخرى.';
+
+  @override
+  String get openHisFile => 'فتح ملفه';
+
+  @override
+  String similarPatient(String phone) {
+    return 'يوجد مريض بالاسم نفسه، رقمه $phone. تأكّد أنه شخص آخر.';
+  }
 }

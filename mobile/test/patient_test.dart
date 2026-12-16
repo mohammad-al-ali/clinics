@@ -90,6 +90,32 @@ void main() {
     }
   });
 
+  testWidgets('the new-patient form fits phone, tablet and desktop widths in both themes, open and with errors',
+      (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: DemoClinicStore(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('المرضى').first);
+        await tester.pumpAndSettle();
+        await tapText(tester, 'إضافة مريض جديد');
+        await tapText(tester, 'بيانات إضافية (اختيارية)');
+        await tapText(tester, 'التاريخ الطبي (اختياري)');
+        await tapText(tester, 'أعرف العمر فقط');
+        await tapText(tester, 'أنثى');
+        await tapText(tester, 'حفظ المريض');
+        expect(find.text('أدخل اسم المريض.'), findsOneWidget, reason: '$size $mode');
+        expect(tester.takeException(), isNull, reason: '$size $mode');
+      }
+    }
+  });
+
   testWidgets('a secretary without money sees no balance and no money tab, and one without visits no visits tab',
       (tester) async {
     final store = _Limited(day, {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'FILES_READ'});

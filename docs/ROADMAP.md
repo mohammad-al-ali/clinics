@@ -11,8 +11,8 @@ This order replaces every stage below. See D46 to D53. Sizes: S, M, L; no dates.
 every existing screen, with translation readiness, from the approved mockups in
 `design/mockups` (done: colours, font, shell, الرئيسية, «حسابي», booking and
 rescheduling with the app's own calendar and time wheel, sign-in and registration, the
-twelve-hour clock of D76, the patient list and the patient record with its tabs; next: the
-new-patient form and the medical history, then the rest group by group); (2) the local SQLite database with background sync, and
+twelve-hour clock of D76, the patient list, the patient record with its tabs and the
+new-patient and edit form; next: the medical history, then the rest group by group); (2) the local SQLite database with background sync, and
 updating from inside the Android app; (3) increments 1.5 and 1.6; then the
 phases below. The design track paragraph below is superseded by D65.
 
