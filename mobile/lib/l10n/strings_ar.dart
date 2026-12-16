@@ -618,4 +618,72 @@ class StringsAr extends Strings {
   String similarPatient(String phone) {
     return 'يوجد مريض بالاسم نفسه، رقمه $phone. تأكّد أنه شخص آخر.';
   }
+
+  @override
+  String get medicalHistory => 'التاريخ الطبي';
+
+  @override
+  String get editLabel => 'تعديل';
+
+  @override
+  String get medicalLoadFailed => 'تعذّر تحميل التاريخ الطبي.';
+
+  @override
+  String get medicalPick => 'اختر الحالات الموجودة، أو «لا توجد حالات معروفة».';
+
+  @override
+  String get medicalNotSaved => 'لم يُحفظ التاريخ الطبي.';
+
+  @override
+  String get neverRecorded => 'لم يُسجَّل من قبل.';
+
+  @override
+  String lastReview(String date) {
+    return 'آخر مراجعة: $date';
+  }
+
+  @override
+  String get noneKnownSub =>
+      'سأل الطبيب المريض، ولا يوجد مرض أو حساسية أو دواء مهم.';
+
+  @override
+  String get otherDetails => 'تفاصيل أخرى';
+
+  @override
+  String get saveMedical => 'حفظ التاريخ الطبي';
+
+  @override
+  String get medicalReviewSaved => 'سُجّلت مراجعة التاريخ الطبي اليوم';
+
+  @override
+  String get saveFailedRetry => 'تعذّر الحفظ. حاول مرة أخرى.';
+
+  @override
+  String get medicalNotRecordedYet =>
+      'لم يُسجَّل التاريخ الطبي بعد. اسأل المريض عن الأمراض والحساسية والأدوية.';
+
+  @override
+  String get recordMedical => 'تسجيل التاريخ الطبي';
+
+  @override
+  String get noKnownConditionsDot => 'لا توجد حالات معروفة.';
+
+  @override
+  String get noAlerts => 'لا توجد تنبيهات.';
+
+  @override
+  String alsoRecorded(String items) {
+    return 'مسجّل أيضًا: $items';
+  }
+
+  @override
+  String medicationsLine(String text) {
+    return 'الأدوية: $text';
+  }
+
+  @override
+  String get noChange => 'لا تغيير';
+
+  @override
+  String get highRiskLabel => 'خطر عالٍ';
 }

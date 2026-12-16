@@ -8,9 +8,11 @@ import 'package:clinics_mobile/assistant/assistant_models.dart';
 import 'package:clinics_mobile/assistant/speech_input.dart';
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/floating.dart' show Pressable;
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/pickers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'dart:ui' show Tristate;
 import 'package:flutter_test/flutter_test.dart';
 
 final day = DateTime(2026, 11, 6, 9, 30);
@@ -363,7 +365,10 @@ void main() {
           AssistantField.medications: 'وارفارين'}), heard: 'نور سالم عندها سكري وبتاخد مميع'));
     await speak(tester);
 
-    bool ticked(String label) => tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, label)).value!;
+    // What a screen reader would say: each condition is a choice that is selected or not.
+    final semantics = tester.ensureSemantics();
+    bool ticked(String label) => tester.getSemantics(find.widgetWithText(Pressable, label))
+        .getSemanticsData().flagsCollection.isSelected == Tristate.isTrue;
     expect(ticked('سكري'), isTrue);
     expect(ticked('مميعات دم'), isTrue);
     expect(ticked('ربو'), isTrue, reason: 'What was already recorded stays ticked');
@@ -373,6 +378,7 @@ void main() {
     expect(store.medicalHistory('1').conditions, [MedicalCondition.anticoagulant, MedicalCondition.diabetes,
         MedicalCondition.asthma, MedicalCondition.allergyPenicillin]);
     expect(store.medicalHistory('1').medications, 'وارفارين');
+    semantics.dispose();
   });
 
   testWidgets('no microphone when the assistant is off or in the in-memory demo', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:clinics_mobile/theme.dart' show appearance;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,6 +57,30 @@ void main() {
     await tester.tap(barItem('المرضى'));
     await tester.pumpAndSettle();
     expect(find.text('مميعات دم +1'), findsOneWidget);
+  });
+
+  testWidgets('the history and its editor fit phone, tablet and desktop widths in both themes', (tester) async {
+    addTearDown(() => appearance.mode = ThemeMode.system);
+    for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+      appearance.mode = mode;
+      for (final size in const [Size(360, 640), Size(768, 1024), Size(1280, 720)]) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(ClinicsApp(key: ValueKey((size, mode)), now: () => day, store: DemoClinicStore(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('المرضى').first);
+        await tester.pumpAndSettle();
+        await tapText(tester, 'نور سالم');
+        expect(tester.takeException(), isNull, reason: '$size $mode card');
+        await tapText(tester, 'تعديل');
+        expect(find.text('التاريخ الطبي'), findsWidgets);
+        expect(tester.takeException(), isNull, reason: '$size $mode editor');
+        await tapText(tester, 'لا توجد حالات معروفة');
+        expect(tester.takeException(), isNull, reason: '$size $mode none known');
+      }
+    }
   });
 
   testWidgets('pregnancy is not offered for a male patient', (tester) async {

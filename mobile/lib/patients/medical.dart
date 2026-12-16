@@ -8,7 +8,10 @@ import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
 import '../clinic.dart';
 import '../codes.dart';
+import '../floating.dart';
+import '../kit.dart';
 import '../main.dart' show clinicDataRevision;
+import '../pickers.dart' show FieldHint;
 import '../theme.dart';
 import '../ui.dart';
 
@@ -64,8 +67,8 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// The grouped checklist. Pregnancy and breastfeeding are hidden for male patients. High-alert
-/// conditions carry a red mark so they stand out while ticking.
+/// The grouped checklist, as pills to tick. Pregnancy and breastfeeding are hidden for male patients.
+/// High-alert conditions are marked in red, before and after ticking, so they stand out.
 class MedicalChecklist extends StatelessWidget {
   const MedicalChecklist({super.key, required this.selected, required this.onChanged, this.sex,
     this.enabled = true});
@@ -75,45 +78,65 @@ class MedicalChecklist extends StatelessWidget {
   final Sex? sex;
   final bool enabled;
 
-  Widget _tile(BuildContext context, MedicalCondition condition) => CheckboxListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    controlAffinity: ListTileControlAffinity.leading,
-    value: selected.contains(condition),
-    onChanged: !enabled ? null : (checked) => onChanged(checked == true
-        ? {...selected, condition} : selected.difference({condition})),
-    title: Text(condition.label, style: const TextStyle(fontSize: 14)),
-    secondary: condition.level == AlertLevel.high
-        ? Icon(Icons.warning_rounded, color: context.glass.danger, size: 18, semanticLabel: 'خطر عالٍ') : null,
-  );
-
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-    // Two columns from 560 px. Rows grow with their text, so long names wrap instead of clipping.
-    final columns = box.maxWidth >= 560 ? 2 : 1;
+  Widget build(BuildContext context) {
     final groups = [
       for (final group in MedicalGroup.values)
         if (!(group == MedicalGroup.pregnancy && sex == Sex.male)) group,
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final group in groups) ...[
+      for (final (index, group) in groups.indexed) ...[
         Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 2),
-          child: Text(group.label, style: TextStyle(fontWeight: FontWeight.w800, color: context.glass.brandStrong)),
+          padding: EdgeInsets.only(top: index == 0 ? 0 : 16, bottom: 8),
+          child: Semantics(header: true, child: Text(group.label,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.glass.brandStrong))),
         ),
-        for (final row in _rows(MedicalCondition.values.where((condition) => condition.group == group).toList(), columns))
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final condition in row) Expanded(child: _tile(context, condition)),
-            for (var gap = row.length; gap < columns; gap++) const Spacer(),
-          ]),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final condition in MedicalCondition.values.where((condition) => condition.group == group))
+            _ConditionPill(condition: condition, selected: selected.contains(condition),
+              onTap: !enabled ? null : () => onChanged(selected.contains(condition)
+                  ? selected.difference({condition}) : {...selected, condition}),
+            ),
+        ]),
       ],
     ]);
-  });
+  }
+}
 
-  static List<List<MedicalCondition>> _rows(List<MedicalCondition> items, int columns) => [
-    for (var start = 0; start < items.length; start += columns)
-      items.sublist(start, start + columns > items.length ? items.length : start + columns),
-  ];
+/// One condition: it fills when ticked, red for a high alert and the brand tint for the rest.
+class _ConditionPill extends StatelessWidget {
+  const _ConditionPill({required this.condition, required this.selected, required this.onTap});
+
+  final MedicalCondition condition;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final high = condition.level == AlertLevel.high;
+    final danger = g.tone(GlassTone.danger);
+    final ink = selected ? (high ? danger.foreground : g.brandStrong) : g.ink;
+    return Opacity(opacity: onTap == null ? 0.5 : 1, child: Pressable(
+      radius: 22, selected: selected, onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? (high ? danger.background : g.brandSoft) : g.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(width: 1.5, color: selected ? (high ? danger.foreground : g.brand) : g.stroke),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (selected) Icon(Icons.check_rounded, size: 18, color: ink)
+          else if (high) Icon(Icons.warning_rounded, size: 18, color: danger.foreground,
+              semanticLabel: context.strings.highRiskLabel),
+          if (selected || high) const SizedBox(width: 6),
+          Flexible(child: Text(condition.label, style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w600))),
+        ]),
+      ),
+    ));
+  }
 }
 
 /// The medical-history form (D25): the checklist, «لا توجد حالات معروفة», medicines, and details.
@@ -162,7 +185,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
       final draft = widget.draft;
       if (draft != null) await applyDraft(draft);
     } on Exception catch (failure) {
-      if (mounted) setState(() => error = failure is ApiFailure ? failure.message : 'تعذّر تحميل التاريخ الطبي.');
+      if (mounted) setState(() => error = failure is ApiFailure ? failure.message : context.strings.medicalLoadFailed);
     }
   }
 
@@ -188,7 +211,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
     final current = history;
     if (current == null) return;
     if (selected.isEmpty && !noneKnown && medications.text.trim().isEmpty && details.text.trim().isEmpty) {
-      setState(() => error = 'اختر الحالات الموجودة، أو «لا توجد حالات معروفة».');
+      setState(() => error = context.strings.medicalPick);
       return;
     }
     setState(() { busy = true; error = null; });
@@ -209,11 +232,11 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
 
   Future<void> confirmLeave() async {
     final discard = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('تجاهل التغييرات؟'),
-      content: const Text('لم يُحفظ التاريخ الطبي.'),
+      title: Text(dialog.strings.discardChanges),
+      content: Text(dialog.strings.medicalNotSaved),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('متابعة التعديل')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('تجاهل')),
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.keepEditing)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.discard)),
       ],
     ));
     if (discard != true || !mounted) return;
@@ -232,6 +255,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final reviewed = history?.reviewedAt;
     return AssistantScope(
@@ -250,55 +274,70 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
           if (!didPop && !busy) unawaited(confirmLeave());
         },
         child: Scaffold(
-          appBar: AppBar(title: const Text('التاريخ الطبي')),
-          body: history == null && error == null ? const Center(child: CircularProgressIndicator())
-              : ReadingColumn(children: [
-            Text(widget.patient.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text(reviewed == null ? 'لم يُسجَّل من قبل.' : 'آخر مراجعة: ${longDate(reviewed.toLocal())}',
-                style: TextStyle(color: g.ink2)),
-            // At the top, so a missing answer is seen without scrolling.
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
-            const SizedBox(height: 12),
-            Surface(child: CheckboxListTile(
-              controlAffinity: ListTileControlAffinity.leading,
-              value: noneKnown,
-              onChanged: busy ? null : (checked) => setState(() {
-                noneKnown = checked == true;
-                if (noneKnown) selected = {};
-                dirty = true;
-                error = null;
-              }),
-              title: const Text('لا توجد حالات معروفة', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('سأل الطبيب المريض، ولا يوجد مرض أو حساسية أو دواء مهم.'),
-            )),
-            if (!noneKnown) ...[
-              if (suggestions.hint(AssistantField.conditions) case final hint?) Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(hint, style: TextStyle(color: g.brandStrong)),
+          body: HeaderPage(
+            maxWidth: 660,
+            header: HeaderBar(title: strings.medicalHistory, subtitle: widget.patient.name,
+                leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: strings.back,
+                    onTap: () => Navigator.maybePop(context))),
+            children: history == null && error == null
+                ? const [SizedBox(height: 24), Center(child: CircularProgressIndicator())]
+                : [
+              // At the top, so a missing answer is seen without scrolling.
+              if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Notice(error!, error: true)),
+              Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 12), child: Text(
+                  reviewed == null ? strings.neverRecorded : strings.lastReview(longDate(reviewed.toLocal())),
+                  style: TextStyle(color: g.ink2))),
+              Container(
+                decoration: floating(g, selected: noneKnown),
+                child: Material(type: MaterialType.transparency, child: CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: noneKnown,
+                  onChanged: busy ? null : (checked) => setState(() {
+                    noneKnown = checked == true;
+                    if (noneKnown) selected = {};
+                    dirty = true;
+                    error = null;
+                  }),
+                  title: Text(strings.noKnownConditions, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(strings.noneKnownSub),
+                )),
               ),
-              MedicalChecklist(selected: selected, sex: widget.patient.sex, enabled: !busy,
-                  onChanged: (value) => setState(() { selected = value; dirty = true; error = null; })),
+              if (!noneKnown) ...[
+                const SizedBox(height: 12),
+                Container(
+                  decoration: floating(g), padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (suggestions.hint(AssistantField.conditions) case final hint?) Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: FieldHint(hint),
+                    ),
+                    MedicalChecklist(selected: selected, sex: widget.patient.sex, enabled: !busy,
+                        onChanged: (value) => setState(() { selected = value; dirty = true; error = null; })),
+                  ]),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Container(
+                decoration: floating(g), padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  TextField(controller: medications, enabled: !busy, maxLength: 500,
+                    decoration: InputDecoration(labelText: strings.currentMedications,
+                        prefixIcon: const Icon(Icons.medication_outlined),
+                        helperText: suggestions.hint(AssistantField.medications)),
+                    onChanged: (_) => setState(() { dirty = true; suggestions.edited(AssistantField.medications); })),
+                  const SizedBox(height: 12),
+                  TextField(controller: details, enabled: !busy, maxLength: 2000, minLines: 2, maxLines: 5,
+                    decoration: InputDecoration(labelText: strings.otherDetails,
+                        prefixIcon: const Icon(Icons.notes_outlined),
+                        helperText: suggestions.hint(AssistantField.details)),
+                    onChanged: (_) => setState(() { dirty = true; suggestions.edited(AssistantField.details); })),
+                ]),
+              ),
+              const SizedBox(height: 24),
             ],
-            const SizedBox(height: 16),
-            TextField(controller: medications, enabled: !busy, maxLength: 500,
-              decoration: InputDecoration(labelText: 'الأدوية الحالية', prefixIcon: const Icon(Icons.medication_outlined),
-                  helperText: suggestions.hint(AssistantField.medications)),
-              onChanged: (_) => setState(() { dirty = true; suggestions.edited(AssistantField.medications); })),
-            const SizedBox(height: 12),
-            TextField(controller: details, enabled: !busy, maxLength: 2000, minLines: 2, maxLines: 5,
-              decoration: InputDecoration(labelText: 'تفاصيل أخرى', prefixIcon: const Icon(Icons.notes_outlined),
-                  helperText: suggestions.hint(AssistantField.details)),
-              onChanged: (_) => setState(() { dirty = true; suggestions.edited(AssistantField.details); })),
-            const SizedBox(height: 24),
-          ]),
-          bottomNavigationBar: keyboard || history == null ? null : SafeArea(child: DecoratedBox(
-            decoration: BoxDecoration(color: g.glassStrong, border: Border(top: BorderSide(color: g.stroke2))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: FilledButton(onPressed: busy ? null : save,
-                  child: Text(busy ? 'جارٍ الحفظ' : 'حفظ التاريخ الطبي')),
-            ),
-          )),
+          ),
+          bottomNavigationBar: keyboard || history == null ? null
+              : SaveBar(label: strings.saveMedical, busy: busy, onSave: save),
         ),
       ),
     );
@@ -331,12 +370,12 @@ class _MedicalCardState extends State<MedicalCard> {
           medications: history.medications, details: history.details, version: history.version);
       clinicDataRevision.value++;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('سُجّلت مراجعة التاريخ الطبي اليوم')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.medicalReviewSaved)));
       }
     } on Exception catch (failure) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(failure is ApiFailure ? failure.message : 'تعذّر الحفظ. حاول مرة أخرى.')));
+            content: Text(failure is ApiFailure ? failure.message : context.strings.saveFailedRetry)));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -346,49 +385,50 @@ class _MedicalCardState extends State<MedicalCard> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final history = widget.history;
-    return Surface(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return Container(
+      decoration: floating(g), padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(child: Text('التاريخ الطبي', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-          if (history.recorded) TextButton(onPressed: busy ? null : edit, child: const Text('تعديل')),
+          IconBubble(Icons.monitor_heart_rounded, tone: history.alerts.isEmpty ? GlassTone.brand : GlassTone.danger, size: 36),
+          const SizedBox(width: 10),
+          Expanded(child: Semantics(header: true, child: Text(strings.medicalHistory,
+              style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700)))),
+          if (history.recorded) TextButton(onPressed: busy ? null : edit, child: Text(strings.editLabel)),
         ]),
+        const SizedBox(height: 10),
         if (!history.recorded) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text('لم يُسجَّل التاريخ الطبي بعد. اسأل المريض عن الأمراض والحساسية والأدوية.',
-                style: TextStyle(color: g.warn)),
-          ),
-          FilledButton.tonalIcon(onPressed: edit, icon: const Icon(Icons.playlist_add_check_rounded),
-              label: const Text('تسجيل التاريخ الطبي')),
+          Text(strings.medicalNotRecordedYet, style: TextStyle(color: g.warn, height: 1.5)),
+          const SizedBox(height: 12),
+          PillButton(strings.recordMedical, icon: Icons.playlist_add_check_rounded, height: 48, onTap: edit),
         ] else ...[
-          const SizedBox(height: 4),
           if (history.alerts.isNotEmpty) AlertChips(history.alerts)
-          else Text(history.conditions.isEmpty ? 'لا توجد حالات معروفة.' : 'لا توجد تنبيهات.',
+          else Text(history.conditions.isEmpty ? strings.noKnownConditionsDot : strings.noAlerts,
               style: TextStyle(color: g.ink2)),
           if (history.conditions.any((condition) => condition.level == AlertLevel.record)) Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('مسجّل أيضًا: ${history.conditions.where((condition) => condition.level == AlertLevel.record)
-                .map((condition) => condition.label).join('، ')}', style: TextStyle(color: g.ink2)),
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(strings.alsoRecorded(history.conditions.where((condition) => condition.level == AlertLevel.record)
+                .map((condition) => condition.label).join('، ')), style: TextStyle(color: g.ink2)),
           ),
           if (history.medications != null) Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('الأدوية: ${history.medications}', style: TextStyle(color: g.ink)),
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(strings.medicationsLine(history.medications!), style: TextStyle(color: g.ink)),
           ),
           if (history.details != null) Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(history.details!, style: TextStyle(color: g.ink)),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: Text(history.reviewedAt == null ? ''
-                : 'آخر مراجعة: ${longDate(history.reviewedAt!.toLocal())}', style: TextStyle(color: g.ink2))),
-            OutlinedButton.icon(onPressed: busy ? null : unchanged, icon: const Icon(Icons.task_alt_rounded, size: 18),
-                label: const Text('لا تغيير')),
+                : strings.lastReview(longDate(history.reviewedAt!.toLocal())), style: TextStyle(color: g.ink2))),
+            const SizedBox(width: 8),
+            SizedBox(width: 140, child: PillButton(strings.noChange, icon: Icons.task_alt_rounded, height: 44,
+                onTap: busy ? null : unchanged)),
           ]),
         ],
-      ],
-    ));
+      ]),
+    );
   }
 }

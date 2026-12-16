@@ -428,18 +428,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
             ),
           ),
           // The save button stays in reach; it steps aside while the keyboard is open.
-          bottomNavigationBar: keyboard ? null : SafeArea(child: DecoratedBox(
-            decoration: BoxDecoration(color: context.glass.surface,
-                border: Border(top: BorderSide(color: context.glass.stroke))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Center(heightFactor: 1, child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 660),
-                child: PillButton(busy ? context.strings.saving : saveLabel, filled: true,
-                    icon: busy ? null : Icons.check_circle_rounded, onTap: busy ? null : onSave),
-              )),
-            ),
-          )),
+          bottomNavigationBar: keyboard ? null : SaveBar(label: saveLabel, busy: busy, onSave: onSave),
         ),
       ),
     );

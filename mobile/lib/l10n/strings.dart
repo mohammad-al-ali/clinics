@@ -1250,6 +1250,126 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'يوجد مريض بالاسم نفسه، رقمه {phone}. تأكّد أنه شخص آخر.'**
   String similarPatient(String phone);
+
+  /// No description provided for @medicalHistory.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ الطبي'**
+  String get medicalHistory;
+
+  /// No description provided for @editLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get editLabel;
+
+  /// No description provided for @medicalLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل التاريخ الطبي.'**
+  String get medicalLoadFailed;
+
+  /// No description provided for @medicalPick.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الحالات الموجودة، أو «لا توجد حالات معروفة».'**
+  String get medicalPick;
+
+  /// No description provided for @medicalNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُحفظ التاريخ الطبي.'**
+  String get medicalNotSaved;
+
+  /// No description provided for @neverRecorded.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُسجَّل من قبل.'**
+  String get neverRecorded;
+
+  /// No description provided for @lastReview.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر مراجعة: {date}'**
+  String lastReview(String date);
+
+  /// No description provided for @noneKnownSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'سأل الطبيب المريض، ولا يوجد مرض أو حساسية أو دواء مهم.'**
+  String get noneKnownSub;
+
+  /// No description provided for @otherDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفاصيل أخرى'**
+  String get otherDetails;
+
+  /// No description provided for @saveMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ التاريخ الطبي'**
+  String get saveMedical;
+
+  /// No description provided for @medicalReviewSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّلت مراجعة التاريخ الطبي اليوم'**
+  String get medicalReviewSaved;
+
+  /// No description provided for @saveFailedRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الحفظ. حاول مرة أخرى.'**
+  String get saveFailedRetry;
+
+  /// No description provided for @medicalNotRecordedYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُسجَّل التاريخ الطبي بعد. اسأل المريض عن الأمراض والحساسية والأدوية.'**
+  String get medicalNotRecordedYet;
+
+  /// No description provided for @recordMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل التاريخ الطبي'**
+  String get recordMedical;
+
+  /// No description provided for @noKnownConditionsDot.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حالات معروفة.'**
+  String get noKnownConditionsDot;
+
+  /// No description provided for @noAlerts.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد تنبيهات.'**
+  String get noAlerts;
+
+  /// No description provided for @alsoRecorded.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسجّل أيضًا: {items}'**
+  String alsoRecorded(String items);
+
+  /// No description provided for @medicationsLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأدوية: {text}'**
+  String medicationsLine(String text);
+
+  /// No description provided for @noChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تغيير'**
+  String get noChange;
+
+  /// No description provided for @highRiskLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطر عالٍ'**
+  String get highRiskLabel;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

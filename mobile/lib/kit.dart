@@ -359,3 +359,30 @@ class _RenderOverlap extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
 }
+
+/// The bar at the foot of a form: one pill to save, always in reach. It steps aside while the keyboard is
+/// open, so pass `null` for the bottom bar then.
+class SaveBar extends StatelessWidget {
+  const SaveBar({super.key, required this.label, required this.busy, required this.onSave});
+
+  final String label;
+  final bool busy;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    return SafeArea(child: DecoratedBox(
+      decoration: BoxDecoration(color: g.surface, border: Border(top: BorderSide(color: g.stroke))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        // Without the height factor the bar would take the whole height of the page.
+        child: Center(heightFactor: 1, child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 660),
+          child: PillButton(busy ? context.strings.saving : label, filled: true,
+              icon: busy ? null : Icons.check_circle_rounded, onTap: busy ? null : onSave),
+        )),
+      ),
+    ));
+  }
+}
