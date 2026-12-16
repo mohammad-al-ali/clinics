@@ -132,15 +132,27 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 - Battery: work is skipped while the outbox is empty and the last pull found nothing new.
 
 ### Security on the device
-- **Fingerprint, face or screen lock (D78).** The sign-in screen stays the first screen of the
-  app. On a phone that has a biometric or a screen lock, that screen asks for it first (the
-  `local_auth` package, to be checked), and the clinic PIN stays below it as the other way in.
-  The first sign-in on a phone is always with the PIN, to prove who the user is; after it the
-  app offers to use the biometric next time.
-- The biometric opens the app and the local database, with or without internet. It does not
-  replace the server session: when that session has expired and the phone is online, the app
-  asks for the PIN once, and only to sync. Until then the user keeps working and the work waits
-  in the outbox. There is no separate app PIN.
+- **Who needs the internet, and when (owner's flow, 2026-12-16).**
+  - The doctor creates the clinic account online. Adding or changing staff accounts, their
+    PINs and their permissions is online only.
+  - A staff member's first sign-in on a phone is online, with the account name and PIN the
+    doctor gave. It proves who they are and downloads what they may see.
+  - Every later opening works offline. The sign-in screen stays the first screen. It asks for
+    the biometric (fingerprint or face, the `local_auth` package, to be checked) when the phone
+    has one, and otherwise for the person's own PIN. Both unlock the local database; neither
+    needs the internet. There is no separate app PIN.
+  - "PIN" always means the person's own account PIN (doctor or staff), the one used at sign-in.
+- **PIN checked on the phone.** Offline, the server cannot check a PIN, so the phone does. The
+  local database key is wrapped by the PIN through a slow key derivation, and by the Android
+  Keystore. Wrong PINs are slowed after a few attempts and the local data is erased after a
+  fixed number (proposed: 10), so a thief cannot guess an eight-digit PIN offline.
+- The biometric does not replace the server session: when it has expired and the phone is
+  online, the app asks for the PIN once, only to sync. Until then the user keeps working and the
+  work waits in the outbox.
+- **Closing the offline hole.** A phone that has not reached the server can still open the data
+  after the doctor has disabled that account, removed a permission or changed the PIN. So a
+  phone may stay offline for a limited time (see the questions); after it the app asks for a
+  sync before opening. The same rule covers a lost phone.
 - The database is encrypted on Android (SQLCipher, key kept in the Android Keystore). A plain
   SQLite file would put every patient record on the phone in the clear.
 - **Web.** The browser has no dependable encryption of local data, so the data on it is
@@ -195,14 +207,13 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
    one phone may not appear on another until the first one syncs. Rejections and conflicts
    still show a notice (D72).
 3. **Protection on the phone:** after a successful sign-in, the phone's fingerprint, face or
-   screen lock opens the app. No separate app PIN.
+   screen lock opens the app, with the person's own PIN as the other way in. No separate app PIN.
 4. **Order:** Android first, then the web, as in the increments above.
 
 ## Questions for the owner
-Each one changes the build or the risk; answers go to DECISIONS. Questions 1 and 2 were put
-to the owner in abstract terms and the owner asked for real examples; they are asked again with them.
-1. **A phone with no screen lock at all.** Proposed: offline storage is not turned on there, and
-   the app works online only, with a message saying why.
+Each one changes the build or the risk; answers go to DECISIONS.
+1. **How long a phone may stay offline.** After it, the app refuses to open until it syncs, so a
+   disabled secretary cannot keep working on old data. Proposed: 7 days.
 2. **The browser's local data is not encrypted.** Proposed: offline on the web is turned on per
    device by a choice «هذا جهازي الشخصي», off by default, with the WebAuthn gate where the
    computer supports it. A shared reception computer would otherwise keep patient records in
