@@ -295,7 +295,9 @@ pages:
       api_base="${CLINICS_API_BASE:-}"
       defines="--dart-define=CLINICS_BUILD=$CI_PIPELINE_IID --dart-define=CLINICS_VERSION=$VERSION_BASE --dart-define=CLINICS_UPDATE_URL=$CI_PAGES_URL"
       if [ -n "$api_base" ]; then defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=$api_base"; fi
-      flutter build apk --release --target-platform android-arm64 --build-name "$VERSION_BASE" --build-number "$CI_PIPELINE_IID" $defines
+      # Obfuscation is a deterrent against casual reverse engineering. The symbol files are needed to read a
+      # crash trace of this build; they hold no secret and are kept as a job artifact.
+      flutter build apk --release --target-platform android-arm64 --build-name "$VERSION_BASE" --build-number "$CI_PIPELINE_IID" --obfuscate --split-debug-info=build/symbols $defines
     - rm -f android/release.jks android/key.properties
     - cd ..
     - |
@@ -306,4 +308,5 @@ pages:
   artifacts:
     paths:
       - public
+      - mobile/build/symbols
     expire_in: 30 days
