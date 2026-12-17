@@ -251,6 +251,11 @@ class StaffAccessIntegrationTest {
                         Map.of("reason", "خطأ"))));
         matrix.put("GET /api/patients/{id}/balance", new Operation(200, WITH_FINANCE,
                 f -> get("/api/patients/" + f.patient() + "/balance").session(f.caller().session())));
+        // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
+        matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
+                f -> get("/api/sync/changes").session(f.caller().session())));
+        matrix.put("GET /api/sync/snapshot", new Operation(200, WITH_FINANCE,
+                f -> get("/api/sync/snapshot").param("kind", "LEDGER_ENTRY").session(f.caller().session())));
 
         matrix.put("GET /api/statistics/activity", new Operation(200, EVERYONE, f -> get("/api/statistics/activity")
                 .param("from", today().toString()).param("to", today().toString()).session(f.caller().session())));

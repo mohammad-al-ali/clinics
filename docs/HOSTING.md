@@ -80,3 +80,13 @@ hosting arrangements remain unknown. Verify through authorized
 read-only account inspection if access is available; otherwise ask the owner for
 non-secret plan/credit information. Do not request root credentials or access keys
 in chat.
+
+## Container image (2026-12-17)
+A `Dockerfile` at the repository root builds one image with the server and the web client on one origin;
+`scripts/Build-Image.ps1` builds both, and `deploy/image/README.md` lists the variables. It is written and has
+not been built: Docker is not installed on the development machine. It does not choose a host. Render and
+Supabase were read on 2026-12-17: Render's terms (modified 2026-07-10) list Syria among regions whose users may not
+use the service, and bar health records; Supabase has a similar sanctions clause and needs a business associate
+agreement for health data, and its free plan pauses after a week and has no backups. D57 stands: no deployment may
+rely on a false statement of location.
+

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -64,6 +65,7 @@ class BackendIntegrationTest {
         String database = jdbc.queryForObject("SELECT DATABASE()", String.class);
         assertThat(database).as("Tests must never target an application database")
                 .startsWith("clinics_test_");
+        jdbc.update("DELETE FROM sync_log");
         jdbc.update("DELETE FROM appointments");
         jdbc.update("DELETE FROM login_throttle");
         jdbc.update("DELETE FROM audit_events");
@@ -1004,6 +1006,155 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/patients/" + id).session(second.session())).andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM patients WHERE clinic_id = ?", Long.class, second.clinic()))
                 .isZero();
+    }
+
+    private JsonNode pull(MockHttpSession session, String path) throws Exception {
+        return body(mvc.perform(get(path).session(session)).andExpect(status().isOk()).andReturn());
+    }
+
+    /** Many other changes have happened since, so the few numbers a pull reads again no longer reach back. */
+    private void passTheOverlap(Doctor doctor) {
+        for (int index = 0; index < 120; index++) {
+            jdbc.update("INSERT INTO sync_log (clinic_id, entity, entity_id) VALUES (?, 'PATIENT', ?)",
+                    doctor.clinic(), UUID.randomUUID().toString());
+        }
+    }
+
+    private static List<String> ids(JsonNode items, String field) {
+        var found = new java.util.ArrayList<String>();
+        for (JsonNode item : items) found.add(item.path(field).asString());
+        return found;
+    }
+
+    @Test
+    void aNewDeviceReadsEverythingInPagesAndThenOnlyWhatChanged() throws Exception {
+        Doctor doctor = doctor("sync-one@example.test");
+        List<String> created = new java.util.ArrayList<>();
+        for (int index = 0; index < 3; index++) created.add(patient(doctor, "Synthetic " + index, "000").path("id").asString());
+
+        // Much else happens in the clinic, then the device takes its first copy: pages by id, each patient
+        // once, and the cursor is read before the first one.
+        passTheOverlap(doctor);
+        JsonNode first = pull(doctor.session(), "/api/sync/snapshot?kind=PATIENT&limit=2");
+        assertThat(first.path("items")).hasSize(2);
+        assertThat(first.path("next").asString()).isNotBlank();
+        JsonNode second = pull(doctor.session(), "/api/sync/snapshot?kind=PATIENT&limit=2&after=" + first.path("next").asString());
+        assertThat(second.path("items")).hasSize(1);
+        assertThat(second.has("next")).isFalse();
+        var read = new java.util.ArrayList<>(ids(first.path("items"), "id"));
+        read.addAll(ids(second.path("items"), "id"));
+        assertThat(read).containsExactlyInAnyOrderElementsOf(created);
+        long cursor = first.path("cursor").asLong();
+        JsonNode quiet = pull(doctor.session(), "/api/sync/changes?after=" + cursor);
+        assertThat(quiet.path("patients")).isEmpty();
+
+        // After that the device hears of exactly what changed, in the state it is in now.
+        String booking = UUID.randomUUID().toString();
+        create(doctor, "/api/appointments", booking, Map.of("patientId", created.get(0),
+                "arrivalAt", Instant.now().plus(2, java.time.temporal.ChronoUnit.DAYS).toString())).andExpect(status().isCreated());
+        mvc.perform(put("/api/patients/" + created.get(1)).session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("name", "اسم جديد",
+                        "phone", "000", "sex", "FEMALE", "birthDate", "1990-01-15", "version", 0))))
+                .andExpect(status().isOk());
+        JsonNode changes = pull(doctor.session(), "/api/sync/changes?after=" + cursor);
+        assertThat(ids(changes.path("appointments"), "id")).containsExactly(booking);
+        assertThat(changes.path("appointments").get(0).path("status").asString()).isEqualTo("BOOKED");
+        assertThat(changes.path("patients")).hasSize(1);
+        assertThat(changes.path("patients").get(0).path("name").asString()).isEqualTo("اسم جديد");
+        assertThat(changes.path("more").asBoolean()).isFalse();
+        assertThat(changes.path("cursor").asLong()).isGreaterThan(cursor);
+        // Asking again with the new cursor reads the same changes again, never a different state.
+        JsonNode again = pull(doctor.session(), "/api/sync/changes?after=" + changes.path("cursor").asLong());
+        assertThat(again.path("patients")).hasSize(1);
+        assertThat(again.path("patients").get(0)).isEqualTo(changes.path("patients").get(0));
+    }
+
+    @Test
+    void aSecretaryWithoutFinanceNeverReceivesTheLedgerNorTheMedicalHistory() throws Exception {
+        Doctor doctor = doctor("sync-two@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        create(doctor, "/api/patients/" + patient + "/payments", UUID.randomUUID().toString(),
+                Map.of("amount", "50000", "currency", "SYP")).andExpect(status().isCreated());
+        mvc.perform(put("/api/patients/" + patient + "/medical-history").session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of(
+                        "conditions", List.of("HYPERTENSION"), "version", 0)))).andExpect(status().isOk());
+
+        JsonNode own = pull(doctor.session(), "/api/sync/changes");
+        assertThat(own.path("ledgerEntries")).hasSize(1);
+        assertThat(own.path("medicalHistories")).hasSize(1);
+
+        MockHttpSession secretary = secretaryWithout(doctor, "sync-secretary@example.test", Permission.FINANCE_READ);
+        JsonNode theirs = pull(secretary, "/api/sync/changes");
+        assertThat(theirs.path("patients")).hasSize(1);
+        assertThat(theirs.has("ledgerEntries")).isFalse();
+        assertThat(theirs.path("kinds").toString()).doesNotContain("LEDGER_ENTRY").contains("PATIENT");
+        mvc.perform(get("/api/sync/snapshot?kind=LEDGER_ENTRY").session(secretary)).andExpect(status().isForbidden());
+
+        MockHttpSession noMedical = secretaryWithout(doctor, "sync-nomedical@example.test", Permission.MEDICAL_READ);
+        assertThat(pull(noMedical, "/api/sync/changes").has("medicalHistories")).isFalse();
+        mvc.perform(get("/api/sync/snapshot?kind=MEDICAL_HISTORY").session(noMedical)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/sync/snapshot?kind=NOTHING").session(doctor.session())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aClinicNeverHearsOfAnotherClinicsChanges() throws Exception {
+        Doctor doctor = doctor("sync-three@example.test");
+        Doctor other = doctor("sync-four@example.test");
+        patient(doctor, "Synthetic", "000");
+        JsonNode theirs = pull(other.session(), "/api/sync/changes");
+        assertThat(theirs.path("patients")).isEmpty();
+        assertThat(theirs.path("cursor").asLong()).isZero();
+        assertThat(pull(other.session(), "/api/sync/snapshot?kind=PATIENT").path("items")).isEmpty();
+    }
+
+    @Test
+    void reversingAPaymentAlsoSendsTheEntryThatIsNowReversedAndAFailedChangeSendsNothing() throws Exception {
+        Doctor doctor = doctor("sync-five@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        String entry = body(create(doctor, "/api/patients/" + patient + "/payments", UUID.randomUUID().toString(),
+                Map.of("amount", "50000", "currency", "SYP")).andExpect(status().isCreated()).andReturn()).path("id").asString();
+        passTheOverlap(doctor);
+        long cursor = pull(doctor.session(), "/api/sync/changes").path("cursor").asLong();
+
+        String reversal = UUID.randomUUID().toString();
+        create(doctor, "/api/patients/" + patient + "/ledger/" + entry + "/reversal", reversal, Map.of())
+                .andExpect(status().isCreated());
+        JsonNode changes = pull(doctor.session(), "/api/sync/changes?after=" + cursor);
+        assertThat(ids(changes.path("ledgerEntries"), "id")).containsExactlyInAnyOrder(entry, reversal);
+
+        // A change that is refused leaves nothing to send.
+        String booking = UUID.randomUUID().toString();
+        create(doctor, "/api/appointments", booking, Map.of("patientId", patient,
+                "arrivalAt", Instant.now().plus(1, java.time.temporal.ChronoUnit.DAYS).toString())).andExpect(status().isCreated());
+        passTheOverlap(doctor);
+        long afterBooking = pull(doctor.session(), "/api/sync/changes?after=" + cursor).path("cursor").asLong();
+        long before = count("sync_log");
+        mvc.perform(patch("/api/appointments/" + booking + "/status").session(doctor.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("status", "CANCELLED", "version", 9))))
+                .andExpect(status().isConflict());
+        assertThat(count("sync_log")).isEqualTo(before);
+        assertThat(pull(doctor.session(), "/api/sync/changes?after=" + afterBooking).path("appointments")).isEmpty();
+    }
+
+    @Test
+    void aFirstCopyKeepsOnlyAppointmentsFromThirtyDaysBackToTwelveMonthsAhead() throws Exception {
+        Doctor doctor = doctor("sync-six@example.test");
+        String patient = patient(doctor, "Synthetic", "000").path("id").asString();
+        Map<String, String> days = new java.util.LinkedHashMap<>();
+        days.put("old", Instant.now().minus(60, java.time.temporal.ChronoUnit.DAYS).toString());
+        days.put("soon", Instant.now().plus(2, java.time.temporal.ChronoUnit.DAYS).toString());
+        days.put("far", Instant.now().plus(400, java.time.temporal.ChronoUnit.DAYS).toString());
+        Map<String, String> booked = new java.util.LinkedHashMap<>();
+        for (var day : days.entrySet()) {
+            booked.put(day.getKey(), body(create(doctor, "/api/appointments", UUID.randomUUID().toString(),
+                    Map.of("patientId", patient, "arrivalAt", day.getValue())).andExpect(status().isCreated()).andReturn())
+                    .path("id").asString());
+        }
+        JsonNode copy = pull(doctor.session(), "/api/sync/snapshot?kind=APPOINTMENT");
+        assertThat(ids(copy.path("items"), "id")).containsExactly(booked.get("soon"));
+        // A change to any appointment is still sent, so the device can drop or keep it.
+        assertThat(ids(pull(doctor.session(), "/api/sync/changes").path("appointments"), "id"))
+                .containsExactlyInAnyOrderElementsOf(booked.values());
     }
 
     private Doctor doctor(String email) throws Exception {

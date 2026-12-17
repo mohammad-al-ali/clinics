@@ -15,6 +15,7 @@ import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog;
 
 /**
  * The optional medical history (D25). Every save, including an unchanged «لا تغيير», marks it
@@ -26,7 +27,10 @@ public class MedicalHistoryService {
     private final PatientService patients;
     private final AuditService audit;
 
-    public MedicalHistoryService(JdbcClient jdbc, PatientService patients, AuditService audit) {
+    private final SyncLog sync;
+
+    public MedicalHistoryService(JdbcClient jdbc, PatientService patients, AuditService audit, SyncLog sync) {
+        this.sync = sync;
         this.jdbc = jdbc;
         this.patients = patients;
         this.audit = audit;
@@ -107,6 +111,7 @@ public class MedicalHistoryService {
                 .param("conditions", conditions).param("medications", optional(input.medications()))
                 .param("details", optional(input.details())).param("now", now).param("account", actor.accountId())
                 .update();
+        sync.record(actor, SyncLog.Kind.MEDICAL_HISTORY, patientId);
         audit.record(actor, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
         // What the caller just saved; reading it back here needs no MEDICAL_READ.
         return load(actor.clinicId(), patientId);

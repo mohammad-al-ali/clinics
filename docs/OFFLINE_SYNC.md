@@ -179,7 +179,10 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 ## Increments (each small, reviewable, and shippable)
 1. **Server, no behaviour change for users (done):** client-chosen ids on every create, replay and
    mismatch rules, tests, `openapi.yaml`, migration V17 (a request hash on patients and visits).
-2. **Server:** `sync_log`, the changes feed and the snapshot, permission filtering, tests.
+2. **Server (done):** `sync_log` (migration V18, one row per change written in the transaction of the
+   change), `GET /api/sync/changes` and `GET /api/sync/snapshot`, filtered by the permission that reads
+   each kind, with tests. Log trimming and the «take a new snapshot» signal for a device that is too far
+   behind are not built; they come with the hardening increment.
 3. **Device, read-only:** local database, snapshot and pull, `SyncedClinicStore` reads, behind a
    setting; Android first.
 4. **Device writes, in order of risk:** appointments (book, status, time), then payments and

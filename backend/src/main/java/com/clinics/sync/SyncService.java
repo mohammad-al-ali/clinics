@@ -1,0 +1,227 @@
+package com.clinics.sync;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.clinics.identity.Actor;
+import com.clinics.patients.MedicalCondition;
+import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog.Kind;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * What a device that keeps a local copy reads: the first copy in pages, then what changed after a
+ * cursor (OFFLINE_SYNC.md). Everything is limited to the caller's clinic, and a kind of data the
+ * caller may not read (D33) is never sent: not in a page, and not in the changes.
+ */
+@Service
+public class SyncService {
+    /** A change that committed late still has a lower number than one a reader has already seen; this many are read again. */
+    static final int OVERLAP = 100;
+    static final int MIN_LIMIT = 200;
+    static final int MAX_LIMIT = 1000;
+    /** Appointments a device keeps: from 30 days back to 12 months ahead (D78). */
+    static final int DAYS_BACK = 30;
+    static final int DAYS_AHEAD = 365;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncPatient(String id, String name, String phone, String sex, LocalDate birthDate,
+            boolean birthDateEstimated, String address, String occupation, String referralSource, String notes,
+            Instant createdAt, long version) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncAppointment(String id, String patientId, Instant arrivalAt, String status, long version,
+            String reason, String note, String statusNote, Instant createdAt) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncMedicalHistory(String patientId, List<MedicalCondition> conditions, String medications,
+            String details, Instant reviewedAt, long version) {}
+
+    public record SyncProcedure(String description, String toothCode) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncVisit(String id, String patientId, Instant occurredAt, Instant createdAt, String notes,
+            List<SyncProcedure> procedures) {}
+
+    /** A reversed entry is the one another entry points to through {@code reversesId}; it is not stored twice. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncLedgerEntry(String id, String patientId, String kind, String amount, String currency,
+            LocalDate date, String method, String visitId, String reversesId, String note, Instant createdAt) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Changes(long cursor, boolean more, List<String> kinds, Instant serverTime, List<SyncPatient> patients,
+            List<SyncAppointment> appointments, List<SyncMedicalHistory> medicalHistories, List<SyncVisit> visits,
+            List<SyncLedgerEntry> ledgerEntries) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Page(String kind, long cursor, List<?> items, String next) {}
+
+    private record Row(long seq, String entity, String id) {}
+
+    private final JdbcClient jdbc;
+
+    public SyncService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** The kinds the caller may read, in a fixed order; a device that sees this list change takes a new snapshot. */
+    public static List<Kind> kinds(Actor actor) {
+        return Arrays.stream(Kind.values()).filter(kind -> actor.can(kind.reads())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Changes changes(Actor actor, long after, int limit) {
+        List<Kind> allowed = kinds(actor);
+        List<String> names = allowed.stream().map(Kind::name).toList();
+        String clinic = actor.clinicId();
+        long newest = newest(clinic);
+        List<Row> rows = names.isEmpty() ? List.of() : jdbc.sql("""
+                SELECT seq, entity, entity_id FROM sync_log
+                WHERE clinic_id = :clinic AND seq > :from AND seq <= :newest AND entity IN (:kinds)
+                ORDER BY seq LIMIT :limit
+                """)
+                .param("clinic", clinic).param("from", Math.max(0, after - OVERLAP)).param("newest", newest)
+                .param("kinds", names).param("limit", limit + 1)
+                .query((rs, row) -> new Row(rs.getLong("seq"), rs.getString("entity"), rs.getString("entity_id"))).list();
+        boolean more = rows.size() > limit;
+        if (more) rows = rows.subList(0, limit);
+        // Without more to come the cursor is the newest number: rows of kinds this caller cannot read are passed.
+        long cursor = more ? rows.get(rows.size() - 1).seq() : Math.max(after, newest);
+
+        var ids = new HashMap<Kind, Set<String>>();
+        for (Row row : rows) ids.computeIfAbsent(Kind.valueOf(row.entity()), k -> new LinkedHashSet<>()).add(row.id());
+        return new Changes(cursor, more, names, Instant.now(),
+                fetch(allowed, Kind.PATIENT, clinic, ids, SyncPatient.class),
+                fetch(allowed, Kind.APPOINTMENT, clinic, ids, SyncAppointment.class),
+                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, ids, SyncMedicalHistory.class),
+                fetch(allowed, Kind.VISIT, clinic, ids, SyncVisit.class),
+                fetch(allowed, Kind.LEDGER_ENTRY, clinic, ids, SyncLedgerEntry.class));
+    }
+
+    /**
+     * One page of a kind, by id. The cursor is read before the first row, so what changes while the pages
+     * are being read is found again in the changes after it.
+     */
+    @Transactional(readOnly = true)
+    public Page snapshot(Actor actor, Kind kind, String after, int limit) {
+        actor.require(kind.reads());
+        String clinic = actor.clinicId();
+        long cursor = newest(clinic);
+        List<?> items = query(kind, clinic, null, after == null ? "" : after, limit + 1);
+        String next = null;
+        if (items.size() > limit) {
+            items = items.subList(0, limit);
+            next = idOf(items.get(limit - 1));
+        }
+        return new Page(kind.name(), cursor, items, next);
+    }
+
+    private long newest(String clinic) {
+        return jdbc.sql("SELECT COALESCE(MAX(seq), 0) FROM sync_log WHERE clinic_id = :clinic")
+                .param("clinic", clinic).query(Long.class).single();
+    }
+
+    /** Null, so it is left out of the answer, for a kind the caller may not read. */
+    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, Map<Kind, Set<String>> ids, Class<T> type) {
+        if (!allowed.contains(kind)) return null;
+        Set<String> wanted = ids.get(kind);
+        if (wanted == null) return List.of();
+        return query(kind, clinic, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast).toList();
+    }
+
+    private static String idOf(Object item) {
+        return switch (item) {
+            case SyncPatient value -> value.id();
+            case SyncAppointment value -> value.id();
+            case SyncMedicalHistory value -> value.patientId();
+            case SyncVisit value -> value.id();
+            case SyncLedgerEntry value -> value.id();
+            default -> throw new IllegalStateException("Not a synced item.");
+        };
+    }
+
+    /** Rows of one kind, either the given ids or the ones after an id, always in id order. */
+    private List<?> query(Kind kind, String clinic, List<String> ids, String after, int limit) {
+        String key = kind == Kind.MEDICAL_HISTORY ? "patient_id" : "id";
+        String where = "WHERE clinic_id = :clinic AND " + (ids != null ? key + " IN (:ids)" : key + " > :after")
+                + (ids == null ? scope(kind) : "") + " ORDER BY " + key + " LIMIT :limit";
+        return switch (kind) {
+            case PATIENT -> run("SELECT id, name, phone, sex, birth_date, birth_date_estimated, address, occupation, "
+                    + "referral_source, notes, created_at, version FROM patients " + where, clinic, ids, after, limit,
+                    (rs, row) -> new SyncPatient(rs.getString("id"), rs.getString("name"), rs.getString("phone"),
+                            rs.getString("sex"), rs.getObject("birth_date", LocalDate.class),
+                            rs.getBoolean("birth_date_estimated"), rs.getString("address"), rs.getString("occupation"),
+                            rs.getString("referral_source"), rs.getString("notes"), utc(rs.getObject("created_at", LocalDateTime.class)),
+                            rs.getLong("version")));
+            case APPOINTMENT -> run("SELECT id, patient_id, arrival_at, status, version, reason, note, status_note, "
+                    + "created_at FROM appointments " + where, clinic, ids, after, limit,
+                    (rs, row) -> new SyncAppointment(rs.getString("id"), rs.getString("patient_id"),
+                            utc(rs.getObject("arrival_at", LocalDateTime.class)), rs.getString("status"), rs.getLong("version"),
+                            rs.getString("reason"), rs.getString("note"), rs.getString("status_note"),
+                            utc(rs.getObject("created_at", LocalDateTime.class))));
+            case MEDICAL_HISTORY -> run("SELECT patient_id, conditions, medications, details, reviewed_at, version "
+                    + "FROM patient_medical_histories " + where, clinic, ids, after, limit,
+                    (rs, row) -> new SyncMedicalHistory(rs.getString("patient_id"),
+                            MedicalCondition.parse(rs.getString("conditions")), rs.getString("medications"),
+                            rs.getString("details"), utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version")));
+            case VISIT -> visits(clinic, where, ids, after, limit);
+            case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
+                    + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,
+                    (rs, row) -> new SyncLedgerEntry(rs.getString("id"), rs.getString("patient_id"), rs.getString("kind"),
+                            rs.getBigDecimal("amount").toPlainString(), rs.getString("currency"),
+                            rs.getObject("entry_date", LocalDate.class), rs.getString("method"), rs.getString("visit_id"),
+                            rs.getString("reverses_id"), rs.getString("note"), utc(rs.getObject("created_at", LocalDateTime.class))));
+        };
+    }
+
+    /** A page of appointments holds only the ones a device keeps; the changes carry any appointment that moved. */
+    private static String scope(Kind kind) {
+        return kind != Kind.APPOINTMENT ? "" : " AND arrival_at >= UTC_TIMESTAMP() - INTERVAL " + DAYS_BACK
+                + " DAY AND arrival_at < UTC_TIMESTAMP() + INTERVAL " + DAYS_AHEAD + " DAY";
+    }
+
+    private List<SyncVisit> visits(String clinic, String where, List<String> ids, String after, int limit) {
+        List<SyncVisit> heads = run("SELECT id, patient_id, occurred_at, created_at, notes FROM dental_visits " + where,
+                clinic, ids, after, limit,
+                (rs, row) -> new SyncVisit(rs.getString("id"), rs.getString("patient_id"),
+                        utc(rs.getObject("occurred_at", LocalDateTime.class)), utc(rs.getObject("created_at", LocalDateTime.class)),
+                        rs.getString("notes"), List.of()));
+        if (heads.isEmpty()) return heads;
+        var procedures = new HashMap<String, List<SyncProcedure>>();
+        jdbc.sql("SELECT visit_id, description, tooth_code FROM dental_visit_procedures WHERE visit_id IN (:ids) "
+                        + "ORDER BY visit_id, line_number")
+                .param("ids", heads.stream().map(SyncVisit::id).toList())
+                .query((RowCallbackHandler) rs -> procedures.computeIfAbsent(rs.getString("visit_id"), k -> new ArrayList<>())
+                        .add(new SyncProcedure(rs.getString("description"), rs.getString("tooth_code"))));
+        return heads.stream().map(visit -> new SyncVisit(visit.id(), visit.patientId(), visit.occurredAt(),
+                visit.createdAt(), visit.notes(), List.copyOf(procedures.getOrDefault(visit.id(), List.of())))).toList();
+    }
+
+    private <T> List<T> run(String sql, String clinic, List<String> ids, String after, int limit,
+            org.springframework.jdbc.core.RowMapper<T> mapper) {
+        var statement = jdbc.sql(sql).param("clinic", clinic).param("limit", limit);
+        statement = ids != null ? statement.param("ids", ids) : statement.param("after", after);
+        return statement.query(mapper).list();
+    }
+
+    private static Instant utc(LocalDateTime time) {
+        return time == null ? null : time.toInstant(ZoneOffset.UTC);
+    }
+
+    public static ApiException unknownKind() {
+        return ApiException.invalid("Unknown kind of data.");
+    }
+}

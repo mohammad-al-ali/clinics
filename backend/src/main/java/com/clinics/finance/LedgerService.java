@@ -18,6 +18,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog;
 import com.clinics.shared.Fingerprints;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -78,7 +79,11 @@ public class LedgerService implements LedgerLookup {
     private final AuditService audit;
     private final ObjectMapper json;
 
-    public LedgerService(JdbcClient jdbc, PatientService patients, AuditService audit, ObjectMapper json) {
+    private final SyncLog sync;
+
+    public LedgerService(JdbcClient jdbc, PatientService patients, AuditService audit, ObjectMapper json,
+            SyncLog sync) {
+        this.sync = sync;
         this.jdbc = jdbc;
         this.patients = patients;
         this.audit = audit;
@@ -152,6 +157,7 @@ public class LedgerService implements LedgerLookup {
         } catch (DuplicateKeyException taken) {
             throw Fingerprints.idInUse();
         }
+        sync.record(actor, SyncLog.Kind.LEDGER_ENTRY, id);
         audit.record(actor, action, id, 0);
         return get(clinic, patient, id);
     }
@@ -197,6 +203,9 @@ public class LedgerService implements LedgerLookup {
         } catch (DuplicateKeyException taken) {
             throw Fingerprints.idInUse();
         }
+        // The original changes too: it is now reversed.
+        sync.record(actor, SyncLog.Kind.LEDGER_ENTRY, id);
+        sync.record(actor, SyncLog.Kind.LEDGER_ENTRY, original.id());
         audit.record(actor, AuditService.Action.LEDGER_ENTRY_REVERSED, id, 0);
         return get(clinic, patient, id);
     }

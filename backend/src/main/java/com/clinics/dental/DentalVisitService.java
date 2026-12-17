@@ -19,6 +19,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog;
 import com.clinics.shared.Fingerprints;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -40,8 +41,11 @@ public class DentalVisitService implements VisitLookup {
     private final LedgerService ledger;
     private final AuditService audit;
 
+    private final SyncLog sync;
+
     public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit,
-            ObjectMapper json) {
+            ObjectMapper json, SyncLog sync) {
+        this.sync = sync;
         this.json = json;
         this.jdbc = jdbc;
         this.patients = patients;
@@ -108,6 +112,7 @@ public class DentalVisitService implements VisitLookup {
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
         if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.feeEntryId(), request.fee(), occurred);
+        sync.record(actor, SyncLog.Kind.VISIT, id);
         audit.record(actor, AuditService.Action.VISIT_RECORDED, id, 0);
         return new Visit(id, occurred, created, notes, procedures);
     }

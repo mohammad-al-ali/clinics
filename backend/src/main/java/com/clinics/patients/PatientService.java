@@ -23,6 +23,7 @@ import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog;
 import com.clinics.shared.Fingerprints;
 import com.clinics.shared.ArabicText;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -39,10 +40,12 @@ public class PatientService implements PatientLookup {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final ObjectMapper json;
-    public PatientService(JdbcClient jdbc, AuditService audit, ObjectMapper json) {
+    private final SyncLog sync;
+    public PatientService(JdbcClient jdbc, AuditService audit, ObjectMapper json, SyncLog sync) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.json = json;
+        this.sync = sync;
     }
 
     /**
@@ -134,6 +137,7 @@ public class PatientService implements PatientLookup {
             // A request with the same key got in between, or the id is another clinic's record.
             return repeat(actor, id, hash).orElseThrow(Fingerprints::idInUse);
         }
+        sync.record(actor, SyncLog.Kind.PATIENT, id);
         audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
     }
@@ -158,6 +162,7 @@ public class PatientService implements PatientLookup {
         jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
                 .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
                 .param("phone", optional(input.phone())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        sync.record(actor, SyncLog.Kind.PATIENT, id);
         audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
     }
@@ -225,6 +230,7 @@ public class PatientService implements PatientLookup {
         if (changed == 0) {
             throw ApiException.conflict("STALE_VERSION", "Reload the patient before applying changes.");
         }
+        sync.record(actor, SyncLog.Kind.PATIENT, id);
         audit.record(actor, AuditService.Action.PATIENT_UPDATED, id, patient.version());
         return visible(actor, patient);
     }

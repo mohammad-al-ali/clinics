@@ -1086,6 +1086,52 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/sync/snapshot:
+    get:
+      operationId: syncSnapshot
+      tags: [Sync]
+      description: >-
+        The first copy of one kind of data for a device that keeps a local database (OFFLINE_SYNC.md, D34, D72), in pages
+        ordered by id. Requires the permission that reads the kind (PATIENTS_READ, APPOINTMENTS_READ, MEDICAL_READ,
+        VISITS_READ, FINANCE_READ); without it the answer is 403, so a secretary never receives financial data (D33).
+        Own clinic only. The cursor is read before the first row of each page: use the one of the first page of the first
+        kind, read everything, then pull the changes after it. Appointments are those from 30 days back to 12 months
+        ahead; the changes carry any appointment that moved.
+      parameters:
+        - {in: query, name: kind, required: true, schema: {$ref: '#/components/schemas/SyncKind'}}
+        - {in: query, name: after, description: The id of the last item of the page before., schema: {type: string, maxLength: 36}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 1000, default: 500}}
+      responses:
+        '200':
+          description: One page; next is the id to send as after for the next page and is absent on the last one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/sync/changes:
+    get:
+      operationId: syncChanges
+      tags: [Sync]
+      description: >-
+        What changed in the caller's clinic after a cursor, each item in the state it has now, only for the kinds the
+        caller may read (listed in kinds; when that list changes the device takes a new snapshot). The last 100 numbers
+        before the cursor are read again so a change that committed late is not missed, so an item may arrive more than
+        once: applying it twice changes nothing. When more is true, ask again with the returned cursor. Nothing is
+        deleted, so there are no deletions to send. A reversed ledger entry is the one another entry points to through
+        reversesId.
+      parameters:
+        - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 200, maximum: 1000, default: 500}}
+      responses:
+        '200':
+          description: The changes and the cursor to send next.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncChanges'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /api/health:
     get:
       operationId: getHealth
@@ -1190,6 +1236,104 @@ components:
         createdAt: {type: string, format: date-time}
         notes: {type: string, nullable: true, maxLength: 4000}
         procedures: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
+    SyncKind:
+      type: string
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY]
+    SyncPatient:
+      type: object
+      required: [id, name, birthDateEstimated, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        phone: {type: string}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        birthDate: {type: string, format: date}
+        birthDateEstimated: {type: boolean}
+        address: {type: string}
+        occupation: {type: string}
+        referralSource: {type: string}
+        notes: {type: string}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    SyncAppointment:
+      type: object
+      required: [id, patientId, arrivalAt, status, version, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        arrivalAt: {type: string, format: date-time}
+        status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED, NO_SHOW]}
+        version: {type: integer, format: int64}
+        reason: {type: string}
+        note: {type: string}
+        statusNote: {type: string}
+        createdAt: {type: string, format: date-time}
+    SyncMedicalHistory:
+      type: object
+      required: [patientId, conditions, reviewedAt, version]
+      properties:
+        patientId: {type: string, format: uuid}
+        conditions: {type: array, items: {type: string}}
+        medications: {type: string}
+        details: {type: string}
+        reviewedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    SyncVisit:
+      type: object
+      required: [id, patientId, occurredAt, createdAt, procedures]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        notes: {type: string}
+        procedures: {type: array, items: {$ref: '#/components/schemas/DentalProcedure'}}
+    SyncLedgerEntry:
+      type: object
+      required: [id, patientId, kind, amount, currency, date, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        amount: {type: string}
+        currency: {type: string, enum: [SYP, USD]}
+        date: {type: string, format: date}
+        method: {type: string}
+        visitId: {type: string, format: uuid}
+        reversesId: {type: string, format: uuid}
+        note: {type: string}
+        createdAt: {type: string, format: date-time}
+    SyncPage:
+      type: object
+      required: [kind, cursor, items]
+      properties:
+        kind: {$ref: '#/components/schemas/SyncKind'}
+        cursor: {type: integer, format: int64}
+        items:
+          type: array
+          description: Items of the kind named in kind, in id order.
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/SyncPatient'}
+              - {$ref: '#/components/schemas/SyncAppointment'}
+              - {$ref: '#/components/schemas/SyncMedicalHistory'}
+              - {$ref: '#/components/schemas/SyncVisit'}
+              - {$ref: '#/components/schemas/SyncLedgerEntry'}
+        next: {type: string}
+    SyncChanges:
+      type: object
+      required: [cursor, more, kinds, serverTime]
+      description: A kind the caller may not read is left out, together with its list.
+      properties:
+        cursor: {type: integer, format: int64}
+        more: {type: boolean}
+        kinds: {type: array, items: {$ref: '#/components/schemas/SyncKind'}}
+        serverTime: {type: string, format: date-time, description: The server's clock, so a device can notice that its own is wrong.}
+        patients: {type: array, items: {$ref: '#/components/schemas/SyncPatient'}}
+        appointments: {type: array, items: {$ref: '#/components/schemas/SyncAppointment'}}
+        medicalHistories: {type: array, items: {$ref: '#/components/schemas/SyncMedicalHistory'}}
+        visits: {type: array, items: {$ref: '#/components/schemas/SyncVisit'}}
+        ledgerEntries: {type: array, items: {$ref: '#/components/schemas/SyncLedgerEntry'}}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]

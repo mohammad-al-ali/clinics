@@ -25,6 +25,7 @@ import com.clinics.patients.MedicalCondition;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
+import com.clinics.sync.SyncLog;
 import com.clinics.shared.Fingerprints;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -36,7 +37,11 @@ public class AppointmentService implements AppointmentLookup {
     private final ObjectMapper json;
     private final AuditService audit;
 
-    public AppointmentService(JdbcClient jdbc, PatientService patients, ObjectMapper json, AuditService audit) {
+    private final SyncLog sync;
+
+    public AppointmentService(JdbcClient jdbc, PatientService patients, ObjectMapper json, AuditService audit,
+            SyncLog sync) {
+        this.sync = sync;
         this.jdbc = jdbc;
         this.patients = patients;
         this.json = json;
@@ -134,6 +139,7 @@ public class AppointmentService implements AppointmentLookup {
             throw Fingerprints.idInUse();
         }
         // Only a new booking is audited; a retry with the same key returned earlier.
+        sync.record(actor, SyncLog.Kind.APPOINTMENT, id);
         audit.record(actor, AuditService.Action.APPOINTMENT_BOOKED, id, 0);
         return visible(actor, load(clinicId, id));
     }
@@ -224,6 +230,7 @@ public class AppointmentService implements AppointmentLookup {
         }
         jdbc.sql("UPDATE appointments SET arrival_at = :arrival, version = version + 1 WHERE clinic_id = :clinic AND id = :id")
                 .param("arrival", arrival).param("clinic", clinicId).param("id", id).update();
+        sync.record(actor, SyncLog.Kind.APPOINTMENT, id);
         audit.record(actor, AuditService.Action.APPOINTMENT_RESCHEDULED, id, current.version() + 1);
         return visible(actor, load(clinicId, id));
     }
@@ -258,6 +265,7 @@ public class AppointmentService implements AppointmentLookup {
         jdbc.sql("UPDATE appointments SET status = :status, status_note = :note, version = version + 1 "
                         + "WHERE clinic_id = :clinic AND id = :id")
                 .param("status", target.name()).param("note", note).param("clinic", clinicId).param("id", id).update();
+        sync.record(actor, SyncLog.Kind.APPOINTMENT, id);
         audit.record(actor, AuditService.Action.APPOINTMENT_STATUS_CHANGED, id, current.version() + 1);
         return visible(actor, load(clinicId, id));
     }
