@@ -167,5 +167,6 @@ See [Hosting](HOSTING.md) for limitations.
 - [First milestone](FIRST_MILESTONE.md): bounded Flutter/Safari feasibility prototype.
 - [Backend milestone](BACKEND_MILESTONE.md): current backend slice and verification.
 - [Offline and sync](OFFLINE_SYNC.md): the proposed design for D34 and D72 and its open questions.
+- [Platform readiness](PLATFORM_READINESS.md): proposal of 2026-12-17 for updates, licensing, the admin app, and SaaS readiness; awaiting the owner's approval.
 - [Dental records](DENTAL_RECORDS.md): dentition/FDI decisions and pending visit design.
 - [Design system](DESIGN_SYSTEM.md): confirmed look, proposed tokens, components, and responsive rules.
