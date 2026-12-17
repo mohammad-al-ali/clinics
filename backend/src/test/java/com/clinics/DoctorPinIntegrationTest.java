@@ -308,6 +308,8 @@ class DoctorPinIntegrationTest {
         jdbc.update("INSERT INTO clinics (id, doctor_id, name, timezone) VALUES (?, ?, 'عيادة قديمة', ?)", clinic, account, ZONE);
         jdbc.update("INSERT INTO clinic_memberships (id, clinic_id, account_id, role, treats_patients, status, created_at) "
                 + "VALUES (?, ?, ?, 'DOCTOR', TRUE, 'ACTIVE', NOW(6))", UUID.randomUUID().toString(), clinic, account);
+        // A clinic written by hand has no licence; the migration gave every older clinic one, so this one gets the same.
+        jdbc.update("INSERT INTO clinic_license (clinic_id, status, version, updated_at) VALUES (?, 'ACTIVE', 0, NOW(6))", clinic);
 
         // The old password signs in as it is; nothing about its shape is asked at sign-in.
         assertThat(status(login("old-doctor@example.test", PIN, "10.13.0.3"))).as("a PIN she never chose").isEqualTo(401);

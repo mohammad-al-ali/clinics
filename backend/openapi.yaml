@@ -1430,7 +1430,7 @@ components:
       allOf:
         - {$ref: '#/components/schemas/Clinic'}
         - type: object
-          required: [accountId, accountName, hasPhoto, role, permissions]
+          required: [accountId, accountName, hasPhoto, role, permissions, license]
           properties:
             accountId: {type: string, format: uuid, description: The signed-in account. Equal to doctorId for the clinic's doctor.}
             accountName: {type: string, maxLength: 80, description: 'The display name of the signed-in person, with the same fallback as StaffMember.name. The inherited name is the clinic''s.'}
@@ -1439,6 +1439,27 @@ components:
             role: {$ref: '#/components/schemas/Role'}
             jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
             permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}, description: The keys the caller holds now.}
+            license: {$ref: '#/components/schemas/LicenseSummary'}
+    LicenseStatus:
+      type: string
+      description: >-
+        What applies to the clinic now. A TRIAL or ACTIVE licence that has reached its date is reported as EXPIRED. The
+        server's clock decides, never the device's.
+      enum: [TRIAL, ACTIVE, SUSPENDED, EXPIRED, REVOKED]
+    Enforcement:
+      type: string
+      description: >-
+        What an unusable licence does. READ_ONLY keeps every read and refuses every write (LICENSE_READ_ONLY). BLOCK refuses every
+        route except signing in and out and the caller's own account (LICENSE_BLOCKED). Neither deletes data.
+      enum: [READ_ONLY, BLOCK]
+    LicenseSummary:
+      type: object
+      required: [status]
+      properties:
+        status: {$ref: '#/components/schemas/LicenseStatus'}
+        endsAt: {type: string, format: date-time, description: 'The end of the current trial or licence period, or the date it ended; absent when there is none.'}
+        enforcement: {$ref: '#/components/schemas/Enforcement'}
+      description: Absent enforcement means the licence is usable.
     Sex:
       type: string
       enum: [MALE, FEMALE]
@@ -1863,7 +1884,7 @@ components:
         whose account password was replaced (by the doctor, or by the person from another session) after the session was opened (AUTHENTICATION_REQUIRED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Forbidden:
-      description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED), or public registration is closed (REGISTRATION_CLOSED).
+      description: Missing/invalid CSRF token, or the caller lacks the permission the operation needs (ACCESS_DENIED), or public registration is closed (REGISTRATION_CLOSED), or the clinic's licence does not allow the request (LICENSE_READ_ONLY for a write, LICENSE_BLOCKED for any request).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     NotFound:
       description: Missing resource or resource belongs to another clinic; ownership is not disclosed.

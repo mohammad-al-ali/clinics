@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.clinics.licensing.LicenseService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -30,9 +31,11 @@ public class AuthController {
     private final ClinicContext clinics;
     private final PasswordService passwords;
     private final AccountProfileService profiles;
+    private final LicenseService licenses;
 
     public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords,
-                          AccountProfileService profiles) {
+                          AccountProfileService profiles, LicenseService licenses) {
+        this.licenses = licenses;
         this.registrations = registrations;
         this.clinics = clinics;
         this.passwords = passwords;
@@ -59,7 +62,8 @@ public class AuthController {
      */
     public record Me(String id, String doctorId, String name, String timezone, String accountId, String accountName,
                      @JsonInclude(JsonInclude.Include.NON_NULL) String accountPhone, boolean hasPhoto, Role role,
-                     @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, List<Permission> permissions) {}
+                     @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, List<Permission> permissions,
+                     LicenseService.Effective license) {}
 
     @GetMapping("/csrf")
     public CsrfResponse csrf(CsrfToken token) {
@@ -87,7 +91,8 @@ public class AuthController {
         ClinicContext.Clinic clinic = actor.clinic();
         AccountProfileService.Profile profile = profiles.profile(actor);
         return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), profile.name(),
-                profile.phone(), profile.hasPhoto(), actor.role(), actor.jobTitle(), List.copyOf(actor.permissions()));
+                profile.phone(), profile.hasPhoto(), actor.role(), actor.jobTitle(), List.copyOf(actor.permissions()),
+                licenses.effective(clinic.id()));
     }
 
     /** The caller's own photo. Served as plain bytes that no browser or proxy keeps. */

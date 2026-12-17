@@ -70,6 +70,8 @@ class ContractTest {
                 Map.entry("VisitProcedure", com.clinics.dental.VisitProcedure.class),
                 Map.entry("Permission", com.clinics.identity.Permission.class),
                 Map.entry("Role", com.clinics.identity.Role.class),
+                Map.entry("LicenseStatus", com.clinics.licensing.LicenseStatus.class),
+                Map.entry("Enforcement", com.clinics.licensing.Enforcement.class),
                 Map.entry("Currency", com.clinics.finance.Currency.class),
                 Map.entry("PaymentMethod", com.clinics.finance.PaymentMethod.class),
                 Map.entry("AuditAction", com.clinics.audit.AuditService.Action.class),

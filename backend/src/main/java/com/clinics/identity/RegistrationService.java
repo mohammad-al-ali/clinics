@@ -10,6 +10,8 @@ import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.clinics.licensing.LicenseService;
+import com.clinics.licensing.LicenseStatus;
 import com.clinics.shared.ApiException;
 
 /** Creates a clinic together with its doctor's account and membership. */
@@ -17,10 +19,12 @@ import com.clinics.shared.ApiException;
 public class RegistrationService {
     private final JdbcClient jdbc;
     private final Accounts accounts;
+    private final LicenseService licenses;
 
-    public RegistrationService(JdbcClient jdbc, Accounts accounts) {
+    public RegistrationService(JdbcClient jdbc, Accounts accounts, LicenseService licenses) {
         this.jdbc = jdbc;
         this.accounts = accounts;
+        this.licenses = licenses;
     }
 
     /**
@@ -60,6 +64,9 @@ public class RegistrationService {
         jdbc.sql("INSERT INTO clinics (id, doctor_id, name, timezone) VALUES (:id, :doctor, :name, :timezone)")
                 .param("id", clinicId).param("doctor", doctor.id()).param("name", request.clinicName().strip())
                 .param("timezone", request.timezone()).update();
+        // Every clinic has a licence from the moment it exists. ACTIVE with no end date keeps the current behaviour;
+        // the owner sets a trial or an end date from the admin app (P3 of docs/PLATFORM_READINESS.md).
+        licenses.apply(clinicId, new LicenseService.Change(LicenseStatus.ACTIVE, null, null, null, null, "clinic created"), "system");
         jdbc.sql("""
                 INSERT INTO clinic_memberships (id, clinic_id, account_id, role, treats_patients, status, created_at)
                 VALUES (:id, :clinic, :account, 'DOCTOR', TRUE, 'ACTIVE', :now)

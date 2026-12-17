@@ -1,6 +1,6 @@
 # Platform readiness: updates, licensing, admin app, offline, and SaaS
 
-Status: **proposal of 2026-12-17, awaiting the owner's approval.** Nothing in this document is built or decided.
+Status: **proposal of 2026-12-17.** The owner answered "keep going" on the same day; this is read as approval to start with the recommended defaults (the answers to section 17 were not given one by one, so each is still open and may be changed). Built so far: P1 (Android backup off, obfuscated release build) and P2 (the clinic licence on the server, see [Progress](#progress)). Everything else here is still a proposal.
 It answers the owner's request of 2026-12-17. The owner's 16 deliverables map to sections as follows: assessment 1;
 gap analysis 2; architecture and diagrams 3; technology 4; database and API 5 (enforcement 6); threat model 7;
 update distribution 8; offline licensing 9; admin app 10; testing 11; cloud migration and sync 12; roadmap 13;
@@ -11,6 +11,12 @@ decision disagree, the decision wins until the owner changes it.
 
 Facts about the code were read on 2026-12-17. Facts about outside services come from the sources linked in
 [References](#references) and were not re-verified beyond what is stated; they must be re-checked before any spending.
+
+## Progress
+| Stage | State |
+| --- | --- |
+| P1 | Done 2026-12-17: `allowBackup` is off in the manifest, and the release build is obfuscated with its symbol files kept as a CI artifact. The manifest was checked for syntax only; no Android build and no CI run happened (the CI job has never run). |
+| P2 | Server built 2026-12-17: migration V19 (`clinic_license`, `license_event`), `licensing` package, `LicenseFilter` after the membership check, `license` in `GET /api/auth/me`, a licence for every new clinic. Defaults chosen without the owner: a clinic created through registration is ACTIVE with no end date; an expired licence is READ_ONLY (D48), a suspended one BLOCK, a revoked one always BLOCK; a clinic with no licence row is blocked. Nothing sets a trial yet: that is the admin app (P3). See the test results in the commit message. |
 
 ## 0. Summary
 

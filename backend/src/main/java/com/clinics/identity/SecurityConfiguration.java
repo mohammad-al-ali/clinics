@@ -14,6 +14,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import com.clinics.audit.AuditService;
+import com.clinics.licensing.LicenseService;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -74,7 +75,7 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, SessionStamp stamps, LoginThrottle throttle,
                                  AuditService audit, SecurityProperties security,
-                                 RegistrationProperties registration) throws Exception {
+                                 RegistrationProperties registration, LicenseService licenses) throws Exception {
         http.headers(headers -> headers
                     // On every response. Strict-Transport-Security is written by Spring Security only when
                     // the request is secure, which behind a proxy comes from X-Forwarded-Proto.
@@ -106,6 +107,8 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
                 .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
+                // After the caller is known to be a current member: the clinic's licence (P2 of docs/PLATFORM_READINESS.md).
+                .addFilterAfter(new LicenseFilter(clinics, licenses), ActiveMembershipFilter.class)
                 // A closed registration answers before anything else, even before the CSRF check.
                 .addFilterBefore(new RegistrationGate(registration), CsrfFilter.class)
                 // A locked identifier or address answers 429 before the password is looked at.
