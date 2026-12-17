@@ -17,6 +17,7 @@ Facts about the code were read on 2026-12-17. Facts about outside services come 
 | --- | --- |
 | P1 | Done 2026-12-17: `allowBackup` is off in the manifest, and the release build is obfuscated with its symbol files kept as a CI artifact. The manifest was checked for syntax only; no Android build and no CI run happened (the CI job has never run). |
 | P2 | Server built 2026-12-17: migration V19 (`clinic_license`, `license_event`), `licensing` package, `LicenseFilter` after the membership check, `license` in `GET /api/auth/me`, a licence for every new clinic. Defaults chosen without the owner: a clinic created through registration is ACTIVE with no end date; an expired licence is READ_ONLY (D48), a suspended one BLOCK, a revoked one always BLOCK; a clinic with no licence row is blocked. Nothing sets a trial yet: that is the admin app (P3). See the test results in the commit message. |
+| P3a | Server built 2026-12-17 (D79): migration V20 (`admin_user`, `admin_recovery_code`, `admin_session`, hash-chained `admin_audit`), package `com.clinics.admin`. Sign-in is a password, then an authenticator code (RFC 6238 on the JDK's HMAC, one use per 30 second step) or a recovery code; the first sign-in only allows setting the authenticator up. Tokens are random, stored as SHA-256, 15 minutes idle and 12 hours at most, with no cookie and no servlet session, on their own security chain; a clinic session and an administrator token cannot stand in for each other. Failures use the existing durable throttle. The authenticator secret is sealed with AES-GCM under `CLINICS_SECRET_KEY`. The first administrator comes from `CLINICS_ADMIN_USERNAME` and `CLINICS_ADMIN_PASSWORD` at start-up, only when there is none. 660 backend tests pass on a disposable MySQL. Not built: clinic and licence routes for the admin (P3b), the admin APK (P3c, needs a screen design the owner approves, D53), and no `openapi.yaml` entry yet for `/admin/api` (to add with P3b). |
 
 ## 0. Summary
 
@@ -196,7 +197,7 @@ Principles:
 | Download | Own downloader: HTTP `Range`, a journal of verified chunks, WorkManager, exponential backoff with jitter | Per-chunk verification and exact resume; the system `DownloadManager` resumes but cannot verify chunks | `DownloadManager` alone |
 | Delta tool | Decide after measuring: `zstd --patch-from`, HDiffPatch, and a file-by-file (decompress before diff) method on two real APKs | Public evidence is vendor-made or not about Flutter APKs ([patch tools](#references)) | Choosing now, by reputation |
 | Admin MFA | Authenticator-app codes (TOTP) with recovery codes first; passkeys second | Simple and offline; Spring Security 7 has passkeys but a known serialization problem with persisted sessions was reported ([passkeys](#references)), so verify before relying on it | SMS codes (cost and unreliability in Syria) |
-| Admin client | Flutter web app on its own origin, installed on the owner's phone as a web app | One user, no offline need, no second APK to sign, ship, and update, no powerful credential sitting in an APK. Needs the stable HTTPS origin (DECISIONS pending 9). | Separate Android APK (see decision Q2) |
+| Admin client (D79) | A separate Android APK: a second Flutter app in the repository, its own application id, a private download link | The owner's decision. Mitigation for a powerful app in an installable file: it holds no secret, keeps its token in memory only, and asks for the password and the authenticator code at each opening. | A web app installed from the browser (the earlier recommendation) |
 | Artifact storage | Static object storage with `Range` support and no download fee. Candidate: Cloudflare R2 (10 GB free, no egress fee as of the page read). Fallback: GitLab package registry. | GitLab Pages replaces the site each deploy (F7) and its size cap needs checking. Whether the owner can open an account from Syria is **unverified**. | Keeping history on Pages |
 | Rate limiting | A small filter in the app, plus the reverse proxy's limits | Public policy endpoint and token routes need protection | A paid gateway |
 | Secrets at rest (assistant key, D43) | Envelope encryption: AES-GCM with a master key from the server's environment; the admin app can set, never read, the secret | D43 asks for runtime-changeable provider settings | Plain text in the database |
@@ -440,12 +441,11 @@ The effect on a phone that never connects is nil until its lease ends. That is t
 
 ## 10. Admin app architecture
 
-- **Form:** a Flutter web app (a second build target in the repository, reusing the design kit and the API client), served on its own
-  origin, installed on the owner's phone. The decision Q2 offers an APK instead.
+- **Form (D79):** a separate Android APK, a second Flutter app in the repository with its own application id, reusing the design kit and the API client. It is not on the public download page.
 - **Identity:** `admin_user`, separate from clinic accounts; one `SUPER_ADMIN` now (the owner). Roles for support or billing staff are possible later
   and are not built (avoid overengineering).
 - **Sign-in:** a long password (the twelve-character rule, D61) + TOTP, recovery codes stored hashed, a lock on failures. Passkeys later.
-- **Session:** its own security filter chain under `/admin/**`, its own cookie (`__Host-` prefix), 15 minute idle timeout, no shared state with clinic sessions.
+- **Session:** its own security filter chain under `/admin/**`. No cookie and no servlet session: an opaque bearer token, stored hashed in `admin_session`, 15 minute idle timeout, revocable, and unable to be mistaken for a clinic session.
 - **Step-up:** destructive actions (kill switch, revoke a group of versions, revoke a clinic, wipe a device) ask for a fresh code, a typed word, and show the number affected first.
 - **Audit:** every write appends a hash-chained `admin_audit` row with who, what, before and after, and when. The chain lets a gap be noticed.
 - **Screens (phone first):** clinics (licence, devices, last contact, build in use); releases (promote, pause, revoke, mandatory, schedule); policy (minimum build,
@@ -627,8 +627,7 @@ Changed:
 ## 17. Decisions the owner must make
 
 1. **Q1, hosting (blocker).** Which host runs the server, from where and how it is paid, given D57? Nothing from P2 on can serve a real clinic without it.
-2. **Q2, the admin app's form.** A web app installed from the browser (recommended: no second APK, no second signing and update path, no powerful credential in an installable file),
-   or a separate Android APK (D44's wording), which would need its own release and update path.
+2. **Q2, the admin app's form. Decided 2026-12-17 (D79): a separate Android APK.** It needs its own application id, its own release and update path (the updater of P7 serves both apps), and a private download link instead of the public QR. It stores no password and no secret; its session token lives in memory, so every opening asks for the password and the authenticator code. The earlier recommendation (a web app) is superseded.
 3. **Q3, what happens when a licence ends.** D48 says read-only. Should a clinic **always** be able to export its own data, even when blocked? (Recommended: yes, read and export,
    no new writes.) And is `BLOCK` ever wanted, or only read-only?
 4. **Q4, release approval.** Today a push to `main` publishes to everyone. The plan changes this to tag, stage, then the owner approves in the admin app. Agreed?

@@ -63,6 +63,12 @@ logging:
     # DEBUG on the HTTP client would log request bodies, which contain the doctor's words.
     org.springframework.web.client: INFO
 clinics:
+  admin:
+    # The first administrator, created at start-up only when there is none (docs/PLATFORM_READINESS.md, P3a). Remove the
+    # password from the environment afterwards. secret-key is the base64 of 32 random bytes that seals authenticator secrets.
+    bootstrap-username: ${CLINICS_ADMIN_USERNAME:}
+    bootstrap-password: ${CLINICS_ADMIN_PASSWORD:}
+    secret-key: ${CLINICS_SECRET_KEY:}
   registration:
     # A clinic is created by the super admin (a later increment). Open public registration only for
     # local development and the browser test: CLINICS_REGISTRATION_ENABLED=true.
