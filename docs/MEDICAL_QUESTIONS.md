@@ -128,10 +128,18 @@ A reaction of **anaphylaxis**, or severity **severe**, raises any allergy to HIG
 
 The three female questions are hidden for male patients, as today.
 
-## Sensitive conditions (proposal)
-`HIV`, `SYPHILIS`, and `HEPATITIS` are visible by name only to those who hold the medical read permission.
-Anyone else who sees an alert (for example a secretary on a day-list card) reads «يتطلب مراجعة الطبيب» without the name.
-The audit event never holds the name.
+## Sensitive conditions (approved 2026-12-19, rule corrected the same day)
+`HIV`, `SYPHILIS`, and `HEPATITIS` are shown by name only to **the clinic's doctor**.
+A first draft said "those who hold the medical read permission", but the secretary and nurse templates hold it,
+so that would have hidden nothing. The rule is therefore by role:
+- Anyone else with `MEDICAL_READ` sees a generic CAUTION alert, `REVIEW_WITH_DOCTOR` («يتطلب مراجعة الطبيب»), instead of the name.
+- The same rule covers the history itself, the patient and appointment alerts, the sync feed, and the assistant's answers.
+- A save by someone who cannot see them keeps the stored sensitive conditions untouched and ignores any sent.
+- The audit event never holds the name.
+
+## Disease step rule (approved 2026-12-19)
+A disease step is *asked* once the doctor presses next or «لا شيء من هذه»; until then it stays *not asked*.
+The server stores the step state the client sends and never sets "no" by itself.
 
 ## Questions for the two dentists
 1. Is each wording understandable to a patient, and is each level right? Mark any you change.
@@ -139,7 +147,3 @@ The audit event never holds the name.
 3. Are the eleven medicine classes enough, and should `NITROGLYCERIN` really be HIGH?
 4. Is `CONTACT_LENSES` useful for a dental file, or should it be dropped?
 5. Anything the form misses that a dentist always asks.
-
-## Questions for the owner
-1. Approve the disease-step rule above (a step is *asked* once the doctor presses next or «لا شيء من هذه»)?
-2. Approve the sensitive-condition rule for `HIV`, `SYPHILIS`, and `HEPATITIS`?
