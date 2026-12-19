@@ -41,6 +41,7 @@ tags:
   - name: Staff
   - name: Audit
   - name: Operations
+  - name: Administrator
 paths:
   /api/auth/csrf:
     get:
@@ -67,7 +68,7 @@ paths:
         Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
         Closed unless the server sets clinics.registration.enabled (CLINICS_REGISTRATION_ENABLED): then it answers
         403 REGISTRATION_CLOSED before anything else, even before the CSRF check, and creates nothing. A clinic is
-        otherwise created by the super admin (a later increment). The doctor signs in by email or by phone:
+        otherwise created by the administrator (POST /admin/api/clinics). The doctor signs in by email or by phone:
         send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. The doctor's name is
         required (D63): a missing or blank one answers 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
         phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
@@ -1168,12 +1169,344 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Health'}
               example: {status: DOWN}
+  /admin/api/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [Administrator]
+      security: []
+      description: >-
+        The administrator's password (docs/PLATFORM_READINESS.md, P3). The answer is never a session: it is a short-lived
+        token that may only send the authenticator code (MFA_REQUIRED, 5 minutes) or, the first time, set the authenticator
+        up (ENROLMENT_REQUIRED, 15 minutes). Every /admin/api route takes its token as Authorization: Bearer; there is no
+        cookie, no servlet session, and no CSRF token. A wrong password and an unknown name answer alike, and failures
+        count in the same durable throttle as clinic sign-ins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 40}
+                password: {type: string, maxLength: 72, format: password}
+      responses:
+        '200':
+          description: The password is right; the token allows only the next step.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, token]
+                properties:
+                  state: {type: string, enum: [MFA_REQUIRED, ENROLMENT_REQUIRED]}
+                  token: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/mfa:
+    post:
+      operationId: adminSecondFactor
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Needs the MFA_REQUIRED token. The code is the authenticator's six digits, usable once, or a recovery code, usable once.
+        Five wrong codes end the token. The answer is the full token: 15 minutes without use, 12 hours at most.
+      requestBody: {$ref: '#/components/requestBodies/AdminCode'}
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresInSeconds]
+                properties:
+                  token: {type: string}
+                  expiresInSeconds: {type: integer, format: int64, description: The idle time; each request restarts it.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/enrol/start:
+    post:
+      operationId: adminStartEnrolment
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: Needs the ENROLMENT_REQUIRED token. Returns the authenticator secret to scan or type; it is not active until confirmed.
+      responses:
+        '200':
+          description: The pending secret.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, uri]
+                properties:
+                  secret: {type: string, description: Base32.}
+                  uri: {type: string, description: An otpauth URI for a QR code.}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/auth/enrol/confirm:
+    post:
+      operationId: adminConfirmEnrolment
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Needs the ENROLMENT_REQUIRED token and a code from the authenticator. Turns the second factor on, ends the token, and
+        returns the recovery codes once. The administrator then signs in again.
+      requestBody: {$ref: '#/components/requestBodies/AdminCode'}
+      responses:
+        '200':
+          description: The recovery codes, shown once and stored only as hashes.
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/step-up:
+    post:
+      operationId: adminStepUp
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: Proves the second factor again, so an action that answers STEP_UP_REQUIRED is allowed for the next five minutes.
+      requestBody: {$ref: '#/components/requestBodies/AdminCode'}
+      responses:
+        '204': {description: Proven.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/logout:
+    post:
+      operationId: adminLogout
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      responses:
+        '204': {description: The token is ended.}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/me:
+    get:
+      operationId: adminMe
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      responses:
+        '200':
+          description: The signed-in administrator.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, username]
+                properties:
+                  id: {type: string, format: uuid}
+                  username: {type: string}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/audit:
+    get:
+      operationId: adminAudit
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: What the administrator did, newest first. Details are short metadata, never a password, a code, or patient data.
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Audit entries.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminAuditEntry'}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/clinics:
+    get:
+      operationId: adminListClinics
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Every clinic by name (at most 500; no paging yet), with its doctor and its licence. Nothing of a clinic's patients,
+        appointments, visits, or money is returned by any administrator route.
+      responses:
+        '200':
+          description: The clinics.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminClinic'}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    post:
+      operationId: adminCreateClinic
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Creates a clinic, its doctor's account, and its licence together (D48); this works while public registration is closed.
+        The licence starts as TRIAL (with trialEndsAt) or ACTIVE. pin is the doctor's first PIN, under the same rule as every
+        clinic account (WEAK_PASSWORD); the doctor changes it after signing in. At least one of email and phone is required.
+        Recorded as CLINIC_CREATED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminNewClinic'}
+      responses:
+        '201':
+          description: The clinic, with its first licence event.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminClinicDetails'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/clinics/{id}:
+    get:
+      operationId: adminGetClinic
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: The clinic and its latest 50 licence changes, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminClinicDetails'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/clinics/{id}/license:
+    put:
+      operationId: adminSetClinicLicense
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Sets the clinic's licence: activate, extend, start a trial, suspend, expire, or revoke. It replaces what was stored,
+        and it applies to the clinic's next request, open sessions included. No status deletes data. A TRIAL needs
+        trialEndsAt in the future; an ACTIVE licence's validUntil, when given, must be in the future, and without one it has
+        no end. An unusable licence is READ_ONLY when EXPIRED and BLOCK when SUSPENDED unless enforcement says otherwise;
+        REVOKED is always BLOCK. REVOKED answers 401 STEP_UP_REQUIRED unless the second factor was proven in the last five
+        minutes. Recorded in the licence history and as LICENSE_CHANGED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminLicenseChange'}
+      responses:
+        '200':
+          description: The clinic with the new licence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminClinicDetails'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
+    adminToken: {type: http, scheme: bearer, description: 'An administrator token from /admin/api/auth. It is not a clinic session and a clinic session is not one.'}
+  requestBodies:
+    AdminCode:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [code]
+            properties:
+              code: {type: string, maxLength: 20}
   parameters:
     Id: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
   schemas:
+    AdminAuditAction:
+      type: string
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED]
+    AdminAuditEntry:
+      type: object
+      required: [seq, action, occurredAt]
+      properties:
+        seq: {type: integer, format: int64}
+        adminId: {type: string, format: uuid}
+        action: {$ref: '#/components/schemas/AdminAuditAction'}
+        targetType: {type: string, description: admin or clinic.}
+        targetId: {type: string}
+        details: {type: string}
+        occurredAt: {type: string, format: date-time}
+    AdminLicenseChange:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {$ref: '#/components/schemas/LicenseStatus'}
+        plan: {type: string, maxLength: 40, pattern: '^[A-Za-z0-9_-]+$'}
+        trialEndsAt: {type: string, format: date-time, description: Required for TRIAL and ignored otherwise.}
+        validUntil: {type: string, format: date-time, description: For the statuses other than TRIAL. Absent means no end date.}
+        enforcement: {$ref: '#/components/schemas/Enforcement'}
+        reason: {type: string, maxLength: 200, description: The administrator's own note; kept in the history and the audit.}
+    AdminNewClinic:
+      type: object
+      additionalProperties: false
+      required: [clinicName, timezone, doctorName, pin, license]
+      properties:
+        clinicName: {type: string, maxLength: 160}
+        timezone: {type: string, maxLength: 80, example: Asia/Damascus}
+        doctorName: {type: string, maxLength: 80}
+        email: {type: string, format: email, maxLength: 254}
+        phone: {type: string, maxLength: 40}
+        pin: {type: string, maxLength: 72, format: password}
+        license: {$ref: '#/components/schemas/AdminLicenseChange'}
+    AdminClinic:
+      type: object
+      required: [id, name, timezone, doctor, activeMembers, license]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        timezone: {type: string}
+        doctor:
+          type: object
+          properties:
+            name: {type: string}
+            email: {type: string}
+            phone: {type: string}
+        activeMembers: {type: integer, description: Active accounts of the clinic, the doctor included.}
+        license:
+          type: object
+          required: [effective]
+          properties:
+            effective:
+              type: object
+              description: What applies now, by the server's clock.
+              required: [status]
+              properties:
+                status: {$ref: '#/components/schemas/LicenseStatus'}
+                endsAt: {type: string, format: date-time}
+                enforcement: {allOf: [{$ref: '#/components/schemas/Enforcement'}], description: Absent while the clinic may work.}
+            stored:
+              type: object
+              description: What the administrator last set.
+              required: [status, updatedAt]
+              properties:
+                status: {$ref: '#/components/schemas/LicenseStatus'}
+                plan: {type: string}
+                trialEndsAt: {type: string, format: date-time}
+                validUntil: {type: string, format: date-time}
+                enforcement: {$ref: '#/components/schemas/Enforcement'}
+                updatedAt: {type: string, format: date-time}
+    AdminLicenseEvent:
+      type: object
+      required: [to, changedBy, occurredAt]
+      properties:
+        from: {$ref: '#/components/schemas/LicenseStatus'}
+        to: {$ref: '#/components/schemas/LicenseStatus'}
+        trialEndsAt: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+        enforcement: {$ref: '#/components/schemas/Enforcement'}
+        reason: {type: string}
+        changedBy: {type: string, description: The administrator's id, or system.}
+        occurredAt: {type: string, format: date-time}
+    AdminClinicDetails:
+      type: object
+      required: [clinic, events]
+      properties:
+        clinic: {$ref: '#/components/schemas/AdminClinic'}
+        events: {type: array, items: {$ref: '#/components/schemas/AdminLicenseEvent'}}
     AuditAction:
       type: string
       enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED]
@@ -2038,11 +2371,17 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. The administrator routes add INVALID_CODE and STEP_UP_REQUIRED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.
   responses:
+    AdminUnauthorized:
+      description: >-
+        No token, an unknown or expired one, or one of the wrong kind for the route (AUTHENTICATION_REQUIRED); a wrong
+        password (INVALID_CREDENTIALS); a wrong code (INVALID_CODE); or an action that needs the second factor proven
+        again (STEP_UP_REQUIRED).
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}

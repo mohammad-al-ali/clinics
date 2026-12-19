@@ -67,6 +67,7 @@ class ContractTest {
                 Map.entry("Sex", Sex.class),
                 Map.entry("ReferralSource", ReferralSource.class),
                 Map.entry("MedicalCondition", MedicalCondition.class),
+                Map.entry("AdminAuditAction", com.clinics.admin.AdminAuditLog.Action.class),
                 Map.entry("MedicalAnswer", MedicalInterview.Answer.class),
                 Map.entry("MedicalQuestion", MedicalInterview.Question.class),
                 Map.entry("MedicalStep", MedicalInterview.Step.class),

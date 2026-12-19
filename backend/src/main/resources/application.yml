@@ -70,7 +70,7 @@ clinics:
     bootstrap-password: ${CLINICS_ADMIN_PASSWORD:}
     secret-key: ${CLINICS_SECRET_KEY:}
   registration:
-    # A clinic is created by the super admin (a later increment). Open public registration only for
+    # A clinic is created by the administrator (POST /admin/api/clinics). Open public registration only for
     # local development and the browser test: CLINICS_REGISTRATION_ENABLED=true.
     enabled: ${CLINICS_REGISTRATION_ENABLED:false}
   security:

@@ -3,6 +3,9 @@ package com.clinics.licensing;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -45,6 +48,63 @@ public class LicenseService {
     }
 
     record Row(LicenseStatus status, Instant trialEndsAt, Instant validUntil, Enforcement enforcement) {}
+
+    /** The row as the owner last set it, for the administrator. What applies now is {@link #effective(Stored, Instant)}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Stored(LicenseStatus status, String plan, Instant trialEndsAt, Instant validUntil, Enforcement enforcement,
+                         Instant updatedAt) {}
+
+    /** One change from the history. {@code from} is null for the clinic's first licence. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Event(LicenseStatus from, LicenseStatus to, Instant trialEndsAt, Instant validUntil, Enforcement enforcement,
+                        String reason, String changedBy, Instant occurredAt) {}
+
+    private static final String STORED = "SELECT clinic_id, status, plan, trial_ends_at, valid_until, enforcement, updated_at "
+            + "FROM clinic_license";
+
+    public Optional<Stored> stored(String clinicId) {
+        return jdbc.sql(STORED + " WHERE clinic_id = :clinic").param("clinic", clinicId)
+                .query((rs, row) -> stored(rs)).optional();
+    }
+
+    /** Every clinic's stored licence, by clinic id. */
+    public Map<String, Stored> storedAll() {
+        var all = new LinkedHashMap<String, Stored>();
+        jdbc.sql(STORED).query(rs -> {
+            all.put(rs.getString("clinic_id"), stored(rs));
+        });
+        return all;
+    }
+
+    private static Stored stored(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Stored(LicenseStatus.valueOf(rs.getString("status")), rs.getString("plan"),
+                instant(rs.getObject("trial_ends_at", LocalDateTime.class)), instant(rs.getObject("valid_until", LocalDateTime.class)),
+                enforcement(rs.getString("enforcement")), instant(rs.getObject("updated_at", LocalDateTime.class)));
+    }
+
+    /** What a stored licence means at {@code now}; a null one (a clinic with no row) is revoked. */
+    public static Effective effective(Stored stored, Instant now) {
+        return effective(Optional.ofNullable(stored).map(row -> new Row(row.status(), row.trialEndsAt(), row.validUntil(),
+                row.enforcement())), now);
+    }
+
+    /** The clinic's licence changes, newest first. */
+    public List<Event> history(String clinicId, int limit) {
+        return jdbc.sql("""
+                SELECT from_status, to_status, trial_ends_at, valid_until, enforcement, reason, changed_by, occurred_at
+                FROM license_event WHERE clinic_id = :clinic ORDER BY occurred_at DESC, id DESC LIMIT :limit
+                """).param("clinic", clinicId).param("limit", limit)
+                .query((rs, row) -> new Event(
+                        rs.getString("from_status") == null ? null : LicenseStatus.valueOf(rs.getString("from_status")),
+                        LicenseStatus.valueOf(rs.getString("to_status")), instant(rs.getObject("trial_ends_at", LocalDateTime.class)),
+                        instant(rs.getObject("valid_until", LocalDateTime.class)), enforcement(rs.getString("enforcement")),
+                        rs.getString("reason"), rs.getString("changed_by"),
+                        instant(rs.getObject("occurred_at", LocalDateTime.class)))).list();
+    }
+
+    private static Enforcement enforcement(String stored) {
+        return stored == null ? null : Enforcement.valueOf(stored);
+    }
 
     /** Computed from the stored row and the server's clock, never from the device's. */
     public Effective effective(String clinicId) {

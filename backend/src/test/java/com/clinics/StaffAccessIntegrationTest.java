@@ -296,8 +296,9 @@ class StaffAccessIntegrationTest {
             specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
         }
         var contract = new TreeSet<String>();
+        // The administrator's routes take no clinic account at all; AdminClinicsIntegrationTest shows a doctor refused there.
         ((Map<String, Map<String, Object>>) specification.get("paths")).forEach((path, operations) -> operations.keySet()
-                .stream().filter(Set.of("get", "post", "put", "patch", "delete", "head", "options")::contains)
+                .stream().filter(method -> !path.startsWith("/admin/")).filter(Set.of("get", "post", "put", "patch", "delete", "head", "options")::contains)
                 .forEach(method -> contract.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path)));
         assertThat(contract).as("openapi.yaml operations").isNotEmpty();
         assertThat(new TreeSet<>(matrix().keySet()))

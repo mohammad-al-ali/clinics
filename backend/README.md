@@ -183,7 +183,7 @@ ContractTest parses the OpenAPI document and checks local references; it is not 
 complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILESTONE.md) for actual outcomes.
 
 ## Security (increment 1.4)
-- **Registration is closed by default.** A clinic is created by the super admin (a later increment).
+- **Registration is closed by default.** A clinic is created by the administrator (`POST /admin/api/clinics`, below).
   `POST /api/auth/register` answers 403 `REGISTRATION_CLOSED` before doing any work, until the server is
   started with `clinics.registration.enabled=true` (environment `CLINICS_REGISTRATION_ENABLED=true`). Turn it
   on only for local development and the CI browser job; `GET /api/auth/csrf` stays open either way.
@@ -246,8 +246,24 @@ complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILEST
 - **Sessions are still held in one server's memory**, so a restart signs everyone out; durable sessions need a
   new dependency and are not built.
 
+## Administrator (P3a, P3b)
+The owner's own routes live under `/admin/api`, on a separate security chain: a bearer token on every request,
+no cookie, no CSRF token. A clinic session never works there, and an administrator token never works on `/api`.
+- **First administrator:** start the server once with `CLINICS_ADMIN_USERNAME`, `CLINICS_ADMIN_PASSWORD`, and
+  `CLINICS_SECRET_KEY` (base64 of 32 random bytes; it seals the authenticator secrets). Sign in, set up the
+  authenticator, then remove the password from the environment. Keep the key: without it nobody can sign in.
+- **Sign-in:** `POST /admin/api/auth/login` (password), then `/auth/mfa` (authenticator or recovery code). The
+  full token idles out after 15 minutes and ends after 12 hours.
+- **Clinics and licences:** `GET /admin/api/clinics`, `GET /admin/api/clinics/{id}` (with the licence history),
+  `POST /admin/api/clinics` (clinic, doctor, first PIN, and a TRIAL or ACTIVE licence in one transaction), and
+  `PUT /admin/api/clinics/{id}/license` (activate, extend, trial, suspend, expire, revoke). A change applies to the
+  clinic's next request and deletes nothing. Revoking needs `POST /admin/api/auth/step-up` in the last five minutes.
+  These routes return who a clinic is and its licence, never patient, appointment, visit, or money records.
+- **Audit:** `GET /admin/api/audit`; every write above is a row in the hash-chained `admin_audit`.
+- There is no admin application yet (P3c): use the routes directly with synthetic data.
+
 ## Before a real-data deployment
-Account verification and email-based recovery (there is no email sender), a super admin who creates
-clinics, durable sessions, operational monitoring, backup/restore, deployment cost/expiry review, and data
+Account verification and email-based recovery (there is no email sender), the admin application,
+durable sessions, operational monitoring, backup/restore, deployment cost/expiry review, and data
 handling arrangements still need implementation/validation. Cloud deployment
 and production readiness are not claimed by this local milestone.

@@ -54,8 +54,18 @@ public class RegistrationService {
     /** {@code doctorId} is the account id of the clinic's doctor; {@code email} or {@code phone} is null when not given. */
     public record RegisteredDoctor(String doctorId, String email, String phone, ClinicContext.Clinic clinic) {}
 
+    /**
+     * Public registration, when the server allows it. ACTIVE with no end date keeps the behaviour from before licences;
+     * the owner sets a trial or an end date from the admin app (P3 of docs/PLATFORM_READINESS.md).
+     */
     @Transactional
     public RegisteredDoctor register(Registration request) {
+        return register(request, new LicenseService.Change(LicenseStatus.ACTIVE, null, null, null, null, "clinic created"), "system");
+    }
+
+    /** Creates the clinic with the licence the administrator chose; {@code changedBy} goes into the licence history. */
+    @Transactional
+    public RegisteredDoctor register(Registration request, LicenseService.Change license, String changedBy) {
         if (!ZoneId.getAvailableZoneIds().contains(request.timezone())) {
             throw ApiException.invalid("Use an IANA timezone, for example Asia/Baghdad or Asia/Damascus.");
         }
@@ -64,9 +74,8 @@ public class RegistrationService {
         jdbc.sql("INSERT INTO clinics (id, doctor_id, name, timezone) VALUES (:id, :doctor, :name, :timezone)")
                 .param("id", clinicId).param("doctor", doctor.id()).param("name", request.clinicName().strip())
                 .param("timezone", request.timezone()).update();
-        // Every clinic has a licence from the moment it exists. ACTIVE with no end date keeps the current behaviour;
-        // the owner sets a trial or an end date from the admin app (P3 of docs/PLATFORM_READINESS.md).
-        licenses.apply(clinicId, new LicenseService.Change(LicenseStatus.ACTIVE, null, null, null, null, "clinic created"), "system");
+        // Every clinic has a licence from the moment it exists.
+        licenses.apply(clinicId, license, changedBy);
         jdbc.sql("""
                 INSERT INTO clinic_memberships (id, clinic_id, account_id, role, treats_patients, status, created_at)
                 VALUES (:id, :clinic, :account, 'DOCTOR', TRUE, 'ACTIVE', :now)
