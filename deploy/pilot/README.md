@@ -1,42 +1,97 @@
 # Clinics synthetic-data HTTPS pilot
 
-This package serves Flutter and the Spring API on a single HTTPS origin. Caddy
-publishes ports 80 and 443. Spring and MySQL use private container networks.
-MySQL and Caddy certificate state each have a persistent Docker volume.
+This package serves Flutter and the Spring API on a single HTTPS origin. Caddy publishes ports 80 and 443.
+Spring and MySQL use private container networks and publish nothing. MySQL and Caddy certificate state each
+have a persistent Docker volume.
 
-The proposed target is one eligible Linux EC2 instance. Check the account's
-current Free plan status, credits, expiry and eligibility for the instance type,
-storage, public IP and expected transfer before launch. Use an existing hostname
-and keep deployment within the approved credit allowance. This pilot uses fictional
-records only.
+**Fictional records only.** The host is a free-plan AWS account (D82). The plan ends after six months or when
+the credits run out, it has no backups worth the name, and it is not a place for real patients (D52).
 
-## Start on the chosen host
+The target is one Ubuntu EC2 instance (`t3.micro`, 1 GiB, 8 GiB disk, Frankfurt) with an Elastic IP. Before
+launch, check the account's current plan, credits and expiry. The Elastic IP and the disk are billed from the
+credits even while the instance is stopped.
 
-On a Linux host with Docker Engine and the Compose plugin, extract the release
-into a dedicated directory. Its root should contain `clinics.jar`, `web/`,
-`compose.yaml` and `Caddyfile`. Point the pilot hostname at the instance. Allow
-inbound TCP 80 and 443 and restrict any SSH access to the operator's IP range.
+## 1. Build the release on the development machine
 
-From the release directory, create `.env` once. Replace the placeholder with the
-pilot hostname. Preserve the file alongside the database volume between releases.
+```powershell
+scripts/Package-Pilot.ps1 -BuildServer   # Maven, offline, tests skipped; heavy
+scripts/Package-Pilot.ps1 -BuildWeb      # Flutter web, CLINICS_DEMO=false; heavy
+scripts/Package-Pilot.ps1                # collects the archive; refuses a build older than its sources
+```
+
+Run the two builds one at a time on a small laptop. The result is `build/pilot/clinics-pilot-release.tgz` (about
+43 MB: the web client bundles its own CanvasKit) with a `.sha256` file, and a `RELEASE.txt` inside that records
+the commit and whether the working tree was dirty. It contains no secrets; `.env` is made on the server.
+
+## 2. Prepare the host once
+
+Replace `<elastic-ip>` and the key path. The key file never goes into the repository.
+
+```powershell
+scp -i C:\Users\<you>\.ssh\<key>.pem .\build\pilot\clinics-pilot-release.tgz ubuntu@<elastic-ip>:~/
+ssh -i C:\Users\<you>\.ssh\<key>.pem ubuntu@<elastic-ip>
+```
+
+On the host. A 1 GiB machine needs swap; the package names below were not tried on Ubuntu 26.04.
 
 ```sh
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
+sudo usermod -aG docker "$USER"    # then log out and in again
+```
+
+## 3. Start the stack
+
+The security group made at launch allows TCP 80, 443 and 22 from anywhere; SSH is protected only by the key
+(the owner's address changes, so it is not restricted to one IP). Point a hostname at the Elastic IP: `<ip with dashes>.sslip.io` (for 3.66.126.226, `3-66-126-226.sslip.io`) is a free
+wildcard-DNS service run by a third party whose terms were not read; use a domain you own for anything longer.
+
+```sh
+rm -rf ~/clinics/web && mkdir -p ~/clinics && tar -xzf ~/clinics-pilot-release.tgz -C ~/clinics && cd ~/clinics
 (
   set -euC
   umask 077
-  printf 'PILOT_HOST=%s\nDB_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' \
-    'pilot.example.com' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+  printf 'PILOT_HOST=%s\nDB_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\nCLINICS_SECRET_KEY=%s\nCLINICS_REGISTRATION_ENABLED=true\n' \
+    '<ip with dashes>.sslip.io' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -base64 32)" > .env
 )
 docker compose config --quiet
-docker compose up -d --wait --wait-timeout 180
+docker compose up -d --wait --wait-timeout 300
 ```
 
-Confirm that HTTP redirects to HTTPS and that the Flutter homepage renders. An
-anonymous `GET /api/auth/me` should return 401. After registration and sign-in,
-confirm that the session cookie uses `Secure` and `HttpOnly`. Book a synthetic
-patient, edit the record, refresh the page, then sign out and refresh again.
-Use the same checks on an iPhone before sharing the link with the pilot testers.
+`.env` is made once and kept next to the database volume between releases (extracting a new release does not
+touch it). Never print it or the output of `docker compose config` without `--quiet`; both contain secrets.
 
-Use `docker compose down` to stop the containers while retaining the data volumes.
-EC2 and its storage still require separate cleanup when the pilot ends. Verify
-that the resources and charges have stopped in the AWS console.
+`CLINICS_REGISTRATION_ENABLED=true` lets anyone who reaches the address create a clinic (D81), which the pilot
+needs to be tested. Set it to `false` in `.env` and run `docker compose up -d` when you are not testing.
+To create the first administrator, add `CLINICS_ADMIN_USERNAME` and `CLINICS_ADMIN_PASSWORD` once, restart,
+and remove the password from `.env`.
+
+## 4. Check it
+
+```sh
+curl -fsS https://<host>/api/health                                   # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://<host>/                # redirect to https
+curl -s -o /dev/null -w '%{http_code}\n' https://<host>/api/auth/me    # 401 when anonymous
+docker stats --no-stream; free -m                                     # memory
+```
+
+Then open the host in a browser, register a synthetic clinic and patient, edit the record, refresh, sign out and
+refresh again, and confirm the session cookie is `Secure` and `HttpOnly`. Repeat on an iPhone and an Android
+phone. The Flutter app's server address is `https://<host>`.
+
+## Memory
+
+The limits in `compose.yaml` (server 512 MB with a 256 MB heap, MySQL 450 MB with a 128 MB buffer pool and
+no performance schema, proxy 96 MB) are estimates made without running the stack, and together they exceed 1 GiB
+on purpose, with 2 GiB of swap behind them. Read `docker stats` and `free -m` after the first registration. If
+containers restart with out-of-memory exits or the machine swaps constantly, stop the instance and change its type
+to `t3.small` (2 GiB), then raise `mem_limit` and `-Xmx` together.
+
+## Stop, start, end
+
+- **Stop** the instance in the console to stop the compute charge. The Elastic IP, the disk and the data stay, and
+  the address does not change. Containers come back by themselves (`restart: unless-stopped`); run the checks again.
+- **Release** the Elastic IP and **terminate** the instance when the pilot ends; terminating deletes the data.
+  Confirm in the console that the resources and the charges have stopped.
+- `docker compose down` stops the containers and keeps the volumes; it does not stop the billing.

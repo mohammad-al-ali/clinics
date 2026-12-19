@@ -1,6 +1,6 @@
 # Hosting
 
-Status on 2026-11-30: AWS is no longer the plan. The owner chose free services first (Render for the server) and paid hosting before real patient data (D52). The database host is pending, and nothing is provisioned. The AWS notes below are kept as history only.
+Status on 2026-12-20: the owner opened an AWS free-plan account and started a **fictional-data pilot** there (D82, last section). Real patient data still needs paid hosting (D52). Status on 2026-11-30: AWS is no longer the plan. The owner chose free services first (Render for the server) and paid hosting before real patient data (D52). The database host is pending, and nothing is provisioned. The AWS notes below are kept as history only.
 
 ## Free options checked on 2026-11-30
 
@@ -90,3 +90,28 @@ use the service, and bar health records; Supabase has a similar sanctions clause
 agreement for health data, and its free plan pauses after a week and has no backups. D57 stands: no deployment may
 rely on a false statement of location.
 
+## Pilot on AWS (2026-12-20, D82)
+
+What happened, from the owner's session. Nothing here is a credential, and account numbers are left out.
+
+- **Account.** A new AWS account, "advanced" sign-up, root user with an authenticator-app code (MFA) and no access
+  keys. The account's contact address is the owner's real address in Syria and AWS accepted it, so D57 holds.
+  The owner states the plan is the Free plan; the plan and the remaining credit were not read from the console
+  (the Free Tier page would not load in the embedded browser). A zero-spend budget alert exists. **It only warns.**
+  The protection against being charged is the Free plan itself: AWS says a Free-plan account incurs no charges
+  unless it is upgraded to the Paid plan or a paid-only service is activated. Do not upgrade.
+- **Why not "new" sign-up.** AWS's own comparison says it fixes the Region from the contact details, offers fewer
+  services, and is not for regulated (HIPAA) workloads.
+- **Region.** Two measurements of connection time (TCP connect) from the owner's network: Frankfurt, Milan and the
+  UAE came out within noise of each other (median 86 to 113 ms), Mumbai 107 and 123, Stockholm 163 and 169 with
+  spikes to one second. The connection is unstable, so this is a hint and not a verdict. Frankfurt (`eu-central-1`)
+  was chosen because it is enabled by default and not worse than the best.
+- **Resources.** One `t3.micro` (about USD 0.012 an hour in Frankfurt), Ubuntu Server 26.04 LTS, 8 GiB `gp3`
+  disk not encrypted, one Elastic IP (billed from the credits, also while the instance is stopped), a security group
+  with 80, 443 and 22 open to anyone (SSH by key only because the owner's address changes). Estimated at
+  USD 9 to 13 a month while running; an estimate from list prices, not a bill. Check Bills after the first day.
+- **Deployment.** `deploy/pilot` and `scripts/Package-Pilot.ps1`. The compose memory limits are untested estimates for a
+  1 GiB host. Not yet deployed when this was written.
+- **Open.** Whether the stack runs well in 1 GiB; whether `docker.io` and `docker-compose-v2` exist on Ubuntu 26.04;
+  that Let's Encrypt issues a certificate for an `sslip.io` name; and the host name for the long run (a domain
+  the owner owns).

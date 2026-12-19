@@ -1,3 +1,14 @@
+# Pilot stack for ONE small Linux host: HTTPS proxy, the Spring server with the web client, and MySQL.
+# Sized for about 1 GiB of memory (an AWS t3.micro). The memory settings below are estimates made without
+# running the stack; measure with `docker stats` and see README "Memory" before relying on them.
+# Every secret comes from the .env file next to this one, which is never committed (README).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   proxy:
     image: caddy:2
@@ -15,6 +26,8 @@ services:
       - app
     networks:
       - frontend
+    mem_limit: 96m
+    logging: *logging
   app:
     image: eclipse-temurin:21-jre
     restart: unless-stopped
@@ -25,6 +38,16 @@ services:
       DB_URL: jdbc:mysql://db:3306/clinics?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED
       DB_USERNAME: clinics
       DB_PASSWORD: ${DB_PASSWORD:?Set the database password}
+      DB_POOL_MAX: '5'
+      # A small heap for a 1 GiB host. Raise both this and mem_limit together on a bigger one.
+      JAVA_TOOL_OPTIONS: '-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+ExitOnOutOfMemoryError'
+      # Public registration (D81) stays closed unless .env opens it; open it only while testing with fictional data.
+      CLINICS_REGISTRATION_ENABLED: ${CLINICS_REGISTRATION_ENABLED:-false}
+      # base64 of 32 random bytes; seals the administrators' authenticator secrets. Losing it makes them unreadable.
+      CLINICS_SECRET_KEY: ${CLINICS_SECRET_KEY:?Set the secret key (README)}
+      # The first administrator is created once, only when none exists. Remove the password from .env afterwards.
+      CLINICS_ADMIN_USERNAME: ${CLINICS_ADMIN_USERNAME:-}
+      CLINICS_ADMIN_PASSWORD: ${CLINICS_ADMIN_PASSWORD:-}
     volumes:
       - ./clinics.jar:/opt/clinics/clinics.jar:ro
       - ./web:/opt/clinics/web:ro
@@ -34,9 +57,14 @@ services:
     networks:
       - frontend
       - database
+    mem_limit: 512m
+    logging: *logging
   db:
     image: mysql:8.4
     restart: unless-stopped
+    # Smaller than the defaults, for a 1 GiB host. No binary log: this pilot holds fictional data and has no
+    # point-in-time recovery. Real data needs backups (D52, ROADMAP 1.6) and a different configuration.
+    command: ['--innodb-buffer-pool-size=128M', '--performance-schema=OFF', '--max-connections=40', '--skip-log-bin']
     environment:
       MYSQL_DATABASE: clinics
       MYSQL_USER: clinics
@@ -51,10 +79,14 @@ services:
       - mysql-data:/var/lib/mysql
     networks:
       - database
+    mem_limit: 450m
+    logging: *logging
+
 networks:
   frontend:
   database:
     internal: true
+
 volumes:
   mysql-data:
   caddy-data:
