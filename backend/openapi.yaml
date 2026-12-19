@@ -352,7 +352,10 @@ paths:
       operationId: getMedicalHistory
       tags: [Patients]
       description: >-
-        Requires MEDICAL_READ and a patient of the caller's clinic. Before the first save, recorded is false and version is 0.
+        Requires MEDICAL_READ and a patient of the caller's clinic. Before the first save, recorded is false and version is 0,
+        and answers, steps, medicines, and allergies are empty: a question or step that is absent was not asked, which is not
+        the same as a "no". The sensitive conditions (HIV, SYPHILIS, HEPATITIS) are named only to the clinic's doctor; for anyone
+        else with MEDICAL_READ they are replaced in conditions and alerts by one REVIEW_WITH_DOCTOR.
         Records an audit event (PATIENT_VIEWED) with the patient's id only.
       responses:
         '200':
@@ -371,6 +374,14 @@ paths:
         for the first save). Every save, including an unchanged one, marks the history reviewed now, keeps a copy
         of this version, and records an audit event without copying medical content. An empty conditions list
         means the doctor confirmed no known conditions.
+        The save REPLACES the whole history: answers, steps, medicines, and allergies that the request leaves out are cleared,
+        so a client that only knows conditions, medications, and details clears the interview fields when it saves.
+        The server never sets an answer or a step by itself; what is not sent is not asked. It derives the alerts from the
+        ticked conditions, the yes answers, the medicine classes, and the allergies. An unknown question, step, medicine, or
+        allergy code, a code in conditions that is only ever derived, a detail on an answer other than yes or on a question
+        that takes none, and a female-only question for a patient recorded as male are 400.
+        Only the clinic's doctor sets the sensitive conditions (HIV, SYPHILIS, HEPATITIS): for anyone else the sensitive
+        codes in the request are ignored and the stored ones are kept. REVIEW_WITH_DOCTOR in the request is ignored.
       requestBody:
         required: true
         content:
@@ -1270,10 +1281,19 @@ components:
         createdAt: {type: string, format: date-time}
     SyncMedicalHistory:
       type: object
-      required: [patientId, conditions, reviewedAt, version]
+      required: [patientId, conditions, alerts, answers, steps, medicines, allergies, reviewedAt, version]
+      description: >-
+        The medical history as GET /api/patients/{id}/medical-history returns it, so a device that keeps a local copy has the
+        whole interview. The sensitive conditions are named only to the clinic's doctor; for anyone else REVIEW_WITH_DOCTOR
+        stands in for them.
       properties:
         patientId: {type: string, format: uuid}
-        conditions: {type: array, items: {type: string}}
+        conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes, in checklist order.'}
+        answers: {$ref: '#/components/schemas/MedicalAnswers'}
+        steps: {$ref: '#/components/schemas/MedicalSteps'}
+        medicines: {type: array, items: {$ref: '#/components/schemas/MedicalMedicine'}}
+        allergies: {type: array, items: {$ref: '#/components/schemas/MedicalAllergy'}}
         medications: {type: string}
         details: {type: string}
         reviewedAt: {type: string, format: date-time}
@@ -1470,9 +1490,14 @@ components:
     MedicalCondition:
       type: string
       description: >-
-        Checklist codes (D25). x-alert-levels gives each code's alert: HIGH shows red, CAUTION amber, RECORD none.
-        The levels are a proposal for the dentists to review.
-      enum: [HYPERTENSION, HEART_DISEASE, VALVE_OR_ENDOCARDITIS, CONGENITAL_HEART, PACEMAKER_ARRHYTHMIA, STROKE, ANTICOAGULANT, ANTIPLATELET, BLEEDING_DISORDER, ANEMIA, DIABETES, THYROID, LONG_TERM_STEROIDS, ASTHMA, CHRONIC_LUNG, TUBERCULOSIS, KIDNEY_DISEASE, LIVER_DISEASE, EPILEPSY, PSYCHIATRIC, ANTIRESORPTIVE, HEAD_NECK_RADIOTHERAPY, CHEMOTHERAPY, IMMUNOSUPPRESSION, JOINT_REPLACEMENT, HEPATITIS, HIV, ALLERGY_PENICILLIN, ALLERGY_LOCAL_ANESTHETIC, ALLERGY_NSAID, ALLERGY_LATEX, ALLERGY_OTHER, PREGNANCY, BREASTFEEDING, SMOKING, PRIOR_COMPLICATION]
+        The one code space of every medical alert (D25, D80): the conditions the doctor ticks, and the codes that answers,
+        medicines, and allergies raise. x-alert-levels gives each code's alert: HIGH shows red, CAUTION amber, RECORD none.
+        The levels are a proposal for the dentists to review. x-derived-only lists the codes that are only raised, never
+        ticked in conditions. x-sensitive lists the codes shown by name only to the clinic's doctor.
+        REVIEW_WITH_DOCTOR stands in for them for everyone else; it is never stored.
+      enum: [HYPERTENSION, HEART_DISEASE, VALVE_OR_ENDOCARDITIS, CONGENITAL_HEART, PACEMAKER_ARRHYTHMIA, STROKE, ANTICOAGULANT, ANTIPLATELET, BLEEDING_DISORDER, ANEMIA, DIABETES, THYROID, LONG_TERM_STEROIDS, ASTHMA, CHRONIC_LUNG, TUBERCULOSIS, KIDNEY_DISEASE, LIVER_DISEASE, EPILEPSY, PSYCHIATRIC, ANTIRESORPTIVE, HEAD_NECK_RADIOTHERAPY, CHEMOTHERAPY, IMMUNOSUPPRESSION, JOINT_REPLACEMENT, HEPATITIS, HIV, ALLERGY_PENICILLIN, ALLERGY_LOCAL_ANESTHETIC, ALLERGY_NSAID, ALLERGY_LATEX, ALLERGY_OTHER, PREGNANCY, BREASTFEEDING, SMOKING, PRIOR_COMPLICATION, RHEUMATIC_FEVER, CHEST_PAIN_DYSPNEA, ANKLE_SWELLING, HAY_FEVER, CHRONIC_COUGH, PEPTIC_ULCER, ARTHRITIS, SKIN_DISEASE, TUMOUR_HISTORY, SYPHILIS, BLEED_AFTER_EXTRACTION, EASY_BRUISING, NITROGLYCERIN, INSULIN, HEART_DRUG, SEDATIVE, ALLERGY_SULFA, ALLERGY_IODINE, ALLERGY_CODEINE_HYPNOTIC, ALLERGY_SEVERE, UNDER_TREATMENT, SERIOUS_ILLNESS, POSSIBLE_PREGNANCY, REVIEW_WITH_DOCTOR]
+      x-derived-only: [BLEED_AFTER_EXTRACTION, EASY_BRUISING, NITROGLYCERIN, INSULIN, HEART_DRUG, SEDATIVE, ALLERGY_SULFA, ALLERGY_IODINE, ALLERGY_CODEINE_HYPNOTIC, ALLERGY_SEVERE, UNDER_TREATMENT, SERIOUS_ILLNESS, POSSIBLE_PREGNANCY, REVIEW_WITH_DOCTOR]
+      x-sensitive: [HEPATITIS, HIV, SYPHILIS]
       x-alert-levels:
         HYPERTENSION: CAUTION
         HEART_DISEASE: HIGH
@@ -1510,13 +1535,150 @@ components:
         BREASTFEEDING: RECORD
         SMOKING: RECORD
         PRIOR_COMPLICATION: CAUTION
+        RHEUMATIC_FEVER: CAUTION
+        CHEST_PAIN_DYSPNEA: CAUTION
+        ANKLE_SWELLING: CAUTION
+        HAY_FEVER: RECORD
+        CHRONIC_COUGH: CAUTION
+        PEPTIC_ULCER: CAUTION
+        ARTHRITIS: RECORD
+        SKIN_DISEASE: RECORD
+        TUMOUR_HISTORY: CAUTION
+        SYPHILIS: CAUTION
+        BLEED_AFTER_EXTRACTION: HIGH
+        EASY_BRUISING: CAUTION
+        NITROGLYCERIN: HIGH
+        INSULIN: CAUTION
+        HEART_DRUG: CAUTION
+        SEDATIVE: CAUTION
+        ALLERGY_SULFA: HIGH
+        ALLERGY_IODINE: CAUTION
+        ALLERGY_CODEINE_HYPNOTIC: CAUTION
+        ALLERGY_SEVERE: HIGH
+        UNDER_TREATMENT: CAUTION
+        SERIOUS_ILLNESS: CAUTION
+        POSSIBLE_PREGNANCY: CAUTION
+        REVIEW_WITH_DOCTOR: CAUTION
+    MedicalAnswer:
+      type: string
+      description: The answer to a question. Not asked is the absence of the question from answers, never a value.
+      enum: ['YES', 'NO', 'UNKNOWN']
+    MedicalQuestion:
+      type: string
+      description: >-
+        The questions with a yes, no, or unknown answer (docs/MEDICAL_QUESTIONS.md). A YES raises the code in x-raises, if any;
+        NO, UNKNOWN, and not asked raise nothing. x-detail lists the questions whose yes may carry a detail.
+        x-female-only lists the questions refused for a patient recorded as male.
+      enum: [UNDER_TREATMENT, SERIOUS_ILLNESS, SURGERIES, HOSPITALISED_5Y, BLEED_AFTER_EXTRACTION, EASY_BRUISING, PRIOR_TRANSFUSION, CLOTTING_DISORDER, PRIOR_COMPLICATION, OCCUPATIONAL_RADIATION, CONTACT_LENSES, PREGNANCY, POSSIBLE_PREGNANCY, BREASTFEEDING]
+      x-raises:
+        UNDER_TREATMENT: UNDER_TREATMENT
+        SERIOUS_ILLNESS: SERIOUS_ILLNESS
+        BLEED_AFTER_EXTRACTION: BLEED_AFTER_EXTRACTION
+        EASY_BRUISING: EASY_BRUISING
+        CLOTTING_DISORDER: BLEEDING_DISORDER
+        PRIOR_COMPLICATION: PRIOR_COMPLICATION
+        PREGNANCY: PREGNANCY
+        POSSIBLE_PREGNANCY: POSSIBLE_PREGNANCY
+        BREASTFEEDING: BREASTFEEDING
+      x-detail: [UNDER_TREATMENT, SERIOUS_ILLNESS, SURGERIES, HOSPITALISED_5Y, PRIOR_COMPLICATION]
+      x-female-only: [PREGNANCY, POSSIBLE_PREGNANCY, BREASTFEEDING]
+    MedicalStep:
+      type: string
+      description: A step whose own state is stored. The question steps are covered by the questions themselves.
+      enum: [DISEASES, MEDICINES, ALLERGIES]
+    MedicalStepState:
+      type: string
+      description: >-
+        ASKED: the doctor went through the step, so an unticked disease or an empty list means "no". UNKNOWN: the patient
+        does not know. Not asked is the absence of the step from steps. The server stores what the client sends and
+        never sets a step.
+      enum: [ASKED, UNKNOWN]
+    MedicineClass:
+      type: string
+      description: x-raises names the alert code a medicine of the class adds; a class not listed adds none.
+      enum: [ANTICOAGULANT, ANTIPLATELET, CORTISONE, NITROGLYCERIN, INSULIN, HEART_DRUG, SEDATIVE, ANTIBIOTIC, ANTIHYPERTENSIVE, HORMONAL, OTHER_DRUG]
+      x-raises:
+        ANTICOAGULANT: ANTICOAGULANT
+        ANTIPLATELET: ANTIPLATELET
+        CORTISONE: LONG_TERM_STEROIDS
+        NITROGLYCERIN: NITROGLYCERIN
+        INSULIN: INSULIN
+        HEART_DRUG: HEART_DRUG
+        SEDATIVE: SEDATIVE
+    AllergyClass:
+      type: string
+      description: Each class adds the alert code of the same name.
+      enum: [ALLERGY_LOCAL_ANESTHETIC, ALLERGY_PENICILLIN, ALLERGY_SULFA, ALLERGY_NSAID, ALLERGY_LATEX, ALLERGY_IODINE, ALLERGY_CODEINE_HYPNOTIC, ALLERGY_OTHER]
+    AllergyReaction:
+      type: string
+      enum: [RASH, SWELLING, BREATHING_DIFFICULTY, ANAPHYLAXIS, OTHER]
+    AllergySeverity:
+      type: string
+      enum: [MILD, MODERATE, SEVERE]
+    MedicalQuestionAnswer:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer: {$ref: '#/components/schemas/MedicalAnswer'}
+        detail: {type: string, maxLength: 300, description: 'Only with a YES, and only for a question listed in x-detail of MedicalQuestion.'}
+    MedicalAnswers:
+      type: object
+      description: Question code to answer. A question that is absent was not asked.
+      additionalProperties: false
+      properties:
+        UNDER_TREATMENT: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        SERIOUS_ILLNESS: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        SURGERIES: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        HOSPITALISED_5Y: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        BLEED_AFTER_EXTRACTION: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        EASY_BRUISING: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        PRIOR_TRANSFUSION: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        CLOTTING_DISORDER: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        PRIOR_COMPLICATION: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        OCCUPATIONAL_RADIATION: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        CONTACT_LENSES: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        PREGNANCY: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        POSSIBLE_PREGNANCY: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+        BREASTFEEDING: {$ref: '#/components/schemas/MedicalQuestionAnswer'}
+    MedicalSteps:
+      type: object
+      description: Step code to state. A step that is absent was not asked.
+      additionalProperties: false
+      properties:
+        DISEASES: {$ref: '#/components/schemas/MedicalStepState'}
+        MEDICINES: {$ref: '#/components/schemas/MedicalStepState'}
+        ALLERGIES: {$ref: '#/components/schemas/MedicalStepState'}
+    MedicalMedicine:
+      type: object
+      additionalProperties: false
+      required: [class]
+      properties:
+        class: {$ref: '#/components/schemas/MedicineClass'}
+        name: {type: string, maxLength: 80}
+        dose: {type: string, maxLength: 40}
+        frequency: {type: string, maxLength: 40}
+    MedicalAllergy:
+      type: object
+      description: A reaction of ANAPHYLAXIS, or a severity of SEVERE, also adds ALLERGY_SEVERE (HIGH) to the alerts.
+      additionalProperties: false
+      required: [class]
+      properties:
+        class: {$ref: '#/components/schemas/AllergyClass'}
+        reaction: {$ref: '#/components/schemas/AllergyReaction'}
+        severity: {$ref: '#/components/schemas/AllergySeverity'}
+        note: {type: string, maxLength: 200}
     MedicalHistory:
       type: object
-      required: [recorded, conditions, alerts, version]
+      required: [recorded, conditions, alerts, answers, steps, medicines, allergies, version]
       properties:
         recorded: {type: boolean, description: False until the first save.}
-        conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
-        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions, in checklist order.'}
+        conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'The conditions the doctor ticked. For anyone but the clinic''s doctor, the sensitive ones are replaced by one REVIEW_WITH_DOCTOR.'}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes, in checklist order: the ticked conditions plus what the yes answers, medicines, and allergies raise.'}
+        answers: {$ref: '#/components/schemas/MedicalAnswers'}
+        steps: {$ref: '#/components/schemas/MedicalSteps'}
+        medicines: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/MedicalMedicine'}}
+        allergies: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/MedicalAllergy'}}
         medications: {type: string, maxLength: 500}
         details: {type: string, maxLength: 2000}
         reviewedAt: {type: string, format: date-time}
@@ -1525,8 +1687,14 @@ components:
       type: object
       additionalProperties: false
       required: [conditions, version]
+      description: >-
+        The whole history. answers, steps, medicines, and allergies are optional, and one that is left out is cleared by the save.
       properties:
-        conditions: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/MedicalCondition'}}
+        conditions: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'Only codes that are not x-derived-only. Someone other than the clinic''s doctor cannot set the x-sensitive ones: they are ignored and the stored ones kept.'}
+        answers: {$ref: '#/components/schemas/MedicalAnswers'}
+        steps: {$ref: '#/components/schemas/MedicalSteps'}
+        medicines: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/MedicalMedicine'}}
+        allergies: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/MedicalAllergy'}}
         medications: {type: string, maxLength: 500}
         details: {type: string, maxLength: 2000}
         version: {type: integer, format: int64, minimum: 0}
@@ -1582,7 +1750,7 @@ components:
         referralSource: {$ref: '#/components/schemas/ReferralSource'}
         notes: {type: string}
         profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking.}
-        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION conditions from the medical history. Absent for a caller without MEDICAL_READ.'}
+        alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes from the medical history, including what its answers, medicines, and allergies raise. Absent for a caller without MEDICAL_READ. Sensitive conditions are named only to the clinic''s doctor; anyone else sees REVIEW_WITH_DOCTOR.'}
         medicalHistoryRecorded: {type: boolean}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64, minimum: 0}
@@ -1597,7 +1765,7 @@ components:
         arrivalAt: {type: string, format: date-time}
         status: {type: string, enum: [BOOKED, ARRIVED, CANCELLED, NO_SHOW]}
         version: {type: integer, format: int64, minimum: 0}
-        patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: Absent for a caller without MEDICAL_READ.}
+        patientAlerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'Absent for a caller without MEDICAL_READ. Sensitive conditions are named only to the clinic''s doctor; anyone else sees REVIEW_WITH_DOCTOR.'}
         patientProfileIncomplete: {type: boolean}
         reason: {type: string, maxLength: 80, description: Free text.}
         note: {type: string}

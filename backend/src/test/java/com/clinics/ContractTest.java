@@ -19,6 +19,7 @@ import com.clinics.assistant.AssistantPeriod;
 import com.clinics.assistant.AssistantScreen;
 import com.clinics.identity.RegistrationService;
 import com.clinics.patients.MedicalCondition;
+import com.clinics.patients.MedicalInterview;
 import com.clinics.patients.ReferralSource;
 import com.clinics.patients.Sex;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -66,6 +67,14 @@ class ContractTest {
                 Map.entry("Sex", Sex.class),
                 Map.entry("ReferralSource", ReferralSource.class),
                 Map.entry("MedicalCondition", MedicalCondition.class),
+                Map.entry("MedicalAnswer", MedicalInterview.Answer.class),
+                Map.entry("MedicalQuestion", MedicalInterview.Question.class),
+                Map.entry("MedicalStep", MedicalInterview.Step.class),
+                Map.entry("MedicalStepState", MedicalInterview.StepState.class),
+                Map.entry("MedicineClass", MedicalInterview.MedicineClass.class),
+                Map.entry("AllergyClass", MedicalInterview.AllergyClass.class),
+                Map.entry("AllergyReaction", MedicalInterview.Reaction.class),
+                Map.entry("AllergySeverity", MedicalInterview.Severity.class),
                 Map.entry("AppointmentReason", AppointmentReason.class),
                 Map.entry("VisitProcedure", com.clinics.dental.VisitProcedure.class),
                 Map.entry("Permission", com.clinics.identity.Permission.class),
@@ -84,6 +93,32 @@ class ContractTest {
             assertThat(levels.get(condition.name())).as(condition.name()).isEqualTo(condition.level().name());
         }
         assertThat(levels).hasSize(MedicalCondition.values().length);
+        // The interview rework (D80): which codes are only raised, which are sensitive, and what each question,
+        // medicine class, and step is in the contract.
+        var condition = schemas.get("MedicalCondition");
+        assertThat((List<String>) condition.get("x-derived-only")).containsExactlyElementsOf(
+                Arrays.stream(MedicalCondition.values()).filter(code -> !code.tickable()).map(Enum::name).toList());
+        assertThat((List<String>) condition.get("x-sensitive")).containsExactlyInAnyOrderElementsOf(
+                Arrays.stream(MedicalCondition.values()).filter(MedicalCondition::sensitive).map(Enum::name).toList());
+        var question = schemas.get("MedicalQuestion");
+        assertThat((Map<String, String>) question.get("x-raises")).isEqualTo(Arrays.stream(MedicalInterview.Question.values())
+                .filter(value -> value.raises() != null)
+                .collect(java.util.stream.Collectors.toMap(Enum::name, value -> value.raises().name())));
+        assertThat((List<String>) question.get("x-detail")).containsExactlyElementsOf(Arrays.stream(MedicalInterview.Question.values())
+                .filter(MedicalInterview.Question::detailAllowed).map(Enum::name).toList());
+        assertThat((List<String>) question.get("x-female-only")).containsExactlyElementsOf(Arrays.stream(MedicalInterview.Question.values())
+                .filter(MedicalInterview.Question::femaleOnly).map(Enum::name).toList());
+        assertThat((Map<String, String>) schemas.get("MedicineClass").get("x-raises")).isEqualTo(
+                Arrays.stream(MedicalInterview.MedicineClass.values()).filter(value -> value.raises() != null)
+                        .collect(java.util.stream.Collectors.toMap(Enum::name, value -> value.raises().name())));
+        assertThat(((Map<String, Object>) schemas.get("MedicalAnswers").get("properties")).keySet())
+                .containsExactly(names(MedicalInterview.Question.class));
+        assertThat(((Map<String, Object>) schemas.get("MedicalSteps").get("properties")).keySet())
+                .containsExactly(names(MedicalInterview.Step.class));
+        assertThat(((Map<String, Object>) schemas.get("MedicalAllergy").get("properties")).keySet())
+                .containsExactly("class", "reaction", "severity", "note");
+        assertThat(((Map<String, Object>) schemas.get("MedicalMedicine").get("properties")).keySet())
+                .containsExactly("class", "name", "dose", "frequency");
         var appointment = (Map<String, Map<String, Object>>) schemas.get("Appointment").get("properties");
         assertThat((List<String>) appointment.get("status").get("enum"))
                 .containsExactly(names(AppointmentService.ArrivalStatus.class));

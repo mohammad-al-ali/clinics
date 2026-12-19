@@ -33,7 +33,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class PatientService implements PatientLookup {
     // The medical-history subquery is a primary-key lookup, so lists carry alerts without a join.
     private static final String COLUMNS = "SELECT id, name, phone, sex, birth_date, birth_date_estimated, address, "
-            + "occupation, referral_source, notes, created_at, version, (SELECT h.conditions FROM "
+            + "occupation, referral_source, notes, created_at, version, (SELECT COALESCE(h.alert_codes, h.conditions) FROM "
             + "patient_medical_histories h WHERE h.patient_id = patients.id) AS conditions FROM patients";
     private static final LocalDate EARLIEST_BIRTH = LocalDate.of(1900, 1, 1);
     private static final int CANDIDATES = 50;
@@ -81,8 +81,12 @@ public class PatientService implements PatientLookup {
                           ReferralSource referralSource, String notes, Instant createdAt, long version,
                           List<MedicalCondition> alerts, boolean medicalHistoryRecorded) {
         Patient withoutAlerts() {
+            return withAlerts(null);
+        }
+
+        Patient withAlerts(List<MedicalCondition> shown) {
             return new Patient(id, name, phone, sex, birthDate, birthDateEstimated, address, occupation,
-                    referralSource, notes, createdAt, version, null, medicalHistoryRecorded);
+                    referralSource, notes, createdAt, version, shown, medicalHistoryRecorded);
         }
 
         /** Sex or birth date is missing, as after a quick booking. */
@@ -199,13 +203,18 @@ public class PatientService implements PatientLookup {
                 .param("clinic", clinicId).param("id", id).query(MAPPER).optional().orElseThrow(ApiException::notFound);
     }
 
-    /** Medical alerts leave the server only for a caller who may read the medical history. */
+    /**
+     * Medical alerts leave the server only for a caller who may read the medical history, and a sensitive
+     * condition is named only to the clinic's doctor (D80): anyone else sees «يتطلب مراجعة الطبيب» instead.
+     */
     private static Patient visible(Actor actor, Patient patient) {
-        return actor.can(Permission.MEDICAL_READ) ? patient : patient.withoutAlerts();
+        if (!actor.can(Permission.MEDICAL_READ)) return patient.withoutAlerts();
+        if (actor.clinicDoctor()) return patient;
+        return patient.withAlerts(MedicalCondition.alerts(MedicalCondition.forReader(patient.alerts(), false)));
     }
 
     private static List<Patient> visible(Actor actor, List<Patient> patients) {
-        return actor.can(Permission.MEDICAL_READ) ? patients : patients.stream().map(Patient::withoutAlerts).toList();
+        return patients.stream().map(patient -> visible(actor, patient)).toList();
     }
 
     @Transactional

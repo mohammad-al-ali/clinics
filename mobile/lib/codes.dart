@@ -51,7 +51,11 @@ enum MedicalGroup {
   infections('العدوى'),
   allergies('الحساسية'),
   pregnancy('الحمل والإرضاع'),
-  other('أخرى');
+  other('أخرى'),
+
+  /// Codes that only an answer, a medicine, or an allergy raises (D80). They are never ticked, so the checklist
+  /// leaves this group out.
+  derived('');
 
   const MedicalGroup(this.label);
   final String label;
@@ -77,7 +81,7 @@ enum MedicalCondition {
   chronicLung('CHRONIC_LUNG', 'مرض رئوي مزمن', MedicalGroup.chest, AlertLevel.record),
   tuberculosis('TUBERCULOSIS', 'سل', MedicalGroup.chest, AlertLevel.caution),
   kidneyDisease('KIDNEY_DISEASE', 'قصور كلوي أو غسيل', MedicalGroup.kidneyLiver, AlertLevel.caution),
-  liverDisease('LIVER_DISEASE', 'مرض كبدي', MedicalGroup.kidneyLiver, AlertLevel.caution),
+  liverDisease('LIVER_DISEASE', 'مرض كبدي أو يرقان', MedicalGroup.kidneyLiver, AlertLevel.caution),
   epilepsy('EPILEPSY', 'صرع', MedicalGroup.nerves, AlertLevel.caution),
   psychiatric('PSYCHIATRIC', 'أدوية نفسية', MedicalGroup.nerves, AlertLevel.record),
   antiresorptive('ANTIRESORPTIVE', 'أدوية هشاشة العظام', MedicalGroup.treatments, AlertLevel.high),
@@ -95,13 +99,46 @@ enum MedicalCondition {
   pregnancy('PREGNANCY', 'حمل', MedicalGroup.pregnancy, AlertLevel.caution),
   breastfeeding('BREASTFEEDING', 'إرضاع', MedicalGroup.pregnancy, AlertLevel.record),
   smoking('SMOKING', 'تدخين', MedicalGroup.other, AlertLevel.record),
-  priorComplication('PRIOR_COMPLICATION', 'مضاعفات سابقة مع التخدير أو القلع', MedicalGroup.other, AlertLevel.caution);
+  priorComplication('PRIOR_COMPLICATION', 'مضاعفات سابقة مع التخدير أو القلع', MedicalGroup.other, AlertLevel.caution),
+
+  // Added by the interview rework (D80). The diseases show as chips in their group; a test compares the order,
+  // the levels, and the sensitive and derived-only codes with openapi.yaml.
+  rheumaticFever('RHEUMATIC_FEVER', 'حمى روماتيزمية', MedicalGroup.heart, AlertLevel.caution),
+  chestPainDyspnea('CHEST_PAIN_DYSPNEA', 'ألم صدر أو ضيق نفس', MedicalGroup.heart, AlertLevel.caution),
+  ankleSwelling('ANKLE_SWELLING', 'تورم الكاحلين', MedicalGroup.heart, AlertLevel.caution),
+  hayFever('HAY_FEVER', 'حمى القش', MedicalGroup.chest, AlertLevel.record),
+  chronicCough('CHRONIC_COUGH', 'سعال مزمن أو نفث دم', MedicalGroup.chest, AlertLevel.caution),
+  pepticUlcer('PEPTIC_ULCER', 'قرحة معدية', MedicalGroup.other, AlertLevel.caution),
+  arthritis('ARTHRITIS', 'التهاب مفاصل', MedicalGroup.other, AlertLevel.record),
+  skinDisease('SKIN_DISEASE', 'أمراض جلدية', MedicalGroup.other, AlertLevel.record),
+  tumourHistory('TUMOUR_HISTORY', 'ورم أو سرطان سابق', MedicalGroup.treatments, AlertLevel.caution),
+  syphilis('SYPHILIS', 'الزهري', MedicalGroup.infections, AlertLevel.caution),
+  bleedAfterExtraction('BLEED_AFTER_EXTRACTION', 'نزف غير طبيعي بعد قلع أو جراحة', MedicalGroup.derived, AlertLevel.high),
+  easyBruising('EASY_BRUISING', 'كدمات بسهولة', MedicalGroup.derived, AlertLevel.caution),
+  nitroglycerin('NITROGLYCERIN', 'نتروغليسرين', MedicalGroup.derived, AlertLevel.high),
+  insulin('INSULIN', 'إنسولين', MedicalGroup.derived, AlertLevel.caution),
+  heartDrug('HEART_DRUG', 'أدوية القلب', MedicalGroup.derived, AlertLevel.caution),
+  sedative('SEDATIVE', 'مهدئات', MedicalGroup.derived, AlertLevel.caution),
+  allergySulfa('ALLERGY_SULFA', 'حساسية السلفا', MedicalGroup.derived, AlertLevel.high),
+  allergyIodine('ALLERGY_IODINE', 'حساسية اليود', MedicalGroup.derived, AlertLevel.caution),
+  allergyCodeineHypnotic('ALLERGY_CODEINE_HYPNOTIC', 'حساسية الكوديين أو المنومات', MedicalGroup.derived, AlertLevel.caution),
+  allergySevere('ALLERGY_SEVERE', 'حساسية دوائية شديدة', MedicalGroup.derived, AlertLevel.high),
+  underTreatment('UNDER_TREATMENT', 'يتلقى علاجًا طبيًا حاليًا', MedicalGroup.derived, AlertLevel.caution),
+  seriousIllness('SERIOUS_ILLNESS', 'مرض خطير سابق', MedicalGroup.derived, AlertLevel.caution),
+  possiblePregnancy('POSSIBLE_PREGNANCY', 'احتمال حمل', MedicalGroup.derived, AlertLevel.caution),
+  reviewWithDoctor('REVIEW_WITH_DOCTOR', 'يتطلب مراجعة الطبيب', MedicalGroup.derived, AlertLevel.caution);
 
   const MedicalCondition(this.wire, this.label, this.group, this.level);
   final String wire;
   final String label;
   final MedicalGroup group;
   final AlertLevel level;
+
+  /// Only an answer, a medicine, or an allergy raises it; the doctor never ticks it.
+  bool get derivedOnly => group == MedicalGroup.derived;
+
+  /// Shown by name only to the clinic's doctor; everyone else sees [reviewWithDoctor] instead.
+  bool get sensitive => this == hiv || this == syphilis || this == hepatitis;
 
   static MedicalCondition? parse(Object? value) {
     for (final condition in values) {

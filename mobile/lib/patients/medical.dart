@@ -82,7 +82,7 @@ class MedicalChecklist extends StatelessWidget {
   Widget build(BuildContext context) {
     final groups = [
       for (final group in MedicalGroup.values)
-        if (!(group == MedicalGroup.pregnancy && sex == Sex.male)) group,
+        if (group != MedicalGroup.derived && !(group == MedicalGroup.pregnancy && sex == Sex.male)) group,
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (index, group) in groups.indexed) ...[

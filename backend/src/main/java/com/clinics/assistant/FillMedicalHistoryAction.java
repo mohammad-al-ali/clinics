@@ -46,7 +46,9 @@ class FillMedicalHistoryAction implements AssistantAction {
 
     @Override
     public String parameters() {
-        String codes = Arrays.stream(MedicalCondition.values()).map(code -> '"' + code.name() + '"')
+        // Only what a doctor may tick; the other codes are raised by answers, medicines, and allergies.
+        String codes = Arrays.stream(MedicalCondition.values()).filter(MedicalCondition::tickable)
+                .map(code -> '"' + code.name() + '"')
                 .collect(Collectors.joining(", "));
         return """
                 {"type": "object", "properties": {
@@ -62,7 +64,8 @@ class FillMedicalHistoryAction implements AssistantAction {
     @Override
     public Outcome resolve(Resolution resolution, JsonNode arguments) {
         String conditions = Slots.list(arguments, "conditions", 60).stream()
-                .flatMap(code -> Arrays.stream(MedicalCondition.values()).filter(value -> value.name().equals(code)))
+                .flatMap(code -> Arrays.stream(MedicalCondition.values())
+                        .filter(value -> value.tickable() && value.name().equals(code)))
                 .distinct().map(Enum::name).collect(Collectors.joining(","));
         Fields fields = Fields.NONE.with(AssistantField.CONDITIONS, conditions.isEmpty() ? null : conditions)
                 .with(AssistantField.MEDICATIONS, Slots.freeText(arguments, "medications", 500).orElse(null))

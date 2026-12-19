@@ -14,6 +14,11 @@ import java.util.Set;
 
 import com.clinics.identity.Actor;
 import com.clinics.patients.MedicalCondition;
+import com.clinics.patients.MedicalInterview;
+import com.clinics.patients.MedicalInterview.Allergy;
+import com.clinics.patients.MedicalInterview.Medicine;
+import com.clinics.patients.MedicalInterview.QuestionAnswer;
+import com.clinics.patients.MedicalInterview.StepState;
 import com.clinics.shared.ApiException;
 import com.clinics.sync.SyncLog.Kind;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -47,8 +52,10 @@ public class SyncService {
             String reason, String note, String statusNote, Instant createdAt) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record SyncMedicalHistory(String patientId, List<MedicalCondition> conditions, String medications,
-            String details, Instant reviewedAt, long version) {}
+    public record SyncMedicalHistory(String patientId, List<MedicalCondition> conditions,
+            List<MedicalCondition> alerts, Map<String, QuestionAnswer> answers, Map<String, StepState> steps,
+            List<Medicine> medicines, List<Allergy> allergies, String medications, String details, Instant reviewedAt,
+            long version) {}
 
     public record SyncProcedure(String description, String toothCode) {}
 
@@ -103,12 +110,13 @@ public class SyncService {
 
         var ids = new HashMap<Kind, Set<String>>();
         for (Row row : rows) ids.computeIfAbsent(Kind.valueOf(row.entity()), k -> new LinkedHashSet<>()).add(row.id());
+        boolean doctor = actor.clinicDoctor();
         return new Changes(cursor, more, names, Instant.now(),
-                fetch(allowed, Kind.PATIENT, clinic, ids, SyncPatient.class),
-                fetch(allowed, Kind.APPOINTMENT, clinic, ids, SyncAppointment.class),
-                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, ids, SyncMedicalHistory.class),
-                fetch(allowed, Kind.VISIT, clinic, ids, SyncVisit.class),
-                fetch(allowed, Kind.LEDGER_ENTRY, clinic, ids, SyncLedgerEntry.class));
+                fetch(allowed, Kind.PATIENT, clinic, doctor, ids, SyncPatient.class),
+                fetch(allowed, Kind.APPOINTMENT, clinic, doctor, ids, SyncAppointment.class),
+                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, ids, SyncMedicalHistory.class),
+                fetch(allowed, Kind.VISIT, clinic, doctor, ids, SyncVisit.class),
+                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, ids, SyncLedgerEntry.class));
     }
 
     /**
@@ -120,7 +128,7 @@ public class SyncService {
         actor.require(kind.reads());
         String clinic = actor.clinicId();
         long cursor = newest(clinic);
-        List<?> items = query(kind, clinic, null, after == null ? "" : after, limit + 1);
+        List<?> items = query(kind, clinic, actor.clinicDoctor(), null, after == null ? "" : after, limit + 1);
         String next = null;
         if (items.size() > limit) {
             items = items.subList(0, limit);
@@ -135,11 +143,12 @@ public class SyncService {
     }
 
     /** Null, so it is left out of the answer, for a kind the caller may not read. */
-    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, Map<Kind, Set<String>> ids, Class<T> type) {
+    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, boolean doctor, Map<Kind, Set<String>> ids,
+            Class<T> type) {
         if (!allowed.contains(kind)) return null;
         Set<String> wanted = ids.get(kind);
         if (wanted == null) return List.of();
-        return query(kind, clinic, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast).toList();
+        return query(kind, clinic, doctor, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast).toList();
     }
 
     private static String idOf(Object item) {
@@ -153,8 +162,11 @@ public class SyncService {
         };
     }
 
-    /** Rows of one kind, either the given ids or the ones after an id, always in id order. */
-    private List<?> query(Kind kind, String clinic, List<String> ids, String after, int limit) {
+    /**
+     * Rows of one kind, either the given ids or the ones after an id, always in id order. A sensitive medical
+     * condition is named only when {@code doctor} (the clinic's doctor) is reading (D80).
+     */
+    private List<?> query(Kind kind, String clinic, boolean doctor, List<String> ids, String after, int limit) {
         String key = kind == Kind.MEDICAL_HISTORY ? "patient_id" : "id";
         String where = "WHERE clinic_id = :clinic AND " + (ids != null ? key + " IN (:ids)" : key + " > :after")
                 + (ids == null ? scope(kind) : "") + " ORDER BY " + key + " LIMIT :limit";
@@ -172,11 +184,20 @@ public class SyncService {
                             utc(rs.getObject("arrival_at", LocalDateTime.class)), rs.getString("status"), rs.getLong("version"),
                             rs.getString("reason"), rs.getString("note"), rs.getString("status_note"),
                             utc(rs.getObject("created_at", LocalDateTime.class))));
-            case MEDICAL_HISTORY -> run("SELECT patient_id, conditions, medications, details, reviewed_at, version "
+            case MEDICAL_HISTORY -> run("SELECT patient_id, conditions, answers, steps, medicines, allergies, "
+                    + "COALESCE(alert_codes, conditions) AS alert_codes, medications, details, reviewed_at, version "
                     + "FROM patient_medical_histories " + where, clinic, ids, after, limit,
-                    (rs, row) -> new SyncMedicalHistory(rs.getString("patient_id"),
-                            MedicalCondition.parse(rs.getString("conditions")), rs.getString("medications"),
-                            rs.getString("details"), utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version")));
+                    (rs, row) -> {
+                        var data = MedicalInterview.read(rs.getString("answers"), rs.getString("steps"),
+                                rs.getString("medicines"), rs.getString("allergies"));
+                        return new SyncMedicalHistory(rs.getString("patient_id"),
+                                MedicalCondition.forReader(MedicalCondition.parse(rs.getString("conditions")), doctor),
+                                MedicalCondition.alerts(MedicalCondition.forReader(
+                                        MedicalCondition.parse(rs.getString("alert_codes")), doctor)),
+                                data.answers(), data.steps(), data.medicines(), data.allergies(),
+                                rs.getString("medications"), rs.getString("details"),
+                                utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version"));
+                    });
             case VISIT -> visits(clinic, where, ids, after, limit);
             case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
                     + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,

@@ -103,6 +103,17 @@ class MigrationIntegrationTest {
             // V16 (D69) turns a stored reason code into the words the app showed for it.
             assertThat(jdbc.queryForObject("SELECT reason FROM appointments", String.class)).isEqualTo("حشوة");
 
+            // V21 (D80) adds the interview columns. A history saved before keeps its ticked conditions as its alerts
+            // and has no answers, steps, medicines, or allergies: «not asked», never «no».
+            assertThat(jdbc.queryForMap("SELECT CAST(conditions AS CHAR) AS conditions, CAST(alert_codes AS CHAR) AS alerts, "
+                    + "answers, steps, medicines, allergies FROM patient_medical_histories")).containsEntry("conditions", "[\"DIABETES\"]")
+                    .containsEntry("alerts", "[\"DIABETES\"]").containsEntry("answers", null).containsEntry("steps", null)
+                    .containsEntry("medicines", null).containsEntry("allergies", null);
+            assertThat(jdbc.queryForObject("SELECT CAST(alert_codes AS CHAR) FROM patient_medical_history_revisions "
+                    + "WHERE version = 1", String.class)).isEqualTo("[]");
+            assertThatThrownBy(() -> jdbc.update("UPDATE patient_medical_histories SET answers = '[]'"))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("ck_medical_answers_object");
+
             // One active DOCTOR membership per clinic, for the clinic's doctor, with no stored keys.
             assertThat(jdbc.queryForList("SELECT clinic_id, account_id, role, status, treats_patients, "
                     + "CAST(created_at AS CHAR) AS created_at FROM clinic_memberships ORDER BY clinic_id"))

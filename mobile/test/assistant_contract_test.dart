@@ -67,5 +67,11 @@ void main() {
         line.split(':')[0].trim(): line.split(':')[1].trim(),
     };
     expect(levels, {for (final condition in MedicalCondition.values) condition.wire: condition.level.name.toUpperCase()});
+
+    List<String> list(String key) => RegExp('      $key: \\[([^\\]]+)\\]').firstMatch(yaml)!.group(1)!.split(',')
+        .map((value) => value.trim()).toList();
+    expect([for (final condition in MedicalCondition.values) if (condition.derivedOnly) condition.wire], list('x-derived-only'));
+    expect([for (final condition in MedicalCondition.values) if (condition.sensitive) condition.wire].toSet(),
+        list('x-sensitive').toSet());
   });
 }

@@ -3,7 +3,10 @@ package com.clinics.patients;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -14,12 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
+import com.clinics.patients.MedicalInterview.Allergy;
+import com.clinics.patients.MedicalInterview.Medicine;
+import com.clinics.patients.MedicalInterview.QuestionAnswer;
+import com.clinics.patients.MedicalInterview.StepState;
 import com.clinics.shared.ApiException;
 import com.clinics.sync.SyncLog;
 
 /**
- * The optional medical history (D25). Every save, including an unchanged «لا تغيير», marks it
+ * The optional medical history (D25, D80). Every save, including an unchanged «لا تغيير», marks it
  * reviewed now and keeps a copy, so earlier answers are never lost.
+ *
+ * <p>A save replaces the whole history: what the request leaves out is cleared. The alert codes are derived on
+ * every save from the ticked conditions, the answers, the medicines, and the allergies, and stored with it.
+ * Sensitive conditions ({@link MedicalCondition#sensitive()}) are shown by name only to the clinic's doctor.
  */
 @Service
 public class MedicalHistoryService {
@@ -36,56 +47,94 @@ public class MedicalHistoryService {
         this.audit = audit;
     }
 
-    /** {@code recorded} is false and {@code version} 0 until the first save. */
+    /**
+     * {@code recorded} is false and {@code version} 0 until the first save. {@code conditions} are the ticked ones;
+     * {@code alerts} are every code the history raises, HIGH then CAUTION. A question or step that is absent from
+     * {@code answers} or {@code steps} was not asked.
+     */
     public record History(boolean recorded, List<MedicalCondition> conditions, List<MedicalCondition> alerts,
-                          String medications, String details, Instant reviewedAt, long version) {}
+                          Map<String, QuestionAnswer> answers, Map<String, StepState> steps,
+                          List<Medicine> medicines, List<Allergy> allergies, String medications, String details,
+                          Instant reviewedAt, long version) {}
 
-    /** An empty list means the doctor confirmed no known conditions. */
+    /**
+     * An empty conditions list means the doctor confirmed no known conditions. The four interview fields are
+     * optional, and one that is left out is cleared.
+     */
     public record Input(@NotNull @Size(max = 60) List<@NotNull MedicalCondition> conditions,
                         @Size(max = 500) String medications, @Size(max = 2000) String details,
+                        @Size(max = 40) Map<String, @NotNull @Valid QuestionAnswer> answers,
+                        @Size(max = 10) Map<String, @NotNull StepState> steps,
+                        @Size(max = MedicalInterview.MAX_MEDICINES) List<@NotNull @Valid Medicine> medicines,
+                        @Size(max = MedicalInterview.MAX_ALLERGIES) List<@NotNull @Valid Allergy> allergies,
                         @NotNull @Min(0) Long version) {}
 
-    private record Row(String conditions, String medications, String details, LocalDateTime reviewedAt, long version) {}
+    private record Row(String conditions, String answers, String steps, String medicines, String allergies,
+                       String alertCodes, String medications, String details, LocalDateTime reviewedAt, long version) {}
 
     /** Reading the medical history is recorded as a view of the patient, so this transaction can write. */
     @Transactional
     public History get(Actor actor, String patientId) {
         actor.require(Permission.MEDICAL_READ);
         patients.requireExists(actor.clinicId(), patientId);
-        History history = load(actor.clinicId(), patientId);
+        History history = load(actor, patientId);
         audit.record(actor, AuditService.Action.PATIENT_VIEWED, patientId, 0);
         return history;
     }
 
-    private History load(String clinicId, String patientId) {
+    private History load(Actor actor, String patientId) {
+        boolean doctor = actor.clinicDoctor();
         return jdbc.sql("""
-                SELECT conditions, medications, details, reviewed_at, version FROM patient_medical_histories
-                WHERE clinic_id = :clinic AND patient_id = :patient
+                SELECT conditions, answers, steps, medicines, allergies, COALESCE(alert_codes, conditions) AS alert_codes,
+                       medications, details, reviewed_at, version
+                FROM patient_medical_histories WHERE clinic_id = :clinic AND patient_id = :patient
                 """)
-                .param("clinic", clinicId).param("patient", patientId).query(Row.class).optional()
+                .param("clinic", actor.clinicId()).param("patient", patientId).query(Row.class).optional()
                 .map(row -> {
-                    var conditions = MedicalCondition.parse(row.conditions());
-                    return new History(true, conditions, MedicalCondition.alerts(conditions), row.medications(),
-                            row.details(), row.reviewedAt().toInstant(ZoneOffset.UTC), row.version());
+                    var data = MedicalInterview.read(row.answers(), row.steps(), row.medicines(), row.allergies());
+                    var conditions = MedicalCondition.forReader(MedicalCondition.parse(row.conditions()), doctor);
+                    var alerts = MedicalCondition.alerts(
+                            MedicalCondition.forReader(MedicalCondition.parse(row.alertCodes()), doctor));
+                    return new History(true, conditions, alerts, data.answers(), data.steps(), data.medicines(),
+                            data.allergies(), row.medications(), row.details(),
+                            row.reviewedAt().toInstant(ZoneOffset.UTC), row.version());
                 })
-                .orElse(new History(false, List.of(), List.of(), null, null, null, 0));
+                .orElse(new History(false, List.of(), List.of(), Map.of(), Map.of(), List.of(), List.of(), null, null,
+                        null, 0));
     }
 
     @Transactional
     public History save(Actor actor, String patientId, Input input) {
         actor.require(Permission.MEDICAL_WRITE);
         patients.requireExists(actor.clinicId(), patientId);
-        String conditions = MedicalCondition.json(input.conditions());
+        Sex sex = jdbc.sql("SELECT sex FROM patients WHERE clinic_id = :clinic AND id = :id")
+                .param("clinic", actor.clinicId()).param("id", patientId)
+                .query((rs, row) -> rs.getString("sex") == null ? null : Sex.valueOf(rs.getString("sex")))
+                .optional().orElse(null);
+        var data = MedicalInterview.Data.checked(input.answers(), input.steps(), input.medicines(), input.allergies(), sex);
+        var ticked = ticked(actor, patientId, input.conditions());
+        var alerts = EnumSet.copyOf(ticked);
+        alerts.addAll(data.raised());
+        String conditions = MedicalCondition.json(ticked);
+        String alertCodes = MedicalCondition.json(alerts);
+        String answers = MedicalInterview.store(data.answers());
+        String steps = MedicalInterview.store(data.steps());
+        String medicines = MedicalInterview.store(data.medicines());
+        String allergies = MedicalInterview.store(data.allergies());
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long version = input.version() + 1;
         if (input.version() == 0) {
             try {
                 jdbc.sql("""
-                        INSERT INTO patient_medical_histories (patient_id, clinic_id, conditions, medications, details,
+                        INSERT INTO patient_medical_histories (patient_id, clinic_id, conditions, answers, steps, medicines,
+                                                               allergies, alert_codes, medications, details,
                                                                reviewed_at, version)
-                        VALUES (:patient, :clinic, :conditions, :medications, :details, :now, 1)
+                        VALUES (:patient, :clinic, :conditions, :answers, :steps, :medicines, :allergies, :alerts,
+                                :medications, :details, :now, 1)
                         """)
                         .param("patient", patientId).param("clinic", actor.clinicId()).param("conditions", conditions)
+                        .param("answers", answers).param("steps", steps).param("medicines", medicines)
+                        .param("allergies", allergies).param("alerts", alertCodes)
                         .param("medications", optional(input.medications())).param("details", optional(input.details()))
                         .param("now", now).update();
             } catch (DuplicateKeyException exists) {
@@ -93,28 +142,59 @@ public class MedicalHistoryService {
             }
         } else {
             int changed = jdbc.sql("""
-                    UPDATE patient_medical_histories SET conditions = :conditions, medications = :medications,
-                        details = :details, reviewed_at = :now, version = version + 1
+                    UPDATE patient_medical_histories SET conditions = :conditions, answers = :answers, steps = :steps,
+                        medicines = :medicines, allergies = :allergies, alert_codes = :alerts,
+                        medications = :medications, details = :details, reviewed_at = :now, version = version + 1
                     WHERE clinic_id = :clinic AND patient_id = :patient AND version = :version
                     """)
-                    .param("conditions", conditions).param("medications", optional(input.medications()))
+                    .param("conditions", conditions).param("answers", answers).param("steps", steps)
+                    .param("medicines", medicines).param("allergies", allergies).param("alerts", alertCodes)
+                    .param("medications", optional(input.medications()))
                     .param("details", optional(input.details())).param("now", now)
                     .param("clinic", actor.clinicId()).param("patient", patientId).param("version", input.version()).update();
             if (changed == 0) throw stale();
         }
         jdbc.sql("""
-                INSERT INTO patient_medical_history_revisions (patient_id, version, clinic_id, conditions, medications,
+                INSERT INTO patient_medical_history_revisions (patient_id, version, clinic_id, conditions, answers, steps,
+                                                               medicines, allergies, alert_codes, medications,
                                                                details, saved_at, saved_by)
-                VALUES (:patient, :version, :clinic, :conditions, :medications, :details, :now, :account)
+                VALUES (:patient, :version, :clinic, :conditions, :answers, :steps, :medicines, :allergies, :alerts,
+                        :medications, :details, :now, :account)
                 """)
                 .param("patient", patientId).param("version", version).param("clinic", actor.clinicId())
-                .param("conditions", conditions).param("medications", optional(input.medications()))
+                .param("conditions", conditions).param("answers", answers).param("steps", steps)
+                .param("medicines", medicines).param("allergies", allergies).param("alerts", alertCodes)
+                .param("medications", optional(input.medications()))
                 .param("details", optional(input.details())).param("now", now).param("account", actor.accountId())
                 .update();
         sync.record(actor, SyncLog.Kind.MEDICAL_HISTORY, patientId);
         audit.record(actor, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
         // What the caller just saved; reading it back here needs no MEDICAL_READ.
-        return load(actor.clinicId(), patientId);
+        return load(actor, patientId);
+    }
+
+    /**
+     * The conditions to store. A code that is only ever derived is refused. Someone other than the clinic's doctor
+     * cannot see the sensitive conditions, so what they send for those is ignored and the stored ones are kept:
+     * otherwise their save would silently erase them.
+     */
+    private EnumSet<MedicalCondition> ticked(Actor actor, String patientId, List<MedicalCondition> sent) {
+        boolean doctor = actor.clinicDoctor();
+        var ticked = EnumSet.noneOf(MedicalCondition.class);
+        for (MedicalCondition code : sent) {
+            if (!doctor && (code.sensitive() || code == MedicalCondition.REVIEW_WITH_DOCTOR)) continue;
+            if (!code.tickable()) {
+                throw ApiException.invalid("The code " + code.name() + " is raised by an answer and cannot be ticked.");
+            }
+            ticked.add(code);
+        }
+        if (!doctor) {
+            jdbc.sql("SELECT conditions FROM patient_medical_histories WHERE clinic_id = :clinic AND patient_id = :patient")
+                    .param("clinic", actor.clinicId()).param("patient", patientId).query(String.class).optional()
+                    .ifPresent(stored -> MedicalCondition.parse(stored).stream()
+                            .filter(MedicalCondition::sensitive).forEach(ticked::add));
+        }
+        return ticked;
     }
 
     private static ApiException stale() {

@@ -65,7 +65,11 @@ public class AppointmentService implements AppointmentLookup {
             boolean patientProfileIncomplete, String reason, String note, String statusNote,
             boolean visitRecorded) {
         Appointment withoutAlerts() {
-            return new Appointment(id, patientId, patientName, patientPhone, arrivalAt, status, version, null,
+            return withAlerts(null);
+        }
+
+        Appointment withAlerts(List<MedicalCondition> shown) {
+            return new Appointment(id, patientId, patientName, patientPhone, arrivalAt, status, version, shown,
                     patientProfileIncomplete, reason, note, statusNote, visitRecorded);
         }
     }
@@ -77,7 +81,7 @@ public class AppointmentService implements AppointmentLookup {
 
     private static final String COLUMNS = "SELECT a.id, a.patient_id, p.name, p.phone, a.arrival_at, a.status, a.version, "
             + "a.reason, a.note, a.status_note, p.sex IS NULL OR p.birth_date IS NULL AS incomplete, "
-            + "(SELECT h.conditions FROM patient_medical_histories h WHERE h.patient_id = a.patient_id) AS conditions, ";
+            + "(SELECT COALESCE(h.alert_codes, h.conditions) FROM patient_medical_histories h WHERE h.patient_id = a.patient_id) AS conditions, ";
     private static final String FROM = "FROM appointments a JOIN patients p ON p.id = a.patient_id AND p.clinic_id = a.clinic_id ";
     private static final String SELECT = COLUMNS + "FALSE AS visit_recorded " + FROM;
     /** The day list also says whether the patient already has a visit recorded that day. */
@@ -154,14 +158,19 @@ public class AppointmentService implements AppointmentLookup {
                 .param("clinic", clinicId).param("id", id).query(MAPPER).optional().orElseThrow(ApiException::notFound);
     }
 
-    /** Medical alerts leave the server only for a caller who may read the medical history. */
+    /**
+     * Medical alerts leave the server only for a caller who may read the medical history, and a sensitive
+     * condition is named only to the clinic's doctor (D80): anyone else sees «يتطلب مراجعة الطبيب» instead.
+     */
     private static Appointment visible(Actor actor, Appointment appointment) {
-        return actor.can(Permission.MEDICAL_READ) ? appointment : appointment.withoutAlerts();
+        if (!actor.can(Permission.MEDICAL_READ)) return appointment.withoutAlerts();
+        if (actor.clinicDoctor()) return appointment;
+        return appointment.withAlerts(MedicalCondition.alerts(
+                MedicalCondition.forReader(appointment.patientAlerts(), false)));
     }
 
     private static List<Appointment> visible(Actor actor, List<Appointment> appointments) {
-        return actor.can(Permission.MEDICAL_READ) ? appointments
-                : appointments.stream().map(Appointment::withoutAlerts).toList();
+        return appointments.stream().map(appointment -> visible(actor, appointment)).toList();
     }
 
     public record Counts(long booked, long arrived, long cancelled, long noShow) {}

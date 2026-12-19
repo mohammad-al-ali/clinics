@@ -1,6 +1,9 @@
 # Medical interview and clinical file
 
-Status: **proposal; three answers confirmed on 2026-12-19 (D80); nothing is built.**
+Status: **proposal; three answers confirmed on 2026-12-19 (D80).** Built: the server side of increment 1a
+(migration V21, `MedicalInterview`, answers, steps, structured medicines and allergies, derived alerts, the
+sensitive-condition rule; see `backend/openapi.yaml`). Not built: the personal fields (increment 1b) and every
+screen; the app still sends the old shape, which clears the interview fields on save.
 It starts from the form the owner pasted on 2026-12-19 and from what the app already has
 ([PATIENT_RECORD](PATIENT_RECORD.md), D25). Questions that block the build are at the end.
 
