@@ -1580,6 +1580,47 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/dashboard:
+    get:
+      operationId: adminDashboard
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        The owner's overview (D81). Clinics are counted by what applies now, so a trial past its date counts as expired.
+        endingSoon lists the usable clinics whose trial or paid period ends within endingWithinDays, soonest first.
+        Revenue is the sum of the recorded activations (AdminSubscriptionPayment), per currency and never converted,
+        by the owner's calendar month (Asia/Damascus) for the last twelve months, and by plan.
+      parameters:
+        - {in: query, name: endingWithinDays, schema: {type: integer, minimum: 1, maximum: 365, default: 14}}
+      responses:
+        '200':
+          description: The overview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminDashboard'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/payments:
+    get:
+      operationId: adminListPayments
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: The recorded activations of every clinic, newest first.
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: Payments with their clinic's name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [payment, clinicName]
+                  properties:
+                    payment: {$ref: '#/components/schemas/AdminSubscriptionPayment'}
+                    clinicName: {type: string}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -1651,6 +1692,7 @@ components:
         activeMembers: {type: integer, description: Active accounts of the clinic, the doctor included.}
         createdAt: {type: string, format: date-time, description: Absent for a clinic from before this was recorded.}
         selfRegistered: {type: boolean, description: True when the doctor registered it, false when the administrator created it.}
+        daysLeft: {type: integer, format: int64, description: 'Whole days, rounded up, until a usable clinic''s trial or paid period ends. Absent when there is no end date or the clinic may not work.'}
         license:
           type: object
           required: [effective]
@@ -1693,6 +1735,71 @@ components:
         clinic: {$ref: '#/components/schemas/AdminClinic'}
         events: {type: array, items: {$ref: '#/components/schemas/AdminLicenseEvent'}}
         payments: {type: array, items: {$ref: '#/components/schemas/AdminSubscriptionPayment'}, description: 'The latest 50 activations, newest first.'}
+    AdminMoney:
+      type: object
+      required: [currency, amount, payments]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: number}
+        payments: {type: integer, format: int64, description: How many recorded activations the amount sums.}
+    AdminDashboard:
+      type: object
+      required: [generatedAt, clinics, endingWithinDays, endingSoon, revenue]
+      properties:
+        generatedAt: {type: string, format: date-time}
+        clinics:
+          type: object
+          required: [total, trial, active, expired, suspended, revoked, newLast30Days, activeAccounts]
+          properties:
+            total: {type: integer}
+            trial: {type: integer}
+            active: {type: integer}
+            expired: {type: integer}
+            suspended: {type: integer}
+            revoked: {type: integer}
+            newLast30Days: {type: integer}
+            activeAccounts: {type: integer, description: 'Active accounts, doctors and staff, of the clinics that may work now.'}
+        endingWithinDays: {type: integer}
+        endingSoon:
+          type: array
+          items:
+            type: object
+            required: [clinicId, name, status, endsAt, daysLeft]
+            properties:
+              clinicId: {type: string, format: uuid}
+              name: {type: string}
+              doctorName: {type: string}
+              doctorPhone: {type: string}
+              status: {$ref: '#/components/schemas/LicenseStatus'}
+              endsAt: {type: string, format: date-time}
+              daysLeft: {type: integer, format: int64, description: Whole days, rounded up.}
+        revenue:
+          type: object
+          required: [thisMonth, lastMonth, allTime, months, byPlan]
+          properties:
+            thisMonth: {type: array, items: {$ref: '#/components/schemas/AdminMoney'}}
+            lastMonth: {type: array, items: {$ref: '#/components/schemas/AdminMoney'}}
+            allTime: {type: array, items: {$ref: '#/components/schemas/AdminMoney'}}
+            months:
+              type: array
+              description: The last twelve months, oldest first; the last one is the current month.
+              items:
+                type: object
+                required: [month, totals]
+                properties:
+                  month: {type: string, example: '2026-12'}
+                  totals: {type: array, items: {$ref: '#/components/schemas/AdminMoney'}}
+            byPlan:
+              type: array
+              items:
+                type: object
+                required: [planId, planName, currency, amount, payments]
+                properties:
+                  planId: {type: string, format: uuid}
+                  planName: {type: string}
+                  currency: {$ref: '#/components/schemas/Currency'}
+                  amount: {type: number}
+                  payments: {type: integer, format: int64}
     AdminSettings:
       type: object
       additionalProperties: false

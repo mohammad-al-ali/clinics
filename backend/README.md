@@ -268,6 +268,9 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   the amount sent); `POST /admin/api/clinics/{id}/activation-codes` returns a one-time code for that clinic, valid
   seven days, which the clinic's doctor enters at `POST /api/auth/license/activate`. A renewal before the end adds
   to the days left. Payment itself stays outside the product; `subscription_payment` is the owner's record.
+- **Overview and revenue:** `GET /admin/api/dashboard?endingWithinDays=14` (clinics by state, the ones ending soon
+  with days left, revenue per currency by Damascus calendar month and by plan) and `GET /admin/api/payments`.
+  Each clinic in `GET /admin/api/clinics` carries `daysLeft`.
 - **Audit:** `GET /admin/api/audit`; every write above is a row in the hash-chained `admin_audit`.
 - There is no admin application yet (P3c): use the routes directly with synthetic data.
 

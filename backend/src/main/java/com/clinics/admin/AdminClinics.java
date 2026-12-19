@@ -32,10 +32,14 @@ public class AdminClinics {
     /** {@code effective} is what applies now; {@code stored} is what the administrator last set. */
     public record License(LicenseService.Effective effective, LicenseService.Stored stored) {}
 
-    /** {@code createdAt} is absent for a clinic from before it was recorded; {@code selfRegistered} tells who made it. */
+    /**
+     * {@code createdAt} is absent for a clinic from before it was recorded; {@code selfRegistered} tells who made it.
+     * {@code daysLeft} is the whole days, rounded up, until a usable clinic's trial or paid period ends; it is absent
+     * when the licence has no end date or the clinic may not work.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Clinic(String id, String name, String timezone, Doctor doctor, int activeMembers, License license,
-                         Instant createdAt, boolean selfRegistered) {}
+                         Instant createdAt, boolean selfRegistered, Long daysLeft) {}
 
     /** {@code payments} are the clinic's activations with the amounts recorded, newest first. */
     public record Details(Clinic clinic, List<LicenseService.Event> events, List<Subscriptions.Payment> payments) {}
@@ -161,8 +165,11 @@ public class AdminClinics {
     }
 
     private static Clinic clinic(Row row, LicenseService.Stored stored, Instant now) {
+        LicenseService.Effective effective = LicenseService.effective(stored, now);
+        Long daysLeft = effective.usable() && effective.endsAt() != null
+                ? Math.max(0, Math.ceilDiv(java.time.Duration.between(now, effective.endsAt()).toSeconds(), 86_400L)) : null;
         return new Clinic(row.id(), row.name(), row.timezone(), new Doctor(row.doctorName(), row.email(), row.phone()),
-                row.members(), new License(LicenseService.effective(stored, now), stored), row.createdAt(), row.selfRegistered());
+                row.members(), new License(effective, stored), row.createdAt(), row.selfRegistered(), daysLeft);
     }
 
     private static Row row(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
