@@ -21,12 +21,11 @@ import com.clinics.identity.RegistrationService;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The server as it is shipped: public registration is closed without any setting, so this test sets
- * none. (An environment variable CLINICS_REGISTRATION_ENABLED=true on the machine would fail it, which
- * is the point.) The Content-Security-Policy is relaxed by property to show that it
- * needs no rebuild.
+ * Public registration switched off by the one setting that closes it (it is open by default since D81).
+ * The Content-Security-Policy is relaxed by property to show that it needs no rebuild.
  */
-@SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "clinics.security.content-security-policy=default-src 'none'"})
+@SpringBootTest(properties = {"server.servlet.session.cookie.secure=false", "clinics.registration.enabled=false",
+        "clinics.security.content-security-policy=default-src 'none'"})
 @AutoConfigureMockMvc
 class ClosedRegistrationIntegrationTest {
     private static final String PASSWORD = TestAccounts.DOCTOR_PIN;

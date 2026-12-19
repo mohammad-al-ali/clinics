@@ -3,6 +3,8 @@ package com.clinics.admin;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.clinics.identity.RegistrationService;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.LicenseStatus;
+import com.clinics.licensing.Subscriptions;
 import com.clinics.shared.ApiException;
 
 /**
@@ -29,9 +32,13 @@ public class AdminClinics {
     /** {@code effective} is what applies now; {@code stored} is what the administrator last set. */
     public record License(LicenseService.Effective effective, LicenseService.Stored stored) {}
 
-    public record Clinic(String id, String name, String timezone, Doctor doctor, int activeMembers, License license) {}
+    /** {@code createdAt} is absent for a clinic from before it was recorded; {@code selfRegistered} tells who made it. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Clinic(String id, String name, String timezone, Doctor doctor, int activeMembers, License license,
+                         Instant createdAt, boolean selfRegistered) {}
 
-    public record Details(Clinic clinic, List<LicenseService.Event> events) {}
+    /** {@code payments} are the clinic's activations with the amounts recorded, newest first. */
+    public record Details(Clinic clinic, List<LicenseService.Event> events, List<Subscriptions.Payment> payments) {}
 
     public record NewClinic(String clinicName, String timezone, String doctorName, String email, String phone, String pin,
                             LicenseService.Change license) {
@@ -41,10 +48,12 @@ public class AdminClinics {
         }
     }
 
-    private record Row(String id, String name, String timezone, String doctorName, String email, String phone, int members) {}
+    private record Row(String id, String name, String timezone, String doctorName, String email, String phone, int members,
+                       Instant createdAt, boolean selfRegistered) {}
 
     private static final String SELECT = """
-            SELECT c.id, c.name, c.timezone, a.display_name, a.email, a.phone,
+            SELECT c.id, c.name, c.timezone, c.created_at, c.registered_address IS NOT NULL AS self_registered,
+                   a.display_name, a.email, a.phone,
                    (SELECT COUNT(*) FROM clinic_memberships m WHERE m.clinic_id = c.id AND m.status = 'ACTIVE') AS members
             FROM clinics c JOIN accounts a ON a.id = c.doctor_id
             """;
@@ -53,8 +62,11 @@ public class AdminClinics {
     private final LicenseService licenses;
     private final RegistrationService registrations;
     private final AdminAuditLog audit;
+    private final Subscriptions subscriptions;
 
-    public AdminClinics(JdbcClient jdbc, LicenseService licenses, RegistrationService registrations, AdminAuditLog audit) {
+    public AdminClinics(JdbcClient jdbc, LicenseService licenses, RegistrationService registrations, AdminAuditLog audit,
+                        Subscriptions subscriptions) {
+        this.subscriptions = subscriptions;
         this.jdbc = jdbc;
         this.licenses = licenses;
         this.registrations = registrations;
@@ -72,7 +84,7 @@ public class AdminClinics {
 
     @Transactional(readOnly = true)
     public Details get(String clinicId) {
-        return new Details(one(clinicId), licenses.history(clinicId, MAX_EVENTS));
+        return new Details(one(clinicId), licenses.history(clinicId, MAX_EVENTS), subscriptions.payments(clinicId, MAX_EVENTS));
     }
 
     /**
@@ -95,7 +107,8 @@ public class AdminClinics {
 
     /**
      * Sets the clinic's licence. It applies to the clinic's very next request, since the licence is read on each one.
-     * Revoking needs the second factor proven in the last five minutes. No data is deleted by any status.
+     * Revoking needs the second factor proven in the last five minutes. No data is deleted by any status. Stopping a
+     * clinic (SUSPENDED, EXPIRED, REVOKED) also cancels its unused activation codes, so an old code cannot start it again.
      */
     @Transactional
     public Details changeLicense(AdminSessions.Principal admin, String clinicId, LicenseService.Change requested) {
@@ -103,6 +116,7 @@ public class AdminClinics {
         Clinic before = one(clinicId);
         if (change.status() == LicenseStatus.REVOKED) AdminSessions.requireRecentSecondFactor(admin);
         licenses.apply(clinicId, change, admin.adminId());
+        if (change.status() != LicenseStatus.TRIAL && change.status() != LicenseStatus.ACTIVE) subscriptions.cancelCodes(clinicId);
         LicenseStatus from = before.license().stored() == null ? null : before.license().stored().status();
         audit.record(admin.adminId(), AdminAuditLog.Action.LICENSE_CHANGED, "clinic", clinicId, describe(from, change));
         return get(clinicId);
@@ -148,12 +162,15 @@ public class AdminClinics {
 
     private static Clinic clinic(Row row, LicenseService.Stored stored, Instant now) {
         return new Clinic(row.id(), row.name(), row.timezone(), new Doctor(row.doctorName(), row.email(), row.phone()),
-                row.members(), new License(LicenseService.effective(stored, now), stored));
+                row.members(), new License(LicenseService.effective(stored, now), stored), row.createdAt(), row.selfRegistered());
     }
 
     private static Row row(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
         return new Row(rs.getString("id"), rs.getString("name"), rs.getString("timezone"), rs.getString("display_name"),
-                rs.getString("email"), rs.getString("phone"), rs.getInt("members"));
+                rs.getString("email"), rs.getString("phone"), rs.getInt("members"),
+                rs.getObject("created_at", LocalDateTime.class) == null ? null
+                        : rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                rs.getBoolean("self_registered"));
     }
 
     private static String blankToNull(String value) {

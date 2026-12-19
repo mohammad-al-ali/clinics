@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdminAuditLog {
     public enum Action { ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED,
-        CLINIC_CREATED, LICENSE_CHANGED }
+        CLINIC_CREATED, LICENSE_CHANGED,
+        SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED }
 
     public record Entry(long seq, String adminId, Action action, String targetType, String targetId, String details,
                         Instant occurredAt) {}

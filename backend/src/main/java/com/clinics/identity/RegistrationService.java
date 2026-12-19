@@ -1,8 +1,14 @@
 package com.clinics.identity;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.UUID;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.LicenseStatus;
+import com.clinics.licensing.PlatformSettings;
 import com.clinics.shared.ApiException;
 
 /** Creates a clinic together with its doctor's account and membership. */
@@ -20,11 +27,16 @@ public class RegistrationService {
     private final JdbcClient jdbc;
     private final Accounts accounts;
     private final LicenseService licenses;
+    private final PlatformSettings settings;
+    private final RegistrationProperties properties;
 
-    public RegistrationService(JdbcClient jdbc, Accounts accounts, LicenseService licenses) {
+    public RegistrationService(JdbcClient jdbc, Accounts accounts, LicenseService licenses, PlatformSettings settings,
+                               RegistrationProperties properties) {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.licenses = licenses;
+        this.settings = settings;
+        this.properties = properties;
     }
 
     /**
@@ -55,25 +67,61 @@ public class RegistrationService {
     public record RegisteredDoctor(String doctorId, String email, String phone, ClinicContext.Clinic clinic) {}
 
     /**
-     * Public registration, when the server allows it. ACTIVE with no end date keeps the behaviour from before licences;
-     * the owner sets a trial or an end date from the admin app (P3 of docs/PLATFORM_READINESS.md).
+     * A doctor registering the clinic himself (D81). The clinic starts a trial of the length the owner set; with a
+     * length of zero it starts expired, so it reads but cannot write until the owner activates it.
      */
     @Transactional
     public RegisteredDoctor register(Registration request) {
-        return register(request, new LicenseService.Change(LicenseStatus.ACTIVE, null, null, null, null, "clinic created"), "system");
+        return register(request, null);
+    }
+
+    /**
+     * The same, from a client address. One address may register a bounded number of clinics in 24 hours
+     * (429 TOO_MANY_ATTEMPTS beyond it), since nothing verifies the phone or the email yet.
+     */
+    @Transactional
+    public RegisteredDoctor register(Registration request, String address) {
+        String addressHash = address == null ? null : digest(address);
+        if (addressHash != null) {
+            // Serialises registrations from one address, so two at once cannot both pass the count.
+            jdbc.sql("SELECT GET_LOCK(:name, 5)").param("name", "clinics-register-" + addressHash.substring(0, 32)).query(Integer.class).single();
+            try {
+                long recent = jdbc.sql("SELECT COUNT(*) FROM clinics WHERE registered_address = :address AND created_at > :since")
+                        .param("address", addressHash).param("since", LocalDateTime.now(ZoneOffset.UTC).minusDays(1))
+                        .query(Long.class).single();
+                if (recent >= properties.maxPerAddressPerDay()) throw ApiException.tooManyAttempts(Duration.ofHours(1).toSeconds());
+                return register(request, firstLicense(), "system", addressHash);
+            } finally {
+                jdbc.sql("SELECT RELEASE_LOCK(:name)").param("name", "clinics-register-" + addressHash.substring(0, 32)).query(Integer.class).optional();
+            }
+        }
+        return register(request, firstLicense(), "system", null);
+    }
+
+    private LicenseService.Change firstLicense() {
+        int days = settings.get().trialDays();
+        return days > 0
+                ? new LicenseService.Change(LicenseStatus.TRIAL, null, Instant.now().plus(Duration.ofDays(days)), null, null, "registered; trial of " + days + " days")
+                : new LicenseService.Change(LicenseStatus.EXPIRED, null, null, null, null, "registered; no trial");
     }
 
     /** Creates the clinic with the licence the administrator chose; {@code changedBy} goes into the licence history. */
     @Transactional
     public RegisteredDoctor register(Registration request, LicenseService.Change license, String changedBy) {
+        return register(request, license, changedBy, null);
+    }
+
+    private RegisteredDoctor register(Registration request, LicenseService.Change license, String changedBy, String addressHash) {
         if (!ZoneId.getAvailableZoneIds().contains(request.timezone())) {
             throw ApiException.invalid("Use an IANA timezone, for example Asia/Baghdad or Asia/Damascus.");
         }
         Accounts.Created doctor = accounts.createDoctor(request.email(), request.phone(), request.password(), request.name());
         String clinicId = UUID.randomUUID().toString();
-        jdbc.sql("INSERT INTO clinics (id, doctor_id, name, timezone) VALUES (:id, :doctor, :name, :timezone)")
+        jdbc.sql("INSERT INTO clinics (id, doctor_id, name, timezone, created_at, registered_address) "
+                        + "VALUES (:id, :doctor, :name, :timezone, :now, :address)")
                 .param("id", clinicId).param("doctor", doctor.id()).param("name", request.clinicName().strip())
-                .param("timezone", request.timezone()).update();
+                .param("timezone", request.timezone()).param("now", LocalDateTime.now(ZoneOffset.UTC))
+                .param("address", addressHash).update();
         // Every clinic has a licence from the moment it exists.
         licenses.apply(clinicId, license, changedBy);
         jdbc.sql("""
@@ -84,5 +132,13 @@ public class RegistrationService {
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
         return new RegisteredDoctor(doctor.id(), doctor.email(), doctor.phone(),
                 new ClinicContext.Clinic(clinicId, doctor.id(), request.clinicName().strip(), request.timezone()));
+    }
+
+    private static String digest(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 }

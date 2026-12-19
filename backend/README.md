@@ -183,7 +183,10 @@ ContractTest parses the OpenAPI document and checks local references; it is not 
 complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILESTONE.md) for actual outcomes.
 
 ## Security (increment 1.4)
-- **Registration is closed by default.** A clinic is created by the administrator (`POST /admin/api/clinics`, below).
+- **Registration is open by default (D81).** A doctor registers the clinic and it starts a trial of the length the
+  owner set (`PUT /admin/api/settings`); one client address registers at most 10 clinics in 24 hours
+  (`CLINICS_REGISTRATION_MAX_PER_ADDRESS`), since nothing verifies a phone or an email yet. The rest of this
+  paragraph describes the switch that closes it.
   `POST /api/auth/register` answers 403 `REGISTRATION_CLOSED` before doing any work, until the server is
   started with `clinics.registration.enabled=true` (environment `CLINICS_REGISTRATION_ENABLED=true`). Turn it
   on only for local development and the CI browser job; `GET /api/auth/csrf` stays open either way.
@@ -259,6 +262,12 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   `PUT /admin/api/clinics/{id}/license` (activate, extend, trial, suspend, expire, revoke). A change applies to the
   clinic's next request and deletes nothing. Revoking needs `POST /admin/api/auth/step-up` in the last five minutes.
   These routes return who a clinic is and its licence, never patient, appointment, visit, or money records.
+- **Settings, plans, activation (D81):** `GET`/`PUT /admin/api/settings` (trial days, support WhatsApp number);
+  `GET`/`POST /admin/api/plans` and `PUT /admin/api/plans/{id}` (name, days, price in SYP or USD);
+  `POST /admin/api/clinics/{id}/activation` activates on a plan now and records the amount (the plan's price, or
+  the amount sent); `POST /admin/api/clinics/{id}/activation-codes` returns a one-time code for that clinic, valid
+  seven days, which the clinic's doctor enters at `POST /api/auth/license/activate`. A renewal before the end adds
+  to the days left. Payment itself stays outside the product; `subscription_payment` is the owner's record.
 - **Audit:** `GET /admin/api/audit`; every write above is a row in the hash-chained `admin_audit`.
 - There is no admin application yet (P3c): use the routes directly with synthetic data.
 

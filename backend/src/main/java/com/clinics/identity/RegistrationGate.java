@@ -10,7 +10,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * While {@code clinics.registration.enabled} is false, every request to /api/auth/register answers
  * 403 REGISTRATION_CLOSED before anything else happens: no CSRF check, no body parsing, no account.
- * The service itself stays open to the code that creates clinics (the super admin, later).
+ * The administrator's own route creates clinics either way.
  */
 final class RegistrationGate extends OncePerRequestFilter {
     private final RegistrationProperties registration;

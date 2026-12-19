@@ -112,6 +112,7 @@ class StaffAccessIntegrationTest {
     @Autowired AttachmentService attachmentService;
     @Autowired LedgerService ledgerService;
     @Autowired StatisticsService statisticsService;
+    @Autowired com.clinics.licensing.Subscriptions subscriptions;
     @Autowired AssistantService assistantService;
     @MockitoBean AssistantModel model;
 
@@ -190,6 +191,9 @@ class StaffAccessIntegrationTest {
                 f -> get("/api/auth/photo").session(f.caller().session())));
         matrix.put("DELETE /api/auth/photo", new Operation(204, EVERYONE,
                 f -> delete("/api/auth/photo").session(f.caller().session()).with(csrf())));
+        // The doctor enters a code the owner made for this clinic; anyone else is refused before the code is looked at (D81).
+        matrix.put("POST /api/auth/license/activate", new Operation(200, DOCTOR_ONLY, f -> write(post("/api/auth/license/activate"), f,
+                Map.of("code", f.caller().kind().equals(DOCTOR) ? activationCode(f.patient()) : "AAAA-BBBB-CCCC"))));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
         matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
@@ -1209,6 +1213,15 @@ class StaffAccessIntegrationTest {
     }
 
     /** Fresh records in the team's clinic, created by its doctor, for one request by {@code caller}. */
+    /** A fresh activation code for the clinic that owns the patient, as the owner would make it. */
+    private String activationCode(String patient) {
+        String clinic = jdbc.queryForObject("SELECT clinic_id FROM patients WHERE id = ?", String.class, patient);
+        var plan = subscriptions.createPlan(new com.clinics.licensing.Subscriptions.PlanInput("خطة " + UUID.randomUUID(), 30,
+                java.math.BigDecimal.TEN, com.clinics.finance.Currency.USD, true));
+        return subscriptions.issueCode(clinic, new com.clinics.licensing.Subscriptions.Terms(plan.id(), null, null, null),
+                UUID.randomUUID().toString()).code();
+    }
+
     private Fixture fixture(Team team, Caller caller) throws Exception {
         Caller doctor = team.doctor();
         String patient = patient(doctor, "مريضة تجريبية", "0944000111");

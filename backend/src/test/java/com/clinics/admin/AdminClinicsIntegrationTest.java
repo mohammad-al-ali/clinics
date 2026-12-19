@@ -233,7 +233,7 @@ class AdminClinicsIntegrationTest {
         }
         assertThat(body(expect(200, authed(get("/admin/api/clinics/" + id), token))).path("clinic").properties().stream()
                 .map(Map.Entry::getKey).toList())
-                .containsExactlyInAnyOrder("id", "name", "timezone", "doctor", "activeMembers", "license");
+                .containsExactlyInAnyOrder("id", "name", "timezone", "doctor", "activeMembers", "license", "createdAt", "selfRegistered");
     }
 
     @Test

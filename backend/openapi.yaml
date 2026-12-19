@@ -18,7 +18,7 @@ info:
     TOO_MANY_ATTEMPTS with Retry-After, and an unknown identifier is counted and answered like a wrong password.
     Every response carries Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and
     X-Frame-Options; Strict-Transport-Security is added when the request is secure (behind a proxy, as
-    X-Forwarded-Proto says). Public registration is closed unless the server enables it. The password of every
+    X-Forwarded-Proto says). Public registration is open unless the server closes it (D81); a new clinic starts a trial. The password of every
     clinic account, the doctor's and the staff's alike, is a PIN of exactly eight digits, not obvious (D60, D61),
     wherever it is chosen and whoever sets it: 400 WEAK_PASSWORD with reason PIN_FORMAT or PIN_OBVIOUS. An
     account that still has a longer password from before keeps signing in with it and chooses a PIN at its
@@ -66,9 +66,12 @@ paths:
       security: []
       description: >-
         Requires CSRF. Creates one doctor, the clinic, and the doctor's membership atomically. Does not log in.
-        Closed unless the server sets clinics.registration.enabled (CLINICS_REGISTRATION_ENABLED): then it answers
-        403 REGISTRATION_CLOSED before anything else, even before the CSRF check, and creates nothing. A clinic is
-        otherwise created by the administrator (POST /admin/api/clinics). The doctor signs in by email or by phone:
+        Open by default (D81): the clinic starts a trial of the length the owner set (TRIAL), or EXPIRED when that
+        length is zero, and the owner activates it later. One client address registers a bounded number of clinics in
+        24 hours (10 unless configured): 429 TOO_MANY_ATTEMPTS beyond it. When the server sets
+        clinics.registration.enabled=false (CLINICS_REGISTRATION_ENABLED) it answers 403 REGISTRATION_CLOSED before
+        anything else, even before the CSRF check, and creates nothing; the administrator can still create a clinic
+        (POST /admin/api/clinics). The doctor signs in by email or by phone:
         send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. The doctor's name is
         required (D63): a missing or blank one answers 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
         phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
@@ -108,6 +111,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /api/auth/login:
     post:
       operationId: login
@@ -154,6 +158,37 @@ paths:
       responses:
         '204': {description: Session invalidated.}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/license/activate:
+    post:
+      operationId: activateLicense
+      tags: [Identity]
+      description: >-
+        The clinic's doctor enters the activation code the owner gave him (D81). Requires CSRF and the clinic's doctor
+        (403 ACCESS_DENIED for anyone else). It answers whatever the licence says, so an expired or blocked clinic can use
+        it. The code is typed in any case, with or without dashes or spaces. A code that is unknown, made for another
+        clinic, used, cancelled, or expired answers 400 INVALID_ACTIVATION_CODE alike. Wrong codes count like failed
+        sign-ins, per clinic and per address: 429 TOO_MANY_ATTEMPTS with Retry-After. On success the licence is ACTIVE
+        until the end of the plan's period, which starts where a still-running paid period ends, otherwise now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: {type: string, maxLength: 40, example: ABCD-EFGH-JKLM}
+      responses:
+        '200':
+          description: The licence that applies now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LicenseSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /api/auth/password:
     post:
       operationId: changeOwnPassword
@@ -1397,6 +1432,154 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/clinics/{id}/activation:
+    post:
+      operationId: adminActivateClinic
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Activates the clinic on a plan now (D81): the licence becomes ACTIVE until the end of the plan's period, which
+        starts where a still-running paid period ends, otherwise now, and one payment is recorded with the plan's price,
+        or with amount and currency when they are sent. The money itself changes hands outside the product. The plan must
+        be active. Recorded in the licence history and as CLINIC_ACTIVATED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminActivation'}
+      responses:
+        '200':
+          description: The clinic with its new licence and payments.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminClinicDetails'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/clinics/{id}/activation-codes:
+    post:
+      operationId: adminIssueActivationCode
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Makes an activation code for this clinic's doctor to enter at POST /api/auth/license/activate. The code is in this
+        answer only; the server keeps its SHA-256. It works once, for this clinic, for seven days. Nothing is activated and
+        no payment is recorded until it is entered; then the same happens as with a direct activation, with the plan,
+        amount, and currency chosen here. Setting the clinic's licence to SUSPENDED, EXPIRED, or REVOKED cancels its unused
+        codes. Recorded as ACTIVATION_CODE_CREATED, without the code.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminActivation'}
+      responses:
+        '201':
+          description: The code, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt, plan, amount, currency]
+                properties:
+                  code: {type: string, example: ABCD-EFGH-JKLM}
+                  expiresAt: {type: string, format: date-time}
+                  plan: {$ref: '#/components/schemas/AdminPlan'}
+                  amount: {type: number}
+                  currency: {$ref: '#/components/schemas/Currency'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/settings:
+    get:
+      operationId: adminGetSettings
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      responses:
+        '200':
+          description: What the owner sets centrally.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSettings'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    put:
+      operationId: adminUpdateSettings
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        trialDays is the trial of a clinic that registers from now on (0 to 365; 0 means it must be activated before it can
+        write); clinics already registered keep their dates. supportWhatsapp is the number a clinic is told to contact.
+        Recorded as SETTINGS_CHANGED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminSettings'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSettings'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/plans:
+    get:
+      operationId: adminListPlans
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      responses:
+        '200':
+          description: The plans, active ones first, then by name.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminPlan'}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    post:
+      operationId: adminCreatePlan
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: A plan is a length in days and a price in SYP or USD. Recorded as PLAN_CREATED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminPlanInput'}
+      responses:
+        '201':
+          description: The plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/plans/{id}:
+    put:
+      operationId: adminUpdatePlan
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Changes a plan for later activations; periods already bought and amounts already recorded do not change. A plan is
+        never deleted: active false takes it out of use. Recorded as PLAN_UPDATED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminPlanInput'}
+      responses:
+        '200':
+          description: The plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -1417,7 +1600,7 @@ components:
   schemas:
     AdminAuditAction:
       type: string
-      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED]
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED]
     AdminAuditEntry:
       type: object
       required: [seq, action, occurredAt]
@@ -1454,7 +1637,7 @@ components:
         license: {$ref: '#/components/schemas/AdminLicenseChange'}
     AdminClinic:
       type: object
-      required: [id, name, timezone, doctor, activeMembers, license]
+      required: [id, name, timezone, doctor, activeMembers, license, selfRegistered]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -1466,6 +1649,8 @@ components:
             email: {type: string}
             phone: {type: string}
         activeMembers: {type: integer, description: Active accounts of the clinic, the doctor included.}
+        createdAt: {type: string, format: date-time, description: Absent for a clinic from before this was recorded.}
+        selfRegistered: {type: boolean, description: True when the doctor registered it, false when the administrator created it.}
         license:
           type: object
           required: [effective]
@@ -1503,10 +1688,63 @@ components:
         occurredAt: {type: string, format: date-time}
     AdminClinicDetails:
       type: object
-      required: [clinic, events]
+      required: [clinic, events, payments]
       properties:
         clinic: {$ref: '#/components/schemas/AdminClinic'}
         events: {type: array, items: {$ref: '#/components/schemas/AdminLicenseEvent'}}
+        payments: {type: array, items: {$ref: '#/components/schemas/AdminSubscriptionPayment'}, description: 'The latest 50 activations, newest first.'}
+    AdminSettings:
+      type: object
+      additionalProperties: false
+      required: [trialDays, supportWhatsapp]
+      properties:
+        trialDays: {type: integer, minimum: 0, maximum: 365}
+        supportWhatsapp: {type: string, maxLength: 20, example: '+963935200536'}
+    AdminPlanInput:
+      type: object
+      additionalProperties: false
+      required: [name, durationDays, price, currency]
+      properties:
+        name: {type: string, maxLength: 80}
+        durationDays: {type: integer, minimum: 1, maximum: 3660}
+        price: {type: number, minimum: 0, description: At most two decimals.}
+        currency: {$ref: '#/components/schemas/Currency'}
+        active: {type: boolean, default: true}
+    AdminPlan:
+      type: object
+      required: [id, name, durationDays, price, currency, active]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        durationDays: {type: integer}
+        price: {type: number}
+        currency: {$ref: '#/components/schemas/Currency'}
+        active: {type: boolean}
+    AdminActivation:
+      type: object
+      additionalProperties: false
+      required: [planId]
+      properties:
+        planId: {type: string, format: uuid}
+        amount: {type: number, minimum: 0, description: What the owner took, when it is not the plan's price. At most two decimals.}
+        currency: {allOf: [{$ref: '#/components/schemas/Currency'}], description: Defaults to the plan's.}
+        note: {type: string, maxLength: 200}
+    AdminSubscriptionPayment:
+      type: object
+      description: One activation and the amount recorded for it. Revenue is the sum of these.
+      required: [id, clinicId, planId, planName, amount, currency, periodStart, periodEnd, source, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        clinicId: {type: string, format: uuid}
+        planId: {type: string, format: uuid}
+        planName: {type: string}
+        amount: {type: number}
+        currency: {$ref: '#/components/schemas/Currency'}
+        periodStart: {type: string, format: date-time}
+        periodEnd: {type: string, format: date-time}
+        source: {type: string, enum: [DIRECT, CODE]}
+        note: {type: string}
+        createdAt: {type: string, format: date-time}
     AuditAction:
       type: string
       enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED]
@@ -1793,6 +2031,7 @@ components:
             jobTitle: {type: string, maxLength: 80, description: 'Free text such as «ممرضة»; absent when not set.'}
             permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}, description: The keys the caller holds now.}
             license: {$ref: '#/components/schemas/LicenseSummary'}
+            supportWhatsapp: {type: string, description: 'The number to contact when the clinic needs activating, as the owner set it.'}
     LicenseStatus:
       type: string
       description: >-
@@ -2371,7 +2610,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. The administrator routes add INVALID_CODE and STEP_UP_REQUIRED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. The administrator routes add INVALID_CODE and STEP_UP_REQUIRED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

@@ -22,7 +22,11 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.OptionalLong;
 import com.clinics.licensing.LicenseService;
+import com.clinics.licensing.PlatformSettings;
+import com.clinics.licensing.Subscriptions;
+import com.clinics.shared.ApiException;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -32,10 +36,17 @@ public class AuthController {
     private final PasswordService passwords;
     private final AccountProfileService profiles;
     private final LicenseService licenses;
+    private final Subscriptions subscriptions;
+    private final PlatformSettings settings;
+    private final LoginThrottle throttle;
 
     public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords,
-                          AccountProfileService profiles, LicenseService licenses) {
+                          AccountProfileService profiles, LicenseService licenses, Subscriptions subscriptions,
+                          PlatformSettings settings, LoginThrottle throttle) {
         this.licenses = licenses;
+        this.subscriptions = subscriptions;
+        this.settings = settings;
+        this.throttle = throttle;
         this.registrations = registrations;
         this.clinics = clinics;
         this.passwords = passwords;
@@ -63,7 +74,15 @@ public class AuthController {
     public record Me(String id, String doctorId, String name, String timezone, String accountId, String accountName,
                      @JsonInclude(JsonInclude.Include.NON_NULL) String accountPhone, boolean hasPhoto, Role role,
                      @JsonInclude(JsonInclude.Include.NON_NULL) String jobTitle, List<Permission> permissions,
-                     LicenseService.Effective license) {}
+                     LicenseService.Effective license, String supportWhatsapp) {}
+
+    /** The code the owner gave the doctor. Kept out of {@link #toString()} so a log line never carries it. */
+    public record ActivationRequest(@NotBlank @Size(max = 40) String code) {
+        @Override
+        public String toString() {
+            return "ActivationRequest[]";
+        }
+    }
 
     @GetMapping("/csrf")
     public CsrfResponse csrf(CsrfToken token) {
@@ -72,8 +91,30 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public RegistrationService.RegisteredDoctor register(@Valid @RequestBody RegistrationService.Registration request) {
-        return registrations.register(request);
+    public RegistrationService.RegisteredDoctor register(@Valid @RequestBody RegistrationService.Registration request,
+                                                         HttpServletRequest http) {
+        return registrations.register(request, http.getRemoteAddr());
+    }
+
+    /**
+     * The clinic's doctor enters the activation code the owner gave him (D81). It sits under /api/auth so that it
+     * answers whatever the licence says. A wrong, used, expired, or foreign code answers alike, and wrong codes are
+     * counted like failed sign-ins, per clinic and per address.
+     */
+    @PostMapping("/license/activate")
+    public LicenseService.Effective activate(Authentication authentication, HttpServletRequest http,
+                                             @Valid @RequestBody ActivationRequest request) {
+        Actor actor = clinics.current(authentication);
+        if (!actor.clinicDoctor()) throw ApiException.denied();
+        String key = "activation:" + actor.clinicId();
+        OptionalLong locked = throttle.lockedFor(key, http.getRemoteAddr());
+        if (locked.isPresent()) throw ApiException.tooManyAttempts(locked.getAsLong());
+        if (subscriptions.redeem(actor.clinicId(), request.code()).isEmpty()) {
+            throttle.recordFailure(key, http.getRemoteAddr());
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ACTIVATION_CODE", "The activation code is not valid.");
+        }
+        throttle.clear(key);
+        return licenses.effective(actor.clinicId());
     }
 
     /** Needs a signed-in session and no permission: everyone may change their own password. */
@@ -92,7 +133,7 @@ public class AuthController {
         AccountProfileService.Profile profile = profiles.profile(actor);
         return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), profile.name(),
                 profile.phone(), profile.hasPhoto(), actor.role(), actor.jobTitle(), List.copyOf(actor.permissions()),
-                licenses.effective(clinic.id()));
+                licenses.effective(clinic.id()), settings.get().supportWhatsapp());
     }
 
     /** The caller's own photo. Served as plain bytes that no browser or proxy keeps. */

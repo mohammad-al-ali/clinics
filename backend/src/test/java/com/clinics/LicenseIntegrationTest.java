@@ -61,13 +61,13 @@ class LicenseIntegrationTest {
     }
 
     @Test
-    void aNewClinicIsActiveAndTheAccountRouteSaysSoWithoutEnforcement() throws Exception {
+    void aNewClinicStartsATrialAndTheAccountRouteSaysSoWithoutEnforcement() throws Exception {
         Clinic clinic = clinic("new");
         JsonNode license = me(clinic.session).path("license");
-        assertThat(license.path("status").asString()).isEqualTo("ACTIVE");
+        assertThat(license.path("status").asString()).isEqualTo("TRIAL");
         assertThat(license.has("enforcement")).isFalse();
-        assertThat(license.has("endsAt")).isFalse();
-        assertThat(history(clinic.id)).containsExactly("null>ACTIVE");
+        assertThat(license.has("endsAt")).isTrue();
+        assertThat(history(clinic.id)).containsExactly("null>TRIAL");
     }
 
     @Test
@@ -109,7 +109,7 @@ class LicenseIntegrationTest {
                 null, "paid"), "test");
         assertThat(status(get("/api/patients").session(clinic.session))).isEqualTo(200);
         assertThat(status(createPatient(clinic, "بعد التمديد"))).isEqualTo(201);
-        assertThat(history(clinic.id)).containsExactly("null>ACTIVE", "ACTIVE>SUSPENDED", "SUSPENDED>ACTIVE");
+        assertThat(history(clinic.id)).containsExactly("null>TRIAL", "TRIAL>SUSPENDED", "SUSPENDED>ACTIVE");
     }
 
     @Test
@@ -146,7 +146,7 @@ class LicenseIntegrationTest {
         licenses.apply(first.id, new LicenseService.Change(LicenseStatus.REVOKED, null, null, null, null, "revoked"), "test");
         assertThat(status(get("/api/patients").session(first.session))).isEqualTo(403);
         assertThat(status(createPatient(second, "في العيادة الثانية"))).isEqualTo(201);
-        assertThat(me(second.session).path("license").path("status").asString()).isEqualTo("ACTIVE");
+        assertThat(me(second.session).path("license").path("status").asString()).isEqualTo("TRIAL");
     }
 
     @Test
@@ -162,8 +162,8 @@ class LicenseIntegrationTest {
         Clinic clinic = clinic("nodate");
         assertThatThrownBy(() -> licenses.apply(clinic.id, new LicenseService.Change(LicenseStatus.TRIAL, null, null, null, null, "x"), "test"))
                 .isInstanceOf(ApiException.class);
-        assertThat(licenses.effective(clinic.id).status()).as("nothing changed").isEqualTo(LicenseStatus.ACTIVE);
-        assertThat(history(clinic.id)).containsExactly("null>ACTIVE");
+        assertThat(licenses.effective(clinic.id).status()).as("nothing changed").isEqualTo(LicenseStatus.TRIAL);
+        assertThat(history(clinic.id)).containsExactly("null>TRIAL");
     }
 
     // ---- helpers ----

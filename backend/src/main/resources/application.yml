@@ -70,9 +70,10 @@ clinics:
     bootstrap-password: ${CLINICS_ADMIN_PASSWORD:}
     secret-key: ${CLINICS_SECRET_KEY:}
   registration:
-    # A clinic is created by the administrator (POST /admin/api/clinics). Open public registration only for
-    # local development and the browser test: CLINICS_REGISTRATION_ENABLED=true.
-    enabled: ${CLINICS_REGISTRATION_ENABLED:false}
+    # A doctor registers the clinic himself and starts a trial (D81). CLINICS_REGISTRATION_ENABLED=false closes it;
+    # the administrator can still create clinics. One client address registers at most this many clinics a day.
+    enabled: ${CLINICS_REGISTRATION_ENABLED:true}
+    max-per-address-per-day: ${CLINICS_REGISTRATION_MAX_PER_ADDRESS:10}
   security:
     # After this many failed sign-ins for one email, or for one client address, inside the window,
     # that key is locked for the lock duration (answer 429 TOO_MANY_ATTEMPTS with Retry-After).
