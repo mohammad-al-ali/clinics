@@ -17,8 +17,9 @@ final _minute = DateFormat('yyyy-MM-dd HH:mm', 'en');
 
 /// «25 $» or «2,000,000 ل.س». Amounts are never converted or added across currencies.
 String money(double amount, String currency) => '${_number.format(amount)} ${currency == 'USD' ? r'$' : 'ل.س'}';
-String day(DateTime time) => _day.format(time);
-String minute(DateTime time) => _minute.format(time);
+/// Dates are wrapped in a left-to-right isolate, so one inside an Arabic sentence keeps its order.
+String day(DateTime time) => '\u2066${_day.format(time)}\u2069';
+String minute(DateTime time) => '\u2066${_minute.format(time)}\u2069';
 
 String statusLabel(Strings t, String status) => switch (status) {
   'TRIAL' => t.statusTrial,

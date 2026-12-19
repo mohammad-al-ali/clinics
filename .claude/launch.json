@@ -98,6 +98,20 @@
         "design/mockups"
       ],
       "port": 8771
+    },
+    {
+      "name": "admin-demo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8772",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "admin/build/web-demo"
+      ],
+      "port": 8772
     }
   ]
 }

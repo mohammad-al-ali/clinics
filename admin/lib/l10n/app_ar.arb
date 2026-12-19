@@ -170,5 +170,6 @@
   "auditPlanCreated": "إنشاء خطة",
   "auditPlanUpdated": "تعديل خطة",
   "auditClinicActivated": "تفعيل عيادة",
-  "auditCodeCreated": "توليد رمز تنشيط"
+  "auditCodeCreated": "توليد رمز تنشيط",
+  "demoHint": "نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456."
 }

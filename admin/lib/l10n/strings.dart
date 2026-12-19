@@ -932,6 +932,12 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'توليد رمز تنشيط'**
   String get auditCodeCreated;
+
+  /// No description provided for @demoHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.'**
+  String get demoHint;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

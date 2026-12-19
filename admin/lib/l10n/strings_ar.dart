@@ -446,4 +446,8 @@ class StringsAr extends Strings {
 
   @override
   String get auditCodeCreated => 'توليد رمز تنشيط';
+
+  @override
+  String get demoHint =>
+      'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.';
 }

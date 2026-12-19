@@ -2,6 +2,7 @@ import 'package:glass_ui/glass_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'demo.dart';
 import 'home.dart';
 import 'l10n/strings.dart';
 import 'sign_in.dart';
@@ -23,7 +24,8 @@ class AdminApp extends StatelessWidget {
     localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
     theme: glassTheme(brightness: Brightness.light, fontFamily: 'Tajawal', bodySize: 16),
     darkTheme: glassTheme(brightness: Brightness.dark, fontFamily: 'Tajawal', bodySize: 16),
-    home: Gate(api: api),
+    // Pages are transparent in this theme: the backdrop paints behind them.
+    home: GlassBackdrop(child: Gate(api: api)),
   );
 }
 
@@ -38,7 +40,7 @@ class Gate extends StatefulWidget {
 }
 
 class _GateState extends State<Gate> {
-  late final AdminApi api = (widget.api ?? AdminApi())..onExpired = _expired;
+  late final AdminApi api = (widget.api ?? (demoMode ? AdminApi(client: demoClient(), origin: demoOrigin) : AdminApi()))..onExpired = _expired;
   bool expired = false;
 
   void _expired() {

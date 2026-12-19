@@ -44,7 +44,7 @@ class DashboardPage extends StatelessWidget {
                   trailing: GlassTag(t.daysLeft(clinic.daysLeft),
                       tone: clinic.daysLeft <= 3 ? GlassTone.danger : GlassTone.warn),
                   onTap: () async {
-                    await Navigator.of(context).push(MaterialPageRoute<void>(
+                    await Navigator.of(context).push(GlassPageRoute<void>(
                         builder: (_) => ClinicPage(api: api, clinicId: clinic.clinicId)));
                     await reload();
                   },

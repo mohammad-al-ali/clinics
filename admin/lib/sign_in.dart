@@ -2,6 +2,7 @@ import 'package:glass_ui/glass_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'demo.dart';
 import 'models.dart';
 import 'widgets.dart';
 
@@ -155,6 +156,7 @@ class _SignInState extends State<SignIn> {
           Semantics(header: true, child: Text(title,
               style: TextStyle(color: g.ink, fontSize: 19, fontWeight: FontWeight.w700))),
           const SizedBox(height: 14),
+          if (demoMode) Problem(t.demoHint, error: false),
           ..._fields(context),
           if (message case final text?) Problem(text, error: failed),
           FilledButton(onPressed: busy ? null : submit, child: Text(busy ? t.wait : action)),

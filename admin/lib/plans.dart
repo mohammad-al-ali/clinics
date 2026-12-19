@@ -16,7 +16,7 @@ class PlansPage extends StatelessWidget {
     builder: (context, plans, reload) {
       final t = context.t;
       Future<void> edit([Plan? plan]) async {
-        final saved = await Navigator.of(context).push(MaterialPageRoute<bool>(
+        final saved = await Navigator.of(context).push(GlassPageRoute<bool>(
             builder: (_) => PlanForm(api: api, plan: plan)));
         if (saved == true) await reload();
       }

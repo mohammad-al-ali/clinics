@@ -15,7 +15,7 @@ class MorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    void open(Widget page) => Navigator.of(context).push(GlassPageRoute<void>(builder: (_) => page));
     return ListView(padding: const EdgeInsets.all(16), children: [
       Panel(child: Column(children: [
         ListTile(key: const ValueKey('open-settings'), contentPadding: EdgeInsets.zero,

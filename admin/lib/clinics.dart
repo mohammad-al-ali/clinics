@@ -57,7 +57,7 @@ class _ClinicsPageState extends State<ClinicsPage> {
               child: Text(all.isEmpty ? t.noClinics : t.noMatch, textAlign: TextAlign.center)),
           for (final clinic in shown) Panel(
             onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(
+              await Navigator.of(context).push(GlassPageRoute<void>(
                   builder: (_) => ClinicPage(api: widget.api, clinicId: clinic.id)));
               await reload();
             },
@@ -110,7 +110,7 @@ class _ClinicPageState extends State<ClinicPage> {
 
   Future<void> _activate(ClinicDetails details) async {
     final t = context.t;
-    final outcome = await Navigator.of(context).push(MaterialPageRoute<Object>(
+    final outcome = await Navigator.of(context).push(GlassPageRoute<Object>(
         builder: (_) => ActivationForm(api: widget.api, clinic: details.clinic)));
     if (!mounted || outcome == null) return;
     await loaded.currentState?.reload();
