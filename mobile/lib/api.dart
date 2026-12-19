@@ -23,6 +23,9 @@ String? apiMessage(String code) => switch (code) {
   'INVALID_PHONE' => 'أدخل رقم موبايل سوري، مثل 0944000000.',
   'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
   'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
+  'INVALID_ACTIVATION_CODE' => 'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.',
+  'LICENSE_READ_ONLY' => 'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.',
+  'LICENSE_BLOCKED' => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.',
   'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
   'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
@@ -70,6 +73,9 @@ class ClinicApi {
   String? _csrf;
   String? _csrfHeader;
   void Function()? onExpired;
+
+  /// Called with LICENSE_BLOCKED or LICENSE_READ_ONLY when the server refuses a request for the clinic's licence.
+  void Function(String code)? onLicense;
   int _generation = 0;
 
   Future<dynamic> request(String method, String path,
@@ -125,6 +131,7 @@ class ClinicApi {
         // An unexpected response shape must not expose its content.
       }
       if (response.statusCode == 403) _csrf = null;
+      if (code == 'LICENSE_BLOCKED' || code == 'LICENSE_READ_ONLY') onLicense?.call(code);
       if (response.statusCode == 401 && !anonymous) {
         _generation++;
         _csrf = null;
@@ -169,6 +176,11 @@ class ClinicApi {
       id.contains('@') ? 'email' : 'phone': id,
       'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone, 'name': name.trim(),
     });
+  }
+
+  /// The clinic's doctor enters the activation code the owner gave him (D81).
+  Future<void> activate(String code) async {
+    await request('POST', '/api/auth/license/activate', body: {'code': code.trim()});
   }
 
   Future<void> logout() async {

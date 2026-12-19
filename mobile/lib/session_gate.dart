@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'assistant/assistant_client.dart';
@@ -13,7 +14,10 @@ import 'pickers.dart';
 import 'theme.dart';
 
 class SessionGate extends StatefulWidget {
-  const SessionGate({super.key, required this.builder});
+  const SessionGate({super.key, required this.builder, this.api});
+
+  /// Replaced in tests; the app makes its own.
+  final ClinicApi? api;
   final Widget Function(ApiClinicStore store, VoidCallback signOut) builder;
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -28,10 +32,17 @@ class _SessionGateState extends State<SessionGate> {
   /// The last session ended by itself, so the sign-in screen says why it is back.
   bool expired = false;
 
+  /// What the server said of the clinic's licence at the last check (D81).
+  ClinicLicense license = const ClinicLicense('', null);
+  String? supportWhatsapp;
+
+  /// The user chose to read the records of a clinic that may no longer write.
+  bool browsing = false;
+
   @override
   void initState() {
     super.initState();
-    api = ClinicApi()..onExpired = expire;
+    api = (widget.api ?? ClinicApi())..onExpired = expire..onLicense = licenseRefused;
     restore();
   }
 
@@ -43,15 +54,34 @@ class _SessionGateState extends State<SessionGate> {
     setState(() { expired = (expired || store != null) && !signedOut; store = null; loading = false; });
   }
 
+  /// The server refused a request for the licence, so what this screen knew is out of date: ask again and
+  /// show the activation screen. A clinic the user is knowingly only reading keeps its place.
+  void licenseRefused(String code) {
+    if (!mounted || loading || store == null) return;
+    if (code == 'LICENSE_READ_ONLY' && browsing) return;
+    AssistantHost.maybeOf(context)?.detach();
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    restore();
+  }
+
+  /// The microphone appears only if the server reports the assistant as enabled.
+  void _attachAssistant() {
+    final signedIn = store;
+    if (signedIn != null) unawaited(AssistantHost.maybeOf(context)?.attach(ApiAssistantClient(api), signedIn));
+  }
+
   Future<void> restore() async {
     setState(() { loading = true; error = null; });
     try {
       final clinic = await api.current();
       if (!mounted) return;
       final signedIn = ApiClinicStore(api, clinic);
-      setState(() { store = signedIn; loading = false; expired = false; });
-      // The microphone appears only if the server reports the assistant as enabled.
-      unawaited(AssistantHost.maybeOf(context)?.attach(ApiAssistantClient(api), signedIn));
+      setState(() {
+        store = signedIn; loading = false; expired = false; browsing = false;
+        license = ClinicLicense.of(clinic);
+        supportWhatsapp = clinic['supportWhatsapp'] as String?;
+      });
+      if (!license.needsActivation) _attachAssistant();
     } on ApiFailure catch (failure) {
       if (mounted) setState(() {
         loading = false;
@@ -74,6 +104,7 @@ class _SessionGateState extends State<SessionGate> {
   @override
   void dispose() {
     api.onExpired = null;
+    api.onLicense = null;
     api.close();
     super.dispose();
   }
@@ -81,7 +112,12 @@ class _SessionGateState extends State<SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (loading) return const _Connecting();
-    if (store != null) return widget.builder(store!, logout);
+    if (store case final signedIn?) {
+      if (!license.needsActivation || browsing) return widget.builder(signedIn, logout);
+      return ActivationScreen(api: api, license: license, supportWhatsapp: supportWhatsapp,
+          isDoctor: signedIn.me.isClinicDoctor, onActivated: restore, onSignOut: logout,
+          onBrowse: license.readOnly ? () { setState(() => browsing = true); _attachAssistant(); } : null);
+    }
     if (error case final message?) return _BrandPage(card: StateCard(icon: Icons.wifi_off_rounded,
         tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
         action: context.strings.retry, onAction: restore));
@@ -149,6 +185,146 @@ class _BrandPage extends StatelessWidget {
         Text(strings.testVersion, textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 13.5)),
       ],
     ));
+  }
+}
+
+/// What the server says of the clinic's licence in `/api/auth/me` (D81). An answer without one needs nothing.
+class ClinicLicense {
+  const ClinicLicense(this.status, this.enforcement);
+
+  factory ClinicLicense.of(Map clinic) {
+    final license = clinic['license'];
+    return license is Map
+        ? ClinicLicense(license['status'] as String? ?? '', license['enforcement'] as String?)
+        : const ClinicLicense('', null);
+  }
+
+  final String status;
+
+  /// Null while the clinic may work; READ_ONLY or BLOCK otherwise.
+  final String? enforcement;
+
+  bool get needsActivation => enforcement != null;
+  bool get readOnly => enforcement == 'READ_ONLY';
+
+  /// The owner stopped the clinic, as against a period that ran out.
+  bool get stopped => status == 'SUSPENDED' || status == 'REVOKED';
+}
+
+/// Shown instead of the app when the clinic needs activating (D81): why, the support number on WhatsApp, and for
+/// the clinic's doctor the field for the code the owner gives him.
+class ActivationScreen extends StatefulWidget {
+  const ActivationScreen({super.key, required this.api, required this.license, required this.isDoctor,
+    required this.onActivated, required this.onSignOut, this.supportWhatsapp, this.onBrowse, this.open});
+
+  final ClinicApi api;
+  final ClinicLicense license;
+  final bool isDoctor;
+
+  /// Absent from a server older than D81; the button is then left out.
+  final String? supportWhatsapp;
+  final Future<void> Function() onActivated;
+  final VoidCallback onSignOut;
+
+  /// Present when the clinic may still read its records.
+  final VoidCallback? onBrowse;
+
+  /// Opens a link outside the app; replaced in tests.
+  final Future<bool> Function(Uri url)? open;
+
+  @override
+  State<ActivationScreen> createState() => _ActivationScreenState();
+}
+
+class _ActivationScreenState extends State<ActivationScreen> {
+  final form = GlobalKey<FormState>();
+  final code = TextEditingController();
+  bool busy = false;
+  String? problem;
+
+  @override
+  void dispose() {
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() { busy = true; problem = null; });
+    try {
+      await widget.api.activate(code.text);
+      await widget.onActivated();
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() { busy = false; problem = failure.message; });
+    }
+  }
+
+  Future<void> contact(String number) async {
+    final failed = context.strings.cannotOpenApp;
+    final url = Uri.parse('https://wa.me/${number.replaceAll(RegExp('[^0-9]'), '')}');
+    final opened = await (widget.open ?? (url) => launchUrl(url, mode: LaunchMode.externalApplication))(url);
+    if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    final number = widget.supportWhatsapp;
+    return _BrandPage(
+      card: Container(
+        decoration: floating(g),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Form(key: form, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.lock_clock_rounded, size: 40, color: g.brandStrong),
+            const SizedBox(height: 10),
+            Semantics(header: true, child: Text(strings.activationNeeded, textAlign: TextAlign.center,
+                style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+            const SizedBox(height: 8),
+            Text('${widget.license.stopped ? strings.activationStopped : strings.activationExpired} '
+                '${widget.isDoctor ? strings.activationContact : strings.activationStaff}',
+                textAlign: TextAlign.center, style: TextStyle(color: g.ink2, fontSize: 15.5, height: 1.6)),
+            if (number != null) ...[
+              const SizedBox(height: 14),
+              PillButton(strings.activationSupport, icon: Icons.chat_rounded, onTap: () => contact(number)),
+              const SizedBox(height: 6),
+              // A phone number reads left to right inside Arabic text.
+              Text(number, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
+                  style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w600)),
+            ],
+            if (widget.isDoctor) ...[
+              const SizedBox(height: 18),
+              FieldBlock(label: strings.activationCode, child: Semantics(label: strings.activationCode,
+                child: TextFormField(
+                  key: const ValueKey('activation-code'), controller: code, enabled: !busy, maxLength: 40,
+                  textDirection: TextDirection.ltr, textAlign: TextAlign.center, autocorrect: false,
+                  enableSuggestions: false, textCapitalization: TextCapitalization.characters,
+                  keyboardType: TextInputType.visiblePassword, textInputAction: TextInputAction.done,
+                  inputFormatters: [TextInputFormatter.withFunction((old, value) =>
+                      value.copyWith(text: foldArabic(value.text).toUpperCase()))],
+                  onFieldSubmitted: (_) => submit(),
+                  style: const TextStyle(fontSize: 19, letterSpacing: 1.5, fontWeight: FontWeight.w600),
+                  decoration: const InputDecoration(counterText: '', hintText: 'XXXX-XXXX-XXXX'),
+                  validator: (value) => value!.trim().isEmpty ? strings.activationCodeRequired : null,
+                ))),
+              if (problem case final text?) Padding(padding: const EdgeInsets.only(top: 12),
+                  child: Notice(text, error: true)),
+              const SizedBox(height: 14),
+              PillButton(busy ? strings.activating : strings.activate, filled: true, onTap: busy ? null : submit),
+            ],
+          ],
+        )),
+      ),
+      below: [
+        if (widget.onBrowse case final browse?) ...[
+          const SizedBox(height: 14),
+          PillButton(strings.activationReadOnly, onTap: busy ? null : browse),
+        ],
+        const SizedBox(height: 6),
+        TextButton(onPressed: busy ? null : widget.onSignOut, child: Text(strings.signOut)),
+      ],
+    );
   }
 }
 

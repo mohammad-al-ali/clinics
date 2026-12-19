@@ -1095,4 +1095,39 @@ class StringsAr extends Strings {
 
   @override
   String get assistantHideNote => 'إخفاء الملاحظة';
+
+  @override
+  String get activationNeeded => 'تطبيقك بحاجة للتنشيط';
+
+  @override
+  String get activationExpired => 'انتهت الفترة التجريبية أو مدة الاشتراك.';
+
+  @override
+  String get activationStopped => 'أُوقف حساب العيادة.';
+
+  @override
+  String get activationContact =>
+      'تواصل مع فريق الدعم على واتساب لتحصل على رمز التنشيط، ثم أدخله هنا.';
+
+  @override
+  String get activationStaff =>
+      'اطلب من طبيب العيادة أن ينشّط التطبيق من حسابه.';
+
+  @override
+  String get activationSupport => 'فريق الدعم على واتساب';
+
+  @override
+  String get activationCode => 'رمز التنشيط';
+
+  @override
+  String get activationCodeRequired => 'أدخل رمز التنشيط.';
+
+  @override
+  String get activate => 'تنشيط';
+
+  @override
+  String get activating => 'جارٍ التنشيط…';
+
+  @override
+  String get activationReadOnly => 'متابعة للقراءة فقط';
 }

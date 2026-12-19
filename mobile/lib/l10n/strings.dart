@@ -2114,6 +2114,72 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'إخفاء الملاحظة'**
   String get assistantHideNote;
+
+  /// No description provided for @activationNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيقك بحاجة للتنشيط'**
+  String get activationNeeded;
+
+  /// No description provided for @activationExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الفترة التجريبية أو مدة الاشتراك.'**
+  String get activationExpired;
+
+  /// No description provided for @activationStopped.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُوقف حساب العيادة.'**
+  String get activationStopped;
+
+  /// No description provided for @activationContact.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل مع فريق الدعم على واتساب لتحصل على رمز التنشيط، ثم أدخله هنا.'**
+  String get activationContact;
+
+  /// No description provided for @activationStaff.
+  ///
+  /// In ar, this message translates to:
+  /// **'اطلب من طبيب العيادة أن ينشّط التطبيق من حسابه.'**
+  String get activationStaff;
+
+  /// No description provided for @activationSupport.
+  ///
+  /// In ar, this message translates to:
+  /// **'فريق الدعم على واتساب'**
+  String get activationSupport;
+
+  /// No description provided for @activationCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز التنشيط'**
+  String get activationCode;
+
+  /// No description provided for @activationCodeRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رمز التنشيط.'**
+  String get activationCodeRequired;
+
+  /// No description provided for @activate.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنشيط'**
+  String get activate;
+
+  /// No description provided for @activating.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التنشيط…'**
+  String get activating;
+
+  /// No description provided for @activationReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة للقراءة فقط'**
+  String get activationReadOnly;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

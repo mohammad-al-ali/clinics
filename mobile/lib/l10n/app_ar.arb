@@ -358,5 +358,16 @@
   "@assistantYouAsked": {"placeholders": {"text": {"type": "String"}}},
   "assistantYouSaid": "سمعت: «{text}»",
   "@assistantYouSaid": {"placeholders": {"text": {"type": "String"}}},
-  "assistantHideNote": "إخفاء الملاحظة"
+  "assistantHideNote": "إخفاء الملاحظة",
+  "activationNeeded": "تطبيقك بحاجة للتنشيط",
+  "activationExpired": "انتهت الفترة التجريبية أو مدة الاشتراك.",
+  "activationStopped": "أُوقف حساب العيادة.",
+  "activationContact": "تواصل مع فريق الدعم على واتساب لتحصل على رمز التنشيط، ثم أدخله هنا.",
+  "activationStaff": "اطلب من طبيب العيادة أن ينشّط التطبيق من حسابه.",
+  "activationSupport": "فريق الدعم على واتساب",
+  "activationCode": "رمز التنشيط",
+  "activationCodeRequired": "أدخل رمز التنشيط.",
+  "activate": "تنشيط",
+  "activating": "جارٍ التنشيط…",
+  "activationReadOnly": "متابعة للقراءة فقط"
 }
