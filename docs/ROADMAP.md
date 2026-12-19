@@ -19,6 +19,8 @@ unused glass widgets are removed; `shadcn_ui` is dropped (D77)); (2) the local S
 updating from inside the Android app; (3) increments 1.5 and 1.6; then the
 phases below. The design track paragraph below is superseded by D65.
 
+**Amended 2026-12-20 (D83).** After the redesign and the server side of the offline work, the clinical file comes next: tooth chart, diagnosis and treatment plan, prescriptions, invoices, document links, the patient link, and the doctor's dashboard, in the order of [CLINICAL_FILE](CLINICAL_FILE.md). Hosting (D57), off-site backups (1.6), and a closed pilot are still the blockers for real patients.
+
 **Phase 0, operations.** 0.1 record the decisions (done). 0.2 CI runs backend and
 Flutter tests on every push (written; it has not run yet). 0.3 Dockerfile, health
 endpoint, and a staging deployment: postponed by the owner (D57); development
