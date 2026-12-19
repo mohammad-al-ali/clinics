@@ -1,0 +1,48 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'api.dart';
+import 'clinics.dart';
+import 'dashboard.dart';
+import 'more.dart';
+import 'plans.dart';
+import 'widgets.dart';
+
+/// The four parts of the app, phone first.
+class Home extends StatefulWidget {
+  const Home({super.key, required this.api, required this.onSignOut});
+  final AdminApi api;
+  final Future<void> Function() onSignOut;
+
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  int index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final titles = [t.overview, t.clinics, t.plans, t.more];
+    return Scaffold(
+      appBar: AppBar(title: Text(titles[index])),
+      // Each part loads again when it is opened, so a change made in another part is seen.
+      body: SafeArea(child: switch (index) {
+        0 => DashboardPage(key: const ValueKey('overview'), api: widget.api),
+        1 => ClinicsPage(key: const ValueKey('clinics'), api: widget.api),
+        2 => PlansPage(key: const ValueKey('plans'), api: widget.api),
+        _ => MorePage(key: const ValueKey('more'), api: widget.api, onSignOut: widget.onSignOut),
+      }),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (chosen) => setState(() => index = chosen),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.insights_rounded), label: t.overview),
+          NavigationDestination(icon: const Icon(Icons.local_hospital_rounded), label: t.clinics),
+          NavigationDestination(icon: const Icon(Icons.sell_rounded), label: t.plans),
+          NavigationDestination(icon: const Icon(Icons.more_horiz_rounded), label: t.more),
+        ],
+      ),
+    );
+  }
+}

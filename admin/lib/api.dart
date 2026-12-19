@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// The owner-facing message for a server error code, or null for a code without its own.
+String? adminMessage(String code) => switch (code) {
+  'INVALID_CREDENTIALS' => 'اسم المستخدم أو كلمة المرور غير صحيحة.',
+  'INVALID_CODE' => 'الرمز غير صحيح. انتظر رمزًا جديدًا من تطبيق المصادقة ثم حاول.',
+  'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
+  'STEP_UP_REQUIRED' => 'هذا الإجراء يحتاج رمزًا جديدًا من تطبيق المصادقة.',
+  'AUTHENTICATION_REQUIRED' => 'انتهت الجلسة. سجّل الدخول من جديد.',
+  'ADMIN_NOT_CONFIGURED' => 'الخادم غير مجهّز لتطبيق الإدارة بعد (مفتاح الخادم غير مضبوط).',
+  'ALREADY_ENROLLED' => 'تطبيق المصادقة مُعدّ من قبل. سجّل الدخول من جديد.',
+  'ENROLMENT_NOT_STARTED' => 'ابدأ إعداد تطبيق المصادقة من جديد.',
+  'VALIDATION_FAILED' => 'راجع القيم المدخلة.',
+  'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود.',
+  'NOT_FOUND' => 'السجل غير موجود.',
+  _ => null,
+};
+
+class AdminFailure implements Exception {
+  const AdminFailure(this.code, this.message);
+  final String code;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The administrator's routes (`/admin/api`, D79). The token lives in this object only: it is never written
+/// to the device, so closing the app signs out.
+class AdminApi {
+  AdminApi({http.Client? client, Uri? origin})
+      : client = client ?? http.Client(),
+        origin = origin ?? _buildOrigin();
+
+  /// Set at build time with --dart-define=CLINICS_API_BASE=https://host[:port].
+  static Uri? _buildOrigin() {
+    const base = String.fromEnvironment('CLINICS_API_BASE');
+    return base.isEmpty ? null : Uri.parse(base).resolve('/');
+  }
+
+  final http.Client client;
+  final Uri? origin;
+  String? _token;
+
+  /// Called when the server no longer accepts the full token.
+  void Function()? onExpired;
+
+  bool get signedIn => _token != null;
+
+  Future<dynamic> _send(String method, String path, {Object? body, String? token, Map<String, String>? query}) async {
+    final base = origin;
+    if (base == null) throw const AdminFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
+    final bearer = token ?? _token;
+    final own = token == null;
+    try {
+      var url = base.resolve(path);
+      if (query != null) url = url.replace(queryParameters: query);
+      final request = http.Request(method, url)..headers['Accept'] = 'application/json';
+      if (bearer != null && bearer.isNotEmpty) request.headers['Authorization'] = 'Bearer $bearer';
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      final response = await client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 20));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+      }
+      var code = 'HTTP_${response.statusCode}';
+      try {
+        code = (jsonDecode(utf8.decode(response.bodyBytes)) as Map)['code'] as String? ?? code;
+      } on FormatException {
+        // A proxy can answer HTML.
+      } on TypeError {
+        // An unexpected shape is not shown.
+      }
+      // The full token ended: back to sign-in. A step of sign-in itself (token given) reports its own failure.
+      if (response.statusCode == 401 && own && _token != null && code == 'AUTHENTICATION_REQUIRED') {
+        _token = null;
+        onExpired?.call();
+      }
+      throw AdminFailure(code, adminMessage(code) ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.');
+    } on TimeoutException {
+      throw const AdminFailure('NETWORK', 'تأخر الرد. تحقق من النتيجة قبل إعادة المحاولة.');
+    } on http.ClientException {
+      throw const AdminFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.');
+    } on FormatException {
+      throw const AdminFailure('RESPONSE', 'استجابة الخادم غير متوقعة.');
+    }
+  }
+
+  // ---- sign-in ----
+
+  /// The password step. The answer's token allows only the next step.
+  Future<LoginStep> login(String username, String password) async {
+    final answer = await _send('POST', '/admin/api/auth/login',
+        body: {'username': username.trim(), 'password': password}, token: '') as Map;
+    return LoginStep(enrolment: answer['state'] == 'ENROLMENT_REQUIRED', token: answer['token'] as String);
+  }
+
+  /// The authenticator's code, or a recovery code. Signs in.
+  Future<void> secondFactor(LoginStep step, String code) async {
+    final answer = await _send('POST', '/admin/api/auth/mfa', body: {'code': code.trim()}, token: step.token) as Map;
+    _token = answer['token'] as String;
+  }
+
+  Future<Enrolment> startEnrolment(LoginStep step) async {
+    final answer = await _send('POST', '/admin/api/auth/enrol/start', token: step.token) as Map;
+    return Enrolment(answer['secret'] as String, answer['uri'] as String);
+  }
+
+  /// Turns the second factor on and returns the recovery codes, shown once.
+  Future<List<String>> confirmEnrolment(LoginStep step, String code) async => [
+    for (final item in await _send('POST', '/admin/api/auth/enrol/confirm', body: {'code': code.trim()},
+        token: step.token) as List) item as String,
+  ];
+
+  Future<void> stepUp(String code) => _send('POST', '/admin/api/auth/step-up', body: {'code': code.trim()});
+
+  Future<void> logout() async {
+    try {
+      await _send('POST', '/admin/api/auth/logout');
+    } finally {
+      _token = null;
+    }
+  }
+
+  // ---- overview ----
+
+  Future<Dashboard> dashboard({int endingWithinDays = 14}) async => Dashboard.fromJson(
+      await _send('GET', '/admin/api/dashboard', query: {'endingWithinDays': '$endingWithinDays'}) as Map);
+
+  Future<List<PaymentRow>> payments() async =>
+      [for (final item in await _send('GET', '/admin/api/payments') as List) PaymentRow.fromJson(item as Map)];
+
+  Future<List<AuditEntry>> audit() async => [
+    for (final item in await _send('GET', '/admin/api/audit', query: {'limit': '100'}) as List)
+      AuditEntry.fromJson(item as Map),
+  ];
+
+  // ---- clinics ----
+
+  Future<List<Clinic>> clinics() async =>
+      [for (final item in await _send('GET', '/admin/api/clinics') as List) Clinic.fromJson(item as Map)];
+
+  Future<ClinicDetails> clinic(String id) async =>
+      ClinicDetails.fromJson(await _send('GET', '/admin/api/clinics/$id') as Map);
+
+  /// Sets the stored licence: SUSPENDED stops the clinic, REVOKED needs the second factor proven again.
+  /// [trialEndsAt] is for TRIAL and [validUntil] for the other statuses; the server replaces what was stored.
+  Future<ClinicDetails> setLicense(String id, String status, {DateTime? trialEndsAt, DateTime? validUntil,
+    String? reason}) async => ClinicDetails.fromJson(await _send('PUT', '/admin/api/clinics/$id/license', body: {
+      'status': status,
+      if (trialEndsAt != null) 'trialEndsAt': trialEndsAt.toUtc().toIso8601String(),
+      if (validUntil != null) 'validUntil': validUntil.toUtc().toIso8601String(),
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    }) as Map);
+
+  Future<ClinicDetails> activate(String id, ActivationTerms terms) async => ClinicDetails.fromJson(
+      await _send('POST', '/admin/api/clinics/$id/activation', body: terms.toJson()) as Map);
+
+  Future<IssuedCode> issueCode(String id, ActivationTerms terms) async => IssuedCode.fromJson(
+      await _send('POST', '/admin/api/clinics/$id/activation-codes', body: terms.toJson()) as Map);
+
+  // ---- plans and settings ----
+
+  Future<List<Plan>> plans() async =>
+      [for (final item in await _send('GET', '/admin/api/plans') as List) Plan.fromJson(item as Map)];
+
+  Future<Plan> savePlan(PlanInput input, {String? id}) async => Plan.fromJson(await _send(
+      id == null ? 'POST' : 'PUT', id == null ? '/admin/api/plans' : '/admin/api/plans/$id', body: input.toJson()) as Map);
+
+  Future<PlatformSettings> settings() async =>
+      PlatformSettings.fromJson(await _send('GET', '/admin/api/settings') as Map);
+
+  Future<PlatformSettings> saveSettings(PlatformSettings wanted) async =>
+      PlatformSettings.fromJson(await _send('PUT', '/admin/api/settings', body: wanted.toJson()) as Map);
+
+  void close() => client.close();
+}

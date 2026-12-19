@@ -1,0 +1,366 @@
+import 'package:glass_ui/glass_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'api.dart';
+import 'models.dart';
+import 'widgets.dart';
+
+/// Every clinic, searched by name, doctor, or phone, and filtered by what applies now.
+class ClinicsPage extends StatefulWidget {
+  const ClinicsPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  State<ClinicsPage> createState() => _ClinicsPageState();
+}
+
+class _ClinicsPageState extends State<ClinicsPage> {
+  final search = TextEditingController();
+  String? status;
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Clinic clinic) {
+    if (status == 'STOPPED' && clinic.license.status != 'SUSPENDED' && clinic.license.status != 'REVOKED') return false;
+    if (status != null && status != 'STOPPED' && clinic.license.status != status) return false;
+    final words = latinDigits(search.text).trim().toLowerCase();
+    if (words.isEmpty) return true;
+    return [clinic.name, clinic.doctorName, clinic.doctorPhone, clinic.doctorEmail]
+        .any((text) => text != null && text.toLowerCase().contains(words));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Loaded<List<Clinic>>(
+      load: widget.api.clinics,
+      builder: (context, all, reload) {
+        final shown = all.where(_matches).toList();
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          TextField(
+            key: const ValueKey('clinic-search'), controller: search, onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(hintText: t.searchClinics, prefixIcon: const Icon(Icons.search_rounded)),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+            for (final (value, label) in [(null, t.all), ('ACTIVE', t.statusActive), ('TRIAL', t.statusTrial),
+              ('EXPIRED', t.statusExpired), ('STOPPED', t.stopped)])
+              Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(
+                  label: Text(label), selected: status == value, onSelected: (_) => setState(() => status = value))),
+          ])),
+          const SizedBox(height: 10),
+          if (shown.isEmpty) Padding(padding: const EdgeInsets.all(24),
+              child: Text(all.isEmpty ? t.noClinics : t.noMatch, textAlign: TextAlign.center)),
+          for (final clinic in shown) Panel(
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ClinicPage(api: widget.api, clinicId: clinic.id)));
+              await reload();
+            },
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(clinic.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                StatusTag(clinic.license),
+              ]),
+              const SizedBox(height: 4),
+              Text([?clinic.doctorName, ?clinic.doctorPhone].join(' · '),
+                  style: TextStyle(color: context.glass.ink2, fontSize: 14.5)),
+              if (clinic.daysLeft case final days?) Padding(padding: const EdgeInsets.only(top: 6),
+                  child: Text(t.daysLeft(days), style: TextStyle(
+                      color: days <= 3 ? context.glass.danger : context.glass.ink2, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// One clinic: its licence, what the owner can do to it, and what was recorded.
+class ClinicPage extends StatefulWidget {
+  const ClinicPage({super.key, required this.api, required this.clinicId});
+  final AdminApi api;
+  final String clinicId;
+
+  @override
+  State<ClinicPage> createState() => _ClinicPageState();
+}
+
+class _ClinicPageState extends State<ClinicPage> {
+  final loaded = GlobalKey<LoadedState<ClinicDetails>>();
+  bool busy = false;
+
+  Future<void> _run(Future<void> Function() action, {String? done}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await action();
+      await loaded.currentState?.reload();
+      if (mounted && done != null) showDone(context, done);
+    } on AdminFailure catch (failure) {
+      if (mounted) showProblem(context, failure);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _activate(ClinicDetails details) async {
+    final t = context.t;
+    final outcome = await Navigator.of(context).push(MaterialPageRoute<Object>(
+        builder: (_) => ActivationForm(api: widget.api, clinic: details.clinic)));
+    if (!mounted || outcome == null) return;
+    await loaded.currentState?.reload();
+    if (!mounted) return;
+    if (outcome is IssuedCode) {
+      await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+        title: Text(dialog.t.codeReady),
+        content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Copyable(outcome.code, large: true),
+          const SizedBox(height: 12),
+          Text(dialog.t.codeReadyHint(day(outcome.expiresAt), money(outcome.amount, outcome.currency))),
+        ])),
+        actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.done))],
+      ));
+    } else {
+      showDone(context, t.activated);
+    }
+  }
+
+  /// Asks before a change that stops the clinic; returns the reason typed, or null when cancelled.
+  Future<String?> _confirm(String title, String hint, String action, {bool code = false}) {
+    final reason = TextEditingController();
+    return showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(hint),
+        const SizedBox(height: 12),
+        TextField(key: const ValueKey('confirm-input'), controller: reason, maxLength: code ? 20 : 200,
+            textDirection: code ? TextDirection.ltr : null,
+            decoration: InputDecoration(labelText: code ? dialog.t.code : dialog.t.reasonOptional, counterText: '')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, reason.text), child: Text(action)),
+      ],
+    ));
+  }
+
+  Future<void> _suspend(ClinicDetails details) async {
+    final t = context.t;
+    final reason = await _confirm(t.suspendQuestion, t.suspendHint, t.suspend);
+    if (reason == null) return;
+    // The end date is kept so that lifting the suspension gives back the days that were left.
+    final end = details.clinic.storedEnd;
+    await _run(() => widget.api.setLicense(details.clinic.id, 'SUSPENDED',
+        validUntil: end != null && end.isAfter(DateTime.now()) ? end : null, reason: reason), done: t.suspended);
+  }
+
+  /// Gives back what the clinic had before it was suspended: the rest of its trial or paid period, or expired.
+  Future<void> _resume(ClinicDetails details) async {
+    final t = context.t;
+    final end = details.clinic.storedEnd;
+    final running = end != null && end.isAfter(DateTime.now());
+    final paid = details.payments.isNotEmpty;
+    await _run(() => widget.api.setLicense(details.clinic.id,
+        !running ? 'EXPIRED' : paid ? 'ACTIVE' : 'TRIAL',
+        trialEndsAt: running && !paid ? end : null, validUntil: running && paid ? end : null,
+        reason: 'Suspension lifted'), done: running ? t.resumed : t.resumedExpired);
+  }
+
+  Future<void> _revoke(ClinicDetails details) async {
+    final t = context.t;
+    final code = await _confirm(t.revokeQuestion, t.revokeHint, t.revoke, code: true);
+    if (code == null || code.trim().isEmpty) return;
+    await _run(() async {
+      await widget.api.stepUp(code);
+      await widget.api.setLicense(details.clinic.id, 'REVOKED');
+    }, done: t.revoked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.clinic)),
+      body: SafeArea(child: Loaded<ClinicDetails>(
+        key: loaded,
+        load: () => widget.api.clinic(widget.clinicId),
+        builder: (context, details, reload) {
+          final clinic = details.clinic;
+          final license = clinic.license;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(clinic.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+                StatusTag(license),
+              ]),
+              const SizedBox(height: 8),
+              if (clinic.daysLeft case final days?) Fact(t.remaining, t.daysLeft(days)),
+              if (license.endsAt case final end?) Fact(license.usable ? t.endsOn : t.endedOn, day(end), latin: true),
+              if (license.usable && license.endsAt == null) Fact(t.endsOn, t.noEndDate),
+              if (clinic.doctorName case final name?) Fact(t.doctor, name),
+              if (clinic.doctorPhone case final phone?) Fact(t.phone, phone, latin: true),
+              if (clinic.doctorEmail case final email?) Fact(t.email, email, latin: true),
+              Fact(t.accounts, '${clinic.activeMembers}', latin: true),
+              if (clinic.createdAt case final created?) Fact(t.registeredOn, day(created), latin: true),
+              Fact(t.createdBy, clinic.selfRegistered ? t.byDoctor : t.byOwner),
+            ])),
+            if (license.status != 'REVOKED') ...[
+              FilledButton.icon(
+                key: const ValueKey('activate'), onPressed: busy ? null : () => _activate(details),
+                icon: const Icon(Icons.verified_rounded),
+                label: Text(license.status == 'ACTIVE' ? t.renew : t.activateOrCode)),
+              const SizedBox(height: 8),
+              if (license.status == 'SUSPENDED')
+                OutlinedButton.icon(key: const ValueKey('resume'), onPressed: busy ? null : () => _resume(details),
+                    icon: const Icon(Icons.play_arrow_rounded), label: Text(t.resume))
+              else
+                OutlinedButton.icon(key: const ValueKey('suspend'), onPressed: busy ? null : () => _suspend(details),
+                    icon: const Icon(Icons.pause_rounded), label: Text(t.suspend)),
+              TextButton(key: const ValueKey('revoke'), onPressed: busy ? null : () => _revoke(details),
+                  style: TextButton.styleFrom(foregroundColor: context.glass.danger), child: Text(t.revoke)),
+              const SizedBox(height: 8),
+            ],
+            Panel(title: t.payments, child: details.payments.isEmpty
+                ? Text(t.noPayments, style: TextStyle(color: context.glass.ink2))
+                : Column(children: [for (final payment in details.payments) PaymentLine(payment)])),
+            Panel(title: t.history, child: Column(children: [
+              for (final event in details.events) Fact(
+                  '${event.from == null ? '' : '${statusLabel(t, event.from!)} ← '}${statusLabel(t, event.to)}'
+                  '${event.reason == null ? '' : '\n${event.reason}'}',
+                  minute(event.occurredAt), latin: true),
+            ])),
+          ]);
+        },
+      )),
+    );
+  }
+}
+
+class PaymentLine extends StatelessWidget {
+  const PaymentLine(this.payment, {super.key, this.clinicName});
+  final Payment payment;
+  final String? clinicName;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final g = context.glass;
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(clinicName ?? payment.planName, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text([
+            if (clinicName != null) payment.planName,
+            payment.source == 'CODE' ? t.byCode : t.direct,
+            '${day(payment.createdAt)} ← ${day(payment.periodEnd)}',
+          ].join(' · '), style: TextStyle(color: g.ink2, fontSize: 13.5)),
+          if (payment.note case final note?) Text(note, style: TextStyle(color: g.ink2, fontSize: 13.5)),
+        ])),
+        Text(money(payment.amount, payment.currency), textDirection: TextDirection.ltr,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ]));
+  }
+}
+
+/// A plan, and optionally another amount. Then either activate now or make a code for the doctor to enter.
+/// Pops with the [ClinicDetails] after an activation, or the [IssuedCode].
+class ActivationForm extends StatefulWidget {
+  const ActivationForm({super.key, required this.api, required this.clinic});
+  final AdminApi api;
+  final Clinic clinic;
+
+  @override
+  State<ActivationForm> createState() => _ActivationFormState();
+}
+
+class _ActivationFormState extends State<ActivationForm> {
+  final form = GlobalKey<FormState>();
+  final amount = TextEditingController();
+  final note = TextEditingController();
+  Plan? plan;
+  String? currency;
+  bool busy = false;
+  String? problem;
+
+  @override
+  void dispose() {
+    amount.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit({required bool code}) async {
+    final chosen = plan;
+    if (busy || chosen == null || !form.currentState!.validate()) return;
+    setState(() { busy = true; problem = null; });
+    final terms = ActivationTerms(planId: chosen.id, amount: amount.text, currency: currency ?? chosen.currency,
+        note: note.text);
+    try {
+      final Object outcome = code
+          ? await widget.api.issueCode(widget.clinic.id, terms)
+          : await widget.api.activate(widget.clinic.id, terms);
+      if (mounted) Navigator.of(context).pop(outcome);
+    } on AdminFailure catch (failure) {
+      if (mounted) setState(() { busy = false; problem = failure.message; });
+    }
+  }
+
+  String? _amountProblem(String? value) {
+    final text = value!.trim();
+    if (text.isEmpty) return null;
+    return RegExp(r'^\d{1,12}(\.\d{1,2})?$').hasMatch(text) ? null : context.t.amountInvalid;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final g = context.glass;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.clinic.name)),
+      body: SafeArea(child: Loaded<List<Plan>>(
+        load: () async => [for (final plan in await widget.api.plans()) if (plan.active) plan],
+        builder: (context, plans, reload) {
+          if (plans.isEmpty) {
+            return ListView(padding: const EdgeInsets.all(24), children: [Text(t.noPlansYet, textAlign: TextAlign.center)]);
+          }
+          final chosen = plan;
+          return Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+            Text(t.choosePlan, style: TextStyle(color: g.ink2, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            RadioGroup<Plan>(
+              groupValue: chosen,
+              onChanged: (value) { if (!busy) setState(() { plan = value; currency = value?.currency; }); },
+              child: Column(children: [
+                for (final option in plans) RadioListTile<Plan>(
+                  key: ValueKey('plan-${option.name}'), value: option, contentPadding: EdgeInsets.zero,
+                  title: Text(option.name),
+                  subtitle: Text('${t.days(option.durationDays)} · ${money(option.price, option.currency)}'),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Field(id: 'activation-amount', label: t.amountTaken, controller: amount, number: true, enabled: !busy,
+                helper: t.amountHelper, validator: _amountProblem),
+            CurrencyChoice(value: currency ?? chosen?.currency ?? 'USD',
+                onChanged: busy ? null : (value) => setState(() => currency = value)),
+            const SizedBox(height: 14),
+            Field(id: 'activation-note', label: t.noteOptional, controller: note, maxLength: 200, enabled: !busy),
+            if (problem case final text?) Problem(text),
+            FilledButton(key: const ValueKey('activate-now'),
+                onPressed: busy || chosen == null ? null : () => _submit(code: false), child: Text(t.activateNow)),
+            const SizedBox(height: 8),
+            OutlinedButton(key: const ValueKey('make-code'),
+                onPressed: busy || chosen == null ? null : () => _submit(code: true), child: Text(t.makeCode)),
+            const SizedBox(height: 10),
+            Text(t.activationExplained, style: TextStyle(color: g.ink2, fontSize: 14, height: 1.6)),
+          ]));
+        },
+      )),
+    );
+  }
+}

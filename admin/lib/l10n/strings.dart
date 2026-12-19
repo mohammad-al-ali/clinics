@@ -1,0 +1,966 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'strings_ar.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of Strings
+/// returned by `Strings.of(context)`.
+///
+/// Applications need to include `Strings.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/strings.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: Strings.localizationsDelegates,
+///   supportedLocales: Strings.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the Strings.supportedLocales
+/// property.
+abstract class Strings {
+  Strings(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static Strings of(BuildContext context) {
+    return Localizations.of<Strings>(context, Strings)!;
+  }
+
+  static const LocalizationsDelegate<Strings> delegate = _StringsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('ar')];
+
+  /// No description provided for @appName.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة دفتر العيادة'**
+  String get appName;
+
+  /// No description provided for @loading.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحميل'**
+  String get loading;
+
+  /// No description provided for @failed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التحميل.'**
+  String get failed;
+
+  /// No description provided for @retry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retry;
+
+  /// No description provided for @copy.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ'**
+  String get copy;
+
+  /// No description provided for @copied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم النسخ.'**
+  String get copied;
+
+  /// No description provided for @required.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الحقل مطلوب.'**
+  String get required;
+
+  /// No description provided for @wait.
+  ///
+  /// In ar, this message translates to:
+  /// **'لحظة…'**
+  String get wait;
+
+  /// No description provided for @save.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ'**
+  String get save;
+
+  /// No description provided for @saved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم الحفظ.'**
+  String get saved;
+
+  /// No description provided for @cancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get cancel;
+
+  /// No description provided for @done.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم'**
+  String get done;
+
+  /// No description provided for @next.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get next;
+
+  /// No description provided for @enter.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخول'**
+  String get enter;
+
+  /// No description provided for @confirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد'**
+  String get confirm;
+
+  /// No description provided for @usd.
+  ///
+  /// In ar, this message translates to:
+  /// **'دولار'**
+  String get usd;
+
+  /// No description provided for @syp.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليرة سورية'**
+  String get syp;
+
+  /// No description provided for @signIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدخول'**
+  String get signIn;
+
+  /// No description provided for @username.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم'**
+  String get username;
+
+  /// No description provided for @password.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور'**
+  String get password;
+
+  /// No description provided for @secondStep.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة الثانية'**
+  String get secondStep;
+
+  /// No description provided for @code.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز'**
+  String get code;
+
+  /// No description provided for @codeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل الرمز المكوّن من ستة أرقام من تطبيق المصادقة.'**
+  String get codeHint;
+
+  /// No description provided for @codeHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو أحد رموز الاسترجاع إن لم يكن الهاتف معك. كل رمز يُستعمل مرة واحدة.'**
+  String get codeHelper;
+
+  /// No description provided for @enrolTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعداد تطبيق المصادقة'**
+  String get enrolTitle;
+
+  /// No description provided for @enrolHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه أول مرة تدخل فيها. أضف هذا المفتاح إلى تطبيق مصادقة (مثل Google Authenticator) باختيار «إدخال مفتاح الإعداد»، ثم أدخل الرمز الذي يعرضه.'**
+  String get enrolHint;
+
+  /// No description provided for @recoveryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'رموز الاسترجاع'**
+  String get recoveryTitle;
+
+  /// No description provided for @recoveryHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'احفظ هذه الرموز في مكان آمن خارج هذا الهاتف. تُعرض الآن فقط، وكل رمز يدخلك مرة واحدة إن فقدت تطبيق المصادقة.'**
+  String get recoveryHint;
+
+  /// No description provided for @savedThem.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظتها، متابعة'**
+  String get savedThem;
+
+  /// No description provided for @enrolledSignIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إعداد تطبيق المصادقة. سجّل الدخول الآن.'**
+  String get enrolledSignIn;
+
+  /// No description provided for @signInAgain.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت مهلة هذه الخطوة. ابدأ من جديد.'**
+  String get signInAgain;
+
+  /// No description provided for @startOver.
+  ///
+  /// In ar, this message translates to:
+  /// **'البدء من جديد'**
+  String get startOver;
+
+  /// No description provided for @sessionEnded.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الجلسة. سجّل الدخول من جديد.'**
+  String get sessionEnded;
+
+  /// No description provided for @signOut.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج'**
+  String get signOut;
+
+  /// No description provided for @overview.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرئيسية'**
+  String get overview;
+
+  /// No description provided for @clinics.
+  ///
+  /// In ar, this message translates to:
+  /// **'العيادات'**
+  String get clinics;
+
+  /// No description provided for @plans.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطط'**
+  String get plans;
+
+  /// No description provided for @more.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزيد'**
+  String get more;
+
+  /// No description provided for @clinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'العيادة'**
+  String get clinic;
+
+  /// No description provided for @statusTrial.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجريبية'**
+  String get statusTrial;
+
+  /// No description provided for @statusActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'فعّالة'**
+  String get statusActive;
+
+  /// No description provided for @statusExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'منتهية'**
+  String get statusExpired;
+
+  /// No description provided for @statusSuspended.
+  ///
+  /// In ar, this message translates to:
+  /// **'موقوفة'**
+  String get statusSuspended;
+
+  /// No description provided for @statusRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغاة'**
+  String get statusRevoked;
+
+  /// No description provided for @stopped.
+  ///
+  /// In ar, this message translates to:
+  /// **'موقوفة'**
+  String get stopped;
+
+  /// No description provided for @allClinics.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل العيادات'**
+  String get allClinics;
+
+  /// No description provided for @newLast30Days.
+  ///
+  /// In ar, this message translates to:
+  /// **'جديدة في آخر 30 يومًا'**
+  String get newLast30Days;
+
+  /// No description provided for @activeAccounts.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسابات تعمل الآن (أطباء وموظفون)'**
+  String get activeAccounts;
+
+  /// No description provided for @revenue.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإيرادات'**
+  String get revenue;
+
+  /// No description provided for @thisMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الشهر'**
+  String get thisMonth;
+
+  /// No description provided for @lastMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر الماضي'**
+  String get lastMonth;
+
+  /// No description provided for @allTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجمالي'**
+  String get allTime;
+
+  /// No description provided for @nothing.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء'**
+  String get nothing;
+
+  /// No description provided for @endingWithin.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي خلال {days} يومًا'**
+  String endingWithin(int days);
+
+  /// No description provided for @noneEnding.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا عيادة تنتهي مدتها قريبًا.'**
+  String get noneEnding;
+
+  /// No description provided for @daysLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'بقي {days} يومًا'**
+  String daysLeft(int days);
+
+  /// No description provided for @days.
+  ///
+  /// In ar, this message translates to:
+  /// **'{days} يومًا'**
+  String days(int days);
+
+  /// No description provided for @revenueByPlan.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإيرادات حسب الخطة'**
+  String get revenueByPlan;
+
+  /// No description provided for @revenueByMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإيرادات حسب الشهر'**
+  String get revenueByMonth;
+
+  /// No description provided for @searchClinics.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث باسم العيادة أو الطبيب أو الهاتف'**
+  String get searchClinics;
+
+  /// No description provided for @all.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get all;
+
+  /// No description provided for @noClinics.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا عيادات مسجّلة بعد.'**
+  String get noClinics;
+
+  /// No description provided for @noMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا عيادة تطابق البحث.'**
+  String get noMatch;
+
+  /// No description provided for @remaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة الباقية'**
+  String get remaining;
+
+  /// No description provided for @endsOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي في'**
+  String get endsOn;
+
+  /// No description provided for @endedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت في'**
+  String get endedOn;
+
+  /// No description provided for @noEndDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا تاريخ انتهاء'**
+  String get noEndDate;
+
+  /// No description provided for @doctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب'**
+  String get doctor;
+
+  /// No description provided for @phone.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهاتف'**
+  String get phone;
+
+  /// No description provided for @email.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد'**
+  String get email;
+
+  /// No description provided for @accounts.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحسابات الفعّالة'**
+  String get accounts;
+
+  /// No description provided for @registeredOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ التسجيل'**
+  String get registeredOn;
+
+  /// No description provided for @createdBy.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنشأها'**
+  String get createdBy;
+
+  /// No description provided for @byDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب نفسه'**
+  String get byDoctor;
+
+  /// No description provided for @byOwner.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإدارة'**
+  String get byOwner;
+
+  /// No description provided for @activateOrCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل أو رمز تنشيط'**
+  String get activateOrCode;
+
+  /// No description provided for @renew.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجديد الاشتراك'**
+  String get renew;
+
+  /// No description provided for @suspend.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف الحساب'**
+  String get suspend;
+
+  /// No description provided for @resume.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الإيقاف'**
+  String get resume;
+
+  /// No description provided for @revoke.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء نهائي'**
+  String get revoke;
+
+  /// No description provided for @suspendQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف هذه العيادة؟'**
+  String get suspendQuestion;
+
+  /// No description provided for @suspendHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيرى مستخدموها فورًا أن التطبيق بحاجة للتنشيط ولن يستطيعوا القراءة أو الكتابة. لا تُحذف أي بيانات، وتُلغى رموز التنشيط غير المستعملة.'**
+  String get suspendHint;
+
+  /// No description provided for @suspended.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُوقفت العيادة.'**
+  String get suspended;
+
+  /// No description provided for @resumed.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي الإيقاف وعادت المدة الباقية.'**
+  String get resumed;
+
+  /// No description provided for @resumedExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي الإيقاف، لكن مدتها انتهت: تحتاج إلى تفعيل.'**
+  String get resumedExpired;
+
+  /// No description provided for @revokeQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء نهائي لهذه العيادة؟'**
+  String get revokeQuestion;
+
+  /// No description provided for @revokeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإلغاء يحجب العيادة تمامًا ولا يُرفع من هذا التطبيق. للتأكيد أدخل رمزًا جديدًا من تطبيق المصادقة.'**
+  String get revokeHint;
+
+  /// No description provided for @revoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغيت العيادة.'**
+  String get revoked;
+
+  /// No description provided for @reasonOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (اختياري)'**
+  String get reasonOptional;
+
+  /// No description provided for @payments.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدفعات'**
+  String get payments;
+
+  /// No description provided for @noPayments.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا دفعات مسجّلة.'**
+  String get noPayments;
+
+  /// No description provided for @history.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل الترخيص'**
+  String get history;
+
+  /// No description provided for @byCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'برمز'**
+  String get byCode;
+
+  /// No description provided for @direct.
+  ///
+  /// In ar, this message translates to:
+  /// **'مباشر'**
+  String get direct;
+
+  /// No description provided for @choosePlan.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الخطة'**
+  String get choosePlan;
+
+  /// No description provided for @amountTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ المقبوض (اختياري)'**
+  String get amountTaken;
+
+  /// No description provided for @amountHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتركه فارغًا ليُسجَّل سعر الخطة. اكتب مبلغًا آخر إن قبضت غيره.'**
+  String get amountHelper;
+
+  /// No description provided for @amountInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب مبلغًا صحيحًا، بخانتين عشريتين على الأكثر.'**
+  String get amountInvalid;
+
+  /// No description provided for @noteOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة (اختياري)'**
+  String get noteOptional;
+
+  /// No description provided for @activateNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل الآن'**
+  String get activateNow;
+
+  /// No description provided for @makeCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'توليد رمز تنشيط'**
+  String get makeCode;
+
+  /// No description provided for @activationExplained.
+  ///
+  /// In ar, this message translates to:
+  /// **'«تفعيل الآن» يفعّل العيادة فورًا ويسجّل الدفعة. «توليد رمز» يعطيك رمزًا لهذه العيادة وحدها، صالحًا سبعة أيام ولمرة واحدة، يدخله الطبيب في تطبيقه؛ وتُسجَّل الدفعة عند إدخاله. التجديد قبل انتهاء المدة يُضاف إلى الأيام الباقية.'**
+  String get activationExplained;
+
+  /// No description provided for @activated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تفعيل العيادة.'**
+  String get activated;
+
+  /// No description provided for @codeReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز التنشيط'**
+  String get codeReady;
+
+  /// No description provided for @codeReadyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسله إلى طبيب العيادة. يُعرض الآن فقط. صالح حتى {date}، والمبلغ الذي سيُسجَّل: {amount}.'**
+  String codeReadyHint(String date, String amount);
+
+  /// No description provided for @noPlansYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا خطط فعّالة بعد. أضف خطة من قسم «الخطط» أولًا.'**
+  String get noPlansYet;
+
+  /// No description provided for @newPlan.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطة جديدة'**
+  String get newPlan;
+
+  /// No description provided for @editPlan.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الخطة'**
+  String get editPlan;
+
+  /// No description provided for @planName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الخطة'**
+  String get planName;
+
+  /// No description provided for @planNameHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل: شهري'**
+  String get planNameHint;
+
+  /// No description provided for @planDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة بالأيام'**
+  String get planDays;
+
+  /// No description provided for @planDaysInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة من 1 إلى 3660 يومًا.'**
+  String get planDaysInvalid;
+
+  /// No description provided for @planPrice.
+  ///
+  /// In ar, this message translates to:
+  /// **'السعر'**
+  String get planPrice;
+
+  /// No description provided for @planActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاحة للتفعيل'**
+  String get planActive;
+
+  /// No description provided for @planActiveHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقافها يخفيها من التفعيلات الجديدة ولا يغيّر ما سبق.'**
+  String get planActiveHint;
+
+  /// No description provided for @planOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'موقوفة'**
+  String get planOff;
+
+  /// No description provided for @settings.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإعدادات'**
+  String get settings;
+
+  /// No description provided for @settingsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة التجريبية ورقم الدعم'**
+  String get settingsHint;
+
+  /// No description provided for @paymentsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل التفعيلات المسجّلة'**
+  String get paymentsHint;
+
+  /// No description provided for @audit.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل الإدارة'**
+  String get audit;
+
+  /// No description provided for @auditHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما فعلته من هذا التطبيق'**
+  String get auditHint;
+
+  /// No description provided for @trialDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة التجريبية بالأيام'**
+  String get trialDays;
+
+  /// No description provided for @trialDaysHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'لكل عيادة تسجّل من الآن. صفر يعني أن العيادة الجديدة تحتاج إلى تفعيل قبل أن تعمل. العيادات المسجّلة تبقى على تواريخها.'**
+  String get trialDaysHelper;
+
+  /// No description provided for @trialDaysInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة من 0 إلى 365 يومًا.'**
+  String get trialDaysInvalid;
+
+  /// No description provided for @supportWhatsapp.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم واتساب الدعم'**
+  String get supportWhatsapp;
+
+  /// No description provided for @supportWhatsappHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'يظهر للعيادة التي تحتاج إلى تنشيط.'**
+  String get supportWhatsappHelper;
+
+  /// No description provided for @supportWhatsappInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب الرقم بالصيغة الدولية، مثل ‎+963935200536.'**
+  String get supportWhatsappInvalid;
+
+  /// No description provided for @auditLogin.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل دخول'**
+  String get auditLogin;
+
+  /// No description provided for @auditLogout.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل خروج'**
+  String get auditLogout;
+
+  /// No description provided for @auditAdminCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء حساب الإدارة'**
+  String get auditAdminCreated;
+
+  /// No description provided for @auditEnrolled.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعداد تطبيق المصادقة'**
+  String get auditEnrolled;
+
+  /// No description provided for @auditStepUp.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد بالرمز'**
+  String get auditStepUp;
+
+  /// No description provided for @auditRecoveryUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استعمال رمز استرجاع'**
+  String get auditRecoveryUsed;
+
+  /// No description provided for @auditClinicCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء عيادة'**
+  String get auditClinicCreated;
+
+  /// No description provided for @auditLicenseChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير ترخيص'**
+  String get auditLicenseChanged;
+
+  /// No description provided for @auditSettingsChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الإعدادات'**
+  String get auditSettingsChanged;
+
+  /// No description provided for @auditPlanCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء خطة'**
+  String get auditPlanCreated;
+
+  /// No description provided for @auditPlanUpdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل خطة'**
+  String get auditPlanUpdated;
+
+  /// No description provided for @auditClinicActivated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل عيادة'**
+  String get auditClinicActivated;
+
+  /// No description provided for @auditCodeCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'توليد رمز تنشيط'**
+  String get auditCodeCreated;
+}
+
+class _StringsDelegate extends LocalizationsDelegate<Strings> {
+  const _StringsDelegate();
+
+  @override
+  Future<Strings> load(Locale locale) {
+    return SynchronousFuture<Strings>(lookupStrings(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ar'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_StringsDelegate old) => false;
+}
+
+Strings lookupStrings(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ar':
+      return StringsAr();
+  }
+
+  throw FlutterError(
+    'Strings.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

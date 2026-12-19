@@ -1,0 +1,449 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'strings.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Arabic (`ar`).
+class StringsAr extends Strings {
+  StringsAr([String locale = 'ar']) : super(locale);
+
+  @override
+  String get appName => 'إدارة دفتر العيادة';
+
+  @override
+  String get loading => 'جارٍ التحميل';
+
+  @override
+  String get failed => 'تعذّر التحميل.';
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String get copy => 'نسخ';
+
+  @override
+  String get copied => 'تم النسخ.';
+
+  @override
+  String get required => 'هذا الحقل مطلوب.';
+
+  @override
+  String get wait => 'لحظة…';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String get saved => 'تم الحفظ.';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get done => 'تم';
+
+  @override
+  String get next => 'التالي';
+
+  @override
+  String get enter => 'دخول';
+
+  @override
+  String get confirm => 'تأكيد';
+
+  @override
+  String get usd => 'دولار';
+
+  @override
+  String get syp => 'ليرة سورية';
+
+  @override
+  String get signIn => 'تسجيل الدخول';
+
+  @override
+  String get username => 'اسم المستخدم';
+
+  @override
+  String get password => 'كلمة المرور';
+
+  @override
+  String get secondStep => 'الخطوة الثانية';
+
+  @override
+  String get code => 'الرمز';
+
+  @override
+  String get codeHint => 'أدخل الرمز المكوّن من ستة أرقام من تطبيق المصادقة.';
+
+  @override
+  String get codeHelper =>
+      'أو أحد رموز الاسترجاع إن لم يكن الهاتف معك. كل رمز يُستعمل مرة واحدة.';
+
+  @override
+  String get enrolTitle => 'إعداد تطبيق المصادقة';
+
+  @override
+  String get enrolHint =>
+      'هذه أول مرة تدخل فيها. أضف هذا المفتاح إلى تطبيق مصادقة (مثل Google Authenticator) باختيار «إدخال مفتاح الإعداد»، ثم أدخل الرمز الذي يعرضه.';
+
+  @override
+  String get recoveryTitle => 'رموز الاسترجاع';
+
+  @override
+  String get recoveryHint =>
+      'احفظ هذه الرموز في مكان آمن خارج هذا الهاتف. تُعرض الآن فقط، وكل رمز يدخلك مرة واحدة إن فقدت تطبيق المصادقة.';
+
+  @override
+  String get savedThem => 'حفظتها، متابعة';
+
+  @override
+  String get enrolledSignIn => 'تم إعداد تطبيق المصادقة. سجّل الدخول الآن.';
+
+  @override
+  String get signInAgain => 'انتهت مهلة هذه الخطوة. ابدأ من جديد.';
+
+  @override
+  String get startOver => 'البدء من جديد';
+
+  @override
+  String get sessionEnded => 'انتهت الجلسة. سجّل الدخول من جديد.';
+
+  @override
+  String get signOut => 'تسجيل الخروج';
+
+  @override
+  String get overview => 'الرئيسية';
+
+  @override
+  String get clinics => 'العيادات';
+
+  @override
+  String get plans => 'الخطط';
+
+  @override
+  String get more => 'المزيد';
+
+  @override
+  String get clinic => 'العيادة';
+
+  @override
+  String get statusTrial => 'تجريبية';
+
+  @override
+  String get statusActive => 'فعّالة';
+
+  @override
+  String get statusExpired => 'منتهية';
+
+  @override
+  String get statusSuspended => 'موقوفة';
+
+  @override
+  String get statusRevoked => 'ملغاة';
+
+  @override
+  String get stopped => 'موقوفة';
+
+  @override
+  String get allClinics => 'كل العيادات';
+
+  @override
+  String get newLast30Days => 'جديدة في آخر 30 يومًا';
+
+  @override
+  String get activeAccounts => 'حسابات تعمل الآن (أطباء وموظفون)';
+
+  @override
+  String get revenue => 'الإيرادات';
+
+  @override
+  String get thisMonth => 'هذا الشهر';
+
+  @override
+  String get lastMonth => 'الشهر الماضي';
+
+  @override
+  String get allTime => 'الإجمالي';
+
+  @override
+  String get nothing => 'لا شيء';
+
+  @override
+  String endingWithin(int days) {
+    return 'تنتهي خلال $days يومًا';
+  }
+
+  @override
+  String get noneEnding => 'لا عيادة تنتهي مدتها قريبًا.';
+
+  @override
+  String daysLeft(int days) {
+    return 'بقي $days يومًا';
+  }
+
+  @override
+  String days(int days) {
+    return '$days يومًا';
+  }
+
+  @override
+  String get revenueByPlan => 'الإيرادات حسب الخطة';
+
+  @override
+  String get revenueByMonth => 'الإيرادات حسب الشهر';
+
+  @override
+  String get searchClinics => 'ابحث باسم العيادة أو الطبيب أو الهاتف';
+
+  @override
+  String get all => 'الكل';
+
+  @override
+  String get noClinics => 'لا عيادات مسجّلة بعد.';
+
+  @override
+  String get noMatch => 'لا عيادة تطابق البحث.';
+
+  @override
+  String get remaining => 'المدة الباقية';
+
+  @override
+  String get endsOn => 'تنتهي في';
+
+  @override
+  String get endedOn => 'انتهت في';
+
+  @override
+  String get noEndDate => 'بلا تاريخ انتهاء';
+
+  @override
+  String get doctor => 'الطبيب';
+
+  @override
+  String get phone => 'الهاتف';
+
+  @override
+  String get email => 'البريد';
+
+  @override
+  String get accounts => 'الحسابات الفعّالة';
+
+  @override
+  String get registeredOn => 'تاريخ التسجيل';
+
+  @override
+  String get createdBy => 'أنشأها';
+
+  @override
+  String get byDoctor => 'الطبيب نفسه';
+
+  @override
+  String get byOwner => 'الإدارة';
+
+  @override
+  String get activateOrCode => 'تفعيل أو رمز تنشيط';
+
+  @override
+  String get renew => 'تجديد الاشتراك';
+
+  @override
+  String get suspend => 'إيقاف الحساب';
+
+  @override
+  String get resume => 'إلغاء الإيقاف';
+
+  @override
+  String get revoke => 'إلغاء نهائي';
+
+  @override
+  String get suspendQuestion => 'إيقاف هذه العيادة؟';
+
+  @override
+  String get suspendHint =>
+      'سيرى مستخدموها فورًا أن التطبيق بحاجة للتنشيط ولن يستطيعوا القراءة أو الكتابة. لا تُحذف أي بيانات، وتُلغى رموز التنشيط غير المستعملة.';
+
+  @override
+  String get suspended => 'أُوقفت العيادة.';
+
+  @override
+  String get resumed => 'أُلغي الإيقاف وعادت المدة الباقية.';
+
+  @override
+  String get resumedExpired =>
+      'أُلغي الإيقاف، لكن مدتها انتهت: تحتاج إلى تفعيل.';
+
+  @override
+  String get revokeQuestion => 'إلغاء نهائي لهذه العيادة؟';
+
+  @override
+  String get revokeHint =>
+      'الإلغاء يحجب العيادة تمامًا ولا يُرفع من هذا التطبيق. للتأكيد أدخل رمزًا جديدًا من تطبيق المصادقة.';
+
+  @override
+  String get revoked => 'أُلغيت العيادة.';
+
+  @override
+  String get reasonOptional => 'السبب (اختياري)';
+
+  @override
+  String get payments => 'الدفعات';
+
+  @override
+  String get noPayments => 'لا دفعات مسجّلة.';
+
+  @override
+  String get history => 'سجل الترخيص';
+
+  @override
+  String get byCode => 'برمز';
+
+  @override
+  String get direct => 'مباشر';
+
+  @override
+  String get choosePlan => 'اختر الخطة';
+
+  @override
+  String get amountTaken => 'المبلغ المقبوض (اختياري)';
+
+  @override
+  String get amountHelper =>
+      'اتركه فارغًا ليُسجَّل سعر الخطة. اكتب مبلغًا آخر إن قبضت غيره.';
+
+  @override
+  String get amountInvalid => 'اكتب مبلغًا صحيحًا، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String get noteOptional => 'ملاحظة (اختياري)';
+
+  @override
+  String get activateNow => 'تفعيل الآن';
+
+  @override
+  String get makeCode => 'توليد رمز تنشيط';
+
+  @override
+  String get activationExplained =>
+      '«تفعيل الآن» يفعّل العيادة فورًا ويسجّل الدفعة. «توليد رمز» يعطيك رمزًا لهذه العيادة وحدها، صالحًا سبعة أيام ولمرة واحدة، يدخله الطبيب في تطبيقه؛ وتُسجَّل الدفعة عند إدخاله. التجديد قبل انتهاء المدة يُضاف إلى الأيام الباقية.';
+
+  @override
+  String get activated => 'تم تفعيل العيادة.';
+
+  @override
+  String get codeReady => 'رمز التنشيط';
+
+  @override
+  String codeReadyHint(String date, String amount) {
+    return 'أرسله إلى طبيب العيادة. يُعرض الآن فقط. صالح حتى $date، والمبلغ الذي سيُسجَّل: $amount.';
+  }
+
+  @override
+  String get noPlansYet => 'لا خطط فعّالة بعد. أضف خطة من قسم «الخطط» أولًا.';
+
+  @override
+  String get newPlan => 'خطة جديدة';
+
+  @override
+  String get editPlan => 'تعديل الخطة';
+
+  @override
+  String get planName => 'اسم الخطة';
+
+  @override
+  String get planNameHint => 'مثل: شهري';
+
+  @override
+  String get planDays => 'المدة بالأيام';
+
+  @override
+  String get planDaysInvalid => 'المدة من 1 إلى 3660 يومًا.';
+
+  @override
+  String get planPrice => 'السعر';
+
+  @override
+  String get planActive => 'متاحة للتفعيل';
+
+  @override
+  String get planActiveHint =>
+      'إيقافها يخفيها من التفعيلات الجديدة ولا يغيّر ما سبق.';
+
+  @override
+  String get planOff => 'موقوفة';
+
+  @override
+  String get settings => 'الإعدادات';
+
+  @override
+  String get settingsHint => 'المدة التجريبية ورقم الدعم';
+
+  @override
+  String get paymentsHint => 'كل التفعيلات المسجّلة';
+
+  @override
+  String get audit => 'سجل الإدارة';
+
+  @override
+  String get auditHint => 'ما فعلته من هذا التطبيق';
+
+  @override
+  String get trialDays => 'المدة التجريبية بالأيام';
+
+  @override
+  String get trialDaysHelper =>
+      'لكل عيادة تسجّل من الآن. صفر يعني أن العيادة الجديدة تحتاج إلى تفعيل قبل أن تعمل. العيادات المسجّلة تبقى على تواريخها.';
+
+  @override
+  String get trialDaysInvalid => 'المدة من 0 إلى 365 يومًا.';
+
+  @override
+  String get supportWhatsapp => 'رقم واتساب الدعم';
+
+  @override
+  String get supportWhatsappHelper => 'يظهر للعيادة التي تحتاج إلى تنشيط.';
+
+  @override
+  String get supportWhatsappInvalid =>
+      'اكتب الرقم بالصيغة الدولية، مثل ‎+963935200536.';
+
+  @override
+  String get auditLogin => 'تسجيل دخول';
+
+  @override
+  String get auditLogout => 'تسجيل خروج';
+
+  @override
+  String get auditAdminCreated => 'إنشاء حساب الإدارة';
+
+  @override
+  String get auditEnrolled => 'إعداد تطبيق المصادقة';
+
+  @override
+  String get auditStepUp => 'تأكيد بالرمز';
+
+  @override
+  String get auditRecoveryUsed => 'استعمال رمز استرجاع';
+
+  @override
+  String get auditClinicCreated => 'إنشاء عيادة';
+
+  @override
+  String get auditLicenseChanged => 'تغيير ترخيص';
+
+  @override
+  String get auditSettingsChanged => 'تغيير الإعدادات';
+
+  @override
+  String get auditPlanCreated => 'إنشاء خطة';
+
+  @override
+  String get auditPlanUpdated => 'تعديل خطة';
+
+  @override
+  String get auditClinicActivated => 'تفعيل عيادة';
+
+  @override
+  String get auditCodeCreated => 'توليد رمز تنشيط';
+}

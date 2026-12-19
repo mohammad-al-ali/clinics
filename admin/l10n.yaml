@@ -1,0 +1,6 @@
+# Interface texts (D66). Arabic is the template; regenerate with `flutter gen-l10n`.
+arb-dir: lib/l10n
+template-arb-file: app_ar.arb
+output-localization-file: strings.dart
+output-class: Strings
+nullable-getter: false
