@@ -51,6 +51,9 @@ services:
       # The first administrator is created once, only when none exists. Remove the password from .env afterwards.
       CLINICS_ADMIN_USERNAME: ${CLINICS_ADMIN_USERNAME:-}
       CLINICS_ADMIN_PASSWORD: ${CLINICS_ADMIN_PASSWORD:-}
+      # SHA-256 (hex) of the CI release token, never the token itself (docs/RELEASES.md). Empty keeps
+      # POST /api/app/releases answering 404. The value lives only in the server's .env.
+      CLINICS_RELEASE_TOKEN_SHA256: ${CLINICS_RELEASE_TOKEN_SHA256:-}
     volumes:
       - ./clinics.jar:/opt/clinics/clinics.jar:ro
       - ./web:/opt/clinics/web:ro
