@@ -49,7 +49,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appearance.load(readAppearance, writeAppearance);
   runApp(ClinicsApp(now: DateTime.now,
-    connected: !const bool.fromEnvironment('CLINICS_DEMO', defaultValue: true),
+    // Fails closed: a build made without the define is the connected app with sign-in. The
+    // no-login fictional-data demo exists only with --dart-define=CLINICS_DEMO=true.
+    connected: !isDemoBuild,
     // The browser always loads the newest build, so only the installed app checks for updates.
     updates: kIsWeb || updateUrl.isEmpty || appBuild <= 0 ? null
         : UpdateService(source: HttpUpdateSource(Uri.parse(updateUrl)))));

@@ -13,7 +13,11 @@ import 'theme.dart';
 /// Build identity, set by the release job (docs/RELEASES.md). A build made by hand has build 0, so it
 /// never counts as out of date and never shows update prompts.
 const appBuild = int.fromEnvironment('CLINICS_BUILD');
-const appVersion = String.fromEnvironment('CLINICS_VERSION', defaultValue: 'تجريبي');
+const appVersion = String.fromEnvironment('CLINICS_VERSION', defaultValue: '0.1.0');
+
+/// True only for a build made on purpose with --dart-define=CLINICS_DEMO=true: in-memory fictional data and no
+/// sign-in. A build without the define is the connected app, so a forgotten flag can never ship the demo.
+const isDemoBuild = bool.fromEnvironment('CLINICS_DEMO');
 
 /// Where version.json is published. Empty turns update checks off.
 const updateUrl = String.fromEnvironment('CLINICS_UPDATE_URL');

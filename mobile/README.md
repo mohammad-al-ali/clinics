@@ -2,13 +2,15 @@
 
 Arabic RTL Today, same-day arrival booking, and minimal patient records.
 Search patients by name or phone; booking can create a new patient or use the
-selected record. Use fictional data only. There are two explicit build modes:
+selected record. Use fictional data only. There are two build modes, and the default is the connected one:
 
-- Default demo: in-memory records, no API requests, resets on reload.
-- Connected (web and Android): register/login, restore cookie session, list
+- Connected (the default; web and Android): register/login, restore cookie session, list
   arrivals for a selected clinic-local day, book a new/existing patient, add a
   patient, search paged records, read and edit name/phone with version conflict
-  protection, the voice assistant, and logout.
+  protection, the voice assistant, and logout. A build made without any define is this app and fails closed:
+  it asks for sign-in and never shows fictional data.
+- Demo (opt-in, `--dart-define=CLINICS_DEMO=true`): in-memory fictional records, no sign-in, no API requests,
+  resets on reload. It shows a demo notice. Never distribute it as the product.
 
 The tooth chart (C1) is a tab «الأسنان» of the patient record, for accounts that read visits. It is a prototype
 for the owner's review (D59): in the demo, the first patient (`نور سالم`, phone `000-000-0101`) has nine examined teeth;
@@ -29,7 +31,7 @@ From this directory with [Flutter SDK](https://docs.flutter.dev/install/archive)
 
 ```powershell
 flutter pub get
-flutter run -d edge
+flutter run -d edge --dart-define=CLINICS_DEMO=true   # the in-memory demo; omit the define for the connected app
 ```
 
 Use `chrome` instead of `edge` when Chrome is the configured development browser.
@@ -38,7 +40,7 @@ To verify the prototype:
 ```powershell
 flutter analyze
 flutter test
-flutter build web
+flutter build web --dart-define=CLINICS_DEMO=true     # a deliberate demo build; tests need no define
 ```
 
 ## Run the connected client locally
@@ -90,7 +92,7 @@ LAN address in `CLINICS_API_BASE`, and allow the port in the firewall only on a
 trusted network. The Android emulator reaches the computer at `http://10.0.2.2:8080`.
 A build without `CLINICS_API_BASE` shows a missing-server message instead of
 signing in. The `android_apk` GitLab job builds the same APK when its `api_base`
-input is set, and the in-memory demo when it is empty. Enter the input in the
+input is set, and the in-memory demo (`CLINICS_DEMO=true`) when it is empty. Enter the input in the
 GitLab UI when running the manual job: on 2026-11-20 the jobs API ignored an
 `inputs` value and the job built the demo.
 

@@ -47,7 +47,7 @@ flutter_web:
     - flutter pub get
     - flutter analyze
     - flutter test --reporter expanded
-    - flutter build web --release
+    - flutter build web --release --dart-define=CLINICS_DEMO=true
     - flutter build web --release --dart-define=CLINICS_DEMO=false --output=build/web-connected
   artifacts:
     access: developer
@@ -82,7 +82,7 @@ android_apk:
       if [ -n "$api_base" ]; then
         flutter build apk --debug --target-platform android-arm64 --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE="$api_base"
       else
-        flutter build apk --debug --target-platform android-arm64
+        flutter build apk --debug --target-platform android-arm64 --dart-define=CLINICS_DEMO=true
       fi
   artifacts:
     paths:

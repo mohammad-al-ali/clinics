@@ -118,8 +118,8 @@ and verification. No AWS service selection or provisioning is implied.
 The connected Flutter web increment reuses the session/CSRF API through the same
 origin. For local testing Spring serves an external Flutter build directory;
 only explicit public asset GET paths are unauthenticated. This does not select
-the production AWS routing/services. Demo remains the default build; connected
-mode is selected explicitly with `CLINICS_DEMO=false`. Android builds keep the
+the production AWS routing/services. Connected is the default build since 2026-12-20; the in-memory demo
+mode is selected explicitly with `CLINICS_DEMO=true`. Android builds keep the
 session cookie in memory and take the server origin from `CLINICS_API_BASE`;
 the production topology remains pending.
 
