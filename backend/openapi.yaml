@@ -25,6 +25,15 @@ info:
     next change. Phone numbers are Syrian mobiles
     only (400 INVALID_PHONE otherwise) and are stored and shown as +9639XXXXXXXX.
     Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
+
+    Updates (docs/RELEASES.md). The owner decides, per build number, which builds of the app are optional or mandatory,
+    and the server enforces it. The app sends X-Clinics-Build (its build number, a whole number), X-Clinics-App (DOCTOR when
+    absent) and X-Clinics-Install (the UUID of the install, which places it in a staged rollout) on every /api request. When the
+    policy says the build must update, the server answers 426 UPGRADE_REQUIRED with the policy (schema UpgradeRequiredProblem)
+    before it looks at the session, for every route except GET /api/app/policy and GET /api/health. While the owner's maintenance
+    window runs, every route except those two answers 503 MAINTENANCE, with or without the headers. A request without a usable
+    X-Clinics-Build (the web client, builds from before this existed, tools) is never refused for its build, which is why the
+    app also blocks itself from the policy it reads. The administrator routes under /admin/api are never affected.
 servers:
   - url: http://localhost:8080
 security:
@@ -1279,6 +1288,51 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Health'}
               example: {status: DOWN}
+  /api/app/policy:
+    get:
+      operationId: getAppPolicy
+      tags: [Operations]
+      security: []
+      description: >-
+        What a build of an app must do, from the owner's releases (docs/RELEASES.md, "Update policy"). Public: no session, no
+        CSRF, no patient or clinic data, only what the owner published about releases. An app asks at start, when it returns
+        after a while, and from its settings; a failed or unreadable answer never blocks the app. The server enforces the
+        same answer itself: see the 426 and 503 responses.
+
+
+        A release is offered to an install only when it is PUBLISHED and the install falls inside its rollout (a stable
+        bucket of 0 to 99 made from installId is below rolloutPercent; without a valid installId only a release at 100
+        percent is offered). latest is the highest build offered; use it only when state is not CURRENT. state is MANDATORY
+        when the build is below minBuild and a build at or above it is offered (BELOW_MINIMUM), when the build's own release was
+        revoked and a newer one is offered (BUILD_REVOKED), or when a newer offered release is MANDATORY and its start time
+        (mandatoryFrom) is unset or passed (MANDATORY_RELEASE). It is OPTIONAL when a newer release is offered, otherwise
+        CURRENT. MANDATORY is never answered when there is nowhere to move to: a revoked build with nothing newer is CURRENT
+        with reason BUILD_REVOKED, and a build below minBuild with no offered build at or above it keeps reason BELOW_MINIMUM
+        with state OPTIONAL or CURRENT, so nobody is locked out. A paused or staged release is never offered; a paused build
+        that is installed keeps working. In state OPTIONAL, mandatoryFrom is the soonest time an announced mandatory release
+        starts to bind this build. maintenance is present only while the owner's window is running.
+
+
+        Limited to 60 requests a minute per client address (429 RATE_LIMITED with Retry-After); the address is the one the
+        proxy reports. The answer is not cacheable (Cache-Control: no-store).
+      parameters:
+        - {in: query, name: app, required: true, schema: {$ref: '#/components/schemas/AppId'}, description: Case-insensitive.}
+        - {in: query, name: build, required: true, schema: {type: integer, minimum: 0, maximum: 2147483647}, description: The app's build number (Android versionCode).}
+        - {in: query, name: installId, required: false, schema: {type: string, format: uuid}, description: A random id the app made for this install and keeps; places it in a staged rollout. A missing or malformed one is read as absent.}
+      responses:
+        '200':
+          description: The policy for this build.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdatePolicyDecision'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          description: Too many requests from this client address (RATE_LIMITED).
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
   /admin/api/auth/login:
     post:
       operationId: adminLogin
@@ -1852,11 +1906,220 @@ paths:
             application/json:
               schema: {type: array, items: {type: string}}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/releases:
+    get:
+      operationId: adminListReleases
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        The builds of an app, newest first, each with how many clinics last reported it (the doctors' app only; the other app
+        has no counts). totalClinics and unknownClinics count clinics, not devices: a clinic that never sent a build is
+        unknown, and a phone that is offline shows its last value.
+      parameters:
+        - {in: query, name: app, required: false, schema: {$ref: '#/components/schemas/AppId', default: DOCTOR}}
+      responses:
+        '200':
+          description: The builds.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminReleaseListing'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    post:
+      operationId: adminRegisterRelease
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Registers a build as STAGED and OPTIONAL at 100 percent: offered to nobody until it is published. The APK itself is
+        uploaded elsewhere; this records its https address, SHA-256 and size. A build number is unique per app (409
+        RELEASE_EXISTS). Recorded as RELEASE_REGISTERED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminNewRelease'}
+      responses:
+        '201':
+          description: The registered build.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminRelease'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/releases/{app}/{build}/publish:
+    post:
+      operationId: adminPublishRelease
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        STAGED to PUBLISHED: the build is offered at its rollout share. Any other status answers 409 INVALID_RELEASE_STATE.
+        Recorded as RELEASE_PUBLISHED. The body may be left out.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/ReleaseBuild'}
+      requestBody: {$ref: '#/components/requestBodies/ReleaseVersion'}
+      responses:
+        '200': {$ref: '#/components/responses/AdminReleaseResult'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/releases/{app}/{build}/pause:
+    post:
+      operationId: adminPauseRelease
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        PUBLISHED to PAUSED: no longer offered to anyone; the builds already installed keep working and are not forced. Any
+        other status answers 409 INVALID_RELEASE_STATE. Recorded as RELEASE_PAUSED.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/ReleaseBuild'}
+      requestBody: {$ref: '#/components/requestBodies/ReleaseVersion'}
+      responses:
+        '200': {$ref: '#/components/responses/AdminReleaseResult'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/releases/{app}/{build}/resume:
+    post:
+      operationId: adminResumeRelease
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        PAUSED to PUBLISHED. When the release is MANDATORY this forces doctors to update again, so it needs the second
+        factor proven in the last five minutes (401 STEP_UP_REQUIRED). With dryRun=true nothing is checked for the second
+        factor and nothing is written; the answer says how many clinics it would force. Recorded as RELEASE_RESUMED.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/ReleaseBuild'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {$ref: '#/components/requestBodies/ReleaseVersion'}
+      responses:
+        '200': {$ref: '#/components/responses/AdminReleaseResult'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/releases/{app}/{build}/revoke:
+    post:
+      operationId: adminRevokeRelease
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Marks a bad build REVOKED, for good: it is never offered again and cannot be changed. Doctors who have it are told to
+        move to a newer offered release (policy reason BUILD_REVOKED); when there is none they are not locked out. Needs a
+        reason and the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). With dryRun=true nothing is
+        written and the second factor is not asked; the answer says how many clinics would be forced. Recorded as
+        RELEASE_REVOKED.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/ReleaseBuild'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 200}
+                version: {type: integer, description: 'The version last read; a different one answers 409 STALE_VERSION.'}
+      responses:
+        '200': {$ref: '#/components/responses/AdminReleaseResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/releases/{app}/{build}/requirement:
+    put:
+      operationId: adminSetReleaseRequirement
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Sets whether the release is OPTIONAL or MANDATORY, from when (mandatoryFrom: absent means as soon as it is published,
+        otherwise now or later, and not more than a day before the release was published), and its rollout share (rolloutPercent:
+        absent keeps the current one). Only a PUBLISHED release can be made MANDATORY (409 INVALID_RELEASE_STATE), a revoked one
+        cannot be changed, and mandatoryFrom only goes with MANDATORY. Any change to a release that is, or becomes, MANDATORY
+        needs the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). With dryRun=true nothing is written, the
+        second factor is not asked, and the answer says how many clinics would be forced. A stale version answers 409
+        STALE_VERSION. Recorded as RELEASE_REQUIREMENT_SET with the old and new values.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/ReleaseBuild'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminReleaseRequirement'}
+      responses:
+        '200': {$ref: '#/components/responses/AdminReleaseResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/policy/{app}:
+    get:
+      operationId: adminGetAppPolicy
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: The minimum build and the maintenance window of an app.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAppPolicy'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: adminSetAppPolicy
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Sets the lowest build that may still work (minBuild, not above the highest PUBLISHED build: 409
+        MIN_BUILD_ABOVE_PUBLISHED) and the maintenance window. A window needs a message and an end that is in the future and
+        within seven days; leaving the end out clears the window and its message. While a window runs, every /api route except
+        the policy and the health check answers 503 MAINTENANCE, whatever the caller sends. Any change needs the second factor
+        proven in the last five minutes (401 STEP_UP_REQUIRED); sending what is stored changes nothing and asks for nothing. With
+        dryRun=true nothing is written and the second factor is not asked; the answer says how many clinics a new minBuild
+        would force. A stale version answers 409 STALE_VERSION. Recorded as APP_POLICY_CHANGED.
+      parameters:
+        - {$ref: '#/components/parameters/ReleaseApp'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminAppPolicyChange'}
+      responses:
+        '200':
+          description: The policy as saved (or as it would be, for a dry run), with its impact.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAppPolicyResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
     adminToken: {type: http, scheme: bearer, description: 'An administrator token from /admin/api/auth. It is not a clinic session and a clinic session is not one.'}
   requestBodies:
+    ReleaseVersion:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              version: {type: integer, description: 'The version last read; a different one answers 409 STALE_VERSION. Leave it out to skip that check.'}
     AdminCode:
       required: true
       content:
@@ -1869,10 +2132,175 @@ components:
               code: {type: string, maxLength: 20}
   parameters:
     Id: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    ReleaseApp: {in: path, name: app, required: true, schema: {$ref: '#/components/schemas/AppId'}}
+    ReleaseBuild: {in: path, name: build, required: true, schema: {type: integer, minimum: 1}}
+    DryRun: {in: query, name: dryRun, required: false, schema: {type: boolean, default: false}, description: 'Check everything and report the impact, but write nothing and do not ask for the second factor.'}
   schemas:
     AdminAuditAction:
       type: string
-      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED]
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED, RELEASE_REGISTERED, RELEASE_PUBLISHED, RELEASE_PAUSED, RELEASE_RESUMED, RELEASE_REVOKED, RELEASE_REQUIREMENT_SET, APP_POLICY_CHANGED]
+    AppId:
+      type: string
+      enum: [DOCTOR, ADMIN]
+    ReleaseStatus:
+      type: string
+      enum: [STAGED, PUBLISHED, PAUSED, REVOKED]
+    ReleaseRequirement:
+      type: string
+      enum: [OPTIONAL, MANDATORY]
+    UpdateState:
+      type: string
+      enum: [CURRENT, OPTIONAL, MANDATORY]
+    UpdateReason:
+      type: string
+      enum: [BELOW_MINIMUM, BUILD_REVOKED, MANDATORY_RELEASE]
+    UpdateLatest:
+      type: object
+      required: [build, versionName, apkUrl, sha256, sizeBytes]
+      properties:
+        build: {type: integer}
+        versionName: {type: string}
+        notesAr: {type: string, nullable: true}
+        apkUrl: {type: string, format: uri, description: An https address.}
+        sha256: {type: string, minLength: 64, maxLength: 64, description: Lower-case hexadecimal.}
+        sizeBytes: {type: integer, format: int64}
+    UpdateMaintenance:
+      type: object
+      required: [message, until]
+      properties:
+        message: {type: string}
+        until: {type: string, format: date-time}
+    UpdatePolicyDecision:
+      type: object
+      required: [serverTime, state, reason, minBuild, mandatoryFrom, latest, maintenance]
+      description: Every field is always present; reason, mandatoryFrom, latest and maintenance are null when they do not apply.
+      properties:
+        serverTime: {type: string, format: date-time}
+        state: {$ref: '#/components/schemas/UpdateState'}
+        reason:
+          allOf: [{$ref: '#/components/schemas/UpdateReason'}]
+          nullable: true
+          description: Why the build is flagged. It can be set while state is not MANDATORY (nowhere to move to).
+        minBuild: {type: integer}
+        mandatoryFrom: {type: string, format: date-time, nullable: true}
+        latest:
+          allOf: [{$ref: '#/components/schemas/UpdateLatest'}]
+          nullable: true
+          description: The highest build offered to this install. Use it only when state is not CURRENT.
+        maintenance:
+          allOf: [{$ref: '#/components/schemas/UpdateMaintenance'}]
+          nullable: true
+    UpgradeRequiredProblem:
+      type: object
+      required: [status, code, policy]
+      properties:
+        type: {type: string}
+        status: {type: integer, enum: [426]}
+        code: {type: string, enum: [UPGRADE_REQUIRED]}
+        policy: {$ref: '#/components/schemas/UpdatePolicyDecision'}
+    MaintenanceProblem:
+      type: object
+      required: [status, code, maintenance]
+      properties:
+        type: {type: string}
+        status: {type: integer, enum: [503]}
+        code: {type: string, enum: [MAINTENANCE]}
+        maintenance: {$ref: '#/components/schemas/UpdateMaintenance'}
+    AdminNewRelease:
+      type: object
+      additionalProperties: false
+      required: [app, build, versionName, apkUrl, sha256, sizeBytes]
+      properties:
+        app: {$ref: '#/components/schemas/AppId'}
+        build: {type: integer, minimum: 1, maximum: 2147483647}
+        versionName: {type: string, maxLength: 40, pattern: '^[A-Za-z0-9][A-Za-z0-9._+-]*$'}
+        apkUrl: {type: string, maxLength: 500, description: 'https only, no credentials in it.'}
+        sha256: {type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-fA-F]{64}$'}
+        sizeBytes: {type: integer, format: int64, minimum: 1, maximum: 2147483648}
+        notesAr: {type: string, maxLength: 1000}
+    AdminRelease:
+      type: object
+      required: [app, build, versionName, apkUrl, sha256, sizeBytes, status, requirement, rolloutPercent, createdAt, updatedAt, version, mandatoryNow, clinics]
+      properties:
+        app: {$ref: '#/components/schemas/AppId'}
+        build: {type: integer}
+        versionName: {type: string}
+        apkUrl: {type: string}
+        sha256: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        notesAr: {type: string, nullable: true}
+        status: {$ref: '#/components/schemas/ReleaseStatus'}
+        requirement: {$ref: '#/components/schemas/ReleaseRequirement'}
+        mandatoryFrom: {type: string, format: date-time, nullable: true}
+        rolloutPercent: {type: integer, minimum: 0, maximum: 100}
+        revokeReason: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        publishedAt: {type: string, format: date-time, nullable: true}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, description: Send it back with the next change; a different value answers 409 STALE_VERSION.}
+        mandatoryNow: {type: boolean, description: 'PUBLISHED, MANDATORY, and its start time has come.'}
+        clinics: {type: integer, format: int64, description: How many clinics last reported this build.}
+    AdminReleaseListing:
+      type: object
+      required: [app, totalClinics, unknownClinics, releases]
+      properties:
+        app: {$ref: '#/components/schemas/AppId'}
+        totalClinics: {type: integer, format: int64, description: Clinics counted for this app; 0 for an app clinics do not report.}
+        unknownClinics: {type: integer, format: int64, description: Clinics that never reported a build.}
+        releases: {type: array, items: {$ref: '#/components/schemas/AdminRelease'}}
+    AdminReleaseImpact:
+      type: object
+      required: [affectedClinics, unknownClinics]
+      description: >-
+        affectedClinics is how many clinics whose last reported build would be told to update by force (MANDATORY) under the
+        change; with a rollout below 100 percent it is an upper bound, since the server does not know a clinic's install.
+        unknownClinics never reported a build, so they are not in the count.
+      properties:
+        affectedClinics: {type: integer, format: int64}
+        unknownClinics: {type: integer, format: int64}
+    AdminReleaseResult:
+      type: object
+      required: [release, impact, dryRun]
+      properties:
+        release: {$ref: '#/components/schemas/AdminRelease'}
+        impact: {$ref: '#/components/schemas/AdminReleaseImpact'}
+        dryRun: {type: boolean, description: 'True when nothing was written; release then shows the stored state.'}
+    AdminReleaseRequirement:
+      type: object
+      additionalProperties: false
+      required: [requirement, version]
+      properties:
+        requirement: {$ref: '#/components/schemas/ReleaseRequirement'}
+        mandatoryFrom: {type: string, format: date-time, description: Only with MANDATORY.}
+        rolloutPercent: {type: integer, minimum: 0, maximum: 100, description: Absent keeps the current share.}
+        version: {type: integer}
+    AdminAppPolicy:
+      type: object
+      required: [app, minBuild, maintenanceActive, version, updatedAt]
+      properties:
+        app: {$ref: '#/components/schemas/AppId'}
+        minBuild: {type: integer, minimum: 0}
+        maintenanceMessage: {type: string, nullable: true}
+        maintenanceUntil: {type: string, format: date-time, nullable: true}
+        maintenanceActive: {type: boolean}
+        version: {type: integer}
+        updatedAt: {type: string, format: date-time}
+    AdminAppPolicyChange:
+      type: object
+      additionalProperties: false
+      required: [minBuild, version]
+      properties:
+        minBuild: {type: integer, minimum: 0}
+        maintenanceMessage: {type: string, maxLength: 300, description: Required with maintenanceUntil.}
+        maintenanceUntil: {type: string, format: date-time, description: 'In the future, within seven days. Absent clears the window.'}
+        version: {type: integer}
+    AdminAppPolicyResult:
+      type: object
+      required: [policy, impact, dryRun]
+      properties:
+        policy: {$ref: '#/components/schemas/AdminAppPolicy'}
+        impact: {$ref: '#/components/schemas/AdminReleaseImpact'}
+        dryRun: {type: boolean}
     AdminAuditEntry:
       type: object
       required: [seq, action, occurredAt]
@@ -3033,11 +3461,26 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy and /api/health can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.
   responses:
+    AdminReleaseResult:
+      description: The build as it is now (or as stored, for a dry run) with how many clinics the move forces.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AdminReleaseResult'}
+    UpgradeRequired:
+      description: >-
+        The app's build must update (UPGRADE_REQUIRED), decided by the server from X-Clinics-Build, X-Clinics-App and
+        X-Clinics-Install. policy is the same document as GET /api/app/policy; latest says where to get the new build.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/UpgradeRequiredProblem'}}}
+    Maintenance:
+      description: The owner's maintenance window is running (MAINTENANCE). Retry-After is seconds, at most an hour.
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/MaintenanceProblem'}}}
     AdminUnauthorized:
       description: >-
         No token, an unknown or expired one, or one of the wrong kind for the route (AUTHENTICATION_REQUIRED); a wrong

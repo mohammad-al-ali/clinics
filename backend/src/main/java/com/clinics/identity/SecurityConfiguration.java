@@ -17,6 +17,9 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import com.clinics.audit.AuditService;
 import com.clinics.licensing.LicenseService;
+import com.clinics.updates.BuildReports;
+import com.clinics.updates.UpdatePolicies;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -46,6 +49,17 @@ public class SecurityConfiguration {
     FilterRegistrationBean<ApiPaths.Guard> encodedPathGuard() {
         FilterRegistrationBean<ApiPaths.Guard> registration = new FilterRegistrationBean<>(new ApiPaths.Guard());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        return registration;
+    }
+
+    /**
+     * Just behind the encoded-path guard and ahead of every security chain: the owner's maintenance window and the refusal of
+     * a build the policy says must update (see {@link AppPolicyFilter}). It needs no session, so it creates none.
+     */
+    @Bean
+    FilterRegistrationBean<AppPolicyFilter> appPolicyFilter(UpdatePolicies policies, ObjectMapper json) {
+        FilterRegistrationBean<AppPolicyFilter> registration = new FilterRegistrationBean<>(new AppPolicyFilter(policies, json));
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
         return registration;
     }
 
@@ -88,7 +102,8 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, SessionStamp stamps, LoginThrottle throttle,
                                  AuditService audit, SecurityProperties security,
-                                 RegistrationProperties registration, LicenseService licenses) throws Exception {
+                                 RegistrationProperties registration, LicenseService licenses,
+                                 BuildReports buildReports) throws Exception {
         http.headers(headers -> headers
                     // On every response. Strict-Transport-Security is written by Spring Security only when
                     // the request is secure, which behind a proxy comes from X-Forwarded-Proto.
@@ -104,6 +119,7 @@ public class SecurityConfiguration {
                             "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
                             "/version.json").permitAll()
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/health", "/error").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/app/policy").permitAll()
                     .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
                     .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
                     .requestMatchers("/api/staff", "/api/staff/**", "/api/audit").access(anyOf(clinics, STAFF_MANAGE))
@@ -122,6 +138,8 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
                 .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
+                // The build the doctors' app says it is, kept per clinic for the owner's adoption count.
+                .addFilterAfter(new BuildReportFilter(clinics, buildReports), ActiveMembershipFilter.class)
                 // After the caller is known to be a current member: the clinic's licence (P2 of docs/PLATFORM_READINESS.md).
                 .addFilterAfter(new LicenseFilter(clinics, licenses), ActiveMembershipFilter.class)
                 // A closed registration answers before anything else, even before the CSRF check.

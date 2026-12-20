@@ -311,6 +311,11 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   with days left, revenue per currency by Damascus calendar month and by plan) and `GET /admin/api/payments`.
   Each clinic in `GET /admin/api/clinics` carries `daysLeft`.
 - **Audit:** `GET /admin/api/audit`; every write above is a row in the hash-chained `admin_audit`.
+- **Update policy (B1):** `GET /api/app/policy` (public), the server's own refusal of builds that must update (426
+  `UPGRADE_REQUIRED`) and of every caller during maintenance (503 `MAINTENANCE`), and the admin routes `/admin/api/releases` and
+  `/admin/api/policy/{app}`. The contract, the rules, the second-factor and dry-run behaviour, and the limit that a request
+  without `X-Clinics-Build` cannot be refused are in [RELEASES](../docs/RELEASES.md#update-policy-server-stage-b1-2026-12-20).
+  Settings: `clinics.updates.cache-ttl` (30s), `policy-per-minute` (60 per client address), `report-every` (1h).
 - There is no admin application yet (P3c): use the routes directly with synthetic data.
 
 ## Before a real-data deployment

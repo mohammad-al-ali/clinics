@@ -170,6 +170,8 @@ class StaffAccessIntegrationTest {
     private Map<String, Operation> matrix() {
         var matrix = new LinkedHashMap<String, Operation>();
         String day = today().plusDays(3).toString();
+        matrix.put("GET /api/app/policy", new Operation(200, EVERYONE,
+                f -> get("/api/app/policy?app=DOCTOR&build=1").session(f.caller().session())));
         matrix.put("GET /api/auth/csrf", new Operation(200, EVERYONE, f -> get("/api/auth/csrf").session(f.caller().session())));
         matrix.put("POST /api/auth/register", new Operation(201, EVERYONE, f -> post("/api/auth/register")
                 .session(f.caller().session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)

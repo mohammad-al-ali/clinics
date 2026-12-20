@@ -114,8 +114,90 @@ Set it to the build number of the release that must be installed. Do it only whe
 
 **Limits to know**
 - Without Google Play the app cannot install itself silently. «تحديث» opens the APK in the browser; the doctor taps the downloaded file and Android asks to confirm. The first install also asks to allow installs from the browser.
-- A required update blocks the app screen, but the server is the real gate. When the server needs it, it should refuse requests from builds below a minimum, and that check belongs with the server deployment task.
+- A required update blocks the app screen, but the server is the real gate: since stage B1 it refuses builds that must update (see "Update policy" below), for builds that send `X-Clinics-Build`.
 - arm64 phones only (nearly all current Android phones). A 32-bit phone needs another build.
+
+## Update policy (server, stage B1, 2026-12-20)
+The owner now decides, per build number, which builds are optional or mandatory, from the admin API, and **the server enforces
+it**. This replaces the repository file `mobile/update-policy.json` and the `minSupportedVersionCode` of `version.json`, once the
+apps read it (stages B2 and B3: the doctors' app and the admin screens are not changed yet, and the file still works in the
+client until then). Contract: `backend/openapi.yaml`. Server only; nothing here has run against a phone.
+
+**Data.** `app_release` (one row per app and build: version name, https APK address, SHA-256, size, Arabic notes, status
+`STAGED|PUBLISHED|PAUSED|REVOKED`, requirement `OPTIONAL|MANDATORY`, `mandatory_from`, `rollout_percent` 0 to 100),
+`app_policy` (per app: `min_build`, a maintenance message and end), and `clinics.last_build` (what the clinic's doctor app last
+said it was). `app` is `DOCTOR` today; `ADMIN` is allowed so the admin APK can use the same mechanism later. A release is never
+edited; a fix is a new build. There is no way back to STAGED and none out of REVOKED.
+
+**What an app sends.** On every `/api` request: `X-Clinics-Build` (its `versionCode`, a whole number), `X-Clinics-App`
+(`DOCTOR` when absent) and `X-Clinics-Install` (a random UUID the app makes once and keeps; it places the install in a staged
+rollout). All three are optional for the server.
+
+**`GET /api/app/policy?app=doctor&build=57&installId=<uuid>`** (public, no session, no clinic or patient data, not cacheable,
+60 requests a minute per client address, 429 `RATE_LIMITED`; unknown app, a non-integer, negative or out-of-range build, or a
+missing parameter is 400 `VALIDATION_FAILED`). Always returns every field:
+```json
+{ "serverTime": "2026-12-20T12:00:00Z", "state": "CURRENT|OPTIONAL|MANDATORY",
+  "reason": null, "minBuild": 0, "mandatoryFrom": null,
+  "latest": { "build": 60, "versionName": "1.4.0", "notesAr": "...", "apkUrl": "https://...", "sha256": "...", "sizeBytes": 21345678 },
+  "maintenance": { "message": "...", "until": "2026-12-20T14:00:00Z" } }
+```
+`reason` is `BELOW_MINIMUM`, `BUILD_REVOKED`, `MANDATORY_RELEASE` or null; `latest` and `maintenance` are null when they do not
+apply. Rules (`UpdatePolicy`, one pure function used by the route and by the refusal below):
+- A release is **offered** to an install when it is `PUBLISHED` and the install is inside its rollout: the install's bucket
+  (first four bytes of SHA-256 of the lower-case UUID, modulo 100) is below `rollout_percent`. An absent or malformed install id
+  is only offered releases at 100 percent. A release at 0 percent is offered to nobody. Raising the percentage only adds installs.
+  `latest` is the highest build offered; the app uses it only when `state` is not `CURRENT`.
+- `MANDATORY` when: the build is below `minBuild` and a build at or above `minBuild` is offered (`BELOW_MINIMUM`); or the build's
+  own release is `REVOKED` and a newer one is offered (`BUILD_REVOKED`); or an offered newer release is `MANDATORY` and its
+  `mandatory_from` is unset or passed (`MANDATORY_RELEASE`). If several apply the reason is the first of those.
+- Otherwise `OPTIONAL` when a newer release is offered, else `CURRENT`. In `OPTIONAL`, `mandatoryFrom` is the soonest time an
+  announced mandatory release will bind this build; in a `MANDATORY_RELEASE` answer it is when it started (null: since it was published).
+- **Never locked out.** `MANDATORY` is not answered when there is nowhere to move to: a revoked build with nothing newer offered is
+  `CURRENT` with reason `BUILD_REVOKED`; a build below `minBuild` with no offered build at or above it keeps reason `BELOW_MINIMUM`
+  with state `OPTIONAL` or `CURRENT`. A `PAUSED` or `STAGED` release is never offered; a paused build already installed keeps working.
+
+**The server's refusal (the part a client cannot bypass).** A filter ahead of the security chains reads the three headers. If
+`X-Clinics-Build` is a whole number and the policy for it is `MANDATORY` the answer is **426** `application/problem+json`:
+`{"type":"about:blank","status":426,"code":"UPGRADE_REQUIRED","policy":{ ...the document above... }}`, before the session is
+looked at, for **every** `/api` route except `GET /api/app/policy` and `GET /api/health` (so the licence-activation screen and
+`/api/auth/me` are also refused to an old build). While a maintenance window runs, the same routes answer **503**
+`{"status":503,"code":"MAINTENANCE","maintenance":{"message","until"}}` with `Retry-After` (at most 3600 seconds), to every caller
+with or without the headers. `/admin/api` is never affected by either. The filter reads the policy from a 30 second in-memory
+copy, dropped the moment an administrator's change commits in the same process (a second server process would lag by up to 30
+seconds; the pilot has one). If the database cannot be read it serves the last copy, or enforces nothing.
+- **Limit.** A request with no `X-Clinics-Build` (the web client, every build from before this existed, tools) or one that is not a
+  whole number **cannot be refused for its build**, so the app-side gate stays for old builds. Build 0 is a number like any other.
+  The header is the app's own claim: it protects against honest old apps, not against someone who forges it.
+- **Staged rollout.** The refusal uses `X-Clinics-Install` the same way the route uses `installId`; with no install header only
+  100 percent releases count, so the server is never stricter than the answer the app saw.
+
+**Admin API** (`/admin/api`, FULL token; every write is a hash-chained `admin_audit` row with before and after, in the same
+transaction, and drops the server's copy on commit):
+- `GET /releases?app=DOCTOR` lists builds, newest first, each with its status, requirement, rollout, `mandatoryNow`, `version`
+  and `clinics` (how many clinics last reported it); with `totalClinics` and `unknownClinics`.
+- `POST /releases` registers `{app, build, versionName, apkUrl (https only), sha256 (64 hex), sizeBytes, notesAr}` as STAGED.
+  409 `RELEASE_EXISTS` for a repeated build. Then `POST /releases/{app}/{build}/publish|pause|resume|revoke` and
+  `PUT /releases/{app}/{build}/requirement {requirement, mandatoryFrom?, rolloutPercent?, version}`, and `GET`/`PUT /policy/{app}
+  {minBuild, maintenanceMessage?, maintenanceUntil?, version}`.
+- **Guards.** Only a PUBLISHED release can be made MANDATORY; `minBuild` cannot exceed the highest PUBLISHED build
+  (409 `MIN_BUILD_ABOVE_PUBLISHED`); `mandatoryFrom` may be unset, now or later but not before the release was published less one
+  day; a release cannot return to STAGED, a revoked one cannot change; revoking needs a reason (at most 200 characters); a
+  maintenance window needs a message and an end in the future within seven days (the 7 days is an engineering default); a state
+  that does not allow the move is 409 `INVALID_RELEASE_STATE`; a stale `version` is 409 `STALE_VERSION`.
+- **Second factor (step-up, as for revoking a clinic).** Needed to make a release MANDATORY, to change one that is or was
+  MANDATORY (including its rollout), to resume a MANDATORY release, to revoke, to change `minBuild` and to set or clear
+  maintenance. 401 `STEP_UP_REQUIRED` otherwise. Registering, publishing, pausing and an optional release's rollout need none.
+- **Dry run.** `?dryRun=true` on resume, revoke, requirement and policy writes nothing, asks for no second factor, and every
+  answer of those routes carries `impact: {affectedClinics, unknownClinics}`: clinics whose last reported build would be told
+  to update by force, and clinics that never reported a build. With a rollout below 100 percent `affectedClinics` is an upper
+  bound (the server does not know a clinic's install). Counts are per clinic, not per device, and an offline phone shows its last
+  value. Only the doctors' app reports; the ADMIN app has no counts.
+- **Reporting.** A signed-in request of a current member with `X-Clinics-Build` (and `X-Clinics-App` DOCTOR or absent) sets
+  `clinics.last_build`, written when the value changes or at most once an hour.
+
+**Not covered yet.** Nothing in the apps sends the headers or reads the policy (B2, B3); the APK is not uploaded by this API (the
+admin gives its address); patch (delta) updates are not part of the policy; the 426 body has no `Upgrade` header.
 
 ## Checked
 Unit and widget tests cover reading and rejecting `version.json`, current/optional/required, a failed check not blocking, a required state clearing after a fix, the cache-busting request, the optional card and its postponing, and the required screen. `build_pages.py` was run with a stand-in APK to check `version.json`, the page, and its escaping. The CI job itself has not run: it needs the signing variables and a push to `main`.
