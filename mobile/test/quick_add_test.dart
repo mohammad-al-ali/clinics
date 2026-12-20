@@ -1,6 +1,7 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/main.dart';
-import 'package:flutter/rendering.dart';
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ Finder inTray(String label) => find.descendant(of: tray, matching: find.text(lab
 
 /// Whether the action named [label] is the lit one: the choice a finger lifted now would take.
 bool lit(WidgetTester tester, String label) =>
-    tester.getSemantics(inTray(label)).hasFlag(SemanticsFlag.isSelected);
+    tester.getSemantics(inTray(label)).getSemanticsData().flagsCollection.isSelected == Tristate.isTrue;
 
 /// Presses the + button and holds until the tray is open; returns the finger, still down.
 Future<TestGesture> hold(WidgetTester tester) async {
