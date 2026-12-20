@@ -553,8 +553,9 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await tapVisible(tester, 'إضافة سن');
         await pickCode(tester, '36');
-        // The row of the first round shows the same label behind the sheet: choose inside the sheet.
-        await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('نخر عميق')));
+        // The row of the first round shows the same label behind the chooser (a sheet on phones, a dialog on wide
+        // windows): the chooser is the last route in the tree, so its label is the last match.
+        await tester.tap(find.text('نخر عميق').last);
         await tester.pumpAndSettle();
       }
       expect(find.text('هذا التشخيص مسجّل لهذا السن.'), findsOneWidget);
