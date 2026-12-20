@@ -17,7 +17,8 @@ public class SyncLog {
     public enum Kind {
         PATIENT(Permission.PATIENTS_READ), APPOINTMENT(Permission.APPOINTMENTS_READ),
         MEDICAL_HISTORY(Permission.MEDICAL_READ), VISIT(Permission.VISITS_READ),
-        LEDGER_ENTRY(Permission.FINANCE_READ), TOOTH_CHART(Permission.VISITS_READ);
+        LEDGER_ENTRY(Permission.FINANCE_READ), TOOTH_CHART(Permission.VISITS_READ),
+        DIAGNOSIS_FORM(Permission.VISITS_READ);
 
         private final Permission reads;
 

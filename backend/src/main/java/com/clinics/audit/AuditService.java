@@ -28,7 +28,9 @@ public class AuditService {
         ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED,
         TOOTH_CHART_SAVED,
         // The doctor entered an activation code: the target is the subscription payment it recorded.
-        LICENSE_ACTIVATED }
+        LICENSE_ACTIVATED,
+        // A diagnosis form was saved (draft or completed): the target is the patient, the version the form's new one.
+        DIAGNOSIS_FORM_SAVED }
 
     public static final int MAX_PAGE = 100;
 

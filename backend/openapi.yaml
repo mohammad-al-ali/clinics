@@ -45,6 +45,7 @@ tags:
   - name: Attachments
   - name: Dental visits
   - name: Tooth chart
+  - name: Diagnosis forms
   - name: Finance
   - name: Statistics
   - name: Assistant
@@ -815,6 +816,104 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/diagnosis/templates:
+    get:
+      operationId: getDiagnosisTemplates
+      tags: [Diagnosis forms]
+      description: >-
+        Requires VISITS_READ. The templates the caller's clinic can use: the built-in sets (builtIn true, shared by every
+        clinic) and the clinic's own copies, every version, ordered by code and then newest version first. latest marks
+        the highest version of each code. A form keeps the id of the template it was started with, so an older version
+        stays readable. The definition is the template as the screen renders it; reviewed false means the wording is a
+        draft that the dentists have not yet reviewed.
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DiagnosisTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/patients/{id}/diagnosis-forms:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: listDiagnosisForms
+      tags: [Diagnosis forms]
+      description: >-
+        Requires VISITS_READ and a patient of the caller's clinic. The patient's forms, drafts and completed ones, most
+        recently saved first, without the answers (at most 200).
+      responses:
+        '200':
+          description: The form summaries, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DiagnosisFormSummary'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/diagnosis-forms/{formId}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: formId, required: true, description: 'Chosen by the device when the form is first saved.', schema: {type: string, format: uuid}}
+    get:
+      operationId: getDiagnosisForm
+      tags: [Diagnosis forms]
+      description: Requires VISITS_READ and a patient of the caller's clinic. One form with its answers; a form of another patient or clinic is a 404.
+      responses:
+        '200':
+          description: The form.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiagnosisForm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: saveDiagnosisForm
+      tags: [Diagnosis forms]
+      description: >-
+        Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF. Creates the form (version 0) or updates it
+        (the version last read); the id in the path is the form's id, chosen by the device. The answers are checked
+        against the template: only the template's field ids, values of the right type, a choice among the field's
+        options, a multi_choice that is a list of options, a number inside min and max, text within maxLength, a date
+        such as 2026-12-20, an FDI tooth code, and tooth_findings rows of a valid tooth and one of the options (a note
+        up to noteMaxLength, no tooth and finding listed twice). An empty answer counts as not answered. Required
+        fields are enforced only when complete is true; a draft may leave anything out. The stored answers are
+        normalised (only answered fields, text stripped). The answers are at most 32 KB of JSON. A visitId must be a
+        visit of the same patient in the same clinic, else 404. templateId must be a template the clinic can use (else
+        404) and cannot change on an existing form (400). Another version is a 409 STALE_VERSION, unless the request
+        is the same as what is stored, which returns the stored form so a device that lost the answer can repeat it. A
+        completed form stays completed: a draft save of one with the current version is a 409 FORM_COMPLETED, and one
+        with an old version is a 409 STALE_VERSION. An id used by another clinic's form or another patient's is a 409
+        IDEMPOTENCY_CONFLICT. Every save is kept in the form's history and recorded as an audit event
+        (DIAGNOSIS_FORM_SAVED) with the patient's id and the form's version, never what was found. The server never
+        changes the tooth chart from a form.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DiagnosisFormInput'}
+            example:
+              templateId: 8b0f6c3e-5a1d-4e7b-9c24-d1a9e0000001
+              answers:
+                chiefComplaint: 'ألم عند البارد'
+                pain: MODERATE
+                painKind: [ON_COLD]
+                teethFindings: [{tooth: '36', finding: CARIES_DEEP, note: 'قرب اللب'}]
+              version: 0
+              complete: false
+      responses:
+        '200':
+          description: The form as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiagnosisForm'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/patients/{id}/payments:
     parameters:
       - {$ref: '#/components/parameters/Id'}
@@ -2531,7 +2630,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -2662,9 +2761,132 @@ components:
       properties:
         patientId: {type: string, format: uuid}
         teeth: {type: array, items: {$ref: '#/components/schemas/SyncTooth'}}
+    DiagnosisFieldType:
+      type: string
+      description: How a field is answered. choice is one option value, multi_choice a list of option values, number a JSON number, text a string, date an ISO date, tooth an FDI code, and tooth_findings a list of DiagnosisFinding rows.
+      enum: [choice, multi_choice, number, text, date, tooth, tooth_findings]
+    DiagnosisOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,39}$'}
+        label: {type: string, description: Arabic label.}
+        suggestsState: {allOf: [{$ref: '#/components/schemas/ToothState'}], description: 'The tooth state the client offers for the tooth when this finding is chosen; the doctor confirms it and the server never applies it.'}
+    DiagnosisField:
+      type: object
+      required: [id, type, label]
+      properties:
+        id: {type: string, pattern: '^[A-Za-z][A-Za-z0-9]{0,39}$', description: The key of the answer.}
+        type: {$ref: '#/components/schemas/DiagnosisFieldType'}
+        label: {type: string, description: Arabic label.}
+        required: {type: boolean, default: false, description: Enforced only when a form is completed.}
+        options: {type: array, items: {$ref: '#/components/schemas/DiagnosisOption'}, description: 'For choice, multi_choice, and tooth_findings (the findings).'}
+        min: {type: number, description: 'For number; default -1000000000.'}
+        max: {type: number, description: 'For number; default 1000000000.'}
+        maxLength: {type: integer, maximum: 4000, description: 'For text, in characters; default 1000.'}
+        maxRows: {type: integer, maximum: 200, description: 'For tooth_findings; default 64.'}
+        noteMaxLength: {type: integer, maximum: 1000, description: 'For the note of a finding; default 300.'}
+    DiagnosisSection:
+      type: object
+      required: [id, title, fields]
+      properties:
+        id: {type: string}
+        title: {type: string, description: Arabic title.}
+        fields: {type: array, items: {$ref: '#/components/schemas/DiagnosisField'}}
+    DiagnosisDefinition:
+      type: object
+      required: [reviewed, sections]
+      properties:
+        reviewed: {type: boolean, description: False while the wording is a draft that the dentists have not reviewed.}
+        sections: {type: array, items: {$ref: '#/components/schemas/DiagnosisSection'}}
+    DiagnosisTemplate:
+      type: object
+      required: [id, code, version, name, builtIn, latest, definition]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string, example: DENTAL}
+        version: {type: integer, minimum: 1}
+        name: {type: string}
+        builtIn: {type: boolean, description: 'True for a set every clinic reads, false for a copy made by the clinic.'}
+        latest: {type: boolean, description: True for the highest version of this code the clinic can use.}
+        definition: {$ref: '#/components/schemas/DiagnosisDefinition'}
+    DiagnosisFinding:
+      type: object
+      additionalProperties: false
+      required: [tooth, finding]
+      properties:
+        tooth: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}
+        finding: {type: string, description: One of the field's option values.}
+        note: {type: string, maxLength: 1000}
+    DiagnosisAnswers:
+      type: object
+      description: >-
+        The answers keyed by field id; a field that was not answered is absent. The value of a field is a string
+        (choice, text, date, tooth), a list of strings (multi_choice), a number, or a list of DiagnosisFinding rows
+        (tooth_findings), as the field's type says.
+      additionalProperties: true
+    DiagnosisFormInput:
+      type: object
+      additionalProperties: false
+      required: [templateId, answers, version]
+      properties:
+        templateId: {type: string, format: uuid}
+        answers: {$ref: '#/components/schemas/DiagnosisAnswers'}
+        visitId: {type: string, format: uuid, nullable: true, description: A visit of the same patient.}
+        version: {type: integer, format: int64, minimum: 0, description: '0 for a new form, then the version last read.'}
+        complete: {type: boolean, default: false, description: 'True to complete the form (required fields are then enforced), false to keep or save a draft.'}
+    DiagnosisForm:
+      type: object
+      required: [id, patientId, visitId, templateId, templateCode, templateVersion, answers, completedAt, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        visitId: {type: string, format: uuid, nullable: true}
+        templateId: {type: string, format: uuid}
+        templateCode: {type: string}
+        templateVersion: {type: integer, minimum: 1}
+        answers: {$ref: '#/components/schemas/DiagnosisAnswers'}
+        completedAt: {type: string, format: date-time, nullable: true, description: Null while the form is a draft.}
+        version: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DiagnosisFormSummary:
+      type: object
+      required: [id, visitId, templateId, templateCode, templateVersion, completedAt, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        visitId: {type: string, format: uuid, nullable: true}
+        templateId: {type: string, format: uuid}
+        templateCode: {type: string}
+        templateVersion: {type: integer, minimum: 1}
+        completedAt: {type: string, format: date-time, nullable: true}
+        version: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncDiagnosisForm:
+      type: object
+      required: [id, templateId, templateCode, templateVersion, answers, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        visitId: {type: string, format: uuid}
+        templateId: {type: string, format: uuid}
+        templateCode: {type: string}
+        templateVersion: {type: integer}
+        answers: {$ref: '#/components/schemas/DiagnosisAnswers'}
+        completedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncDiagnosisForms:
+      type: object
+      description: All the diagnosis forms of one patient, identified by the patient's id. A device takes the templates from GET /api/diagnosis/templates.
+      required: [patientId, forms]
+      properties:
+        patientId: {type: string, format: uuid}
+        forms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForm'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM]
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -2755,6 +2977,7 @@ components:
               - {$ref: '#/components/schemas/SyncVisit'}
               - {$ref: '#/components/schemas/SyncLedgerEntry'}
               - {$ref: '#/components/schemas/SyncToothChart'}
+              - {$ref: '#/components/schemas/SyncDiagnosisForms'}
         next: {type: string}
     SyncChanges:
       type: object
@@ -2771,6 +2994,7 @@ components:
         visits: {type: array, items: {$ref: '#/components/schemas/SyncVisit'}}
         ledgerEntries: {type: array, items: {$ref: '#/components/schemas/SyncLedgerEntry'}}
         toothCharts: {type: array, items: {$ref: '#/components/schemas/SyncToothChart'}}
+        diagnosisForms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForms'}}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]
@@ -3461,7 +3685,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy and /api/health can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, FORM_COMPLETED, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy and /api/health can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

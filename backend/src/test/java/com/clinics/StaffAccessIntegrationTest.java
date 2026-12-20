@@ -131,11 +131,19 @@ class StaffAccessIntegrationTest {
 
     /** Records of one clinic for one request, and the person making it. */
     private record Fixture(Caller caller, String patient, String appointment, String attachment, String entry,
-                           String member) {
+                           String member, String form) {
         /** The same records, with a spare staff member the staff operations of the matrix may change. */
         Fixture withMember(String spare) {
-            return new Fixture(caller, patient, appointment, attachment, entry, spare);
+            return new Fixture(caller, patient, appointment, attachment, entry, spare, form);
         }
+    }
+
+    /** The built-in dental diagnosis template (V28). */
+    private static final String DENTAL_TEMPLATE = "8b0f6c3e-5a1d-4e7b-9c24-d1a9e0000001";
+
+    private static Map<String, Object> diagnosisForm() {
+        return Map.of("templateId", DENTAL_TEMPLATE, "answers", Map.of("chiefComplaint", "ألم", "pain", "MILD"),
+                "version", 0, "complete", false);
     }
 
     private interface Request {
@@ -251,6 +259,16 @@ class StaffAccessIntegrationTest {
                         Map.of("state", "CARIES", "surfaces", List.of("OCCLUSAL"), "version", 0))));
         matrix.put("GET /api/patients/{id}/tooth-chart/{tooth}/history", new Operation(200, EVERYONE,
                 f -> get("/api/patients/" + f.patient() + "/tooth-chart/36/history").session(f.caller().session())));
+
+        matrix.put("GET /api/diagnosis/templates", new Operation(200, EVERYONE,
+                f -> get("/api/diagnosis/templates").session(f.caller().session())));
+        matrix.put("GET /api/patients/{id}/diagnosis-forms", new Operation(200, EVERYONE,
+                f -> get("/api/patients/" + f.patient() + "/diagnosis-forms").session(f.caller().session())));
+        matrix.put("GET /api/patients/{id}/diagnosis-forms/{formId}", new Operation(200, EVERYONE,
+                f -> get("/api/patients/" + f.patient() + "/diagnosis-forms/" + f.form()).session(f.caller().session())));
+        matrix.put("PUT /api/patients/{id}/diagnosis-forms/{formId}", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/patients/" + f.patient() + "/diagnosis-forms/" + UUID.randomUUID()), f,
+                        diagnosisForm())));
 
         matrix.put("POST /api/patients/{id}/payments", new Operation(201, WITH_FINANCE,
                 f -> write(post("/api/patients/" + f.patient() + "/payments"), f, Map.of("amount", "5", "currency", "USD"))
@@ -703,6 +721,14 @@ class StaffAccessIntegrationTest {
                 new Foreign("list visits", Set.of(Permission.VISITS_READ), f -> get(p + "/visits").session(f.caller().session())),
                 new Foreign("record visit", Set.of(Permission.VISITS_WRITE), f -> write(post(p + "/visits"), f,
                         Map.of("occurredAt", today().minusDays(1) + "T10:00:00+03:00", "notes", "x"))),
+                new Foreign("list diagnosis forms", Set.of(Permission.VISITS_READ),
+                        f -> get(p + "/diagnosis-forms").session(f.caller().session())),
+                new Foreign("read diagnosis form", Set.of(Permission.VISITS_READ),
+                        f -> get(p + "/diagnosis-forms/" + foreign.form()).session(f.caller().session())),
+                new Foreign("save diagnosis form", Set.of(Permission.VISITS_WRITE),
+                        f -> write(put(p + "/diagnosis-forms/" + UUID.randomUUID()), f, diagnosisForm())),
+                new Foreign("overwrite their diagnosis form", Set.of(Permission.VISITS_WRITE),
+                        f -> write(put(p + "/diagnosis-forms/" + foreign.form()), f, diagnosisForm())),
                 new Foreign("list files", Set.of(Permission.FILES_READ),
                         f -> get(p + "/attachments").session(f.caller().session())),
                 new Foreign("open file", Set.of(Permission.FILES_READ),
@@ -733,7 +759,7 @@ class StaffAccessIntegrationTest {
             if (round == 2) grant(mine, Permission.FINANCE_READ, Permission.FINANCE_WRITE);
             Caller caller = round == 0 ? mine.doctor() : round == 1 ? mine.secretary() : mine.secretary().as(SECRETARY_WITH_FINANCE);
             Actor actor = actor(caller);
-            Fixture own = new Fixture(caller, null, null, null, null, null);
+            Fixture own = new Fixture(caller, null, null, null, null, null, null);
             for (Foreign attempt : attempts) {
                 // With the permission the record is simply not there; without it the answer is 403 either way.
                 int expected = actor.permissions().containsAll(attempt.needs()) ? 404 : 403;
@@ -1238,7 +1264,9 @@ class StaffAccessIntegrationTest {
         String appointment = book(doctor, patient, today().plusDays(3) + "T10:00:00+03:00");
         String attachment = body(expect(201, multipart("/api/patients/" + patient + "/attachments").file(pdf())
                 .session(doctor.session()).with(csrf()))).path("id").asString();
-        return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null);
+        String form = UUID.randomUUID().toString();
+        expect(200, write(put("/api/patients/" + patient + "/diagnosis-forms/" + form), doctor, diagnosisForm()));
+        return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null, form);
     }
 
     private String patient(Caller caller, String name, String phone) throws Exception {

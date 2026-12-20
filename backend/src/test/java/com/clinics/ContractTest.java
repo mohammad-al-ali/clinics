@@ -76,6 +76,7 @@ class ContractTest {
                 Map.entry("MedicalAnswer", MedicalInterview.Answer.class),
                 Map.entry("ToothState", com.clinics.dental.ToothState.class),
                 Map.entry("ToothSurface", com.clinics.dental.ToothSurface.class),
+                Map.entry("SyncKind", com.clinics.sync.SyncLog.Kind.class),
                 Map.entry("MedicalQuestion", MedicalInterview.Question.class),
                 Map.entry("MedicalStep", MedicalInterview.Step.class),
                 Map.entry("MedicalStepState", MedicalInterview.StepState.class),
@@ -106,6 +107,10 @@ class ContractTest {
         assertThat((List<String>) schemas.get("ToothState").get("x-needs-treatment")).containsExactlyElementsOf(
                 Arrays.stream(com.clinics.dental.ToothState.values()).filter(com.clinics.dental.ToothState::needsTreatment)
                         .map(Enum::name).toList());
+        // Diagnosis templates (D87): the field types are written in lower case in the template's JSON.
+        assertThat((List<String>) schemas.get("DiagnosisFieldType").get("enum")).containsExactlyElementsOf(
+                Arrays.stream(com.clinics.diagnosis.DiagnosisFieldType.values())
+                        .map(com.clinics.diagnosis.DiagnosisFieldType::code).toList());
         var condition = schemas.get("MedicalCondition");
         assertThat((List<String>) condition.get("x-derived-only")).containsExactlyElementsOf(
                 Arrays.stream(MedicalCondition.values()).filter(code -> !code.tickable()).map(Enum::name).toList());

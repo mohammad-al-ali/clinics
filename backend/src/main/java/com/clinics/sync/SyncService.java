@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.clinics.dental.ToothChartService;
+import com.clinics.diagnosis.DiagnosisService;
 import com.clinics.identity.Actor;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.MedicalInterview;
@@ -24,6 +25,7 @@ import com.clinics.patients.MedicalInterview.StepState;
 import com.clinics.shared.ApiException;
 import com.clinics.sync.SyncLog.Kind;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import tools.jackson.databind.JsonNode;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -66,6 +68,14 @@ public class SyncService {
     /** A patient's whole chart; like the medical history it is identified by the patient's id. */
     public record SyncToothChart(String patientId, List<SyncTooth> teeth) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncDiagnosisForm(String id, String visitId, String templateId, String templateCode,
+            int templateVersion, JsonNode answers, Instant completedAt, long version, Instant createdAt,
+            Instant updatedAt) {}
+
+    /** All the diagnosis forms of one patient; like the chart it is identified by the patient's id. */
+    public record SyncDiagnosisForms(String patientId, List<SyncDiagnosisForm> forms) {}
+
     public record SyncProcedure(String description, String toothCode) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -80,7 +90,8 @@ public class SyncService {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Changes(long cursor, boolean more, List<String> kinds, Instant serverTime, List<SyncPatient> patients,
             List<SyncAppointment> appointments, List<SyncMedicalHistory> medicalHistories, List<SyncVisit> visits,
-            List<SyncLedgerEntry> ledgerEntries, List<SyncToothChart> toothCharts) {}
+            List<SyncLedgerEntry> ledgerEntries, List<SyncToothChart> toothCharts,
+            List<SyncDiagnosisForms> diagnosisForms) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Page(String kind, long cursor, List<?> items, String next) {}
@@ -126,7 +137,8 @@ public class SyncService {
                 fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, ids, SyncMedicalHistory.class),
                 fetch(allowed, Kind.VISIT, clinic, doctor, ids, SyncVisit.class),
                 fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, ids, SyncLedgerEntry.class),
-                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, ids, SyncToothChart.class));
+                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, ids, SyncToothChart.class),
+                fetch(allowed, Kind.DIAGNOSIS_FORM, clinic, doctor, ids, SyncDiagnosisForms.class));
     }
 
     /**
@@ -169,6 +181,7 @@ public class SyncService {
             case SyncVisit value -> value.id();
             case SyncLedgerEntry value -> value.id();
             case SyncToothChart value -> value.patientId();
+            case SyncDiagnosisForms value -> value.patientId();
             default -> throw new IllegalStateException("Not a synced item.");
         };
     }
@@ -211,6 +224,7 @@ public class SyncService {
                     });
             case VISIT -> visits(clinic, where, ids, after, limit);
             case TOOTH_CHART -> toothCharts(clinic, ids, after, limit);
+            case DIAGNOSIS_FORM -> diagnosisForms(clinic, ids, after, limit);
             case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
                     + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,
                     (rs, row) -> new SyncLedgerEntry(rs.getString("id"), rs.getString("patient_id"), rs.getString("kind"),
@@ -241,6 +255,29 @@ public class SyncService {
                                 .map(Enum::name).toList(), rs.getString("note"),
                         utc(rs.getObject("updated_at", LocalDateTime.class)), rs.getLong("version"))));
         return teeth.entrySet().stream().map(chart -> new SyncToothChart(chart.getKey(), List.copyOf(chart.getValue()))).toList();
+    }
+
+    private List<SyncDiagnosisForms> diagnosisForms(String clinic, List<String> ids, String after, int limit) {
+        String patients = ids != null ? "patient_id IN (:ids)" : "patient_id > :after";
+        List<String> wanted = run("SELECT DISTINCT patient_id FROM diagnosis_forms WHERE clinic_id = :clinic AND "
+                + patients + " ORDER BY patient_id LIMIT :limit", clinic, ids, after, limit,
+                (rs, row) -> rs.getString("patient_id"));
+        if (wanted.isEmpty()) return List.of();
+        var forms = new LinkedHashMap<String, List<SyncDiagnosisForm>>();
+        wanted.forEach(patient -> forms.put(patient, new ArrayList<>()));
+        jdbc.sql("SELECT id, patient_id, visit_id, template_id, template_code, template_version, answers, completed_at, "
+                        + "version, created_at, updated_at FROM diagnosis_forms "
+                        + "WHERE clinic_id = :clinic AND patient_id IN (:ids) ORDER BY patient_id, created_at, id")
+                .param("clinic", clinic).param("ids", wanted)
+                .query((RowCallbackHandler) rs -> forms.get(rs.getString("patient_id")).add(new SyncDiagnosisForm(
+                        rs.getString("id"), rs.getString("visit_id"), rs.getString("template_id"),
+                        rs.getString("template_code"), rs.getInt("template_version"),
+                        DiagnosisService.parseAnswers(rs.getString("answers")),
+                        utc(rs.getObject("completed_at", LocalDateTime.class)), rs.getLong("version"),
+                        utc(rs.getObject("created_at", LocalDateTime.class)),
+                        utc(rs.getObject("updated_at", LocalDateTime.class)))));
+        return forms.entrySet().stream().map(entry -> new SyncDiagnosisForms(entry.getKey(), List.copyOf(entry.getValue())))
+                .toList();
     }
 
     private List<SyncVisit> visits(String clinic, String where, List<String> ids, String after, int limit) {
