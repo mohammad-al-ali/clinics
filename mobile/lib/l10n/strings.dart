@@ -153,6 +153,18 @@ abstract class Strings {
   /// **'زيارة'**
   String get visit;
 
+  /// No description provided for @quickAddMenu.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة سريعة'**
+  String get quickAddMenu;
+
+  /// No description provided for @quickAddHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط مطولًا لخيارات أخرى'**
+  String get quickAddHint;
+
   /// No description provided for @goodMorning.
   ///
   /// In ar, this message translates to:
@@ -758,12 +770,6 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'إدارة عيادة الأسنان بسهولة'**
   String get appTagline;
-
-  /// No description provided for @testVersion.
-  ///
-  /// In ar, this message translates to:
-  /// **'نسخة اختبار. استخدم بيانات وهمية.'**
-  String get testVersion;
 
   /// No description provided for @connecting.
   ///
@@ -1946,12 +1952,6 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'نسخة تجريبية'**
   String get demoVersion;
-
-  /// No description provided for @demoLegalese.
-  ///
-  /// In ar, this message translates to:
-  /// **'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.'**
-  String get demoLegalese;
 
   /// No description provided for @demoNotice.
   ///

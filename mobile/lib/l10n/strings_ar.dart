@@ -39,6 +39,12 @@ class StringsAr extends Strings {
   String get visit => 'زيارة';
 
   @override
+  String get quickAddMenu => 'إضافة سريعة';
+
+  @override
+  String get quickAddHint => 'اضغط مطولًا لخيارات أخرى';
+
+  @override
   String get goodMorning => 'صباح الخير';
 
   @override
@@ -365,9 +371,6 @@ class StringsAr extends Strings {
 
   @override
   String get appTagline => 'إدارة عيادة الأسنان بسهولة';
-
-  @override
-  String get testVersion => 'نسخة اختبار. استخدم بيانات وهمية.';
 
   @override
   String get connecting => 'جارٍ الاتصال';
@@ -996,10 +999,6 @@ class StringsAr extends Strings {
 
   @override
   String get demoVersion => 'نسخة تجريبية';
-
-  @override
-  String get demoLegalese =>
-      'استخدم بيانات وهمية فقط حتى تُعتمد الاستضافة وحماية البيانات.';
 
   @override
   String get demoNotice => 'نسخة تجريبية. استخدم بيانات وهمية فقط.';

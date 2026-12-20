@@ -8,21 +8,18 @@ import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
 import 'codes.dart';
-import 'finance.dart';
 import 'floating.dart';
 import 'kit.dart';
 import 'l10n/strings.dart';
 import 'main.dart' show clinicDataRevision;
 import 'money.dart';
 import 'patients/medical.dart';
-import 'patients/patient_form.dart';
 import 'patients/profile.dart';
-import 'patients/search.dart';
+import 'quick_actions.dart';
 import 'shell.dart';
 import 'statistics.dart';
 import 'theme.dart';
 import 'ui.dart';
-import 'visits.dart';
 
 /// «450 ألف» or «1.2 مليون» for a tile: one decimal at most, cut and never rounded up. The exact amount
 /// is in the statistics.
@@ -128,12 +125,6 @@ class _HomePageState extends State<HomePage> {
     refresh();
   }
 
-  /// Payments and visits belong to a patient, so one is picked first.
-  Future<void> _withPatient(Future<Object?> Function(Patient patient) then) async {
-    final patient = await open<Patient>(context, PatientSearch(store: store, pick: true));
-    if (patient != null && mounted) await then(patient);
-  }
-
   Widget _tiles(_Day? data) {
     final strings = context.strings;
     final shell = ShellScope.maybeOf(context);
@@ -168,27 +159,18 @@ class _HomePageState extends State<HomePage> {
 
   Widget _quick() {
     final strings = context.strings;
-    final actions = <(IconData, String, GlassTone, VoidCallback)>[
-      if (store.can('APPOINTMENTS_WRITE')) (Icons.event_rounded, strings.newAppointment, GlassTone.brand,
-          () => openBooking(context, store, widget.now())),
-      if (store.can('PATIENTS_WRITE')) (Icons.person_add_alt_1_rounded, strings.newPatient, GlassTone.ok,
-          () => open<void>(context, PatientCreatePage(store: store))),
-      if (store.can('FINANCE_WRITE')) (Icons.payments_rounded, strings.payment, GlassTone.warn,
-          () => _withPatient((patient) => openPaymentForm(context, store, patient))),
-      if (store.can('VISITS_WRITE')) (Icons.medical_services_rounded, strings.visit, GlassTone.brand,
-          () => _withPatient((patient) => openVisitForm(context, store, patient))),
-    ];
+    final actions = quickActions(this, store, () => openBooking(context, store, widget.now()));
     final g = context.glass;
     return Row(children: [
-      for (final (index, (icon, label, tone, onTap)) in actions.indexed) ...[
+      for (final (index, action) in actions.indexed) ...[
         if (index > 0) const SizedBox(width: 10),
-        Expanded(child: Pressable(radius: 22, onTap: onTap, child: Container(
+        Expanded(child: Pressable(radius: 22, onTap: action.run, child: Container(
           decoration: floating(g, radius: 22),
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
           child: Column(children: [
-            IconBubble(icon, tone: tone),
+            IconBubble(action.icon, tone: action.tone),
             const SizedBox(height: 7),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1,
+            FittedBox(fit: BoxFit.scaleDown, child: Text(action.label, maxLines: 1,
                 style: TextStyle(color: g.ink, fontSize: 13.5, fontWeight: FontWeight.w500))),
           ]),
         ))),

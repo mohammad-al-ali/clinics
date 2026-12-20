@@ -13,6 +13,8 @@ import 'l10n/strings.dart';
 import 'more.dart';
 import 'patients/search.dart';
 import 'profile.dart';
+import 'quick_actions.dart';
+import 'quick_add.dart';
 import 'theme.dart';
 import 'today.dart';
 import 'ui.dart';
@@ -162,6 +164,9 @@ class _AppShellState extends State<AppShell> {
 
   bool get _canBook => widget.store.can('APPOINTMENTS_WRITE');
 
+  /// What the + button offers on a long press; the same list as the home screen's tiles.
+  List<QuickAction> get _quick => quickActions(this, widget.store, _book);
+
   @override
   Widget build(BuildContext context) => ShellScope(
     shell: shell,
@@ -184,9 +189,10 @@ class _AppShellState extends State<AppShell> {
             // The pages scroll behind the floating bar and keep its height clear at their end.
             extendBody: true,
             body: tabs,
-            bottomNavigationBar: assistant == null ? ShellBar(selected: shell.tab, onSelect: shell.go, onBook: _canBook ? _book : null)
+            bottomNavigationBar: assistant == null ? ShellBar(selected: shell.tab, onSelect: shell.go,
+                onBook: _canBook ? _book : null, quick: _quick)
                 : ListenableBuilder(listenable: assistant, builder: (context, _) => ShellBar(
-                    selected: shell.tab, onSelect: shell.go, onBook: _canBook ? _book : null,
+                    selected: shell.tab, onSelect: shell.go, onBook: _canBook ? _book : null, quick: _quick,
                     // The assistant's layer draws its microphone in the gap.
                     microphone: assistant.capabilities.enabled)),
           );
@@ -244,11 +250,18 @@ extension on ShellTab {
 /// The floating bar of phones: two tabs, the raised round button, two tabs. The button is the assistant's
 /// microphone when the server offers the assistant, and otherwise books an appointment.
 class ShellBar extends StatelessWidget {
-  const ShellBar({super.key, required this.selected, required this.onSelect, this.onBook, this.microphone = false});
+  const ShellBar({super.key, required this.selected, required this.onSelect, this.onBook, this.quick = const [],
+    this.microphone = false});
 
   final ShellTab selected;
   final ValueChanged<ShellTab> onSelect;
+
+  /// A tap on the + button. Null for a role that may not book: then a tap opens the [quick] tray instead.
   final VoidCallback? onBook;
+
+  /// What a long press on the + button offers: slide onto one and let go. Empty hides the button when it
+  /// cannot book either.
+  final List<QuickAction> quick;
 
   /// Leaves the gap empty for the microphone, which the assistant's layer draws there.
   final bool microphone;
@@ -271,7 +284,8 @@ class ShellBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final strings = context.strings;
-    final middle = microphone || onBook != null;
+    final showAdd = onBook != null || quick.isNotEmpty;
+    final middle = microphone || showAdd;
     Widget item(ShellTab tab) {
       final on = tab == selected;
       final color = on ? (g.isDark ? g.brandStrong : g.brand) : g.ink3;
@@ -298,14 +312,8 @@ class ShellBar extends StatelessWidget {
             item(ShellTab.patients), item(ShellTab.more),
           ]),
         ),
-        if (onBook != null && !microphone) Align(alignment: Alignment.topCenter, child: Pressable(
-          radius: buttonSize / 2, onTap: onBook, child: Tooltip(message: strings.newAppointment, child: Container(
-            width: buttonSize, height: buttonSize,
-            decoration: BoxDecoration(gradient: g.fill, shape: BoxShape.circle,
-                border: Border.all(color: g.background, width: 4)),
-            child: Icon(Icons.add_rounded, size: 30, color: g.onBrand),
-          )),
-        )),
+        if (showAdd && !microphone) Align(alignment: Alignment.topCenter,
+            child: QuickAddButton(actions: quick, onTap: onBook, size: buttonSize)),
       ])),
     );
   }
