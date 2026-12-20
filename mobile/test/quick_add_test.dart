@@ -26,6 +26,7 @@ Future<void> pumpApp(WidgetTester tester, {ClinicStore? store, Size size = const
 
 final addButton = find.byTooltip('موعد جديد');
 final tray = find.byKey(const Key('quick-add-tray'));
+const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة'];
 Finder inTray(String label) => find.descendant(of: tray, matching: find.text(label));
 
 /// Presses the + button and holds until the tray is open; returns the finger, still down.
@@ -49,7 +50,7 @@ void main() {
     await pumpApp(tester);
     final finger = await hold(tester);
     expect(tray, findsOneWidget);
-    for (final label in ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة']) {
+    for (final label in labels) {
       expect(inTray(label), findsOneWidget, reason: 'The doctor sees all four');
     }
     expect(find.byType(BookingPage), findsNothing, reason: 'Holding alone does not book');
@@ -138,7 +139,33 @@ void main() {
     expect(addButton, findsNothing);
   });
 
-  testWidgets('the tray stays inside a 360 px screen in light and dark', (tester) async {
+  testWidgets('the actions sit on a half circle above the button, the first on the right in Arabic', (tester) async {
+    await pumpApp(tester);
+    final finger = await hold(tester);
+    final centre = tester.getCenter(addButton);
+    final spots = [for (final label in labels) tester.getCenter(inTray(label))];
+    final tiles = [for (final label in labels) tester.getRect(inTray(label))];
+    // Every tile is above the button, and the first one is the right-most.
+    for (final tile in tiles) {
+      expect(tile.bottom, lessThan(centre.dy), reason: 'The half circle is above the button');
+    }
+    for (var i = 1; i < spots.length; i++) {
+      expect(spots[i].dx, lessThan(spots[i - 1].dx), reason: 'Right to left: the list order of the home tiles');
+    }
+    // A circle: the two in the middle are higher than the two at the ends, and the ends are level.
+    expect(spots[1].dy, lessThan(spots[0].dy));
+    expect(spots[2].dy, lessThan(spots[3].dy));
+    expect((spots[0].dy - spots[3].dy).abs(), lessThan(3));
+    expect((spots[1].dy - spots[2].dy).abs(), lessThan(3));
+    // Neighbouring labels do not touch.
+    for (var i = 1; i < tiles.length; i++) {
+      expect(tiles[i].overlaps(tiles[i - 1]), isFalse, reason: 'Neighbours do not overlap');
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the half circle stays inside a 360 px screen in light and dark', (tester) async {
     for (final dark in [false, true]) {
       await pumpApp(tester, size: const Size(360, 740));
       if (dark) {
@@ -148,10 +175,13 @@ void main() {
         await tester.pumpAndSettle();
       }
       final finger = await hold(tester);
-      final box = tester.getRect(tray);
-      expect(box.left, greaterThanOrEqualTo(0));
-      expect(box.right, lessThanOrEqualTo(360));
-      expect(box.bottom, lessThan(tester.getTopLeft(addButton).dy), reason: 'The tray sits above the button');
+      for (final label in labels) {
+        final box = tester.getRect(inTray(label));
+        expect(box.left, greaterThanOrEqualTo(0), reason: label);
+        expect(box.right, lessThanOrEqualTo(360), reason: label);
+        expect(box.top, greaterThanOrEqualTo(0), reason: label);
+        expect(box.bottom, lessThan(tester.getTopLeft(addButton).dy), reason: 'Above the button: $label');
+      }
       expect(tester.takeException(), isNull);
       await finger.up();
       await tester.pumpAndSettle();

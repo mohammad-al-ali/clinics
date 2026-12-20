@@ -12,11 +12,11 @@ import 'theme.dart';
 /// The raised round + button of the bar.
 ///
 /// - A tap does [onTap] (a new appointment on a role that may book).
-/// - Press and hold opens a tray with the four quick actions above the button. Without lifting the finger, slide it
-///   onto one and let go to choose it; let go anywhere else to close the tray. If the finger is lifted over the
-///   button itself, the tray stays open and an action is chosen with a tap (also for a mouse, a keyboard user's
+/// - Press and hold opens the quick actions in a half circle above the button. Without lifting the finger, slide it
+///   onto one and let go to choose it; let go anywhere else to close them. If the finger is lifted over the button
+///   itself, the half circle stays open and an action is chosen with a tap (also for a mouse, a keyboard user's
 ///   switch, and a screen reader, which gets a «long press» action).
-/// - A role that may not book has no [onTap]: a tap opens the tray.
+/// - A role that may not book has no [onTap]: a tap opens the half circle.
 class QuickAddButton extends StatefulWidget {
   const QuickAddButton({super.key, required this.actions, this.onTap, this.size = 60});
 
@@ -24,7 +24,7 @@ class QuickAddButton extends StatefulWidget {
   final VoidCallback? onTap;
   final double size;
 
-  /// How long the finger must rest before the tray opens: short enough to feel immediate.
+  /// How long the finger must rest before the half circle opens: short enough to feel immediate.
   static const holdTime = Duration(milliseconds: 320);
 
   @override
@@ -37,7 +37,10 @@ class _QuickAddButtonState extends State<QuickAddButton> {
   late List<GlobalKey> _tiles = _keys();
   Rect _button = Rect.zero;
 
-  /// True while the finger that opened the tray is still down. Once it is lifted over the button the tray stays
+  /// How far from a tile's centre a finger still counts as on it.
+  static const _reach = 56.0;
+
+  /// True while the finger that opened the half circle is still down. Once it is lifted over the button it stays
   /// open and its tiles take taps.
   bool _fingerDown = false;
 
@@ -78,12 +81,21 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     _fingerDown = false;
   }
 
-  /// The tile under [point], with a little give so a thumb does not have to be exact.
+  /// The tile nearest to [point], if the finger is within reach of its centre. Tiles are round and close together,
+  /// so the nearest one wins rather than the first whose box contains the point.
   int? _hit(Offset point) {
+    int? best;
+    var bestDistance = _reach;
     for (var i = 0; i < _tiles.length; i++) {
-      if (_rectOf(_tiles[i]).inflate(6).contains(point)) return i;
+      final rect = _rectOf(_tiles[i]);
+      if (rect.isEmpty) continue;
+      final distance = (rect.center - point).distance;
+      if (distance <= bestDistance) {
+        best = i;
+        bestDistance = distance;
+      }
     }
-    return null;
+    return best;
   }
 
   void _hover(Offset point) {
@@ -101,7 +113,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     if (index != null) {
       _choose(index);
     } else if (_button.inflate(10).contains(point)) {
-      // Lifted over the button without choosing: keep the tray for a tap.
+      // Lifted over the button without choosing: keep the half circle for a tap.
       _fingerDown = false;
       _highlight.value = null;
     } else {
@@ -132,7 +144,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     final size = widget.size;
     return OverlayPortal(
       controller: _portal,
-      overlayChildBuilder: (_) => _Tray(
+      overlayChildBuilder: (_) => _Arc(
         actions: widget.actions, keys: _tiles, button: _button, size: size, highlight: _highlight,
         onChoose: _choose, onClose: _close,
       ),
@@ -152,7 +164,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
           },
           child: Pressable(
             radius: size / 2, onTap: _tap, label: strings.newAppointment,
-            // The tooltip explains the button to a mouse; the long press is the tray's, so the tooltip's own is off.
+            // The tooltip explains the button to a mouse; the long press is the half circle's, so the tooltip's own is off.
             child: Tooltip(
               message: widget.onTap == null ? strings.quickAddMenu : strings.newAppointment,
               triggerMode: TooltipTriggerMode.manual,
@@ -170,9 +182,9 @@ class _QuickAddButtonState extends State<QuickAddButton> {
   }
 }
 
-/// The dimmed screen, the tray of actions above the button, and the button turned into a ×.
-class _Tray extends StatelessWidget {
-  const _Tray({required this.actions, required this.keys, required this.button, required this.size,
+/// The dimmed screen, the actions on a half circle above the button, and the button turned into a ×.
+class _Arc extends StatelessWidget {
+  const _Arc({required this.actions, required this.keys, required this.button, required this.size,
     required this.highlight, required this.onChoose, required this.onClose});
 
   final List<QuickAction> actions;
@@ -183,12 +195,22 @@ class _Tray extends StatelessWidget {
   final ValueChanged<int> onChoose;
   final VoidCallback onClose;
 
+  /// The distance of each action's centre from the button's centre, before it is cut down to fit the screen.
+  static const radius = 118.0;
+  static const tileWidth = 84.0;
+
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
     final strings = context.strings;
     final screen = MediaQuery.sizeOf(context);
-    final width = math.min(screen.width - 24, 96.0 * actions.length + 20);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // The half circle is centred a little above the button, so that the labels of the two lowest actions clear it.
+    final centre = button.center - const Offset(0, 34);
+    // The outermost tiles must stay on the screen: shrink the half circle on a narrow one.
+    final widest = math.cos(math.pi / (2 * actions.length));
+    final room = math.min(centre.dx, screen.width - centre.dx) - tileWidth / 2 - 6;
+    final reach = math.min(radius, room / widest);
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
       child: Focus(
@@ -203,27 +225,13 @@ class _Tray extends StatelessWidget {
                 builder: (context, t, _) => ColoredBox(color: Colors.black.withValues(alpha: 0.42 * t)),
               ),
             )),
-            Positioned(
-              bottom: screen.height - button.top + 14,
-              left: (screen.width - width) / 2, width: width,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 170), curve: Curves.easeOutBack,
-                builder: (context, t, child) => Opacity(opacity: t.clamp(0, 1),
-                    child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child)),
-                child: Container(
-                  key: const Key('quick-add-tray'),
-                  decoration: floating(g, radius: 28),
-                  padding: const EdgeInsets.all(10),
-                  child: ValueListenableBuilder<int?>(
-                    valueListenable: highlight,
-                    builder: (context, active, _) => Row(children: [
-                      for (final (i, action) in actions.indexed)
-                        Expanded(child: _Tile(key: keys[i], action: action, active: active == i, onTap: () => onChoose(i))),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
+            Positioned.fill(child: ValueListenableBuilder<int?>(
+              valueListenable: highlight,
+              builder: (context, active, _) => Stack(key: const Key('quick-add-tray'), children: [
+                for (final (i, action) in actions.indexed)
+                  _place(i, action, active == i, origin: button.center, centre: centre, reach: reach, rtl: rtl),
+              ]),
+            )),
             // The button, turned to a ×, so the finger stays on something that looks like what it holds.
             Positioned.fromRect(rect: button, child: IgnorePointer(child: Container(
               decoration: BoxDecoration(gradient: g.fill, shape: BoxShape.circle,
@@ -235,6 +243,27 @@ class _Tray extends StatelessWidget {
       ),
     );
   }
+
+  /// Action [i] of the list on the half circle, spread evenly from the start edge. The first action is nearest the
+  /// start of the line: on the right in Arabic, as everywhere else.
+  Widget _place(int i, QuickAction action, bool active,
+      {required Offset origin, required Offset centre, required double reach, required bool rtl}) {
+    final fraction = (i + 0.5) / actions.length;
+    final angle = math.pi * (rtl ? fraction : 1 - fraction); // 0 points right, pi points left
+    final target = centre + Offset(math.cos(angle), -math.sin(angle)) * reach;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(i),
+      tween: Tween(begin: 0, end: 1), duration: Duration(milliseconds: 190 + 25 * i), curve: Curves.easeOutBack,
+      builder: (context, t, _) {
+        final at = Offset.lerp(origin, target, t)!;
+        return Positioned(
+          left: at.dx - tileWidth / 2, top: at.dy - _Tile.bubble / 2, width: tileWidth,
+          child: Opacity(opacity: t.clamp(0.0, 1.0),
+              child: _Tile(key: keys[i], action: action, active: active, onTap: () => onChoose(i))),
+        );
+      },
+    );
+  }
 }
 
 class _Tile extends StatelessWidget {
@@ -244,6 +273,8 @@ class _Tile extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
 
+  static const bubble = 58.0;
+
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
@@ -251,23 +282,20 @@ class _Tile extends StatelessWidget {
       button: true, label: action.label, selected: active, excludeSemantics: true, onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque, onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120), curve: Curves.easeOut,
-          padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
-          decoration: BoxDecoration(
-            color: active ? g.brand.withValues(alpha: 0.14) : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(width: 1.5, color: active ? g.brand : Colors.transparent),
-          ),
-          child: AnimatedScale(
-            scale: active ? 1.08 : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              IconBubble(action.icon, tone: action.tone, size: 46),
-              const SizedBox(height: 7),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(action.label, maxLines: 1,
-                  style: TextStyle(color: g.ink, fontSize: 13.5, fontWeight: active ? FontWeight.w700 : FontWeight.w500))),
-            ]),
-          ),
+        child: AnimatedScale(
+          scale: active ? 1.14 : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: bubble, height: bubble, alignment: Alignment.center,
+              decoration: floating(g, radius: bubble / 2, selected: active),
+              child: IconBubble(action.icon, tone: action.tone, size: 40),
+            ),
+            const SizedBox(height: 5),
+            // On the dimmed screen, so white in both themes.
+            FittedBox(fit: BoxFit.scaleDown, child: Text(action.label, maxLines: 1,
+                style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.2,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
+          ]),
         ),
       ),
     );
