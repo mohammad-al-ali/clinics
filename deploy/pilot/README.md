@@ -128,6 +128,41 @@ mkdir -p ~/clinics/download
 A release archive does not touch this folder. Check it with `curl -sI https://<host>/download/version.json` (200 once
 a release was published, 404 before).
 
+## Backups (fictional data only until the owner says otherwise)
+
+Verified on 2026-12-20 on the pilot host (database of 30 tables and 26 rows, so the timings say little about real data).
+
+- **What:** `deploy/pilot/backup/backup.sh` runs nightly at 02:30 UTC from cron as the deploy user. It dumps the `clinics`
+  database with `mysqldump --single-transaction`, compresses it, and encrypts it with a **public** gpg key. The private
+  key is not on the host (checked after setup: zero secret keys in the host keyring), so a dump taken from the disk,
+  a snapshot or an off-site copy is unreadable without it. The password is read inside the database container.
+- **Retention:** the newest 7 dumps plus the newest dump of each of the 4 older weeks. A dump is refused if the disk has
+  under 100 MB free, and a bad file never replaces a good one.
+- **Off the instance:** `scripts/Pilot-Backup.ps1 -Action Pull` copies new dumps to `.local\backups` on the owner's computer
+  and checks each against the host's checksum list. That costs nothing but is still one computer: copy `.local\backups`
+  and, separately, `.local\backup-key` somewhere outside it. The key and the dumps together open everything; apart they do not.
+  S3 would need an IAM user and a bucket in the AWS account: not created, it needs the owner's approval and its cost is unverified.
+- **Restore drill:** `scripts/Pilot-Backup.ps1 -Action Drill` restores the newest dump into a scratch database
+  `clinics_restore_drill` on the host, counts every table's rows, compares them with the live database, prints the timings
+  and drops the scratch database. The private key and its passphrase travel over the SSH connection into a RAM disk that is
+  wiped at exit. Measured once: decrypt and load 2.5 s, counting 0.4 s, total 3.0 s, 0 tables differing. Repeat it after every
+  change to the scripts, and with realistic data before real patients (time grows with size).
+
+One-time setup, from the owner's computer (the SSH key is the deployment key, the pinned host key file is the one made in
+"Prepare the host"):
+
+```powershell
+scripts/Pilot-Backup.ps1 -Action NewKey                       # private key + passphrase in .local\backup-key (git-ignored)
+scripts/Pilot-Backup.ps1 -Action Setup  -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+scripts/Pilot-Backup.ps1 -Action Run    -SshKey $env:USERPROFILE\.ssh\clinics_deploy   # first backup now
+scripts/Pilot-Backup.ps1 -Action Drill  -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+```
+
+Not covered: loss of the private key (no dump can then be read), loss of the host between a backup and the last write
+(up to a day), point-in-time recovery, and the dump files sitting on an unencrypted disk (they are encrypted themselves).
+**The 8 GiB disk was 96% full on 2026-12-20** (the OS, Docker's images and the 2 GiB swap file): a larger volume
+or a smaller swap file is needed before the data grows.
+
 ## Memory
 
 The limits in `compose.yaml` (server 512 MB with a 256 MB heap, MySQL 450 MB with a 128 MB buffer pool and
