@@ -458,7 +458,8 @@ void main() {
       expect([for (final warning in warned.warnings) (warning.line, warning.allergy?.label)], [(0, 'حساسية البنسلين')]);
       expect(warned.warningCount, 1);
       final stored = store.prescription('1', keyOf(1));
-      expect((stored.warningCount, stored.warnings), (1, isEmpty), reason: 'A read carries the count, not the warnings');
+      expect(stored.warningCount, 1);
+      expect(stored.warnings, isEmpty, reason: 'A read carries the count, not the warnings');
       expect(store.checkPrescription('1', const [PrescriptionLine(medicine: 'Amoxicillin 500 mg')]), isEmpty);
       expect(store.checkPrescription('2', const [PrescriptionLine(medicine: 'Penicillin V 500')]), isEmpty,
           reason: 'Another patient has no recorded allergy');
@@ -663,6 +664,9 @@ void main() {
       expect(find.byTooltip('حذف هذا الدواء'), findsNWidgets(2));
 
       await write(tester, medicineField(2), 'Ibuprofen 400 mg');
+      // Typing scrolled the page to the second line: bring the first line's button back into view before pressing it.
+      await tester.ensureVisible(find.byTooltip('حذف هذا الدواء').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('حذف هذا الدواء').first);
       await tester.pumpAndSettle();
       expect(find.text('الدواء ٢'), findsNothing);
@@ -717,7 +721,8 @@ void main() {
       expect(find.text('بعد الإصدار لا يمكن تعديل الوصفة ولا حذفها. تصحيحها يكون بإلغائها وإصدار وصفة جديدة.'), findsOneWidget);
       await tapText(tester, 'إصدار الوصفة');
       final sent = store.issues.single;
-      expect((sent.medicines, sent.note), (['دواء لم يُوصف من قبل'], 'مراجعة بعد أسبوع'));
+      expect(sent.medicines, ['دواء لم يُوصف من قبل']);
+      expect(sent.note, 'مراجعة بعد أسبوع');
       final saved = store.prescriptions('1').first;
       expect(saved.number, 4);
       expect((saved.lines.single.dose, saved.lines.single.frequency, saved.lines.single.duration, saved.lines.single.note),
