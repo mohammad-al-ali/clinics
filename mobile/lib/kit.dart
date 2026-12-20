@@ -22,12 +22,17 @@ double pageGutter(double width) => switch (windowClass(width)) {
 
 /// A scrolling page under a brand header. [overlap] sits half on the header, half below it.
 class HeaderPage extends StatelessWidget {
-  const HeaderPage({super.key, required this.header, required this.children, this.overlap, this.maxWidth = 1200});
+  const HeaderPage({super.key, required this.header, required this.children, this.overlap, this.maxWidth = 1200,
+    this.bodyGutter});
 
   final Widget header;
   final Widget? overlap;
   final List<Widget> children;
   final double maxWidth;
+
+  /// A side margin for [children] alone, instead of the page's. A tab that needs the full width, such as the
+  /// tooth chart on a phone, takes less and pads the rest of its content itself.
+  final double? bodyGutter;
 
   /// How far [overlap] rises into the header.
   static const _rise = 46.0;
@@ -54,7 +59,8 @@ class HeaderPage extends StatelessWidget {
           ),
           if (overlap case final child?) column(EdgeInsets.symmetric(horizontal: gutter), child),
         ]),
-        SafeArea(top: false, child: column(EdgeInsets.fromLTRB(gutter, overlap == null ? 16 : 0, gutter, 24),
+        SafeArea(top: false, child: column(
+            EdgeInsets.fromLTRB(bodyGutter ?? gutter, overlap == null ? 16 : 0, bodyGutter ?? gutter, 24),
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))),
       ]),
     );

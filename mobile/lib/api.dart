@@ -379,6 +379,30 @@ class ApiClinicStore implements ClinicStore {
       }) as Map);
 
   @override
+  Future<ToothChart> toothChart(String patientId) async =>
+      ToothChart.fromJson(await api.request('GET', '/api/patients/$patientId/tooth-chart') as Map, local);
+
+  /// Sent again after a lost answer it returns the stored tooth, so a retry needs no key.
+  @override
+  Future<Tooth> saveTooth(String patientId, String tooth, {required ToothState state,
+      List<ToothSurface> surfaces = const [], String? note, required int version}) async {
+    final saved = Tooth.tryParse(await api.request('PUT', '/api/patients/$patientId/tooth-chart/$tooth', body: {
+      'state': state.wire,
+      'surfaces': [for (final surface in ToothSurface.values) if (surfaces.contains(surface)) surface.wire],
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      'version': version,
+    }) as Map, local);
+    if (saved == null) throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
+    return saved;
+  }
+
+  @override
+  Future<List<ToothChange>> toothHistory(String patientId, String tooth) async => [
+    for (final row in await api.request('GET', '/api/patients/$patientId/tooth-chart/$tooth/history') as List)
+      ?ToothChange.tryParse(row as Map, local),
+  ];
+
+  @override
   Future<List<DentalVisit>> visits(String patientId, {int page = 0}) async {
     final rows = await api.request('GET', '/api/patients/$patientId/visits?page=$page&size=20') as List;
     return [for (final row in rows) DentalVisit.fromJson(row as Map, local)];

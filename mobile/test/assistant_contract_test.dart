@@ -58,6 +58,15 @@ void main() {
         section!.group(1)!.split(',').map((value) => value.trim()).toList());
   });
 
+  test('tooth states, their needs-treatment flags, and surfaces match the contract', () {
+    expect([for (final state in ToothState.values) state.wire], contractEnum(yaml, 'ToothState'));
+    expect([for (final surface in ToothSurface.values) surface.wire], contractEnum(yaml, 'ToothSurface'));
+    final needs = RegExp(r'      x-needs-treatment: \[([^\]]+)\]').firstMatch(yaml);
+    expect(needs, isNotNull);
+    expect([for (final state in ToothState.values) if (state.needsTreatment) state.wire],
+        needs!.group(1)!.split(',').map((value) => value.trim()).toList());
+  });
+
   test('medical conditions and their alert levels match the contract', () {
     expect([for (final condition in MedicalCondition.values) condition.wire], contractEnum(yaml, 'MedicalCondition'));
     final block = RegExp(r'      x-alert-levels:\n((?:        [A-Z_]+: [A-Z]+\n)+)').firstMatch(yaml);

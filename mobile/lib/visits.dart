@@ -17,10 +17,12 @@ import 'tooth_picker.dart';
 import 'ui.dart';
 
 /// Opens the visit form: a dialog on wide windows, a page on phones. Refreshes lists after a save.
+///
+/// With a [tooth] (FDI code), as from the tooth chart, the procedures added in the form start on that tooth.
 Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Patient patient,
-    {AssistantDraft? draft}) async {
+    {AssistantDraft? draft, String? tooth}) async {
   final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
-  final page = VisitPage(store: store, patient: patient, draft: draft, inDialog: wide);
+  final page = VisitPage(store: store, patient: patient, draft: draft, tooth: tooth, inDialog: wide);
   final saved = wide
       ? await showDialog<DentalVisit>(context: context, barrierDismissible: false, builder: (_) => Dialog(
           clipBehavior: Clip.antiAlias,
@@ -41,13 +43,17 @@ class _Row {
 }
 
 class VisitPage extends StatefulWidget {
-  const VisitPage({super.key, required this.store, required this.patient, this.draft, this.inDialog = false});
+  const VisitPage({super.key, required this.store, required this.patient, this.draft, this.tooth,
+    this.inDialog = false});
 
   final ClinicStore store;
   final Patient patient;
 
   /// Prefilled by the assistant; the doctor still reviews and saves.
   final AssistantDraft? draft;
+
+  /// The tooth a procedure is recorded on until the doctor picks another one.
+  final String? tooth;
   final bool inDialog;
 
   @override
@@ -126,7 +132,7 @@ class _VisitPageState extends State<VisitPage> {
   void addCustom() {
     final text = custom.text.trim();
     if (text.isEmpty) return;
-    setState(() { rows.add(_Row(text)); custom.clear(); error = null; });
+    setState(() { rows.add(_Row(text, widget.tooth)); custom.clear(); error = null; });
   }
 
   Future<void> pickDay() async {
@@ -224,12 +230,14 @@ class _VisitPageState extends State<VisitPage> {
             card([
               Semantics(header: true, child: Text(strings.procedures,
                   style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+              if (widget.tooth case final tooth?) Padding(padding: const EdgeInsets.only(top: 4),
+                  child: Text(strings.visitToothHint(tooth), style: TextStyle(color: g.ink2, fontSize: 14))),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final procedure in VisitProcedure.values) _AddPill(
                   label: procedure.label,
                   onTap: saving ? null : () => setState(() {
-                    rows.add(_Row(procedure.label));
+                    rows.add(_Row(procedure.label, widget.tooth));
                     error = null;
                   }),
                 ),

@@ -1130,4 +1130,104 @@ class StringsAr extends Strings {
 
   @override
   String get activationReadOnly => 'متابعة للقراءة فقط';
+
+  @override
+  String get tabTeeth => 'الأسنان';
+
+  @override
+  String get teethLoadFailed => 'تعذّر تحميل مخطط الأسنان.';
+
+  @override
+  String get patientRight => 'يمين المريض';
+
+  @override
+  String get patientLeft => 'يسار المريض';
+
+  @override
+  String get chartOrientation => 'كما تنظر إلى المريض: يمين المريض على يسارك.';
+
+  @override
+  String get chartNotExaminedLegend =>
+      'الخانة الفارغة تعني أن السن لم يُفحص بعد، وليست سليمة.';
+
+  @override
+  String get chartEmpty => 'لم يُفحص أي سن بعد. اضغط على سن لتسجيل حالته.';
+
+  @override
+  String get needsTreatmentChip => 'ما يحتاج علاجًا';
+
+  @override
+  String get needsTreatmentNone => 'لا توجد أسنان تحتاج علاجًا.';
+
+  @override
+  String get chartFilterOff => 'اضغط على العدّاد نفسه مرة أخرى لإلغاء التصفية.';
+
+  @override
+  String get notExamined => 'لم يُفحص';
+
+  @override
+  String toothCellSemantics(String code, String state) {
+    return 'السن $code: $state';
+  }
+
+  @override
+  String get needsTreatmentSuffix => 'يحتاج علاجًا';
+
+  @override
+  String get toothStateTitle => 'الحالة';
+
+  @override
+  String get toothSurfacesTitle => 'الأسطح';
+
+  @override
+  String get toothSurfacesNone => 'لا أسطح لسن مفقود أو زرعة.';
+
+  @override
+  String get toothSurfacesHint => 'اضغط على الأسطح المصابة.';
+
+  @override
+  String get toothNote => 'ملاحظة (اختياري)';
+
+  @override
+  String get toothHistory => 'سجل هذا السن';
+
+  @override
+  String get toothHistoryEmpty => 'لم يُفحص هذا السن بعد.';
+
+  @override
+  String get toothHistoryFailed => 'تعذّر تحميل سجل هذا السن.';
+
+  @override
+  String toothChangeBy(String state, String who, String when) {
+    return '$state · $who · $when';
+  }
+
+  @override
+  String get saveToothState => 'حفظ حالة السن';
+
+  @override
+  String get toothChooseState => 'اختر حالة السن ثم احفظ.';
+
+  @override
+  String toothSaved(String code) {
+    return 'حُفظت حالة السن $code';
+  }
+
+  @override
+  String get toothStale =>
+      'تغيّرت بيانات هذا السن منذ فتحته. حُدِّث المخطط؛ راجع الحالة ثم احفظ.';
+
+  @override
+  String get toothSaveFailed => 'تعذّر حفظ حالة السن. حاول مجددًا.';
+
+  @override
+  String get toothReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.';
+
+  @override
+  String get recordTreatment => 'تسجيل معالجة';
+
+  @override
+  String visitToothHint(String code) {
+    return 'المعالجات التي تضيفها هنا تُسجَّل على السن $code.';
+  }
 }

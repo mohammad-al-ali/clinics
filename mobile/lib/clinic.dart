@@ -360,6 +360,78 @@ class DentalVisit {
   final List<VisitItem> procedures;
 }
 
+/// What was found on one examined tooth (C1). A tooth that was never examined has no [Tooth] at all, and is
+/// never the same as a [ToothState.sound] one.
+class Tooth {
+  const Tooth({required this.code, required this.state, this.surfaces = const [], this.note,
+    required this.needsTreatment, required this.updatedAt, required this.version});
+
+  /// A tooth of the server's answer, or null when its state or code is one this client does not know.
+  /// [local] turns the server's instant into clinic-local time.
+  static Tooth? tryParse(Map json, DateTime Function(DateTime instant) local) {
+    final state = ToothState.parse(json['state']);
+    final code = json['tooth'];
+    if (state == null || code is! String || Fdi.parse(code) != code) return null;
+    return Tooth(
+      code: code, state: state, surfaces: ToothSurface.parseAll(json['surfaces']), note: json['note'] as String?,
+      needsTreatment: json['needsTreatment'] as bool? ?? state.needsTreatment,
+      updatedAt: local(DateTime.parse(json['updatedAt'] as String)), version: json['version'] as int);
+  }
+
+  final String code;
+  final ToothState state;
+  final List<ToothSurface> surfaces;
+  final String? note;
+  final bool needsTreatment;
+  final DateTime updatedAt;
+
+  /// 1 or more; the next save sends this version.
+  final int version;
+}
+
+/// The examined teeth of one patient, by FDI code.
+class ToothChart {
+  ToothChart(Iterable<Tooth> teeth) : _byCode = {for (final tooth in teeth) tooth.code: tooth};
+
+  factory ToothChart.fromJson(Map json, DateTime Function(DateTime instant) local) => ToothChart([
+    for (final row in json['teeth'] as List? ?? const []) ?Tooth.tryParse(row as Map, local),
+  ]);
+
+  static final empty = ToothChart(const []);
+
+  final Map<String, Tooth> _byCode;
+
+  /// Null for a tooth that was never examined.
+  Tooth? operator [](String code) => _byCode[code];
+  List<Tooth> get teeth => _byCode.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+  bool get isEmpty => _byCode.isEmpty;
+
+  /// The same chart with [tooth] replaced.
+  ToothChart replacing(Tooth tooth) => ToothChart([...teeth.where((item) => item.code != tooth.code), tooth]);
+}
+
+/// One change of a tooth, as the history lists it, newest first.
+class ToothChange {
+  const ToothChange({required this.version, required this.state, this.surfaces = const [], this.note,
+    required this.savedAt, required this.savedBy});
+
+  /// Null when the state is one this client does not know.
+  static ToothChange? tryParse(Map json, DateTime Function(DateTime instant) local) {
+    final state = ToothState.parse(json['state']);
+    if (state == null) return null;
+    return ToothChange(version: json['version'] as int, state: state, surfaces: ToothSurface.parseAll(json['surfaces']),
+        note: json['note'] as String?, savedAt: local(DateTime.parse(json['savedAt'] as String)),
+        savedBy: json['savedBy'] as String? ?? '');
+  }
+
+  final int version;
+  final ToothState state;
+  final List<ToothSurface> surfaces;
+  final String? note;
+  final DateTime savedAt;
+  final String savedBy;
+}
+
 /// The permission keys a doctor may grant, in the server's catalogue order. STAFF_MANAGE is the
 /// doctor's own and never granted.
 const grantablePermissions = [
@@ -579,6 +651,19 @@ abstract interface class ClinicStore {
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
       String? medications, String? details, required int version});
+
+  /// The examined teeth. A tooth that is not in the answer was never examined, which is not the same as sound.
+  /// Needs VISITS_READ.
+  FutureOr<ToothChart> toothChart(String patientId);
+
+  /// Records the state of one tooth (FDI code). [version] is 0 for a tooth with no entry, then the version last
+  /// read; another one is a STALE_VERSION failure. Surfaces are refused for a missing tooth and an implant.
+  /// Sending the same request again after it was saved returns the stored tooth. Needs VISITS_WRITE.
+  FutureOr<Tooth> saveTooth(String patientId, String tooth, {required ToothState state,
+      List<ToothSurface> surfaces = const [], String? note, required int version});
+
+  /// Every change of one tooth, newest first, with who made it. Empty for a tooth never examined.
+  FutureOr<List<ToothChange>> toothHistory(String patientId, String tooth);
 }
 
 class DemoClinicStore implements ClinicStore {
@@ -588,6 +673,7 @@ class DemoClinicStore implements ClinicStore {
           reason: AppointmentReason.cleaning.label),
       Arrival(_patients[2], DateTime(day.year, day.month, day.day, 11), id: 'a2'),
     ]);
+    _seedChart();
   }
 
   /// The demo's clock: arrivals on later days cannot be marked arrived or missed yet.
@@ -730,6 +816,81 @@ class DemoClinicStore implements ClinicStore {
         conditions: MedicalCondition.values.where(conditions.toSet().contains).toList(),
         medications: optional(medications), details: optional(details), reviewedAt: DateTime.now(),
         version: version + 1);
+  }
+
+  // The tooth chart (C1): the current entry of each examined tooth, and its changes, newest first.
+  final _teeth = <String, Map<String, Tooth>>{};
+  final _toothChanges = <String, Map<String, List<ToothChange>>>{};
+
+  /// Fictional findings for the first demo patient, from two earlier examinations.
+  void _seedChart() {
+    const doctor = 'د. سامر الخطيب';
+    final spring = _now.subtract(const Duration(days: 240));
+    final autumn = _now.subtract(const Duration(days: 60));
+    void record(String code, ToothState state, DateTime at, {List<ToothSurface> surfaces = const [], String? note,
+        String by = doctor}) => _record('1', code, state, surfaces, note, at, by);
+    record('18', ToothState.missing, spring);
+    record('16', ToothState.filled, spring, surfaces: const [ToothSurface.occlusal]);
+    record('26', ToothState.crown, spring);
+    record('11', ToothState.sound, spring, by: 'ليلى حسن');
+    record('36', ToothState.sound, spring);
+    record('38', ToothState.impacted, spring);
+    record('46', ToothState.rootCanal, _now.subtract(const Duration(days: 120)), note: 'بانتظار التاج');
+    record('36', ToothState.caries, autumn, surfaces: const [ToothSurface.occlusal, ToothSurface.distal], note: 'عميق');
+    record('47', ToothState.caries, autumn, surfaces: const [ToothSurface.mesial]);
+    record('38', ToothState.extractionNeeded, autumn);
+    record('25', ToothState.implant, autumn);
+  }
+
+  Tooth _record(String patientId, String code, ToothState state, List<ToothSurface> surfaces, String? note,
+      DateTime at, String by) {
+    final version = (_teeth[patientId]?[code]?.version ?? 0) + 1;
+    final marked = ToothSurface.values.where(surfaces.toSet().contains).toList();
+    final tooth = Tooth(code: code, state: state, surfaces: marked, note: note, needsTreatment: state.needsTreatment,
+        updatedAt: at, version: version);
+    (_teeth[patientId] ??= {})[code] = tooth;
+    ((_toothChanges[patientId] ??= {})[code] ??= []).insert(0, ToothChange(version: version, state: state,
+        surfaces: marked, note: note, savedAt: at, savedBy: by));
+    return tooth;
+  }
+
+  void _knownPatient(String patientId) {
+    if (!_patients.any((patient) => patient.id == patientId)) _refuse('HTTP_404');
+  }
+
+  @override
+  ToothChart toothChart(String patientId) {
+    _knownPatient(patientId);
+    return ToothChart((_teeth[patientId] ?? const {}).values);
+  }
+
+  /// The server's rules: a known tooth, at most 300 characters of note, no surfaces for a missing tooth or an
+  /// implant, and the version last read (0 for a tooth with no entry). A repeat of the request that produced the
+  /// stored tooth returns it.
+  @override
+  Tooth saveTooth(String patientId, String tooth, {required ToothState state, List<ToothSurface> surfaces = const [],
+      String? note, required int version}) {
+    _knownPatient(patientId);
+    final cleanNote = _clean(note);
+    if (Fdi.parse(tooth) != tooth || (cleanNote?.length ?? 0) > 300 || (!state.allowsSurfaces && surfaces.isNotEmpty)) {
+      _refuse('VALIDATION_FAILED');
+    }
+    final current = _teeth[patientId]?[tooth];
+    final stored = current?.version ?? 0;
+    final marked = ToothSurface.values.where(surfaces.toSet().contains).toList();
+    if (current != null && version == stored - 1 && current.state == state && current.note == cleanNote &&
+        current.surfaces.join() == marked.join()) {
+      return current;
+    }
+    if (version != stored) _refuse('STALE_VERSION');
+    return _record(patientId, tooth, state, surfaces, cleanNote, _now, me.name);
+  }
+
+  @override
+  List<ToothChange> toothHistory(String patientId, String tooth) {
+    _knownPatient(patientId);
+    if (Fdi.parse(tooth) != tooth) _refuse('VALIDATION_FAILED');
+    return List.of(_toothChanges[patientId]?[tooth] ?? const []);
   }
 
   @override

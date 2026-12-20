@@ -10,6 +10,11 @@ selected record. Use fictional data only. There are two explicit build modes:
   patient, search paged records, read and edit name/phone with version conflict
   protection, the voice assistant, and logout.
 
+The tooth chart (C1) is a tab «الأسنان» of the patient record, for accounts that read visits. It is a prototype
+for the owner's review (D59): in the demo, the first patient (`نور سالم`, phone `000-000-0101`) has nine examined teeth;
+the connected mode reads `/api/patients/{id}/tooth-chart`. The files are `lib/patients/tooth_chart.dart` (the chart and
+its summary), `tooth_sheet.dart` (one tooth), and `tooth_look.dart` (icon and tone of each state).
+
 The connected mode uses the existing [HTTP contract](../backend/openapi.yaml).
 It keeps the session in the browser's HttpOnly cookie and the CSRF token in
 memory; passwords and patient records are not stored in localStorage. It

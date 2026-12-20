@@ -22,6 +22,7 @@ import '../ui.dart';
 import '../visits.dart';
 import 'medical.dart';
 import 'patient_form.dart';
+import 'tooth_chart.dart';
 
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
 /// the clinic's country code; numbers with + or 00 keep theirs.
@@ -135,6 +136,7 @@ class _PatientPageState extends State<PatientPage> {
   List<(_Part, String)> parts(Strings strings) => [
     (_Part.overview, strings.tabOverview),
     if (store.can('VISITS_READ')) (_Part.visits, strings.tabVisits),
+    if (store.can('VISITS_READ')) (_Part.teeth, strings.tabTeeth),
     if (store.can('FINANCE_READ')) (_Part.money, strings.tabMoney),
     if (store.can('FILES_READ')) (_Part.files, strings.tabFiles),
   ];
@@ -179,6 +181,14 @@ class _PatientPageState extends State<PatientPage> {
     final summary = current.summary(today);
     final shown = parts(strings);
     if (!shown.any((entry) => entry.$1 == part)) part = _Part.overview;
+    // A phone needs eight teeth of 44 pixels across, so the tooth chart takes what the page margin leaves and
+    // the rest of the tab is padded to the usual margin.
+    final width = MediaQuery.sizeOf(context).width;
+    final gutter = pageGutter(width);
+    final onTeeth = part == _Part.teeth;
+    final bodyGutter = onTeeth ? ((width - 8 * minToothWidth) / 2).clamp(0.0, gutter).toDouble() : gutter;
+    Widget margin(Widget child) => child is ToothChartCard || bodyGutter == gutter ? child
+        : Padding(padding: EdgeInsets.symmetric(horizontal: gutter - bodyGutter), child: child);
 
     final quick = <Widget>[
       if (current.phone.isNotEmpty) _QuickAction(icon: Icons.call_rounded, label: strings.callAction,
@@ -193,7 +203,8 @@ class _PatientPageState extends State<PatientPage> {
     ];
 
     return HeaderPage(
-      maxWidth: 660,
+      maxWidth: onTeeth ? 820 : 660,
+      bodyGutter: onTeeth ? bodyGutter : null,
       header: Column(children: [
         HeaderBar(title: strings.patientFile, leading: back(context), actions: [
           if (store.can('PATIENTS_WRITE')) HeaderButton(icon: Icons.edit_rounded, tooltip: strings.editPatient,
@@ -218,7 +229,7 @@ class _PatientPageState extends State<PatientPage> {
         decoration: floating(g), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         child: Row(children: [for (final action in quick) Expanded(child: action)]),
       ),
-      children: [
+      children: [for (final child in <Widget>[
         const SizedBox(height: 14),
         if (history.alerts.isNotEmpty) ...[
           Container(
@@ -268,6 +279,9 @@ class _PatientPageState extends State<PatientPage> {
             KeyedSubtree(key: visitsKey, child: VisitsCard(visits: visits, onRecord: store.can('VISITS_WRITE') ? () => recordVisit(current) : null,
                 onRetry: () => setState(load))),
           ],
+          _Part.teeth => [
+            ToothChartCard(store: store, patient: current, inset: gutter - bodyGutter),
+          ],
           _Part.money => [
             AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
                 onRetry: () => setState(load)),
@@ -279,12 +293,12 @@ class _PatientPageState extends State<PatientPage> {
         },
         // Room to scroll the last card clear of the microphone.
         const SizedBox(height: 72),
-      ],
+      ]) margin(child)],
     );
   }
 }
 
-enum _Part { overview, visits, money, files }
+enum _Part { overview, visits, teeth, money, files }
 
 /// One of the buttons that overlap the header: a coloured icon over a short word.
 class _QuickAction extends StatelessWidget {

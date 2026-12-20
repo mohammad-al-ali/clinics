@@ -267,6 +267,12 @@ abstract final class Fdi {
 
   static bool isPrimary(String code) => code.compareTo('5') >= 0;
 
+  /// The quadrant (1 to 8) a code belongs to.
+  static int quadrantOf(String code) => int.parse(code[0]);
+
+  /// On the patient's right side: the quadrants whose midline is at the right end of the chart.
+  static bool isPatientRight(int quadrant) => const {1, 4, 5, 8}.contains(quadrant);
+
   /// The quadrants as the dentist faces the patient: the patient's upper right (1, or 5 for
   /// primary teeth) is at the top left. The chart never mirrors with RTL text.
   static List<List<int>> chart({required bool primary}) =>
@@ -288,6 +294,72 @@ abstract final class Fdi {
     3 => 'أسفل يسار المريض',
     _ => 'أسفل يمين المريض',
   };
+}
+
+/// What the examination found on one tooth (D83, C1). The states are a proposal for the two dentists to
+/// review; a test compares codes and the needs-treatment flags with openapi.yaml.
+enum ToothState {
+  sound('SOUND', 'سليم', 'سليم'),
+  caries('CARIES', 'نخر', 'نخور', needsTreatment: true),
+  filled('FILLED', 'محشو', 'محشو'),
+  rootCanal('ROOT_CANAL', 'معالجة جذور', 'معالجة جذور'),
+  crown('CROWN', 'تاج', 'تيجان'),
+  bridge('BRIDGE', 'جسر', 'جسور'),
+  implant('IMPLANT', 'زرعة', 'زرعات'),
+  missing('MISSING', 'مفقود', 'مفقود'),
+  extractionNeeded('EXTRACTION_NEEDED', 'يحتاج قلع', 'يحتاج قلع', needsTreatment: true),
+  fractured('FRACTURED', 'مكسور', 'مكسور', needsTreatment: true),
+  impacted('IMPACTED', 'مطمور', 'مطمور');
+
+  const ToothState(this.wire, this.label, this.plural, {this.needsTreatment = false});
+  final String wire;
+
+  /// For one tooth, and in the chips.
+  final String label;
+
+  /// After a count of two or more in the summary: «٣ نخور», «٢ محشو».
+  final String plural;
+
+  /// The chart highlights these as work still to do.
+  final bool needsTreatment;
+
+  /// The server refuses surfaces for a missing tooth and for an implant.
+  bool get allowsSurfaces => this != missing && this != implant;
+
+  static ToothState? parse(Object? value) {
+    for (final state in values) {
+      if (state.wire == value) return state;
+    }
+    return null;
+  }
+}
+
+/// The five faces of a tooth. For a front tooth [occlusal] is the incisal edge, [buccal] the labial face,
+/// and [lingual] the palatal face. The Arabic terms are a proposal for the dentists to review.
+enum ToothSurface {
+  mesial('MESIAL', 'M', 'إنسي'),
+  distal('DISTAL', 'D', 'وحشي'),
+  occlusal('OCCLUSAL', 'O', 'إطباقي أو قاطع'),
+  buccal('BUCCAL', 'B', 'دهليزي أو شفوي'),
+  lingual('LINGUAL', 'L', 'لساني أو حنكي');
+
+  const ToothSurface(this.wire, this.letter, this.label);
+  final String wire;
+  final String letter;
+  final String label;
+
+  static ToothSurface? parse(Object? value) {
+    for (final surface in values) {
+      if (surface.wire == value) return surface;
+    }
+    return null;
+  }
+
+  /// Known surfaces from a JSON list, in the order of the enum.
+  static List<ToothSurface> parseAll(Object? values) {
+    final found = {for (final value in values is List ? values : const []) ?parse(value)};
+    return ToothSurface.values.where(found.contains).toList();
+  }
 }
 
 /// Syrian pound or US dollar (D28). Each has its own balance; the app never converts.

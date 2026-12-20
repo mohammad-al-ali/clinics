@@ -2180,6 +2180,186 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'متابعة للقراءة فقط'**
   String get activationReadOnly;
+
+  /// No description provided for @tabTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسنان'**
+  String get tabTeeth;
+
+  /// No description provided for @teethLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل مخطط الأسنان.'**
+  String get teethLoadFailed;
+
+  /// No description provided for @patientRight.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمين المريض'**
+  String get patientRight;
+
+  /// No description provided for @patientLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'يسار المريض'**
+  String get patientLeft;
+
+  /// No description provided for @chartOrientation.
+  ///
+  /// In ar, this message translates to:
+  /// **'كما تنظر إلى المريض: يمين المريض على يسارك.'**
+  String get chartOrientation;
+
+  /// No description provided for @chartNotExaminedLegend.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخانة الفارغة تعني أن السن لم يُفحص بعد، وليست سليمة.'**
+  String get chartNotExaminedLegend;
+
+  /// No description provided for @chartEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُفحص أي سن بعد. اضغط على سن لتسجيل حالته.'**
+  String get chartEmpty;
+
+  /// No description provided for @needsTreatmentChip.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما يحتاج علاجًا'**
+  String get needsTreatmentChip;
+
+  /// No description provided for @needsTreatmentNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد أسنان تحتاج علاجًا.'**
+  String get needsTreatmentNone;
+
+  /// No description provided for @chartFilterOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على العدّاد نفسه مرة أخرى لإلغاء التصفية.'**
+  String get chartFilterOff;
+
+  /// No description provided for @notExamined.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُفحص'**
+  String get notExamined;
+
+  /// No description provided for @toothCellSemantics.
+  ///
+  /// In ar, this message translates to:
+  /// **'السن {code}: {state}'**
+  String toothCellSemantics(String code, String state);
+
+  /// No description provided for @needsTreatmentSuffix.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج علاجًا'**
+  String get needsTreatmentSuffix;
+
+  /// No description provided for @toothStateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحالة'**
+  String get toothStateTitle;
+
+  /// No description provided for @toothSurfacesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسطح'**
+  String get toothSurfacesTitle;
+
+  /// No description provided for @toothSurfacesNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أسطح لسن مفقود أو زرعة.'**
+  String get toothSurfacesNone;
+
+  /// No description provided for @toothSurfacesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على الأسطح المصابة.'**
+  String get toothSurfacesHint;
+
+  /// No description provided for @toothNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة (اختياري)'**
+  String get toothNote;
+
+  /// No description provided for @toothHistory.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل هذا السن'**
+  String get toothHistory;
+
+  /// No description provided for @toothHistoryEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُفحص هذا السن بعد.'**
+  String get toothHistoryEmpty;
+
+  /// No description provided for @toothHistoryFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل سجل هذا السن.'**
+  String get toothHistoryFailed;
+
+  /// No description provided for @toothChangeBy.
+  ///
+  /// In ar, this message translates to:
+  /// **'{state} · {who} · {when}'**
+  String toothChangeBy(String state, String who, String when);
+
+  /// No description provided for @saveToothState.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ حالة السن'**
+  String get saveToothState;
+
+  /// No description provided for @toothChooseState.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر حالة السن ثم احفظ.'**
+  String get toothChooseState;
+
+  /// No description provided for @toothSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت حالة السن {code}'**
+  String toothSaved(String code);
+
+  /// No description provided for @toothStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت بيانات هذا السن منذ فتحته. حُدِّث المخطط؛ راجع الحالة ثم احفظ.'**
+  String get toothStale;
+
+  /// No description provided for @toothSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ حالة السن. حاول مجددًا.'**
+  String get toothSaveFailed;
+
+  /// No description provided for @toothReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'**
+  String get toothReadOnly;
+
+  /// No description provided for @recordTreatment.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل معالجة'**
+  String get recordTreatment;
+
+  /// No description provided for @visitToothHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المعالجات التي تضيفها هنا تُسجَّل على السن {code}.'**
+  String visitToothHint(String code);
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
