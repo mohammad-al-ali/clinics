@@ -34,3 +34,24 @@ python -m http.server 8772 --bind 127.0.0.1 --directory build/web-demo
 ```
 
 The web platform exists only for this review; the product is the Android app.
+
+## The APK is built on GitHub
+
+`.github/workflows/admin-release.yml` runs on every push that touches `admin/` or `packages/`, and by hand
+(Actions, "admin-release", "Run workflow"). It analyses and tests the app, builds a release APK for arm64 phones,
+signs it, checks that the signature is the admin key's, and attaches the APK, its SHA-256 and `RELEASE.txt` to the run
+as the artifact `clinics-admin-apk` (kept 14 days). Nothing is published: only someone with access to the private
+repository can download it.
+
+- **Server address:** repository variable `ADMIN_API_BASE` (`https://host`), or else `https://<PILOT_HOST>`. A native
+  build has no other way to find the server.
+- **Version:** `versionName` comes from `pubspec.yaml`; `versionCode` is the run number, so a newer build always
+  installs over an older one.
+- **Signing key:** the admin app's own, not the doctors' app's. Created once with
+  `scripts/New-AndroidKeystore.ps1 -App admin -SetGitHubSecrets`, which stores the four `ADMIN_ANDROID_*` secrets.
+  Without them the job stops and says which one is missing. **Keep a copy of `.local/android-signing` off the laptop:**
+  if the key is lost, the installed app can never be updated, only uninstalled and installed again.
+- **Updates:** the app has no in-app update check (and no `version.json`): there is one user and no public host for
+  it. To update, download the newer APK from GitHub and install it over the old one.
+- **To get the APK on the phone:** `gh run download <run id> --name clinics-admin-apk`, or the run's page in a
+  browser signed in to GitHub; compare the file with its `.sha256` before installing.
