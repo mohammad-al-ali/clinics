@@ -10,7 +10,6 @@ import 'package:clinics_mobile/patients/prescription_form.dart';
 import 'package:clinics_mobile/patients/prescriptions.dart';
 import 'package:clinics_mobile/prescriptions.dart';
 import 'package:clinics_mobile/theme.dart';
-import 'package:clinics_mobile/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
