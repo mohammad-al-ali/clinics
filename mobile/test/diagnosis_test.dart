@@ -117,8 +117,9 @@ Future<void> setSize(WidgetTester tester, Size size) async {
   addTearDown(tester.view.resetViewInsets);
 }
 
+// A new key each time: a second call must build a fresh app, not reuse the route the first one left open.
 MaterialApp appOf(Widget home, Brightness brightness) => MaterialApp(
-  locale: const Locale('ar'), supportedLocales: Strings.supportedLocales,
+  key: UniqueKey(), locale: const Locale('ar'), supportedLocales: Strings.supportedLocales,
   localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
   theme: clinicsTheme(brightness), home: home,
 );
@@ -388,14 +389,16 @@ void main() {
       final forms = await store.diagnosisForms('p1');
       expect((requests.single.method, requests.single.url.path), ('GET', '/api/patients/p1/diagnosis-forms'));
       final form = forms.single;
-      expect((form.id, form.version, form.completed, form.findingsCount), ('f-1', 2, false, isNull));
+      expect((form.id, form.version, form.completed), ('f-1', 2, false));
+      expect(form.findingsCount, isNull);
       expect(form.updatedAt.hour, 10, reason: '07:30 UTC is 10:30 in Baghdad');
     });
 
     test('one form is read with its answers', () async {
       final form = await store.diagnosisForm('p1', 'f-1');
       expect((requests.single.method, requests.single.url.path), ('GET', '/api/patients/p1/diagnosis-forms/f-1'));
-      expect((form.version, form.answers), (2, {'pain': 'MILD'}));
+      expect(form.version, 2);
+      expect(form.answers, {'pain': 'MILD'});
     });
 
     test('saving sends the template, the answers, the version read and complete, and a visit only when there is one', () async {
@@ -550,7 +553,9 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await tapVisible(tester, 'إضافة سن');
         await pickCode(tester, '36');
-        await tapText(tester, 'نخر عميق');
+        // The row of the first round shows the same label behind the sheet: choose inside the sheet.
+        await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('نخر عميق')));
+        await tester.pumpAndSettle();
       }
       expect(find.text('هذا التشخيص مسجّل لهذا السن.'), findsOneWidget);
       expect(find.byTooltip('حذف هذا السن من التشخيص'), findsOneWidget, reason: 'One row only');
@@ -868,7 +873,7 @@ void main() {
       expect(find.text('التشخيص'), findsNothing);
     });
 
-    testWidgets('six tabs stay readable: two rows of three on a phone, one row on a wide window, all inside the screen',
+    testWidgets('six tabs stay in one row, all inside the screen, on a phone and on a wide window',
         (tester) async {
       for (final size in const [Size(360, 640), Size(390, 844), Size(1280, 720)]) {
         await openRecord(tester, DemoClinicStore(day), size);
@@ -880,7 +885,7 @@ void main() {
           expect(box.right, lessThanOrEqualTo(size.width), reason: '$label at $size');
           tops.add(box.top.roundToDouble());
         }
-        expect(tops, hasLength(size.width < 600 ? 2 : 1), reason: 'rows at $size');
+        expect(tops, hasLength(1), reason: 'one row at $size');
         expect(tester.takeException(), isNull, reason: '$size');
       }
     });
