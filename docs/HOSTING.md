@@ -111,7 +111,6 @@ What happened, from the owner's session. Nothing here is a credential, and accou
   with 80, 443 and 22 open to anyone (SSH by key only because the owner's address changes). Estimated at
   USD 9 to 13 a month while running; an estimate from list prices, not a bill. Check Bills after the first day.
 - **Deployment.** `deploy/pilot` and `scripts/Package-Pilot.ps1`. The compose memory limits are untested estimates for a
-  1 GiB host. Not yet deployed when this was written.
-- **Open.** Whether the stack runs well in 1 GiB; whether `docker.io` and `docker-compose-v2` exist on Ubuntu 26.04;
-  that Let's Encrypt issues a certificate for an `sslip.io` name; and the host name for the long run (a domain
+  1 GiB host. Deployed on 2026-12-20 by the GitHub Actions pipeline (`.github/workflows/pilot.yml`): health 200 over HTTPS, so the `sslip.io` certificate and the Ubuntu 26.04 Docker packages are confirmed. Memory under load is still unmeasured.
+- **Open.** Whether the stack runs well in 1 GiB; the host name for the long run (a domain
   the owner owns).

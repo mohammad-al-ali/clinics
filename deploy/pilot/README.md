@@ -54,7 +54,8 @@ Notes:
   10 to 20 minutes (Flutter is downloaded each time); check Settings, Billing before relying on it.
   GitHub charges nothing unless a payment method and a spending limit are set up.
 - Actions are pinned to a commit and only GitHub's own actions are used. To update one, look up the new commit.
-- Not run yet: the workflow has been checked for syntax only. The first run is the real test.
+- Verified on 2026-12-20: a manual run (Build, then Deploy) from `feature/voice-assistant` succeeded, `/api/health` answered 200 over HTTPS with a Let's Encrypt certificate for the `sslip.io` name, and Docker 29 and Compose 2.40 installed from Ubuntu 26.04's own packages. Right after start the three containers used about 260 MiB and the host had 430 MiB of swap in use; a load test was not done, so 1 GiB is plausible, not proven.
+- The secrets above were added as repository secrets, not environment secrets, which the workflow also accepts.
 
 ## 2. Prepare the host once
 
