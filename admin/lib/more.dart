@@ -24,6 +24,9 @@ class MorePage extends StatelessWidget {
         ListTile(key: const ValueKey('open-payments'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.payments_rounded), title: Text(t.payments), subtitle: Text(t.paymentsHint),
             onTap: () => open(PaymentsPage(api: api))),
+        ListTile(key: const ValueKey('open-account'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.shield_rounded), title: Text(t.account), subtitle: Text(t.accountHint),
+            onTap: () => open(AccountPage(api: api, onSignOut: onSignOut))),
         ListTile(key: const ValueKey('open-audit'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history_rounded), title: Text(t.audit), subtitle: Text(t.auditHint),
             onTap: () => open(AuditPage(api: api))),
@@ -108,6 +111,20 @@ class PaymentsPage extends StatelessWidget {
   const PaymentsPage({super.key, required this.api});
   final AdminApi api;
 
+  Future<void> _void(BuildContext context, Payment payment, Future<void> Function() reload) async {
+    final t = context.t;
+    final reason = await askText(context, title: t.voidQuestion, hint: t.voidHint, action: t.voidPayment,
+        label: t.reasonOptional);
+    if (reason == null) return;
+    try {
+      await api.voidPayment(payment.id, reason: reason);
+      await reload();
+      if (context.mounted) showDone(context, t.paymentVoided);
+    } on AdminFailure catch (failure) {
+      if (context.mounted) showProblem(context, failure);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.t.payments)),
@@ -116,10 +133,104 @@ class PaymentsPage extends StatelessWidget {
       builder: (context, rows, reload) => ListView(padding: const EdgeInsets.all(16), children: [
         if (rows.isEmpty) Padding(padding: const EdgeInsets.all(24),
             child: Text(context.t.noPayments, textAlign: TextAlign.center)),
-        for (final row in rows) Panel(child: PaymentLine(row.payment, clinicName: row.clinicName)),
+        for (final row in rows) Panel(child: PaymentLine(row.payment, clinicName: row.clinicName,
+            onVoid: () => _void(context, row.payment, reload))),
       ]),
     )),
   );
+}
+
+/// The owner's own sign-in: a new password, and new recovery codes. Both ask for a fresh authenticator code.
+class AccountPage extends StatefulWidget {
+  const AccountPage({super.key, required this.api, required this.onSignOut});
+  final AdminApi api;
+  final Future<void> Function() onSignOut;
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  final form = GlobalKey<FormState>();
+  final current = TextEditingController();
+  final next = TextEditingController();
+  final repeat = TextEditingController();
+  final code = TextEditingController();
+  bool busy = false;
+  String? problem;
+
+  @override
+  void dispose() {
+    current.dispose();
+    next.dispose();
+    repeat.dispose();
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changePassword() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() { busy = true; problem = null; });
+    try {
+      await widget.api.stepUp(code.text);
+      await widget.api.changePassword(current.text, next.text);
+      if (!mounted) return;
+      // Every token ended with the change: back to sign-in.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      await widget.onSignOut();
+    } on AdminFailure catch (failure) {
+      if (mounted) setState(() { busy = false; problem = failure.message; code.clear(); });
+    }
+  }
+
+  Future<void> _renewCodes() async {
+    final t = context.t;
+    final typed = await askText(context, title: t.renewCodes, hint: t.renewCodesHint, action: t.renewCodes,
+        label: t.authCode, latin: true, maxLength: 20);
+    if (typed == null || typed.trim().isEmpty || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await widget.api.stepUp(typed);
+      final codes = await widget.api.renewRecoveryCodes();
+      if (mounted) await showOnce(context, title: t.recoveryTitle, hint: t.recoveryHint, text: codes.join('\n'));
+    } on AdminFailure catch (failure) {
+      if (mounted) showProblem(context, failure);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    String? required(String? value) => value == null || value.isEmpty ? t.required : null;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.account)),
+      body: SafeArea(child: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+        Panel(title: t.changePassword, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field(id: 'password-current', label: t.currentPassword, controller: current, latin: true, obscure: true,
+              maxLength: 72, enabled: !busy, validator: required),
+          Field(id: 'password-new', label: t.newPassword, controller: next, latin: true, obscure: true, maxLength: 72,
+              enabled: !busy, helper: t.passwordRule,
+              validator: (value) => value == null || value.length < 12 ? t.passwordRule : null),
+          Field(id: 'password-repeat', label: t.repeatPassword, controller: repeat, latin: true, obscure: true,
+              maxLength: 72, enabled: !busy, validator: (value) => value == next.text ? null : t.passwordsDiffer),
+          Field(id: 'password-code', label: t.authCode, controller: code, latin: true, maxLength: 20, enabled: !busy,
+              validator: required),
+          if (problem case final text?) Problem(text),
+          FilledButton(key: const ValueKey('password-save'), onPressed: busy ? null : _changePassword,
+              child: Text(busy ? t.wait : t.changePassword)),
+          const SizedBox(height: 6),
+          Text(t.passwordChangedHint, style: TextStyle(color: context.glass.ink2, fontSize: 14)),
+        ])),
+        Panel(title: t.recoveryTitle, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t.renewCodesAbout, style: TextStyle(color: context.glass.ink2, height: 1.6)),
+          const SizedBox(height: 10),
+          OutlinedButton(key: const ValueKey('renew-codes'), onPressed: busy ? null : _renewCodes, child: Text(t.renewCodes)),
+        ])),
+      ]))),
+    );
+  }
 }
 
 class AuditPage extends StatelessWidget {
@@ -142,6 +253,11 @@ class AuditPage extends StatelessWidget {
       'PLAN_UPDATED' => t.auditPlanUpdated,
       'CLINIC_ACTIVATED' => t.auditClinicActivated,
       'ACTIVATION_CODE_CREATED' => t.auditCodeCreated,
+      'PAYMENT_VOIDED' => t.auditPaymentVoided,
+      'ACTIVATION_CODE_CANCELLED' => t.auditCodeCancelled,
+      'DOCTOR_PIN_RESET' => t.auditPinReset,
+      'ADMIN_PASSWORD_CHANGED' => t.auditPasswordChanged,
+      'ADMIN_RECOVERY_CODES_RENEWED' => t.auditCodesRenewed,
       _ => action,
     };
   }

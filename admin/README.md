@@ -15,6 +15,14 @@ flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-
 
 The server needs `CLINICS_SECRET_KEY`, `CLINICS_ADMIN_USERNAME`, and `CLINICS_ADMIN_PASSWORD` (backend/README).
 
+## Corrections
+
+On a clinic's page: free extension (days added with no payment), a new PIN for a doctor who forgot his (asks for a
+fresh authenticator code), the clinic's unused activation codes with a cancel button each, voiding a payment recorded
+by mistake (it stays listed, struck through, and leaves revenue; the licence is not changed), and lifting a final
+revocation (the clinic becomes expired and needs activating). Under More, «حسابي» changes the owner's password (which
+signs him out everywhere) and issues new recovery codes.
+
 ## Reviewing the screens without a server
 
 A build made with `--dart-define=ADMIN_DEMO=true` talks to an in-memory stand-in with invented clinics

@@ -40,7 +40,17 @@ public class Subscriptions {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Payment(String id, String clinicId, String planId, String planName, BigDecimal amount, Currency currency,
-                          Instant periodStart, Instant periodEnd, Source source, String note, Instant createdAt) {}
+                          Instant periodStart, Instant periodEnd, Source source, String note, Instant createdAt,
+                          Instant voidedAt, String voidReason) {}
+
+    /** A code not yet entered. {@code hint} is its last four characters; the code itself is not kept. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PendingCode(String id, String hint, String planName, BigDecimal amount, Currency currency,
+                              Instant createdAt, Instant expiresAt) {}
+
+    /** The columns of a payment, in the order {@link #payment} reads them; {@code p} is the payment, {@code s} its plan. */
+    public static final String PAYMENT_COLUMNS = "p.id, p.clinic_id, p.plan_id, s.name, p.amount, p.currency, p.period_start, "
+            + "p.period_end, p.source, p.note, p.created_at, p.voided_at, p.void_reason";
 
     /** The raw code is returned once, here, and never again; the database has only its hash. */
     public record IssuedCode(String code, Instant expiresAt, Plan plan, BigDecimal amount, Currency currency) {}
@@ -139,21 +149,39 @@ public class Subscriptions {
                 .param("currency", currency.name()).param("start", utc(start)).param("end", utc(end))
                 .param("source", source.name()).param("admin", adminId).param("note", note).param("now", created).update();
         return new Payment(id, clinicId, plan.id(), plan.name(), amount, currency, start, end, source, note,
-                created.toInstant(ZoneOffset.UTC));
+                created.toInstant(ZoneOffset.UTC), null, null);
     }
 
-    /** The clinic's activations, newest first. */
+    /** The clinic's activations, newest first, voided ones included. */
     public List<Payment> payments(String clinicId, int limit) {
-        return jdbc.sql("""
-                SELECT p.id, p.clinic_id, p.plan_id, s.name, p.amount, p.currency, p.period_start, p.period_end, p.source,
-                       p.note, p.created_at
-                FROM subscription_payment p JOIN subscription_plan s ON s.id = p.plan_id
+        return jdbc.sql("SELECT " + PAYMENT_COLUMNS + """
+                 FROM subscription_payment p JOIN subscription_plan s ON s.id = p.plan_id
                 WHERE p.clinic_id = :clinic ORDER BY p.created_at DESC, p.id LIMIT :limit
-                """).param("clinic", clinicId).param("limit", limit)
-                .query((rs, row) -> new Payment(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getBigDecimal(5), Currency.valueOf(rs.getString(6)), instant(rs.getObject(7, LocalDateTime.class)),
-                        instant(rs.getObject(8, LocalDateTime.class)), Source.valueOf(rs.getString(9)), rs.getString(10),
-                        instant(rs.getObject(11, LocalDateTime.class)))).list();
+                """).param("clinic", clinicId).param("limit", limit).query(Subscriptions::payment).list();
+    }
+
+    public static Payment payment(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
+        return new Payment(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBigDecimal(5),
+                Currency.valueOf(rs.getString(6)), instant(rs.getObject(7, LocalDateTime.class)),
+                instant(rs.getObject(8, LocalDateTime.class)), Source.valueOf(rs.getString(9)), rs.getString(10),
+                instant(rs.getObject(11, LocalDateTime.class)), instant(rs.getObject(12, LocalDateTime.class)), rs.getString(13));
+    }
+
+    /**
+     * Marks a payment recorded by mistake as void, so revenue no longer counts it. The row stays. The clinic's licence
+     * is not touched: what the activation gave is taken back, when it should be, by setting the licence.
+     */
+    @Transactional
+    public Payment voidPayment(String paymentId, String reason, String adminId) {
+        String why = note(reason);
+        int changed = jdbc.sql("UPDATE subscription_payment SET voided_at = :now, voided_by = :admin, void_reason = :why "
+                        + "WHERE id = :id AND voided_at IS NULL")
+                .param("now", now()).param("admin", adminId).param("why", why).param("id", paymentId).update();
+        Payment payment = jdbc.sql("SELECT " + PAYMENT_COLUMNS
+                        + " FROM subscription_payment p JOIN subscription_plan s ON s.id = p.plan_id WHERE p.id = :id")
+                .param("id", paymentId).query(Subscriptions::payment).optional().orElseThrow(ApiException::notFound);
+        if (changed == 0) throw ApiException.conflict("ALREADY_VOIDED", "This payment is already void.");
+        return payment;
     }
 
     // ---- Codes ----
@@ -170,9 +198,11 @@ public class Subscriptions {
         LocalDateTime now = now();
         LocalDateTime expires = now.plus(CODE_LIFE);
         jdbc.sql("""
-                INSERT INTO activation_code (id, code_hash, clinic_id, plan_id, amount, currency, note, created_by, created_at, expires_at)
-                VALUES (:id, :hash, :clinic, :plan, :amount, :currency, :note, :admin, :now, :expires)
-                """).param("id", UUID.randomUUID().toString()).param("hash", hash(raw.toString())).param("clinic", clinicId)
+                INSERT INTO activation_code (id, code_hash, code_hint, clinic_id, plan_id, amount, currency, note, created_by,
+                                             created_at, expires_at)
+                VALUES (:id, :hash, :hint, :clinic, :plan, :amount, :currency, :note, :admin, :now, :expires)
+                """).param("id", UUID.randomUUID().toString()).param("hash", hash(raw.toString()))
+                .param("hint", raw.substring(CODE_LENGTH - 4)).param("clinic", clinicId)
                 .param("plan", plan.id()).param("amount", amount).param("currency", currency.name())
                 .param("note", note(terms.note())).param("admin", adminId).param("now", now).param("expires", expires).update();
         String shown = raw.substring(0, 4) + "-" + raw.substring(4, 8) + "-" + raw.substring(8);
@@ -208,6 +238,28 @@ public class Subscriptions {
     public int cancelCodes(String clinicId) {
         return jdbc.sql("UPDATE activation_code SET cancelled_at = :now WHERE clinic_id = :clinic AND used_at IS NULL AND cancelled_at IS NULL")
                 .param("now", now()).param("clinic", clinicId).update();
+    }
+
+    /** The clinic's codes that can still be entered, newest first. */
+    public List<PendingCode> pendingCodes(String clinicId) {
+        return jdbc.sql("""
+                SELECT c.id, c.code_hint, s.name, c.amount, c.currency, c.created_at, c.expires_at
+                FROM activation_code c JOIN subscription_plan s ON s.id = c.plan_id
+                WHERE c.clinic_id = :clinic AND c.used_at IS NULL AND c.cancelled_at IS NULL AND c.expires_at > :now
+                ORDER BY c.created_at DESC, c.id
+                """).param("clinic", clinicId).param("now", now())
+                .query((rs, row) -> new PendingCode(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
+                        Currency.valueOf(rs.getString(5)), instant(rs.getObject(6, LocalDateTime.class)),
+                        instant(rs.getObject(7, LocalDateTime.class)))).list();
+    }
+
+    /** Cancels one unused code of the clinic. 404 when it is not one of them, or was used, cancelled, or has expired. */
+    @Transactional
+    public void cancelCode(String clinicId, String codeId) {
+        int changed = jdbc.sql("UPDATE activation_code SET cancelled_at = :now WHERE id = :id AND clinic_id = :clinic "
+                        + "AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > :now")
+                .param("now", now()).param("id", codeId).param("clinic", clinicId).update();
+        if (changed == 0) throw ApiException.notFound();
     }
 
     // ---- helpers ----

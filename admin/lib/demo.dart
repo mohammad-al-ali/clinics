@@ -61,6 +61,7 @@ class _Demo {
   final clinics = <Map<String, dynamic>>[];
   final payments = <Map<String, dynamic>>[];
   final audits = <Map<String, dynamic>>[];
+  final pending = <Map<String, dynamic>>[];
   final plans = <Map<String, dynamic>>[
     {'id': 'p1', 'name': 'شهري', 'durationDays': 30, 'price': 25, 'currency': 'USD', 'active': true},
     {'id': 'p2', 'name': 'سنوي', 'durationDays': 365, 'price': 250, 'currency': 'USD', 'active': true},
@@ -107,6 +108,7 @@ class _Demo {
   Map<String, dynamic> _details(Map<String, dynamic> row) => {
     'clinic': _clinic(row), 'events': (row['events'] as List).reversed.toList(),
     'payments': payments.where((payment) => payment['clinicId'] == row['id']).toList().reversed.toList(),
+    'codes': pending.where((code) => code['clinicId'] == row['id']).toList().reversed.toList(),
   };
 
   void _change(Map<String, dynamic> row, Map<String, dynamic> stored, {String? reason}) {
@@ -119,6 +121,7 @@ class _Demo {
   List<Map<String, dynamic>> _totals(Iterable<Map<String, dynamic>> rows) {
     final totals = <String, Map<String, dynamic>>{};
     for (final row in rows) {
+      if (row['voidedAt'] != null) continue;
       final total = totals.putIfAbsent(row['currency'] as String,
           () => {'currency': row['currency'], 'amount': 0, 'payments': 0});
       total['amount'] = (total['amount'] as num) + (row['amount'] as num);
@@ -178,6 +181,9 @@ class _Demo {
       const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       final seed = now.microsecondsSinceEpoch + codes++;
       final text = [for (var i = 0; i < 12; i++) letters[(seed ~/ (i + 1) + i * 7) % letters.length]].join();
+      pending.add({'id': 'code${codes}', 'clinicId': row['id'], 'hint': text.substring(8), 'planName': plan['name'],
+        'amount': amount, 'currency': currency, 'createdAt': now.toIso8601String(),
+        'expiresAt': now.add(const Duration(days: 7)).toIso8601String()});
       audit('ACTIVATION_CODE_CREATED', 'clinic=${row['name']} plan=${plan['name']}');
       return _json({'code': '${text.substring(0, 4)}-${text.substring(4, 8)}-${text.substring(8)}',
         'expiresAt': now.add(const Duration(days: 7)).toIso8601String(), 'plan': plan, 'amount': amount,
@@ -212,6 +218,16 @@ class _Demo {
         if (body['code'] != '123456') return _problem(401, 'INVALID_CODE');
         steppedUp = true;
         return http.Response('', 204);
+      case 'POST auth/password':
+        if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        if ((body['newPassword'] as String).length < 12) return _problem(400, 'WEAK_PASSWORD');
+        audit('ADMIN_PASSWORD_CHANGED', null);
+        return http.Response('', 204);
+      case 'POST auth/recovery-codes':
+        if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        audit('ADMIN_RECOVERY_CODES_RENEWED', null);
+        return _json(['K3M9P-X2QAT', 'B7WNE-4HDRV', 'T5GYC-9LQ2M', 'R8ZPA-6JKXD', 'N2VHT-3BCWE', 'Q4DMS-7FYGU',
+          'H6XKL-5RNPB', 'W9CJE-2TAVM']);
       case 'POST auth/logout':
         return http.Response('', 204);
       case 'GET dashboard':
@@ -244,6 +260,22 @@ class _Demo {
       audit('PLAN_UPDATED', 'plan=${plan['name']}');
       return _json(plan);
     }
+    if (parts.length == 3 && parts[0] == 'payments' && parts[2] == 'void') {
+      final payment = payments.where((payment) => payment['id'] == parts[1]).firstOrNull;
+      if (payment == null) return _problem(404, 'NOT_FOUND');
+      if (payment['voidedAt'] != null) return _problem(409, 'ALREADY_VOIDED');
+      payment['voidedAt'] = DateTime.now().toUtc().toIso8601String();
+      if (body['reason'] != null) payment['voidReason'] = body['reason'];
+      audit('PAYMENT_VOIDED', '${payment['amount']} ${payment['currency']}');
+      return _json(payment);
+    }
+    if (parts.length == 4 && parts[0] == 'clinics' && parts[2] == 'activation-codes' && request.method == 'DELETE') {
+      final before = pending.length;
+      pending.removeWhere((code) => code['id'] == parts[3] && code['clinicId'] == parts[1]);
+      if (pending.length == before) return _problem(404, 'NOT_FOUND');
+      audit('ACTIVATION_CODE_CANCELLED', null);
+      return http.Response('', 204);
+    }
     if (parts.length >= 2 && parts[0] == 'clinics') {
       final row = clinics.where((row) => row['id'] == parts[1]).firstOrNull;
       if (row == null) return _problem(404, 'NOT_FOUND');
@@ -254,6 +286,23 @@ class _Demo {
           return _activate(row, body, code: false);
         case ('POST', 'activation-codes'):
           return _activate(row, body, code: true);
+        case ('POST', 'extension'):
+          final stored = Map<String, dynamic>.from(row['stored'] as Map);
+          final key = stored['status'] == 'TRIAL' ? 'trialEndsAt' : 'validUntil';
+          if ((stored['status'] != 'TRIAL' && stored['status'] != 'ACTIVE') || stored[key] == null) {
+            return _problem(400, 'VALIDATION_FAILED');
+          }
+          final end = DateTime.parse(stored[key] as String);
+          final now = DateTime.now().toUtc();
+          stored[key] = (end.isAfter(now) ? end : now).add(Duration(days: body['days'] as int)).toIso8601String();
+          _change(row, stored..remove('updatedAt'), reason: 'extended ${body['days']} days');
+          audit('LICENSE_CHANGED', 'clinic=${row['name']} extended ${body['days']} days');
+          return _json(_details(row));
+        case ('PUT', 'doctor-pin'):
+          if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+          steppedUp = false;
+          audit('DOCTOR_PIN_RESET', 'clinic=${row['name']}');
+          return http.Response('', 204);
         case ('PUT', 'license'):
           if (body['status'] == 'REVOKED' && !steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
           steppedUp = false;

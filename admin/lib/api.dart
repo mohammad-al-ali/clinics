@@ -15,6 +15,9 @@ String? adminMessage(String code) => switch (code) {
   'ADMIN_NOT_CONFIGURED' => 'الخادم غير مجهّز لتطبيق الإدارة بعد (مفتاح الخادم غير مضبوط).',
   'ALREADY_ENROLLED' => 'تطبيق المصادقة مُعدّ من قبل. سجّل الدخول من جديد.',
   'ENROLMENT_NOT_STARTED' => 'ابدأ إعداد تطبيق المصادقة من جديد.',
+  'ALREADY_VOIDED' => 'هذه الدفعة ملغاة من قبل.',
+  'INVALID_CURRENT_PASSWORD' => 'كلمة المرور الحالية غير صحيحة.',
+  'WEAK_PASSWORD' => 'اختر رمزًا أو كلمة مرور أقوى: رمز الطبيب ثمانية أرقام غير متكررة ولا متتابعة، وكلمة مرور الإدارة 12 حرفًا على الأقل.',
   'VALIDATION_FAILED' => 'راجع القيم المدخلة.',
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود.',
   'NOT_FOUND' => 'السجل غير موجود.',
@@ -120,6 +123,16 @@ class AdminApi {
 
   Future<void> stepUp(String code) => _send('POST', '/admin/api/auth/step-up', body: {'code': code.trim()});
 
+  /// Needs [stepUp] first. Every token ends with it, so the app goes back to sign-in.
+  Future<void> changePassword(String current, String next) async {
+    await _send('POST', '/admin/api/auth/password', body: {'currentPassword': current, 'newPassword': next});
+    _token = null;
+  }
+
+  /// Needs [stepUp] first. The old codes stop working.
+  Future<List<String>> renewRecoveryCodes() async =>
+      [for (final item in await _send('POST', '/admin/api/auth/recovery-codes') as List) item as String];
+
   Future<void> logout() async {
     try {
       await _send('POST', '/admin/api/auth/logout');
@@ -164,6 +177,21 @@ class AdminApi {
 
   Future<IssuedCode> issueCode(String id, ActivationTerms terms) async => IssuedCode.fromJson(
       await _send('POST', '/admin/api/clinics/$id/activation-codes', body: terms.toJson()) as Map);
+
+  /// Adds days to the trial or the paid period, with no payment.
+  Future<ClinicDetails> extend(String id, int days, {String? reason}) async => ClinicDetails.fromJson(
+      await _send('POST', '/admin/api/clinics/$id/extension',
+          body: {'days': days, if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()}) as Map);
+
+  /// Needs [stepUp] first.
+  Future<void> resetDoctorPin(String id, String pin) => _send('PUT', '/admin/api/clinics/$id/doctor-pin', body: {'pin': pin});
+
+  Future<void> cancelCode(String clinicId, String codeId) =>
+      _send('DELETE', '/admin/api/clinics/$clinicId/activation-codes/$codeId');
+
+  /// Takes a payment recorded by mistake out of revenue. The licence is not changed.
+  Future<void> voidPayment(String paymentId, {String? reason}) => _send('POST', '/admin/api/payments/$paymentId/void',
+      body: {if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()});
 
   // ---- plans and settings ----
 

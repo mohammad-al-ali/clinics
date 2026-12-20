@@ -83,13 +83,15 @@ class LicenseEvent {
 
 class Payment {
   const Payment({required this.id, required this.planName, required this.amount, required this.currency,
-    required this.periodStart, required this.periodEnd, required this.source, required this.createdAt, this.note});
+    required this.periodStart, required this.periodEnd, required this.source, required this.createdAt, this.note,
+    this.voidedAt, this.voidReason});
 
   factory Payment.fromJson(Map input) => Payment(
       id: input['id'] as String, planName: input['planName'] as String, amount: _amount(input['amount']),
       currency: input['currency'] as String, periodStart: _time(input['periodStart'])!,
       periodEnd: _time(input['periodEnd'])!, source: input['source'] as String,
-      createdAt: _time(input['createdAt'])!, note: input['note'] as String?);
+      createdAt: _time(input['createdAt'])!, note: input['note'] as String?,
+      voidedAt: _time(input['voidedAt']), voidReason: input['voidReason'] as String?);
 
   final String id;
   final String planName;
@@ -101,6 +103,29 @@ class Payment {
   final String source;
   final DateTime createdAt;
   final String? note;
+
+  /// Set when the owner voided the payment; revenue does not count it.
+  final DateTime? voidedAt;
+  final String? voidReason;
+
+  bool get voided => voidedAt != null;
+}
+
+/// An activation code the doctor has not entered yet. Only its last characters are known.
+class PendingCode {
+  const PendingCode({required this.id, required this.planName, required this.amount, required this.currency,
+    required this.expiresAt, this.hint});
+
+  factory PendingCode.fromJson(Map input) => PendingCode(id: input['id'] as String, hint: input['hint'] as String?,
+      planName: input['planName'] as String, amount: _amount(input['amount']), currency: input['currency'] as String,
+      expiresAt: _time(input['expiresAt'])!);
+
+  final String id;
+  final String? hint;
+  final String planName;
+  final double amount;
+  final String currency;
+  final DateTime expiresAt;
 }
 
 class PaymentRow {
@@ -112,16 +137,20 @@ class PaymentRow {
 }
 
 class ClinicDetails {
-  const ClinicDetails(this.clinic, this.events, this.payments);
+  const ClinicDetails(this.clinic, this.events, this.payments, this.codes);
 
   factory ClinicDetails.fromJson(Map input) => ClinicDetails(
       Clinic.fromJson(input['clinic'] as Map),
       [for (final item in input['events'] as List? ?? const []) LicenseEvent.fromJson(item as Map)],
-      [for (final item in input['payments'] as List? ?? const []) Payment.fromJson(item as Map)]);
+      [for (final item in input['payments'] as List? ?? const []) Payment.fromJson(item as Map)],
+      [for (final item in input['codes'] as List? ?? const []) PendingCode.fromJson(item as Map)]);
 
   final Clinic clinic;
   final List<LicenseEvent> events;
   final List<Payment> payments;
+
+  /// Codes that can still be entered.
+  final List<PendingCode> codes;
 }
 
 class Plan {

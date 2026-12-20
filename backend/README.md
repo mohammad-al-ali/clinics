@@ -268,6 +268,12 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   the amount sent); `POST /admin/api/clinics/{id}/activation-codes` returns a one-time code for that clinic, valid
   seven days, which the clinic's doctor enters at `POST /api/auth/license/activate`. A renewal before the end adds
   to the days left. Payment itself stays outside the product; `subscription_payment` is the owner's record.
+- **Corrections:** `POST /admin/api/clinics/{id}/extension` adds days with no payment;
+  `POST /admin/api/payments/{id}/void` takes a mistaken payment out of revenue (the row stays, the licence is not
+  changed); a clinic's unused codes are in its details (`codes`, last four characters only) and
+  `DELETE /admin/api/clinics/{id}/activation-codes/{codeId}` cancels one; `PUT /admin/api/clinics/{id}/doctor-pin`
+  replaces a forgotten PIN; `POST /admin/api/auth/password` and `POST /admin/api/auth/recovery-codes` renew the
+  administrator's own. The doctor's PIN, the password, and the recovery codes need a step-up first.
 - **Overview and revenue:** `GET /admin/api/dashboard?endingWithinDays=14` (clinics by state, the ones ending soon
   with days left, revenue per currency by Damascus calendar month and by plan) and `GET /admin/api/payments`.
   Each clinic in `GET /admin/api/clinics` carries `daysLeft`.

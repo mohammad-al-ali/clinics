@@ -125,29 +125,17 @@ class _ClinicPageState extends State<ClinicPage> {
         ])),
         actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.done))],
       ));
+      // The new code is now among the clinic's unused ones.
+      await loaded.currentState?.reload();
     } else {
       showDone(context, t.activated);
     }
   }
 
-  /// Asks before a change that stops the clinic; returns the reason typed, or null when cancelled.
-  Future<String?> _confirm(String title, String hint, String action, {bool code = false}) {
-    final reason = TextEditingController();
-    return showDialog<String>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(title),
-      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(hint),
-        const SizedBox(height: 12),
-        TextField(key: const ValueKey('confirm-input'), controller: reason, maxLength: code ? 20 : 200,
-            textDirection: code ? TextDirection.ltr : null,
-            decoration: InputDecoration(labelText: code ? dialog.t.code : dialog.t.reasonOptional, counterText: '')),
-      ])),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(dialog, reason.text), child: Text(action)),
-      ],
-    ));
-  }
+  /// Asks before a change that stops the clinic; returns the reason or the code typed, or null when cancelled.
+  Future<String?> _confirm(String title, String hint, String action, {bool code = false}) => askText(context,
+      title: title, hint: hint, action: action, label: code ? context.t.code : context.t.reasonOptional, latin: code,
+      maxLength: code ? 20 : 150);
 
   Future<void> _suspend(ClinicDetails details) async {
     final t = context.t;
@@ -179,6 +167,56 @@ class _ClinicPageState extends State<ClinicPage> {
       await widget.api.stepUp(code);
       await widget.api.setLicense(details.clinic.id, 'REVOKED');
     }, done: t.revoked);
+  }
+
+  /// More days with no payment: a gift, or more time to try.
+  Future<void> _extend(ClinicDetails details) async {
+    final t = context.t;
+    final typed = await askText(context, title: t.extendQuestion, hint: t.extendHint, action: t.extend,
+        label: t.daysToAdd, latin: true, maxLength: 4);
+    if (typed == null || !mounted) return;
+    final days = int.tryParse(typed.trim());
+    if (days == null || days < 1 || days > 3660) return showDone(context, t.planDaysInvalid);
+    await _run(() => widget.api.extend(details.clinic.id, days), done: t.extended(days));
+  }
+
+  /// A revoked clinic goes back to expired, so it can read and be activated again.
+  Future<void> _unrevoke(ClinicDetails details) async {
+    final t = context.t;
+    final reason = await _confirm(t.unrevokeQuestion, t.unrevokeHint, t.unrevoke);
+    if (reason == null) return;
+    await _run(() => widget.api.setLicense(details.clinic.id, 'EXPIRED', reason: reason), done: t.unrevoked);
+  }
+
+  Future<void> _resetPin(ClinicDetails details) async {
+    final t = context.t;
+    final typed = await showDialog<(String, String)>(context: context, builder: (_) => const _PinDialog());
+    if (typed == null) return;
+    await _run(() async {
+      await widget.api.stepUp(typed.$2);
+      await widget.api.resetDoctorPin(details.clinic.id, typed.$1);
+    }, done: t.doctorPinDone);
+  }
+
+  Future<void> _cancelCode(ClinicDetails details, PendingCode code) async {
+    final t = context.t;
+    final agreed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: Text(dialog.t.cancelCodeQuestion),
+      content: Text(dialog.t.cancelCodeHint),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.t.cancelCode)),
+      ],
+    ));
+    if (agreed != true) return;
+    await _run(() => widget.api.cancelCode(details.clinic.id, code.id), done: t.codeCancelled);
+  }
+
+  Future<void> _voidPayment(Payment payment) async {
+    final t = context.t;
+    final reason = await _confirm(t.voidQuestion, t.voidHint, t.voidPayment);
+    if (reason == null) return;
+    await _run(() => widget.api.voidPayment(payment.id, reason: reason), done: t.paymentVoided);
   }
 
   @override
@@ -221,13 +259,40 @@ class _ClinicPageState extends State<ClinicPage> {
               else
                 OutlinedButton.icon(key: const ValueKey('suspend'), onPressed: busy ? null : () => _suspend(details),
                     icon: const Icon(Icons.pause_rounded), label: Text(t.suspend)),
+              if (clinic.storedEnd != null && license.status != 'SUSPENDED') ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(key: const ValueKey('extend'), onPressed: busy ? null : () => _extend(details),
+                    icon: const Icon(Icons.more_time_rounded), label: Text(t.extend)),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(key: const ValueKey('reset-pin'), onPressed: busy ? null : () => _resetPin(details),
+                  icon: const Icon(Icons.password_rounded), label: Text(t.doctorPin)),
               TextButton(key: const ValueKey('revoke'), onPressed: busy ? null : () => _revoke(details),
                   style: TextButton.styleFrom(foregroundColor: context.glass.danger), child: Text(t.revoke)),
               const SizedBox(height: 8),
+            ] else ...[
+              OutlinedButton.icon(key: const ValueKey('unrevoke'), onPressed: busy ? null : () => _unrevoke(details),
+                  icon: const Icon(Icons.undo_rounded), label: Text(t.unrevoke)),
+              const SizedBox(height: 12),
             ],
+            if (details.codes.isNotEmpty) Panel(title: t.pendingCodes, child: Column(children: [
+              for (final code in details.codes) Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('••••-••••-${code.hint ?? '••••'}', textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                  Text('${code.planName} · ${money(code.amount, code.currency)} · ${t.validUntil(day(code.expiresAt))}',
+                      style: TextStyle(color: context.glass.ink2, fontSize: 13.5)),
+                ])),
+                TextButton(key: ValueKey('cancel-code-${code.hint}'), onPressed: busy ? null : () => _cancelCode(details, code),
+                    child: Text(t.cancelCode)),
+              ]),
+            ])),
             Panel(title: t.payments, child: details.payments.isEmpty
                 ? Text(t.noPayments, style: TextStyle(color: context.glass.ink2))
-                : Column(children: [for (final payment in details.payments) PaymentLine(payment)])),
+                : Column(children: [
+                    for (final payment in details.payments)
+                      PaymentLine(payment, onVoid: busy ? null : () => _voidPayment(payment)),
+                  ])),
             Panel(title: t.history, child: Column(children: [
               for (final event in details.events) Fact(
                   '${event.from == null ? '' : '${statusLabel(t, event.from!)} ← '}${statusLabel(t, event.to)}'
@@ -242,14 +307,18 @@ class _ClinicPageState extends State<ClinicPage> {
 }
 
 class PaymentLine extends StatelessWidget {
-  const PaymentLine(this.payment, {super.key, this.clinicName});
+  const PaymentLine(this.payment, {super.key, this.clinicName, this.onVoid});
   final Payment payment;
   final String? clinicName;
+
+  /// Offers to void the payment; left out for one already void.
+  final VoidCallback? onVoid;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final g = context.glass;
+    final struck = payment.voided ? TextDecoration.lineThrough : null;
     return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -260,10 +329,62 @@ class PaymentLine extends StatelessWidget {
             '${day(payment.createdAt)} ← ${day(payment.periodEnd)}',
           ].join(' · '), style: TextStyle(color: g.ink2, fontSize: 13.5)),
           if (payment.note case final note?) Text(note, style: TextStyle(color: g.ink2, fontSize: 13.5)),
+          if (payment.voided) Padding(padding: const EdgeInsets.only(top: 4), child: GlassTag(
+              [t.voided, ?payment.voidReason].join(': '), tone: GlassTone.danger)),
         ])),
-        Text(money(payment.amount, payment.currency), textDirection: TextDirection.ltr,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(money(payment.amount, payment.currency), textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, decoration: struck,
+                  color: payment.voided ? g.ink3 : null)),
+          if (!payment.voided && onVoid != null) TextButton(key: ValueKey('void-${payment.id}'), onPressed: onVoid,
+              style: TextButton.styleFrom(foregroundColor: g.danger, visualDensity: VisualDensity.compact),
+              child: Text(t.voidPayment)),
+        ]),
       ]));
+  }
+}
+
+/// The doctor's new PIN and a fresh authenticator code; pops with both.
+class _PinDialog extends StatefulWidget {
+  const _PinDialog();
+
+  @override
+  State<_PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<_PinDialog> {
+  final form = GlobalKey<FormState>();
+  final pin = TextEditingController();
+  final code = TextEditingController();
+
+  @override
+  void dispose() {
+    pin.dispose();
+    code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AlertDialog(
+      title: Text(t.doctorPin),
+      content: SizedBox(width: 360, child: Form(key: form, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          Text(t.doctorPinHint),
+          const SizedBox(height: 12),
+          Field(id: 'new-pin', label: t.newPin, controller: pin, latin: true, maxLength: 8,
+              validator: (value) => RegExp(r'^\d{8}$').hasMatch(value!.trim()) ? null : t.pinInvalid),
+          Field(id: 'pin-code', label: t.authCode, controller: code, latin: true, maxLength: 20,
+              validator: (value) => value!.trim().isEmpty ? t.required : null),
+        ])))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+        FilledButton(key: const ValueKey('pin-save'), onPressed: () {
+          if (form.currentState!.validate()) Navigator.pop(context, (pin.text.trim(), code.text.trim()));
+        }, child: Text(t.save)),
+      ],
+    );
   }
 }
 

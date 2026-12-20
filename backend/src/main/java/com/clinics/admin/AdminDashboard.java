@@ -23,7 +23,7 @@ import com.clinics.licensing.Subscriptions;
 
 /**
  * What the owner looks at first (D81): how many clinics are in each state, which ones end soon, and the revenue he
- * recorded. Revenue is the sum of {@code subscription_payment} amounts, per currency and never converted. Months are
+ * recorded. Revenue is the sum of the {@code subscription_payment} amounts that were not voided, per currency and never converted. Months are
  * the owner's calendar months (Asia/Damascus). Nothing of a clinic's patients or its own money is read.
  */
 @Service
@@ -96,7 +96,7 @@ public class AdminDashboard {
         var months = new LinkedHashMap<YearMonth, Map<Currency, Money>>();
         for (int back = MONTHS - 1; back >= 0; back--) months.put(current.minusMonths(back), new EnumMap<>(Currency.class));
         Instant from = current.minusMonths(MONTHS - 1).atDay(1).atStartOfDay(OWNER_ZONE).toInstant();
-        jdbc.sql("SELECT amount, currency, created_at FROM subscription_payment WHERE created_at >= :from")
+        jdbc.sql("SELECT amount, currency, created_at FROM subscription_payment WHERE created_at >= :from AND voided_at IS NULL")
                 .param("from", LocalDateTime.ofInstant(from, ZoneOffset.UTC))
                 .query(rs -> {
                     YearMonth month = YearMonth.from(rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC)
@@ -109,11 +109,12 @@ public class AdminDashboard {
                                 (had, add) -> new Money(currency, had.amount().add(add.amount()), had.payments() + 1));
                     }
                 });
-        List<Money> allTime = jdbc.sql("SELECT currency, SUM(amount), COUNT(*) FROM subscription_payment GROUP BY currency ORDER BY currency")
+        List<Money> allTime = jdbc.sql("SELECT currency, SUM(amount), COUNT(*) FROM subscription_payment WHERE voided_at IS NULL GROUP BY currency ORDER BY currency")
                 .query((rs, row) -> new Money(Currency.valueOf(rs.getString(1)), rs.getBigDecimal(2), rs.getLong(3))).list();
         List<PlanRevenue> byPlan = jdbc.sql("""
                 SELECT p.plan_id, s.name, p.currency, SUM(p.amount), COUNT(*) FROM subscription_payment p
-                JOIN subscription_plan s ON s.id = p.plan_id GROUP BY p.plan_id, s.name, p.currency ORDER BY s.name, p.currency
+                JOIN subscription_plan s ON s.id = p.plan_id WHERE p.voided_at IS NULL
+                GROUP BY p.plan_id, s.name, p.currency ORDER BY s.name, p.currency
                 """).query((rs, row) -> new PlanRevenue(rs.getString(1), rs.getString(2), Currency.valueOf(rs.getString(3)),
                 rs.getBigDecimal(4), rs.getLong(5))).list();
         List<Month> listed = months.entrySet().stream()
@@ -122,19 +123,13 @@ public class AdminDashboard {
                 allTime, listed, byPlan);
     }
 
-    /** Recorded activations of every clinic, newest first. */
+    /** Recorded activations of every clinic, newest first, voided ones included and marked. */
     public List<PaymentRow> payments(int limit) {
-        return jdbc.sql("""
-                SELECT p.id, p.clinic_id, p.plan_id, s.name, p.amount, p.currency, p.period_start, p.period_end, p.source,
-                       p.note, p.created_at, c.name AS clinic_name
+        return jdbc.sql("SELECT " + Subscriptions.PAYMENT_COLUMNS + """
+                , c.name AS clinic_name
                 FROM subscription_payment p JOIN subscription_plan s ON s.id = p.plan_id JOIN clinics c ON c.id = p.clinic_id
                 ORDER BY p.created_at DESC, p.id LIMIT :limit
                 """).param("limit", Math.max(1, Math.min(limit, 500)))
-                .query((rs, row) -> new PaymentRow(new Subscriptions.Payment(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getBigDecimal(5), Currency.valueOf(rs.getString(6)),
-                        rs.getObject(7, LocalDateTime.class).toInstant(ZoneOffset.UTC),
-                        rs.getObject(8, LocalDateTime.class).toInstant(ZoneOffset.UTC),
-                        Subscriptions.Source.valueOf(rs.getString(9)), rs.getString(10),
-                        rs.getObject(11, LocalDateTime.class).toInstant(ZoneOffset.UTC)), rs.getString(12))).list();
+                .query((rs, row) -> new PaymentRow(Subscriptions.payment(rs, row), rs.getString("clinic_name"))).list();
     }
 }

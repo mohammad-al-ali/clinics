@@ -65,6 +65,19 @@ public class PasswordService {
         if (session != null) stamps.remember(session, actor.accountId());
     }
 
+    /**
+     * Sets the PIN of a clinic's doctor who forgot it, on the administrator's word (D81). The caller proves who the
+     * administrator is and records it; this replaces the hash, so every open session of the doctor ends on its next
+     * request, and clears the sign-in counters of the account so a doctor who locked himself out can come in.
+     */
+    public void resetDoctorPin(String clinicId, String pin) {
+        String accountId = jdbc.sql("SELECT doctor_id FROM clinics WHERE id = :id").param("id", clinicId)
+                .query(String.class).optional().orElseThrow(ApiException::notFound);
+        String identifier = accounts.signInName(accountId);
+        transaction.executeWithoutResult(status -> accounts.changePassword(accountId, pin));
+        throttle.clear(identifier);
+    }
+
     /** A PIN typed in Arabic-Indic digits is compared as the Western digits it is stored as. */
     private boolean matches(String current, String hash) {
         if (passwords.matches(current, hash)) return true;

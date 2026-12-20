@@ -117,6 +117,12 @@ public class AdminAccounts {
         jdbc.sql("UPDATE admin_user SET totp_secret = :secret, totp_pending = NULL, totp_confirmed_at = :now, totp_last_step = :step WHERE id = :id")
                 .param("secret", box.seal(secret)).param("now", LocalDateTime.now(ZoneOffset.UTC)).param("step", step.getAsLong())
                 .param("id", adminId).update();
+        return renewRecoveryCodes(adminId);
+    }
+
+    /** Replaces every recovery code, used or not, with new ones, shown once. The old ones stop working. */
+    @Transactional
+    public List<String> renewRecoveryCodes(String adminId) {
         jdbc.sql("DELETE FROM admin_recovery_code WHERE admin_id = :id").param("id", adminId).update();
         List<String> codes = new ArrayList<>();
         for (int i = 0; i < RECOVERY_CODES; i++) {
@@ -126,6 +132,18 @@ public class AdminAccounts {
                     .param("id", UUID.randomUUID().toString()).param("admin", adminId).param("hash", digest(recovery)).update();
         }
         return codes;
+    }
+
+    /** False when {@code current} is not the administrator's password; nothing changes then. The new one meets the same rule. */
+    @Transactional
+    public boolean changePassword(String adminId, String username, String current, String next) {
+        String hash = jdbc.sql("SELECT password_hash FROM admin_user WHERE id = :id FOR UPDATE").param("id", adminId)
+                .query(String.class).optional().orElseThrow(ApiException::unauthenticated);
+        if (!encoder.matches(current == null ? "" : current, hash)) return false;
+        PasswordPolicy.require(username, next);
+        jdbc.sql("UPDATE admin_user SET password_hash = :hash WHERE id = :id").param("hash", encoder.encode(next))
+                .param("id", adminId).update();
+        return true;
     }
 
     /** What proved the second factor. */

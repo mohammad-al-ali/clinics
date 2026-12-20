@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,6 +41,8 @@ class AdminBillingController {
             return new Subscriptions.Terms(planId, amount, currency, note);
         }
     }
+
+    record VoidRequest(@Size(max = 200) String reason) {}
 
     private final AdminBilling billing;
 
@@ -85,6 +88,18 @@ class AdminBillingController {
     Subscriptions.IssuedCode issueCode(Authentication authentication, @PathVariable String id,
                                        @Valid @RequestBody ActivationRequest request) {
         return billing.issueCode(principal(authentication), id, request.terms());
+    }
+
+    @DeleteMapping("/clinics/{id}/activation-codes/{codeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void cancelCode(Authentication authentication, @PathVariable String id, @PathVariable String codeId) {
+        billing.cancelCode(principal(authentication), id, codeId);
+    }
+
+    @PostMapping("/payments/{id}/void")
+    Subscriptions.Payment voidPayment(Authentication authentication, @PathVariable String id,
+                                      @Valid @RequestBody VoidRequest request) {
+        return billing.voidPayment(principal(authentication), id, request.reason());
     }
 
     private static AdminSessions.Principal principal(Authentication authentication) {

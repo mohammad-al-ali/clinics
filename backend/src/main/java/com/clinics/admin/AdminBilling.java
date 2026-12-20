@@ -72,6 +72,23 @@ public class AdminBilling {
         return issued;
     }
 
+    /** Voids a payment recorded by mistake. The licence stays as it is. */
+    @Transactional
+    public Subscriptions.Payment voidPayment(AdminSessions.Principal admin, String paymentId, String reason) {
+        Subscriptions.Payment payment = subscriptions.voidPayment(paymentId, reason, admin.adminId());
+        audit.record(admin.adminId(), AdminAuditLog.Action.PAYMENT_VOIDED, "clinic", payment.clinicId(),
+                payment.amount() + " " + payment.currency() + "; plan " + payment.planName()
+                        + (payment.voidReason() == null ? "" : "; " + payment.voidReason()));
+        return payment;
+    }
+
+    /** Cancels one unused activation code of the clinic. */
+    @Transactional
+    public void cancelCode(AdminSessions.Principal admin, String clinicId, String codeId) {
+        subscriptions.cancelCode(clinicId, codeId);
+        audit.record(admin.adminId(), AdminAuditLog.Action.ACTIVATION_CODE_CANCELLED, "clinic", clinicId, null);
+    }
+
     private static String describe(Subscriptions.Plan plan) {
         return plan.name() + "; " + plan.durationDays() + " days; " + plan.price() + " " + plan.currency()
                 + (plan.active() ? "" : "; off");

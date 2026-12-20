@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.clinics.identity.PasswordService;
 import com.clinics.identity.RegistrationService;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.LicenseStatus;
@@ -41,8 +42,9 @@ public class AdminClinics {
     public record Clinic(String id, String name, String timezone, Doctor doctor, int activeMembers, License license,
                          Instant createdAt, boolean selfRegistered, Long daysLeft) {}
 
-    /** {@code payments} are the clinic's activations with the amounts recorded, newest first. */
-    public record Details(Clinic clinic, List<LicenseService.Event> events, List<Subscriptions.Payment> payments) {}
+    /** {@code payments} are the clinic's activations, newest first; {@code codes} are its codes not yet entered. */
+    public record Details(Clinic clinic, List<LicenseService.Event> events, List<Subscriptions.Payment> payments,
+                          List<Subscriptions.PendingCode> codes) {}
 
     public record NewClinic(String clinicName, String timezone, String doctorName, String email, String phone, String pin,
                             LicenseService.Change license) {
@@ -67,10 +69,12 @@ public class AdminClinics {
     private final RegistrationService registrations;
     private final AdminAuditLog audit;
     private final Subscriptions subscriptions;
+    private final PasswordService passwords;
 
     public AdminClinics(JdbcClient jdbc, LicenseService licenses, RegistrationService registrations, AdminAuditLog audit,
-                        Subscriptions subscriptions) {
+                        Subscriptions subscriptions, PasswordService passwords) {
         this.subscriptions = subscriptions;
+        this.passwords = passwords;
         this.jdbc = jdbc;
         this.licenses = licenses;
         this.registrations = registrations;
@@ -88,7 +92,8 @@ public class AdminClinics {
 
     @Transactional(readOnly = true)
     public Details get(String clinicId) {
-        return new Details(one(clinicId), licenses.history(clinicId, MAX_EVENTS), subscriptions.payments(clinicId, MAX_EVENTS));
+        return new Details(one(clinicId), licenses.history(clinicId, MAX_EVENTS), subscriptions.payments(clinicId, MAX_EVENTS),
+                subscriptions.pendingCodes(clinicId));
     }
 
     /**
@@ -124,6 +129,45 @@ public class AdminClinics {
         LicenseStatus from = before.license().stored() == null ? null : before.license().stored().status();
         audit.record(admin.adminId(), AdminAuditLog.Action.LICENSE_CHANGED, "clinic", clinicId, describe(from, change));
         return get(clinicId);
+    }
+
+    /**
+     * Adds days to a clinic's trial or paid period without recording a payment: a gift, or more time to try. The
+     * days are added to the end date when it is still ahead, otherwise to now, so a trial or a period that ran out
+     * starts again for that long. A suspended, expired-by-hand, or revoked clinic is not extended: lift that first.
+     */
+    @Transactional
+    public Details extend(AdminSessions.Principal admin, String clinicId, Integer days, String reason) {
+        if (days == null || days < 1 || days > 3660) throw ApiException.invalid("Extend by 1 to 3660 days.");
+        Clinic before = one(clinicId);
+        LicenseService.Stored stored = before.license().stored();
+        if (stored == null || (stored.status() != LicenseStatus.TRIAL && stored.status() != LicenseStatus.ACTIVE)) {
+            throw ApiException.invalid("Only a trial or an active licence can be extended.");
+        }
+        Instant now = Instant.now();
+        Instant end = stored.status() == LicenseStatus.TRIAL ? stored.trialEndsAt() : stored.validUntil();
+        if (end == null) throw ApiException.invalid("This licence has no end date to extend.");
+        Instant next = (end.isAfter(now) ? end : now).plus(java.time.Duration.ofDays(days));
+        String why = blankToNull(reason);
+        LicenseService.Change change = checked(new LicenseService.Change(stored.status(), stored.plan(),
+                stored.status() == LicenseStatus.TRIAL ? next : null, stored.status() == LicenseStatus.TRIAL ? null : next,
+                stored.enforcement(), "extended " + days + " days" + (why == null ? "" : "; " + why)));
+        licenses.apply(clinicId, change, admin.adminId());
+        audit.record(admin.adminId(), AdminAuditLog.Action.LICENSE_CHANGED, "clinic", clinicId, describe(stored.status(), change));
+        return get(clinicId);
+    }
+
+    /**
+     * Gives the clinic's doctor a new PIN when he forgot his. Whoever sets a PIN could sign in as that doctor, so this
+     * needs the second factor proven in the last five minutes and is written to the audit, without the PIN. The
+     * doctor's open sessions end, and he should change the PIN after signing in.
+     */
+    @Transactional
+    public void resetDoctorPin(AdminSessions.Principal admin, String clinicId, String pin) {
+        AdminSessions.requireRecentSecondFactor(admin);
+        one(clinicId);
+        passwords.resetDoctorPin(clinicId, pin);
+        audit.record(admin.adminId(), AdminAuditLog.Action.DOCTOR_PIN_RESET, "clinic", clinicId, null);
     }
 
     private Clinic one(String clinicId) {

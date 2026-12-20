@@ -1691,6 +1691,151 @@ paths:
                     payment: {$ref: '#/components/schemas/AdminSubscriptionPayment'}
                     clinicName: {type: string}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/clinics/{id}/extension:
+    post:
+      operationId: adminExtendClinic
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Adds days to a clinic's trial or paid period without recording a payment. The days are added to the end date when
+        it is still ahead, otherwise to now, so a trial or a period that ran out starts again for that long. Only a stored
+        TRIAL or ACTIVE licence with an end date is extended (400 otherwise): lift a suspension first. Recorded in the
+        licence history and as LICENSE_CHANGED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [days]
+              properties:
+                days: {type: integer, minimum: 1, maximum: 3660}
+                reason: {type: string, maxLength: 150}
+      responses:
+        '200':
+          description: The clinic with its new end date.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminClinicDetails'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/clinics/{id}/doctor-pin:
+    put:
+      operationId: adminResetDoctorPin
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Gives the clinic's doctor a new PIN when he forgot his, under the rule of every clinic PIN (WEAK_PASSWORD).
+        Whoever sets a PIN could sign in as that doctor, so this answers 401 STEP_UP_REQUIRED unless the second factor was
+        proven in the last five minutes. The doctor's open sessions end and his sign-in counters are cleared. Recorded as
+        DOCTOR_PIN_RESET, without the PIN.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pin]
+              properties:
+                pin: {type: string, maxLength: 72, format: password}
+      responses:
+        '204': {description: The PIN is replaced.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/clinics/{id}/activation-codes/{codeId}:
+    delete:
+      operationId: adminCancelActivationCode
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Cancels one unused activation code of this clinic (see codes in AdminClinicDetails). 404 when it is not one of this
+        clinic's codes, or was used, cancelled, or has expired. Recorded as ACTIVATION_CODE_CANCELLED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {in: path, name: codeId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: The code can no longer be entered.}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/payments/{id}/void:
+    post:
+      operationId: adminVoidPayment
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Marks a payment recorded by mistake as void: it stays listed, marked, and revenue no longer counts it. The clinic's
+        licence is not changed; take back what the activation gave by setting the licence. 409 ALREADY_VOIDED the second
+        time. Recorded as PAYMENT_VOIDED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: The payment, now void.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSubscriptionPayment'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/auth/password:
+    post:
+      operationId: adminChangePassword
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Changes the administrator's password. Needs the current one (400 INVALID_CURRENT_PASSWORD, counted like a failed
+        sign-in) and the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). The new one meets the
+        long-password rule (WEAK_PASSWORD). Every token of the administrator ends, this one included: sign in again.
+        Recorded as ADMIN_PASSWORD_CHANGED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, maxLength: 72, format: password}
+                newPassword: {type: string, maxLength: 72, format: password}
+      responses:
+        '204': {description: Changed; every token is ended.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/recovery-codes:
+    post:
+      operationId: adminRenewRecoveryCodes
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Replaces every recovery code with new ones, shown once; the old ones stop working. Needs the second factor proven
+        in the last five minutes (401 STEP_UP_REQUIRED). Recorded as ADMIN_RECOVERY_CODES_RENEWED.
+      responses:
+        '200':
+          description: The new recovery codes.
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
@@ -1711,7 +1856,7 @@ components:
   schemas:
     AdminAuditAction:
       type: string
-      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED]
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED]
     AdminAuditEntry:
       type: object
       required: [seq, action, occurredAt]
@@ -1800,11 +1945,25 @@ components:
         occurredAt: {type: string, format: date-time}
     AdminClinicDetails:
       type: object
-      required: [clinic, events, payments]
+      required: [clinic, events, payments, codes]
       properties:
         clinic: {$ref: '#/components/schemas/AdminClinic'}
         events: {type: array, items: {$ref: '#/components/schemas/AdminLicenseEvent'}}
-        payments: {type: array, items: {$ref: '#/components/schemas/AdminSubscriptionPayment'}, description: 'The latest 50 activations, newest first.'}
+        payments: {type: array, items: {$ref: '#/components/schemas/AdminSubscriptionPayment'}, description: 'The latest 50 activations, newest first, void ones included.'}
+        codes:
+          type: array
+          description: The clinic's activation codes that can still be entered, newest first.
+          items:
+            type: object
+            required: [id, planName, amount, currency, createdAt, expiresAt]
+            properties:
+              id: {type: string, format: uuid}
+              hint: {type: string, description: 'The last four characters of the code. The code itself is not kept. Absent for a code made before hints were stored.'}
+              planName: {type: string}
+              amount: {type: number}
+              currency: {$ref: '#/components/schemas/Currency'}
+              createdAt: {type: string, format: date-time}
+              expiresAt: {type: string, format: date-time}
     AdminMoney:
       type: object
       required: [currency, amount, payments]
@@ -1922,6 +2081,8 @@ components:
         source: {type: string, enum: [DIRECT, CODE]}
         note: {type: string}
         createdAt: {type: string, format: date-time}
+        voidedAt: {type: string, format: date-time, description: Present when the payment was voided; revenue does not count it.}
+        voidReason: {type: string}
     AuditAction:
       type: string
       enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED]
@@ -2849,7 +3010,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. The administrator routes add INVALID_CODE and STEP_UP_REQUIRED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

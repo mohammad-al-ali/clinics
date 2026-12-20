@@ -47,6 +47,15 @@ class AdminClinicController {
         }
     }
 
+    record ExtensionRequest(@NotNull Integer days, @Size(max = 150) String reason) {}
+
+    record PinRequest(@NotBlank @Size(max = 72) String pin) {
+        @Override
+        public String toString() {
+            return "PinRequest[]";
+        }
+    }
+
     private final AdminClinics clinics;
 
     AdminClinicController(AdminClinics clinics) {
@@ -74,6 +83,17 @@ class AdminClinicController {
     AdminClinics.Details changeLicense(Authentication authentication, @PathVariable String id,
                                        @Valid @RequestBody LicenseRequest request) {
         return clinics.changeLicense(principal(authentication), id, request.change());
+    }
+
+    @PostMapping("/{id}/extension")
+    AdminClinics.Details extend(Authentication authentication, @PathVariable String id, @Valid @RequestBody ExtensionRequest request) {
+        return clinics.extend(principal(authentication), id, request.days(), request.reason());
+    }
+
+    @PutMapping("/{id}/doctor-pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetDoctorPin(Authentication authentication, @PathVariable String id, @Valid @RequestBody PinRequest request) {
+        clinics.resetDoctorPin(principal(authentication), id, request.pin());
     }
 
     private static AdminSessions.Principal principal(Authentication authentication) {

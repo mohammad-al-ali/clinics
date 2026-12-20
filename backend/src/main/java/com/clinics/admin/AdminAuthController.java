@@ -40,6 +40,13 @@ class AdminAuthController {
         }
     }
 
+    record PasswordRequest(@NotBlank @Size(max = 72) String currentPassword, @NotBlank @Size(max = 72) String newPassword) {
+        @Override
+        public String toString() {
+            return "PasswordRequest[]";
+        }
+    }
+
     /** MFA_REQUIRED or ENROLMENT_REQUIRED, with the short-lived token that may do only that next step. */
     record LoginResponse(String state, String token) {}
     record SessionResponse(String token, long expiresInSeconds) {}
@@ -133,6 +140,35 @@ class AdminAuthController {
         }
         sessions.markSecondFactor(principal);
         audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_STEP_UP, "admin", principal.adminId(), null);
+    }
+
+    /**
+     * Changes the administrator's password. It needs the current one and the second factor proven in the last five
+     * minutes, and it ends every token of the administrator, this one included: the next step is to sign in again.
+     */
+    @PostMapping("/auth/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(Authentication authentication, @Valid @RequestBody PasswordRequest request, HttpServletRequest http) {
+        var principal = principal(authentication);
+        AdminSessions.requireRecentSecondFactor(principal);
+        String identifier = identifier(principal.username());
+        refuseWhileLocked(identifier, http.getRemoteAddr());
+        if (!accounts.changePassword(principal.adminId(), principal.username(), request.currentPassword(), request.newPassword())) {
+            throttle.recordFailure(identifier, http.getRemoteAddr());
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD", "The current password is wrong.");
+        }
+        audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_PASSWORD_CHANGED, "admin", principal.adminId(), null);
+        sessions.revokeAll(principal.adminId());
+    }
+
+    /** New recovery codes, shown once; the old ones stop working. Needs the second factor proven in the last five minutes. */
+    @PostMapping("/auth/recovery-codes")
+    List<String> renewRecoveryCodes(Authentication authentication) {
+        var principal = principal(authentication);
+        AdminSessions.requireRecentSecondFactor(principal);
+        List<String> codes = accounts.renewRecoveryCodes(principal.adminId());
+        audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_RECOVERY_CODES_RENEWED, "admin", principal.adminId(), null);
+        return codes;
     }
 
     @PostMapping("/auth/logout")

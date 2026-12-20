@@ -938,6 +938,264 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.'**
   String get demoHint;
+
+  /// No description provided for @extend.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمديد مجاني'**
+  String get extend;
+
+  /// No description provided for @extendQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمديد مدة العيادة'**
+  String get extendQuestion;
+
+  /// No description provided for @extendHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُضاف الأيام إلى المدة الباقية دون تسجيل دفعة. إن كانت المدة منتهية فتبدأ من اليوم.'**
+  String get extendHint;
+
+  /// No description provided for @daysToAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الأيام'**
+  String get daysToAdd;
+
+  /// No description provided for @extended.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف {days} يومًا.'**
+  String extended(int days);
+
+  /// No description provided for @unrevoke.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفع الإلغاء النهائي'**
+  String get unrevoke;
+
+  /// No description provided for @unrevokeQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفع الإلغاء النهائي؟'**
+  String get unrevokeQuestion;
+
+  /// No description provided for @unrevokeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعود العيادة إلى حالة «منتهية»: تقرأ بياناتها ولا تكتب حتى تفعّلها على خطة.'**
+  String get unrevokeHint;
+
+  /// No description provided for @unrevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'رُفع الإلغاء. العيادة الآن منتهية وتحتاج إلى تفعيل.'**
+  String get unrevoked;
+
+  /// No description provided for @doctorPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز دخول جديد للطبيب'**
+  String get doctorPin;
+
+  /// No description provided for @doctorPinHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'للطبيب الذي نسي رمزه. اكتب رمزًا جديدًا من ثمانية أرقام وأرسله له، واطلب منه تغييره بعد الدخول. تنتهي جلساته المفتوحة فورًا.'**
+  String get doctorPinHint;
+
+  /// No description provided for @newPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الجديد (8 أرقام)'**
+  String get newPin;
+
+  /// No description provided for @pinInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز ثمانية أرقام.'**
+  String get pinInvalid;
+
+  /// No description provided for @authCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز من تطبيق المصادقة'**
+  String get authCode;
+
+  /// No description provided for @doctorPinDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم وضع الرمز الجديد للطبيب.'**
+  String get doctorPinDone;
+
+  /// No description provided for @pendingCodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'رموز تنشيط لم تُستعمل'**
+  String get pendingCodes;
+
+  /// No description provided for @validUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'صالح حتى {date}'**
+  String validUntil(String date);
+
+  /// No description provided for @cancelCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الرمز'**
+  String get cancelCode;
+
+  /// No description provided for @cancelCodeQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء هذا الرمز؟'**
+  String get cancelCodeQuestion;
+
+  /// No description provided for @cancelCodeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يستطيع الطبيب استعماله بعد الآن. الرموز الأخرى تبقى صالحة.'**
+  String get cancelCodeHint;
+
+  /// No description provided for @codeCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي الرمز.'**
+  String get codeCancelled;
+
+  /// No description provided for @voidPayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الدفعة'**
+  String get voidPayment;
+
+  /// No description provided for @voidQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء هذه الدفعة؟'**
+  String get voidQuestion;
+
+  /// No description provided for @voidHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'للدفعة المسجّلة خطأً. تبقى ظاهرة ومشطوبة ولا تُحسب في الإيرادات. مدة العيادة لا تتغير: عدّلها بالإيقاف أو التمديد إن لزم.'**
+  String get voidHint;
+
+  /// No description provided for @voided.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغاة'**
+  String get voided;
+
+  /// No description provided for @paymentVoided.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغيت الدفعة ولم تعد تُحسب في الإيرادات.'**
+  String get paymentVoided;
+
+  /// No description provided for @account.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسابي'**
+  String get account;
+
+  /// No description provided for @accountHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور ورموز الاسترجاع'**
+  String get accountHint;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير كلمة المرور'**
+  String get changePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور الحالية'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور الجديدة'**
+  String get newPassword;
+
+  /// No description provided for @repeatPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعد كتابة الجديدة'**
+  String get repeatPassword;
+
+  /// No description provided for @passwordsDiffer.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلمتان غير متطابقتين.'**
+  String get passwordsDiffer;
+
+  /// No description provided for @passwordRule.
+  ///
+  /// In ar, this message translates to:
+  /// **'12 حرفًا على الأقل.'**
+  String get passwordRule;
+
+  /// No description provided for @passwordChangedHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد التغيير تنتهي كل الجلسات وتسجّل الدخول من جديد.'**
+  String get passwordChangedHint;
+
+  /// No description provided for @renewCodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'رموز استرجاع جديدة'**
+  String get renewCodes;
+
+  /// No description provided for @renewCodesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رمزًا من تطبيق المصادقة. الرموز القديمة تتوقف عن العمل.'**
+  String get renewCodesHint;
+
+  /// No description provided for @renewCodesAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'رموز الاسترجاع تدخلك إن فقدت تطبيق المصادقة. جدّدها إن استعملت بعضها أو شككت أن أحدًا رآها.'**
+  String get renewCodesAbout;
+
+  /// No description provided for @auditPaymentVoided.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء دفعة'**
+  String get auditPaymentVoided;
+
+  /// No description provided for @auditCodeCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء رمز تنشيط'**
+  String get auditCodeCancelled;
+
+  /// No description provided for @auditPinReset.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز جديد لطبيب'**
+  String get auditPinReset;
+
+  /// No description provided for @auditPasswordChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير كلمة مرور الإدارة'**
+  String get auditPasswordChanged;
+
+  /// No description provided for @auditCodesRenewed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجديد رموز الاسترجاع'**
+  String get auditCodesRenewed;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

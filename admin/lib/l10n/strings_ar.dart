@@ -450,4 +450,145 @@ class StringsAr extends Strings {
   @override
   String get demoHint =>
       'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.';
+
+  @override
+  String get extend => 'تمديد مجاني';
+
+  @override
+  String get extendQuestion => 'تمديد مدة العيادة';
+
+  @override
+  String get extendHint =>
+      'تُضاف الأيام إلى المدة الباقية دون تسجيل دفعة. إن كانت المدة منتهية فتبدأ من اليوم.';
+
+  @override
+  String get daysToAdd => 'عدد الأيام';
+
+  @override
+  String extended(int days) {
+    return 'أُضيف $days يومًا.';
+  }
+
+  @override
+  String get unrevoke => 'رفع الإلغاء النهائي';
+
+  @override
+  String get unrevokeQuestion => 'رفع الإلغاء النهائي؟';
+
+  @override
+  String get unrevokeHint =>
+      'تعود العيادة إلى حالة «منتهية»: تقرأ بياناتها ولا تكتب حتى تفعّلها على خطة.';
+
+  @override
+  String get unrevoked => 'رُفع الإلغاء. العيادة الآن منتهية وتحتاج إلى تفعيل.';
+
+  @override
+  String get doctorPin => 'رمز دخول جديد للطبيب';
+
+  @override
+  String get doctorPinHint =>
+      'للطبيب الذي نسي رمزه. اكتب رمزًا جديدًا من ثمانية أرقام وأرسله له، واطلب منه تغييره بعد الدخول. تنتهي جلساته المفتوحة فورًا.';
+
+  @override
+  String get newPin => 'الرمز الجديد (8 أرقام)';
+
+  @override
+  String get pinInvalid => 'الرمز ثمانية أرقام.';
+
+  @override
+  String get authCode => 'رمز من تطبيق المصادقة';
+
+  @override
+  String get doctorPinDone => 'تم وضع الرمز الجديد للطبيب.';
+
+  @override
+  String get pendingCodes => 'رموز تنشيط لم تُستعمل';
+
+  @override
+  String validUntil(String date) {
+    return 'صالح حتى $date';
+  }
+
+  @override
+  String get cancelCode => 'إلغاء الرمز';
+
+  @override
+  String get cancelCodeQuestion => 'إلغاء هذا الرمز؟';
+
+  @override
+  String get cancelCodeHint =>
+      'لن يستطيع الطبيب استعماله بعد الآن. الرموز الأخرى تبقى صالحة.';
+
+  @override
+  String get codeCancelled => 'أُلغي الرمز.';
+
+  @override
+  String get voidPayment => 'إلغاء الدفعة';
+
+  @override
+  String get voidQuestion => 'إلغاء هذه الدفعة؟';
+
+  @override
+  String get voidHint =>
+      'للدفعة المسجّلة خطأً. تبقى ظاهرة ومشطوبة ولا تُحسب في الإيرادات. مدة العيادة لا تتغير: عدّلها بالإيقاف أو التمديد إن لزم.';
+
+  @override
+  String get voided => 'ملغاة';
+
+  @override
+  String get paymentVoided => 'أُلغيت الدفعة ولم تعد تُحسب في الإيرادات.';
+
+  @override
+  String get account => 'حسابي';
+
+  @override
+  String get accountHint => 'كلمة المرور ورموز الاسترجاع';
+
+  @override
+  String get changePassword => 'تغيير كلمة المرور';
+
+  @override
+  String get currentPassword => 'كلمة المرور الحالية';
+
+  @override
+  String get newPassword => 'كلمة المرور الجديدة';
+
+  @override
+  String get repeatPassword => 'أعد كتابة الجديدة';
+
+  @override
+  String get passwordsDiffer => 'الكلمتان غير متطابقتين.';
+
+  @override
+  String get passwordRule => '12 حرفًا على الأقل.';
+
+  @override
+  String get passwordChangedHint =>
+      'بعد التغيير تنتهي كل الجلسات وتسجّل الدخول من جديد.';
+
+  @override
+  String get renewCodes => 'رموز استرجاع جديدة';
+
+  @override
+  String get renewCodesHint =>
+      'أدخل رمزًا من تطبيق المصادقة. الرموز القديمة تتوقف عن العمل.';
+
+  @override
+  String get renewCodesAbout =>
+      'رموز الاسترجاع تدخلك إن فقدت تطبيق المصادقة. جدّدها إن استعملت بعضها أو شككت أن أحدًا رآها.';
+
+  @override
+  String get auditPaymentVoided => 'إلغاء دفعة';
+
+  @override
+  String get auditCodeCancelled => 'إلغاء رمز تنشيط';
+
+  @override
+  String get auditPinReset => 'رمز جديد لطبيب';
+
+  @override
+  String get auditPasswordChanged => 'تغيير كلمة مرور الإدارة';
+
+  @override
+  String get auditCodesRenewed => 'تجديد رموز الاسترجاع';
 }

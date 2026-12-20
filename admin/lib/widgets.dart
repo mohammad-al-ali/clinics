@@ -246,3 +246,35 @@ class CurrencyChoice extends StatelessWidget {
     onSelectionChanged: onChanged == null ? null : (choice) => onChanged!(choice.first),
   );
 }
+
+/// Asks for one line of text before an action; returns it, or null when cancelled.
+Future<String?> askText(BuildContext context, {required String title, required String hint, required String action,
+  required String label, bool latin = false, int maxLength = 200}) {
+  final input = TextEditingController();
+  return showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+    title: Text(title),
+    content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(hint),
+      const SizedBox(height: 12),
+      TextField(key: const ValueKey('confirm-input'), controller: input, maxLength: maxLength,
+          textDirection: latin ? TextDirection.ltr : null, inputFormatters: latin ? [digitsFolded] : null,
+          decoration: InputDecoration(labelText: label, counterText: '')),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.cancel)),
+      FilledButton(onPressed: () => Navigator.pop(dialog, input.text), child: Text(action)),
+    ],
+  ));
+}
+
+/// Shows codes or other text that is displayed only now.
+Future<void> showOnce(BuildContext context, {required String title, required String hint, required String text,
+  bool large = false}) => showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+    title: Text(title),
+    content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Copyable(text, large: large),
+      const SizedBox(height: 12),
+      Text(hint),
+    ])),
+    actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.done))],
+  ));
