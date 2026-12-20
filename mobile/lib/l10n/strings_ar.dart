@@ -1832,4 +1832,7 @@ class StringsAr extends Strings {
   String rxLateBody(String medicines) {
     return 'صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: $medicines. راجع السجل الطبي.';
   }
+
+  @override
+  String get rxMedicinesTitle => 'الأدوية';
 }

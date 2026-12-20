@@ -23,6 +23,7 @@ import '../visits.dart';
 import 'diagnosis.dart';
 import 'medical.dart';
 import 'patient_form.dart';
+import 'prescriptions.dart';
 import 'tooth_chart.dart';
 
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
@@ -139,6 +140,7 @@ class _PatientPageState extends State<PatientPage> {
     if (store.can('VISITS_READ')) (_Part.visits, strings.tabVisits),
     if (store.can('VISITS_READ')) (_Part.teeth, strings.tabTeeth),
     if (store.can('VISITS_READ')) (_Part.diagnosis, strings.tabDiagnosis),
+    if (store.can('PRESCRIPTIONS_READ')) (_Part.prescriptions, strings.tabPrescriptions),
     if (store.can('FINANCE_READ')) (_Part.money, strings.tabMoney),
     if (store.can('FILES_READ')) (_Part.files, strings.tabFiles),
   ];
@@ -287,6 +289,9 @@ class _PatientPageState extends State<PatientPage> {
           _Part.diagnosis => [
             DiagnosisCard(store: store, patient: current),
           ],
+          _Part.prescriptions => [
+            PrescriptionsCard(store: store, patient: current),
+          ],
           _Part.money => [
             AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
                 onRetry: () => setState(load)),
@@ -303,7 +308,7 @@ class _PatientPageState extends State<PatientPage> {
   }
 }
 
-enum _Part { overview, visits, teeth, diagnosis, money, files }
+enum _Part { overview, visits, teeth, diagnosis, prescriptions, money, files }
 
 /// One of the buttons that overlap the header: a coloured icon over a short word.
 class _QuickAction extends StatelessWidget {

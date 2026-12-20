@@ -3344,6 +3344,12 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: {medicines}. راجع السجل الطبي.'**
   String rxLateBody(String medicines);
+
+  /// No description provided for @rxMedicinesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأدوية'**
+  String get rxMedicinesTitle;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

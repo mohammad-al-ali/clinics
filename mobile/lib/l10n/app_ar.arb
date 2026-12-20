@@ -607,5 +607,6 @@
   "rxNotSaved": "لم تُصدر هذه الوصفة بعد. إن خرجت الآن فسيضيع ما كتبته.",
   "rxLateTitle": "تنبيهات ظهرت عند الإصدار",
   "rxLateBody": "صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: {medicines}. راجع السجل الطبي.",
-  "@rxLateBody": {"placeholders": {"medicines": {"type": "String"}}}
+  "@rxLateBody": {"placeholders": {"medicines": {"type": "String"}}},
+  "rxMedicinesTitle": "الأدوية"
 }
