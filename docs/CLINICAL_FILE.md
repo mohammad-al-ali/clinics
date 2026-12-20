@@ -97,11 +97,35 @@ holding its forms. The chart suggestion is made on the client from `suggestsStat
 tooth findings added from the chart's own tooth picker, a save as draft, a complete button, and the suggestion sheet «تحديث مخطط
 الأسنان؟» listing the proposed changes with a tick each. Prototype on demo data first, reviewed in the browser (D53, D59).
 
-## C3: the treatment plan (proposal)
-A plan is a list of items; each item has a tooth or a general scope, a procedure from the catalogue, a status (proposed, accepted,
-in progress, done, declined), an estimate in the clinic's currency, and an order. Recording a visit procedure for the same tooth and
-procedure moves the item forward and suggests the matching charge. The plan shows progress and the remaining estimate and feeds the
-dashboard's «خطط العلاج المعلّقة».
+## C3: the treatment plan (scope chosen, D90; server and screens not built yet)
+The diagnosis forms screens were approved on 2026-12-20 (D90); they are a prototype on demo data and not yet connected to the server.
+
+**Chosen (owner, D90).** A visit offers the patient's pending plan items to pick: a tap links the visit to the item and marks it in
+progress or done, and suggests the charge from the estimate; nothing changes or is charged without that tap. No clinic price list for now:
+the doctor types each estimate.
+
+**Model.** One plan per patient, made of ordered items (no separate plan row). An item has: a tooth (FDI) or none for a general scope, an
+optional procedure code (the `VisitProcedure` codes), a required description in Arabic, a status (`PROPOSED`, `ACCEPTED`, `IN_PROGRESS`,
+`DONE`, `DECLINED`), an optional estimate (an amount and its own currency, SYP or USD), a note, a sort order, an optional link to the
+visit that did it, a version per item, and who and when. The device chooses the item id (a repeat is safe, D78). An item is never
+deleted: a mistaken or refused one is `DECLINED`. Statuses move freely (the doctor's judgement); every change is appended to a history.
+
+**Money (D33).** An estimate is financial: it is returned and counted only for an account with `FINANCE_READ`, so a secretary or a nurse
+without it sees items with no amount and no totals, and an estimate is set or changed only with `FINANCE_WRITE` (a request that changes it
+without that is 403; a request that leaves it alone keeps it). The server computes the totals per currency: the estimate of the items not
+yet done or declined (remaining) and of the done ones, plus the counts by status.
+
+**Server (to build, migration V29).** `GET /api/patients/{id}/treatment-plan` returns the items in order and the totals;
+`PUT /api/patients/{id}/treatment-plan/items/{itemId}` creates or updates one item with the version read (0 for new) and an optional
+`visitId` (checked to be this patient's visit of this clinic). Read needs `VISITS_READ`, write needs `VISITS_WRITE`. Audit event
+`TREATMENT_PLAN_SAVED` (patient and version only). Sync kind `TREATMENT_PLAN`, one item per patient, with estimates removed for an actor
+without `FINANCE_READ`. Creating a plan from the chart's needs-treatment teeth or from a diagnosis form's findings is done by the client,
+one item per confirmed tooth, through the same call.
+
+**Screens (after the server).** A tab «خطة العلاج» in the patient record: the items as cards grouped by status with a progress bar and the
+remaining estimate (only with `FINANCE_READ`), «إضافة بند» and «إنشاء خطة من المحدّد» (from the chart's teeth that need treatment),
+a reorder control, and in the visit form a section «من خطة العلاج» listing the pending items to tap. Prototype on demo data, reviewed
+in the browser, then approved (D53, D59).
 
 ## C4: prescriptions (server built 2026-12-20; app screens written 2026-12-20 as a prototype on demo data, owner review pending, tests NOT run)
 **Scope chosen by the owner:** prescriptions only. Invoices (C5) are postponed. No public link, PDF, or WhatsApp (C6, later), and
