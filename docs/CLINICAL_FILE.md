@@ -1,6 +1,6 @@
 # Clinical file: tooth chart, diagnosis, treatment plan, prescriptions, invoices, links, dashboard
 
-Status: **proposal of 2026-12-20; the order is confirmed (D83).** C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2 onward is not built and its designs are not approved.
+Status: **proposal of 2026-12-20; the order is confirmed (D83).** C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2's server is built and verified on GitHub (2026-12-20, 819 server tests); its screens are not built and not approved, and C3 onward is not built.
 It answers the owner's request to complete the missing features of D46. Screens follow the rule of D53 and D59: a prototype in
 Flutter with demo data, reviewed in the browser, approved, then connected to the server.
 
@@ -58,7 +58,7 @@ Arabic label, and a flag «needs treatment» (نخر، يحتاج قلع، مك�
 - Recording a visit procedure for a tooth can offer to update that tooth's state (for example «حشوة» to محشو), never silently.
 - Every change is audited without medical content, and the assistant can answer «ما حالة السن ٣٦؟» from the record without advice.
 
-## C2: diagnosis forms (scope chosen, D87; server not built yet)
+## C2: diagnosis forms (scope chosen, D87; server built, screens not built)
 **Chosen scope (owner, 2026-12-20).** The dental set ships ready as a template stored as data, filled by the doctor in a visit; the
 template **editor** (copy a template, add fields and sections) comes later. A completed form **suggests** updating the tooth chart and
 changes nothing until the doctor taps to confirm.
@@ -83,13 +83,15 @@ not while it is a draft). The definition is JSON validated by the server; the de
 holds the answers as JSON, and has a version per form. Draft until completed; a saved change appends to an append-only history, as the
 chart does. The id is chosen by the device and a repeat is safe (D78).
 
-**Server (to build).** Migration V28 (or the next free number): `diagnosis_templates`, `diagnosis_forms`, `diagnosis_form_history`.
-`GET /api/diagnosis/templates`; `GET /api/patients/{id}/diagnosis-forms` and `GET .../{formId}`; `PUT .../{formId}` creates or
-updates with the version read (0 for new), `complete` true or false, and an optional `visitId`. Read needs `VISITS_READ` (a secretary
-reads), write needs `VISITS_WRITE`. The server validates the answers against the template (types, options, required fields when
-completing, FDI tooth codes, lengths). Audit event `DIAGNOSIS_FORM_SAVED` with the patient and version only. Sync kind
-`DIAGNOSIS_FORM`, readable with `VISITS_READ`. The chart suggestion is made on the client from `suggestsState`; the server never changes
-the chart from a form.
+**Server (built, migration V28).** `diagnosis_templates` (global rows with a null clinic and a unique owner key, plus later clinic copies),
+`diagnosis_forms`, and an append-only `diagnosis_form_history`; the built-in set is seeded with code `DENTAL`, version 1, marked
+`reviewed: false`. `GET /api/diagnosis/templates` lists every visible version with a `latest` flag; `GET /api/patients/{id}/diagnosis-forms`
+and `GET .../{formId}` read; `PUT .../{formId}` creates or updates with the version read (0 for new), `complete`, and an optional
+`visitId`. Read needs `VISITS_READ` (a secretary reads), write needs `VISITS_WRITE`. The server validates answers against the template
+(types, options, FDI codes, lengths, a 32 KB cap) and enforces required fields only when completing. A completed form stays completed
+(a draft save is 409 `FORM_COMPLETED`); it can still be corrected by completing again, which keeps the first completion time. A form keeps
+its template. Audit event `DIAGNOSIS_FORM_SAVED` with the patient and version only. Sync kind `DIAGNOSIS_FORM`, one item per patient
+holding its forms. The chart suggestion is made on the client from `suggestsState`; the server never changes the chart from a form.
 
 **Screens (after the server).** From a visit or the record: «تشخيص جديد», the template's sections as steps with the progress shown,
 tooth findings added from the chart's own tooth picker, a save as draft, a complete button, and the suggestion sheet «تحديث مخطط
