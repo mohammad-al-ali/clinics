@@ -100,6 +100,19 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
+  // The microphone is out of the bar for now, so that the + button keeps the middle (AssistantHost.microphoneInBar).
+  // These tests are about the assistant itself and put it back.
+  setUp(() => AssistantHost.microphoneInBar = true);
+  tearDown(() => AssistantHost.microphoneInBar = false);
+
+  testWidgets('with the microphone out of the bar, the + button keeps the middle even when the assistant is on',
+      (tester) async {
+    AssistantHost.microphoneInBar = false;
+    await pumpApp(tester);
+    expect(find.byKey(mic), findsNothing);
+    expect(find.byTooltip('موعد جديد'), findsOneWidget);
+  });
+
   testWidgets('voice booking opens a prefilled form and saves nothing until the doctor saves', (tester) async {
     final (_, client, store) = await pumpApp(tester);
     client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.bookingCreate, patientMatch: 'NEW',

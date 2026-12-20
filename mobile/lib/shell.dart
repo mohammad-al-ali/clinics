@@ -194,7 +194,7 @@ class _AppShellState extends State<AppShell> {
                 : ListenableBuilder(listenable: assistant, builder: (context, _) => ShellBar(
                     selected: shell.tab, onSelect: shell.go, onBook: _canBook ? _book : null, quick: _quick,
                     // The assistant's layer draws its microphone in the gap.
-                    microphone: assistant.capabilities.enabled)),
+                    microphone: assistant.capabilities.enabled && AssistantHost.microphoneInBar)),
           );
         }
         final extended = window == WindowClass.expanded;

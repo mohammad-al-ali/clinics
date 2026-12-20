@@ -577,6 +577,11 @@ class AssistantHost extends StatelessWidget {
   final AssistantController assistant;
   final Widget child;
 
+  /// Whether the microphone sits in the middle of the phone's bottom bar. Off for now (owner, 2026-12-20): the
+  /// raised + button of the bar keeps that place. The assistant's own tests turn it on. The microphone of
+  /// screens that have no bottom bar is not affected.
+  static bool microphoneInBar = false;
+
   static AssistantController? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_AssistantInherited>()?.assistant;
 
@@ -591,10 +596,13 @@ class AssistantHost extends StatelessWidget {
         if (!assistant.visible || media.viewInsets.bottom > 0) return const SizedBox.shrink();
         final wide = windowClass(media.size.width) != WindowClass.compact;
         final bottom = 16 + media.padding.bottom + (assistant.currentScope?.clearance ?? 0);
-        if (assistant.currentScope?.docked ?? false) return Positioned(
-          left: 0, right: 0, bottom: ShellBar.buttonBottom(context),
-          child: Center(child: AssistantButton(assistant: assistant, docked: true)),
-        );
+        if (assistant.currentScope?.docked ?? false) {
+          if (!microphoneInBar) return const SizedBox.shrink();
+          return Positioned(
+            left: 0, right: 0, bottom: ShellBar.buttonBottom(context),
+            child: Center(child: AssistantButton(assistant: assistant, docked: true)),
+          );
+        }
         return PositionedDirectional(
           // The side rail sits at the start edge on wide windows.
           start: wide ? null : 16, end: wide ? 24 : null, bottom: bottom,
