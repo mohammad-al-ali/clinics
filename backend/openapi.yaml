@@ -35,6 +35,7 @@ tags:
   - name: Appointments
   - name: Attachments
   - name: Dental visits
+  - name: Tooth chart
   - name: Finance
   - name: Statistics
   - name: Assistant
@@ -727,6 +728,75 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/DentalVisit'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/tooth-chart:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getToothChart
+      tags: [Tooth chart]
+      description: >-
+        Requires VISITS_READ and a patient of the caller's clinic. Returns one entry for each tooth that was examined,
+        ordered by FDI code. A tooth that is not listed was never examined: it is not the same as a SOUND tooth, and the
+        server never makes it sound.
+      responses:
+        '200':
+          description: The examined teeth.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ToothChart'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/tooth-chart/{tooth}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: tooth, required: true, description: 'FDI code: permanent 11 to 48, primary 51 to 85.', schema: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}}
+    put:
+      operationId: saveTooth
+      tags: [Tooth chart]
+      description: >-
+        Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF. Records the state of one tooth. The version is
+        0 for a tooth with no entry yet, then the version last read; another version is a 409 STALE_VERSION. The same
+        request sent again after it was saved returns the stored tooth, so a device that lost the answer can repeat it.
+        Surfaces are refused (400) for a MISSING or IMPLANT tooth. Every change is kept in the tooth's history and
+        recorded as an audit event (TOOTH_CHART_SAVED) with the patient's id and the version, never the finding.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ToothInput'}
+            example: {state: CARIES, surfaces: [OCCLUSAL, DISTAL], note: 'عميق', version: 0}
+      responses:
+        '200':
+          description: The tooth as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tooth'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/tooth-chart/{tooth}/history:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: tooth, required: true, schema: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}}
+    get:
+      operationId: getToothHistory
+      tags: [Tooth chart]
+      description: >-
+        Requires VISITS_READ and a patient of the caller's clinic. Every change of one tooth, newest first, with the
+        name of who made it. The visits that touched the tooth are in the visit history, filtered by tooth code.
+      responses:
+        '200':
+          description: The changes, or an empty array for a tooth never examined.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ToothChange'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -1854,7 +1924,7 @@ components:
         createdAt: {type: string, format: date-time}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -1925,9 +1995,69 @@ components:
         createdAt: {type: string, format: date-time}
         notes: {type: string, nullable: true, maxLength: 4000}
         procedures: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
+    ToothState:
+      type: string
+      enum: [SOUND, CARIES, FILLED, ROOT_CANAL, CROWN, BRIDGE, IMPLANT, MISSING, EXTRACTION_NEEDED, FRACTURED, IMPACTED]
+      x-needs-treatment: [CARIES, EXTRACTION_NEEDED, FRACTURED]
+    ToothSurface:
+      type: string
+      description: For a front tooth OCCLUSAL is the incisal edge, BUCCAL the labial face, and LINGUAL the palatal face.
+      enum: [MESIAL, DISTAL, OCCLUSAL, BUCCAL, LINGUAL]
+    Tooth:
+      type: object
+      required: [tooth, state, surfaces, needsTreatment, updatedAt, version]
+      properties:
+        tooth: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}
+        state: {$ref: '#/components/schemas/ToothState'}
+        surfaces: {type: array, items: {$ref: '#/components/schemas/ToothSurface'}}
+        note: {type: string, maxLength: 300}
+        needsTreatment: {type: boolean}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 1}
+    ToothChart:
+      type: object
+      required: [teeth]
+      properties:
+        teeth: {type: array, items: {$ref: '#/components/schemas/Tooth'}}
+    ToothInput:
+      type: object
+      additionalProperties: false
+      required: [state, version]
+      properties:
+        state: {$ref: '#/components/schemas/ToothState'}
+        surfaces: {type: array, maxItems: 5, uniqueItems: true, items: {$ref: '#/components/schemas/ToothSurface'}}
+        note: {type: string, maxLength: 300}
+        version: {type: integer, format: int64, minimum: 0}
+    ToothChange:
+      type: object
+      required: [version, state, surfaces, savedAt, savedBy]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        state: {$ref: '#/components/schemas/ToothState'}
+        surfaces: {type: array, items: {$ref: '#/components/schemas/ToothSurface'}}
+        note: {type: string}
+        savedAt: {type: string, format: date-time}
+        savedBy: {type: string}
+    SyncTooth:
+      type: object
+      required: [tooth, state, surfaces, updatedAt, version]
+      properties:
+        tooth: {type: string}
+        state: {$ref: '#/components/schemas/ToothState'}
+        surfaces: {type: array, items: {$ref: '#/components/schemas/ToothSurface'}}
+        note: {type: string}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    SyncToothChart:
+      type: object
+      description: A patient's whole chart, identified by the patient's id.
+      required: [patientId, teeth]
+      properties:
+        patientId: {type: string, format: uuid}
+        teeth: {type: array, items: {$ref: '#/components/schemas/SyncTooth'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART]
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -2017,6 +2147,7 @@ components:
               - {$ref: '#/components/schemas/SyncMedicalHistory'}
               - {$ref: '#/components/schemas/SyncVisit'}
               - {$ref: '#/components/schemas/SyncLedgerEntry'}
+              - {$ref: '#/components/schemas/SyncToothChart'}
         next: {type: string}
     SyncChanges:
       type: object
@@ -2032,6 +2163,7 @@ components:
         medicalHistories: {type: array, items: {$ref: '#/components/schemas/SyncMedicalHistory'}}
         visits: {type: array, items: {$ref: '#/components/schemas/SyncVisit'}}
         ledgerEntries: {type: array, items: {$ref: '#/components/schemas/SyncLedgerEntry'}}
+        toothCharts: {type: array, items: {$ref: '#/components/schemas/SyncToothChart'}}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]

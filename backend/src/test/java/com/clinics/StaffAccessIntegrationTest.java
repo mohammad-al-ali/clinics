@@ -242,6 +242,14 @@ class StaffAccessIntegrationTest {
         matrix.put("GET /api/patients/{id}/visits", new Operation(200, EVERYONE,
                 f -> get("/api/patients/" + f.patient() + "/visits").session(f.caller().session())));
 
+        matrix.put("GET /api/patients/{id}/tooth-chart", new Operation(200, EVERYONE,
+                f -> get("/api/patients/" + f.patient() + "/tooth-chart").session(f.caller().session())));
+        matrix.put("PUT /api/patients/{id}/tooth-chart/{tooth}", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/patients/" + f.patient() + "/tooth-chart/36"), f,
+                        Map.of("state", "CARIES", "surfaces", List.of("OCCLUSAL"), "version", 0))));
+        matrix.put("GET /api/patients/{id}/tooth-chart/{tooth}/history", new Operation(200, EVERYONE,
+                f -> get("/api/patients/" + f.patient() + "/tooth-chart/36/history").session(f.caller().session())));
+
         matrix.put("POST /api/patients/{id}/payments", new Operation(201, WITH_FINANCE,
                 f -> write(post("/api/patients/" + f.patient() + "/payments"), f, Map.of("amount", "5", "currency", "USD"))
                         .header("Idempotency-Key", UUID.randomUUID().toString())));

@@ -98,6 +98,8 @@ public class SecurityConfiguration {
                             "/api/patients/*/ledger/**", "/api/patients/*/balance")
                         .access(anyOf(clinics, FINANCE_READ, FINANCE_WRITE))
                     .requestMatchers("/api/patients/*/medical-history").access(anyOf(clinics, MEDICAL_READ, MEDICAL_WRITE))
+                    .requestMatchers("/api/patients/*/tooth-chart", "/api/patients/*/tooth-chart/**")
+                        .access(anyOf(clinics, VISITS_READ, VISITS_WRITE))
                     .requestMatchers("/api/patients/*/visits", "/api/patients/*/visits/**")
                         .access(anyOf(clinics, VISITS_READ, VISITS_WRITE))
                     .requestMatchers("/api/patients/*/attachments", "/api/patients/*/attachments/**")

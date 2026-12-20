@@ -25,7 +25,8 @@ public class AuditService {
         // Added in increment 1.4. Failed sign-ins are not events: they are the counters of LoginThrottle.
         LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED,
         ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED,
-        ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED }
+        ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED,
+        TOOTH_CHART_SAVED }
 
     public static final int MAX_PAGE = 100;
 

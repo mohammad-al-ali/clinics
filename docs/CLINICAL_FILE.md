@@ -1,6 +1,6 @@
 # Clinical file: tooth chart, diagnosis, treatment plan, prescriptions, invoices, links, dashboard
 
-Status: **proposal of 2026-12-20; the order is confirmed (D83), the designs are not approved.** Nothing here is built.
+Status: **proposal of 2026-12-20; the order is confirmed (D83), the designs are not approved.** C1 is built on the server only (below); nothing else here is built, and no screen exists yet.
 It answers the owner's request to complete the missing features of D46. Screens follow the rule of D53 and D59: a prototype in
 Flutter with demo data, reviewed in the browser, approved, then connected to the server.
 
@@ -21,7 +21,7 @@ The dashboard needs no other step for its first three cards, so it can ship alon
 C6 and C7 can be built and tested locally, but a patient can open a link only when the server is reachable from outside; the pilot
 host of D82 holds fictional data only, so real patients still wait for paid hosting (D52).
 
-## C1: the tooth chart (proposal)
+## C1: the tooth chart (server built 2026-12-20, screens not built)
 **Goal.** The doctor sees the whole mouth at a glance, marks what he finds in two taps, and the chart tells him what still needs treatment.
 
 **Screen (a tab «الأسنان» in the patient record).**
@@ -34,6 +34,17 @@ host of D82 holds fictional data only, so real patients still wait for paid host
   buccal or labial, lingual or palatal) as five tappable cells, a note, the history of this tooth taken from the visits, and two buttons:
   «تسجيل معالجة» (opens the visit form with this tooth) and «إضافة إلى خطة العلاج» (C3).
 - «ما يحتاج علاجًا» highlights the teeth in states that need work and offers «إنشاء خطة من المحدّد».
+
+**Built on the server (D84: 2D now, 3D later).**
+- Migration V24: `tooth_states` (one row per examined tooth, with a version) and `tooth_state_history` (append-only); both go with their patient.
+- `GET /api/patients/{id}/tooth-chart` lists the examined teeth, `PUT /api/patients/{id}/tooth-chart/{tooth}` records one tooth,
+  and `GET .../{tooth}/history` lists its changes with who made each. A tooth that was never examined has no entry and is never made sound.
+- States: SOUND, CARIES, FILLED, ROOT_CANAL, CROWN, BRIDGE, IMPLANT, MISSING, EXTRACTION_NEEDED, FRACTURED, IMPACTED; the response says
+  `needsTreatment` for CARIES, EXTRACTION_NEEDED, and FRACTURED. Five surfaces; they are refused for a MISSING or IMPLANT tooth.
+- Optimistic version per tooth (0 for a new one). The same request sent again is answered with the stored tooth, another stale one is 409.
+- Read with `VISITS_READ` (a secretary reads it), changed with `VISITS_WRITE`. Audit event `TOOTH_CHART_SAVED` with the patient and version only.
+- Sync: a new kind `TOOTH_CHART`, one item per patient holding every tooth, readable with `VISITS_READ`.
+- Not built: the assistant's chart answers, updating a state from a visit procedure, and every screen.
 
 **States (a proposal for the two dentists to review, item 14 of the pending questions).**
 سليم، نخر، محشو، معالجة جذور، تاج، جسر (دعامة أو بدلة)، زرعة، مفقود، يحتاج قلع، مكسور، مطمور. Each state has a code, an

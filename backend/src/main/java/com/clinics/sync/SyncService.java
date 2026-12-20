@@ -7,11 +7,13 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.clinics.dental.ToothChartService;
 import com.clinics.identity.Actor;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.MedicalInterview;
@@ -57,6 +59,13 @@ public class SyncService {
             List<Medicine> medicines, List<Allergy> allergies, String medications, String details, Instant reviewedAt,
             long version) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncTooth(String tooth, String state, List<String> surfaces, String note, Instant updatedAt,
+            long version) {}
+
+    /** A patient's whole chart; like the medical history it is identified by the patient's id. */
+    public record SyncToothChart(String patientId, List<SyncTooth> teeth) {}
+
     public record SyncProcedure(String description, String toothCode) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -71,7 +80,7 @@ public class SyncService {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Changes(long cursor, boolean more, List<String> kinds, Instant serverTime, List<SyncPatient> patients,
             List<SyncAppointment> appointments, List<SyncMedicalHistory> medicalHistories, List<SyncVisit> visits,
-            List<SyncLedgerEntry> ledgerEntries) {}
+            List<SyncLedgerEntry> ledgerEntries, List<SyncToothChart> toothCharts) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Page(String kind, long cursor, List<?> items, String next) {}
@@ -116,7 +125,8 @@ public class SyncService {
                 fetch(allowed, Kind.APPOINTMENT, clinic, doctor, ids, SyncAppointment.class),
                 fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, ids, SyncMedicalHistory.class),
                 fetch(allowed, Kind.VISIT, clinic, doctor, ids, SyncVisit.class),
-                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, ids, SyncLedgerEntry.class));
+                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, ids, SyncLedgerEntry.class),
+                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, ids, SyncToothChart.class));
     }
 
     /**
@@ -158,6 +168,7 @@ public class SyncService {
             case SyncMedicalHistory value -> value.patientId();
             case SyncVisit value -> value.id();
             case SyncLedgerEntry value -> value.id();
+            case SyncToothChart value -> value.patientId();
             default -> throw new IllegalStateException("Not a synced item.");
         };
     }
@@ -199,6 +210,7 @@ public class SyncService {
                                 utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version"));
                     });
             case VISIT -> visits(clinic, where, ids, after, limit);
+            case TOOTH_CHART -> toothCharts(clinic, ids, after, limit);
             case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
                     + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,
                     (rs, row) -> new SyncLedgerEntry(rs.getString("id"), rs.getString("patient_id"), rs.getString("kind"),
@@ -212,6 +224,23 @@ public class SyncService {
     private static String scope(Kind kind) {
         return kind != Kind.APPOINTMENT ? "" : " AND arrival_at >= UTC_TIMESTAMP() - INTERVAL " + DAYS_BACK
                 + " DAY AND arrival_at < UTC_TIMESTAMP() + INTERVAL " + DAYS_AHEAD + " DAY";
+    }
+
+    private List<SyncToothChart> toothCharts(String clinic, List<String> ids, String after, int limit) {
+        String patients = ids != null ? "patient_id IN (:ids)" : "patient_id > :after";
+        List<String> wanted = run("SELECT DISTINCT patient_id FROM tooth_states WHERE clinic_id = :clinic AND " + patients
+                + " ORDER BY patient_id LIMIT :limit", clinic, ids, after, limit, (rs, row) -> rs.getString("patient_id"));
+        if (wanted.isEmpty()) return List.of();
+        var teeth = new LinkedHashMap<String, List<SyncTooth>>();
+        wanted.forEach(patient -> teeth.put(patient, new ArrayList<>()));
+        jdbc.sql("SELECT patient_id, tooth, state, surfaces, note, updated_at, version FROM tooth_states "
+                        + "WHERE clinic_id = :clinic AND patient_id IN (:ids) ORDER BY patient_id, tooth")
+                .param("clinic", clinic).param("ids", wanted)
+                .query((RowCallbackHandler) rs -> teeth.get(rs.getString("patient_id")).add(new SyncTooth(rs.getString("tooth"),
+                        rs.getString("state"), ToothChartService.parseSurfaces(rs.getString("surfaces")).stream()
+                                .map(Enum::name).toList(), rs.getString("note"),
+                        utc(rs.getObject("updated_at", LocalDateTime.class)), rs.getLong("version"))));
+        return teeth.entrySet().stream().map(chart -> new SyncToothChart(chart.getKey(), List.copyOf(chart.getValue()))).toList();
     }
 
     private List<SyncVisit> visits(String clinic, String where, List<String> ids, String after, int limit) {

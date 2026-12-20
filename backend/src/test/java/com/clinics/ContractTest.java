@@ -69,6 +69,8 @@ class ContractTest {
                 Map.entry("MedicalCondition", MedicalCondition.class),
                 Map.entry("AdminAuditAction", com.clinics.admin.AdminAuditLog.Action.class),
                 Map.entry("MedicalAnswer", MedicalInterview.Answer.class),
+                Map.entry("ToothState", com.clinics.dental.ToothState.class),
+                Map.entry("ToothSurface", com.clinics.dental.ToothSurface.class),
                 Map.entry("MedicalQuestion", MedicalInterview.Question.class),
                 Map.entry("MedicalStep", MedicalInterview.Step.class),
                 Map.entry("MedicalStepState", MedicalInterview.StepState.class),
@@ -96,6 +98,9 @@ class ContractTest {
         assertThat(levels).hasSize(MedicalCondition.values().length);
         // The interview rework (D80): which codes are only raised, which are sensitive, and what each question,
         // medicine class, and step is in the contract.
+        assertThat((List<String>) schemas.get("ToothState").get("x-needs-treatment")).containsExactlyElementsOf(
+                Arrays.stream(com.clinics.dental.ToothState.values()).filter(com.clinics.dental.ToothState::needsTreatment)
+                        .map(Enum::name).toList());
         var condition = schemas.get("MedicalCondition");
         assertThat((List<String>) condition.get("x-derived-only")).containsExactlyElementsOf(
                 Arrays.stream(MedicalCondition.values()).filter(code -> !code.tickable()).map(Enum::name).toList());
