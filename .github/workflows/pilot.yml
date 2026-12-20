@@ -1,0 +1,215 @@
+# Pilot pipeline (D82): two stages. `build` tests the server and the web client and packs one release archive;
+# `deploy` uploads it to the pilot server over SSH and restarts the stack. Fictional data only (deploy/pilot/README.md).
+#
+# - `build` runs on every push that touches the application, and can be started by hand.
+# - `deploy` runs only for the deploy branch (repository variable DEPLOY_BRANCH, default main) or when started by hand
+#   with "deploy" ticked. It needs the secrets and variables listed in deploy/pilot/README.md, section "Pipeline".
+# - The server's .env is never in the archive and is never touched. It is created once on the server.
+# - Actions are pinned to a commit. Only GitHub-owned actions are used.
+name: pilot
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'mobile/**'
+      - 'packages/**'
+      - 'deploy/pilot/**'
+      - '.github/workflows/pilot.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Also deploy to the pilot server'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pilot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      FLUTTER_VERSION: '3.47.5'
+      FLUTTER_SHA256: '2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      # A disposable database for the server tests; it never leaves this job (as in .gitlab-ci.yml).
+      DB_URL: jdbc:mysql://127.0.0.1:3306/clinics_test_ci?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: clinics_test
+      DB_PASSWORD: disposable-ci-only
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: clinics_test_ci
+          MYSQL_USER: clinics_test
+          MYSQL_PASSWORD: disposable-ci-only
+          MYSQL_ROOT_PASSWORD: disposable-root-ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Server tests and jar
+        run: mvn --batch-mode --no-transfer-progress -f backend/pom.xml verify
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('mobile/pubspec.yaml', 'mobile/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      - name: Install Flutter
+        run: |
+          set -euo pipefail
+          archive="flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          curl --fail --location --retry 2 --max-time 420 --output "$RUNNER_TEMP/$archive" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/$archive"
+          printf '%s  %s\n' "$FLUTTER_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check
+          tar --extract --xz --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" --no-same-owner
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Web client checks and build
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+          flutter analyze
+          flutter test --reporter expanded
+          # Connected mode, same origin as the server: no API address is baked in (deploy/pilot/README.md).
+          flutter build web --release --dart-define=CLINICS_DEMO=false --output=build/web-connected \
+            --no-web-resources-cdn --no-wasm-dry-run --no-pub
+
+      - name: Pack the release
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/stage"
+          rm -rf "$stage"; mkdir -p "$stage"
+          jar="$(find backend/target -maxdepth 1 -name 'clinics-backend-*.jar' ! -name '*.original')"
+          [ "$(printf '%s\n' "$jar" | grep -c .)" -eq 1 ] || { echo "Expected exactly one server jar, got: $jar" >&2; exit 1; }
+          cp "$jar" "$stage/clinics.jar"
+          cp -r mobile/build/web-connected "$stage/web"
+          cp deploy/pilot/compose.yaml deploy/pilot/Caddyfile "$stage/"
+          {
+            echo "built:  $(date -u '+%Y-%m-%d %H:%M') UTC"
+            echo "commit: $GITHUB_SHA"
+            echo "ref:    $GITHUB_REF_NAME"
+            echo "run:    $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+          } > "$stage/RELEASE.txt"
+          # Never ship a secret: .env, private keys, key stores.
+          if find "$stage" -type f \( -name '.env*' -o -name '*.pem' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name 'key.properties' \) | grep -q .; then
+            echo "A secret-looking file is in the release." >&2; exit 1
+          fi
+          mkdir -p dist
+          tar -czf dist/clinics-pilot-release.tgz -C "$stage" .
+          (cd dist && sha256sum clinics-pilot-release.tgz > clinics-pilot-release.tgz.sha256)
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pilot-release
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: >-
+      (github.event_name == 'push' && github.ref_name == (vars.DEPLOY_BRANCH || 'main'))
+      || (github.event_name == 'workflow_dispatch' && inputs.deploy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: pilot
+    # One deployment at a time, and never cancel one that has started.
+    concurrency:
+      group: deploy-pilot
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      PILOT_HOST: ${{ vars.PILOT_HOST }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pilot-release
+          path: dist
+
+      - name: Check the archive
+        working-directory: dist
+        run: sha256sum --check clinics-pilot-release.tgz.sha256
+
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          for name in DEPLOY_HOST PILOT_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "$name is not set. See deploy/pilot/README.md, section Pipeline." >&2
+              exit 1
+            fi
+          done
+          umask 077
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          # The host key is pinned: a changed or unknown server stops the deployment (no StrictHostKeyChecking=no).
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+
+      - name: Upload and restart
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh "${ssh_options[@]}" "$target" 'mkdir -p ~/releases'
+          scp "${ssh_options[@]}" dist/clinics-pilot-release.tgz dist/clinics-pilot-release.tgz.sha256 "$target:releases/"
+          ssh "${ssh_options[@]}" "$target" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          if [ ! -f ~/clinics/.env ]; then
+            echo "~/clinics/.env does not exist. Create it once on the server (deploy/pilot/README.md, section 3)." >&2
+            exit 1
+          fi
+          cd ~/releases
+          sha256sum --check clinics-pilot-release.tgz.sha256
+          # Keep the previous jar for a manual rollback, then replace the release. .env and the data volumes stay.
+          [ -f ~/clinics/clinics.jar ] && cp -f ~/clinics/clinics.jar ~/clinics/clinics.jar.previous
+          rm -rf ~/clinics/web
+          tar -xzf clinics-pilot-release.tgz -C ~/clinics
+          cd ~/clinics
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 300
+          # The jar and the web folder are bind-mounted, so compose sees no change: recreate the server explicitly.
+          docker compose up -d --force-recreate --no-deps --wait --wait-timeout 300 app
+          docker image prune -f > /dev/null
+          rm -f ~/releases/clinics-pilot-release.tgz ~/releases/clinics-pilot-release.tgz.sha256
+          REMOTE
+
+      - name: Check the live address
+        run: |
+          set -eu
+          # The server needs a minute or two after a restart (migrations); the first certificate can take a little longer.
+          for attempt in $(seq 1 40); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$PILOT_HOST/api/health" || true)"
+            if [ "$code" = "200" ]; then echo "health 200 after $attempt checks"; exit 0; fi
+            echo "attempt $attempt: health answered '$code'"
+            sleep 6
+          done
+          echo "The server did not answer health 200 in time." >&2
+          exit 1

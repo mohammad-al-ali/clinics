@@ -23,6 +23,39 @@ Run the two builds one at a time on a small laptop. The result is `build/pilot/c
 43 MB: the web client bundles its own CanvasKit) with a `.sha256` file, and a `RELEASE.txt` inside that records
 the commit and whether the working tree was dirty. It contains no secrets; `.env` is made on the server.
 
+## Pipeline (GitHub Actions)
+
+`.github/workflows/pilot.yml` does steps 1 and 3 from GitHub's servers, in two stages, so the laptop builds nothing.
+
+| Stage | When | What |
+|---|---|---|
+| **Build** | every push touching `backend/`, `mobile/`, `packages/` or `deploy/pilot/`; or by hand | server tests on a disposable MySQL, `flutter analyze` and `flutter test`, the web build, one archive with its SHA-256 as a 7-day artifact |
+| **Deploy** | a push to the branch named by the variable `DEPLOY_BRANCH` (default `main`), or a manual run with "deploy" ticked | checks the hash, uploads over SSH, replaces the jar and web files, restarts the server, then waits for `/api/health` to answer 200 |
+
+The server's `.env` and the database volume are never touched by the pipeline. Create `.env` once (section 3).
+A failed deployment keeps the previous jar next to the new one as `~/clinics/clinics.jar.previous`.
+
+**One-time setup** (repository Settings, Secrets and variables, Actions; and Environments, `pilot`):
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DEPLOY_SSH_KEY` | a private key made only for deployment (`ssh-keygen -t ed25519 -f deploy_key -N ""`); its `.pub` line goes into `~/.ssh/authorized_keys` on the server. Not the AWS key pair. |
+| Secret | `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan -t ed25519 <elastic-ip>`, checked against the host key the server shows (the pipeline refuses an unknown or changed host) |
+| Variable | `DEPLOY_HOST` | the Elastic IP |
+| Variable | `PILOT_HOST` | the HTTPS name, for example `3-66-126-226.sslip.io` |
+| Variable | `DEPLOY_USER` | optional, default `ubuntu` |
+| Variable | `DEPLOY_BRANCH` | optional, default `main` |
+
+Notes:
+- The security group allows SSH from anywhere (the owner's address changes), so GitHub's runners can reach it. The
+  only protection is the key; the deployment key can run commands on the server, so keep it in the `pilot`
+  environment and add a required reviewer there if you want a click before every deployment.
+- Private repositories on a free GitHub account have a monthly allowance of Actions minutes. A run is roughly
+  10 to 20 minutes (Flutter is downloaded each time); check Settings, Billing before relying on it.
+  GitHub charges nothing unless a payment method and a spending limit are set up.
+- Actions are pinned to a commit and only GitHub's own actions are used. To update one, look up the new commit.
+- Not run yet: the workflow has been checked for syntax only. The first run is the real test.
+
 ## 2. Prepare the host once
 
 Replace `<elastic-ip>` and the key path. The key file never goes into the repository.
