@@ -59,8 +59,16 @@ function Get-SshOptions {
 function Invoke-Remote([string]$Command) {
     $options = Get-SshOptions
     # Windows PowerShell 5.1 strips double quotes from native arguments, so the command travels on standard input.
-    ($Command -replace "`r", '') | & ssh @options "$User@$HostName" 'bash -s'
-    if ($LASTEXITCODE -ne 0) { throw "The remote command failed (exit $LASTEXITCODE)." }
+    # It also turns anything a native program writes to stderr into a terminating error under 'Stop'; the exit code
+    # decides instead, and stderr is shown as plain text.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        # PowerShell ends what it pipes with CR LF; the trailing comment keeps that CR from becoming part of the last command.
+        (($Command -replace "`r", '') + "`n#") | & ssh @options "$User@$HostName" 'bash -s' 2>&1 | ForEach-Object { Write-Host $_.ToString() }
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $previous }
+    if ($code -ne 0) { throw "The remote command failed (exit $code)." }
 }
 
 switch ($Action) {
@@ -106,7 +114,7 @@ echo "cron entries: $(crontab -l | grep -c 'clinics/backup/backup.sh' || true)"
         ($remote -replace "`r", '') | & ssh @options "$User@$HostName" 'bash -s'
         if ($LASTEXITCODE -ne 0) { throw 'The remote setup failed.' }
     }
-    'Run' { Invoke-Remote 'bash ~/clinics/backup/backup.sh' }
+    'Run' { Invoke-Remote 'bash ~/clinics/backup/backup.sh < /dev/null' }  # the command list is on stdin; docker would swallow it
     'Status' { Invoke-Remote 'cat ~/clinics/backup/last-backup.txt; ls -1 ~/clinics/backup/dumps | wc -l | sed "s/^/dumps on the host: /"; df -h / | tail -n 1' }
     'Pull' {
         New-Item -ItemType Directory -Force -Path $Destination | Out-Null
