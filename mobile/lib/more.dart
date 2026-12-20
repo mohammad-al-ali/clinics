@@ -50,13 +50,16 @@ class MorePage extends StatelessWidget {
             SettingRow(icon: Icons.info_rounded, title: context.strings.aboutApp, onTap: () => showAboutDialog(
               context: context,
               applicationName: context.strings.appName,
-              applicationVersion: appBuild > 0 ? '$appVersion ($appBuild)' : context.strings.demoVersion,
-              applicationLegalese: context.strings.demoLegalese,
+              applicationVersion: appBuild > 0 ? '$appVersion ($appBuild)'
+                  : isDemoBuild ? context.strings.demoVersion : appVersion,
             )),
           ]),
-          const SizedBox(height: 18),
-          Text(context.strings.demoNotice, textAlign: TextAlign.center,
-              style: TextStyle(color: context.glass.ink3, fontSize: 13.5)),
+          // Only the deliberate demo build says so; the real app carries no test wording.
+          if (isDemoBuild) ...[
+            const SizedBox(height: 18),
+            Text(context.strings.demoNotice, textAlign: TextAlign.center,
+                style: TextStyle(color: context.glass.ink3, fontSize: 13.5)),
+          ],
         ],
       )),
     );

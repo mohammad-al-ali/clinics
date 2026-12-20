@@ -17,6 +17,7 @@ import 'pickers.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'update.dart' show isDemoBuild;
 
 class TodayPage extends StatefulWidget {
   const TodayPage({super.key, required this.store, required this.now});
@@ -167,11 +168,13 @@ class _TodayPageState extends State<TodayPage> {
         ]),
         const SizedBox(height: 12),
         arrivalList(),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 6),
-          child: Text('نسخة اختبار. استخدم بيانات وهمية فقط.', style: TextStyle(color: g.ink3, fontSize: 13.5)),
-        ),
+        if (isDemoBuild) ...[
+          const SizedBox(height: 22),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: Text(strings.demoNotice, style: TextStyle(color: g.ink3, fontSize: 13.5)),
+          ),
+        ],
       ]);
       return AssistantScope(
         screen: AssistantScreen.today,

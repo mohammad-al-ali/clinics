@@ -181,8 +181,6 @@ class _BrandPage extends StatelessWidget {
       overlap: card,
       children: [
         ...below,
-        const SizedBox(height: 18),
-        Text(strings.testVersion, textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 13.5)),
       ],
     ));
   }
