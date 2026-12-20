@@ -107,9 +107,9 @@ class _QuickAddButtonState extends State<QuickAddButton> {
 
   bool _onButton(Offset point) => _button.inflate(10).contains(point);
 
-  /// What a finger at [point] would choose now: the tile under it, the default while it is still on the button,
-  /// and nothing in the empty space between.
-  int? _target(Offset point) => _hit(point) ?? (_onButton(point) ? _primary : null);
+  /// What a finger at [point] would choose now: the default while it is on the button (the tiles start on the button
+  /// and fly out, so they are not looked at there), otherwise the tile under it, and nothing in the empty space.
+  int? _target(Offset point) => _onButton(point) ? _primary : _hit(point);
 
   void _hover(Offset point) {
     if (!_fingerDown) return;
@@ -220,7 +220,7 @@ class _Arc extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     // The half circle is centred a little above the button, so that the labels of the two lowest actions clear it.
-    final centre = button.center - const Offset(0, 34);
+    final centre = button.center - const Offset(0, 40);
     // The outermost tiles must stay on the screen: shrink the half circle on a narrow one.
     final widest = math.cos(math.pi / (2 * actions.length));
     final room = math.min(centre.dx, screen.width - centre.dx) - tileWidth / 2 - 6;

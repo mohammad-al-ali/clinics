@@ -154,7 +154,8 @@ void main() {
     final nurse = _Role(day, {'APPOINTMENTS_READ', 'PATIENTS_READ', 'VISITS_READ', 'VISITS_WRITE'});
     await pumpApp(tester, store: nurse);
     final finger = await tester.startGesture(tester.getCenter(find.byTooltip('إضافة سريعة')));
-    await tester.pump(const Duration(milliseconds: 700));
+    // Lifted as soon as it opens, while the actions are still flying out from the button: still nothing chosen.
+    await tester.pump(const Duration(milliseconds: 330));
     expect(tray, findsOneWidget);
     await finger.up();
     await tester.pumpAndSettle();
@@ -164,18 +165,30 @@ void main() {
     expect(tray, findsNothing);
   });
 
-  testWidgets('Escape and a tap outside close an open tray', (tester) async {
+  testWidgets('lifting the finger the moment the half circle opens takes the new appointment', (tester) async {
     await pumpApp(tester);
-    var finger = await hold(tester);
+    final finger = await tester.startGesture(tester.getCenter(addButton));
+    await tester.pump(const Duration(milliseconds: 330));
+    expect(tray, findsOneWidget);
     await finger.up();
     await tester.pumpAndSettle();
+    expect(find.byType(BookingPage), findsOneWidget, reason: 'Not whichever action happens to start nearest');
+  });
+
+  testWidgets('Escape and a tap outside close an open tray', (tester) async {
+    // A role with no default action, whose tap opens the tray and leaves it open.
+    final nurse = _Role(day, {'APPOINTMENTS_READ', 'PATIENTS_READ', 'VISITS_READ', 'VISITS_WRITE'});
+    await pumpApp(tester, store: nurse);
+    await tester.tap(find.byTooltip('إضافة سريعة'));
+    await tester.pumpAndSettle();
+    expect(tray, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(tray, findsNothing);
 
-    finger = await hold(tester);
-    await finger.up();
+    await tester.tap(find.byTooltip('إضافة سريعة'));
     await tester.pumpAndSettle();
+    expect(tray, findsOneWidget);
     await tester.tapAt(const Offset(30, 120));
     await tester.pumpAndSettle();
     expect(tray, findsNothing);
@@ -228,7 +241,8 @@ void main() {
     // A circle: the two in the middle are higher than the two at the ends, and the ends are level.
     expect(spots[1].dy, lessThan(spots[0].dy));
     expect(spots[2].dy, lessThan(spots[3].dy));
-    expect((spots[0].dy - spots[3].dy).abs(), lessThan(3));
+    // (The lit first action is scaled up about its own centre, so its label sits a little lower.)
+    expect((spots[0].dy - spots[3].dy).abs(), lessThan(6));
     expect((spots[1].dy - spots[2].dy).abs(), lessThan(3));
     // Neighbouring labels do not touch.
     for (var i = 1; i < tiles.length; i++) {
