@@ -1,6 +1,6 @@
 # Clinical file: tooth chart, diagnosis, treatment plan, prescriptions, invoices, links, dashboard
 
-Status: **proposal of 2026-12-20; the order is confirmed (D83).** C4 (prescriptions) is built on the server, tests not yet run (see C4); C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2's server is built and verified on GitHub (2026-12-20, 819 server tests); its screens are not built and not approved, and C3 onward is not built.
+Status: **proposal of 2026-12-20; the order is confirmed (D83).** C4 (prescriptions) is built on the server and, as a prototype on demo data, in the app, owner review pending (see C4); C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2's server is built and verified on GitHub (2026-12-20, 819 server tests); its screens are not built and not approved, and C3 onward is not built.
 It answers the owner's request to complete the missing features of D46. Screens follow the rule of D53 and D59: a prototype in
 Flutter with demo data, reviewed in the browser, approved, then connected to the server.
 
@@ -103,7 +103,7 @@ in progress, done, declined), an estimate in the clinic's currency, and an order
 procedure moves the item forward and suggests the matching charge. The plan shows progress and the remaining estimate and feeds the
 dashboard's «خطط العلاج المعلّقة».
 
-## C4: prescriptions (server built 2026-12-20, written and compiled, tests NOT run; screens not built)
+## C4: prescriptions (server built 2026-12-20; app screens written 2026-12-20 as a prototype on demo data, owner review pending, tests NOT run)
 **Scope chosen by the owner:** prescriptions only. Invoices (C5) are postponed. No public link, PDF, or WhatsApp (C6, later), and
 no dosing advice anywhere.
 
@@ -137,10 +137,24 @@ only, never HIV, syphilis, or hepatitis (D80), and a caller without `MEDICAL_REA
 state: **a missing warning proves nothing** (amoxicillin is not found for a penicillin allergy unless the note says so), and a drug-class
 dictionary is medical content that needs the two dentists' review and is not built.
 
-**Not built.** Every screen; the clinic header and the document layout (C6, C5 settings); a bundled or reviewed drug list; any drug-class
+**App screens (prototype on demo data; not yet reviewed by the owner, D53/D59).** A tab «الوصفات» in the patient record, visible with
+`PRESCRIPTIONS_READ`; issuing, cancelling, and the medicine suggestions and check need `PRESCRIPTIONS_WRITE` (the server decides; hiding is
+not protection). Newest first, twenty at a time, each card with «وصفة رقم N», date and 12-hour time, the medicine count and first names, a
+status mark, and an allergy-warning mark. The detail (a sheet on phones, a dialog on wide windows) shows the lines in the doctor's words, the
+note, who issued it only when the caller may read the staff list (the data carries ids, no names), the cancellation with its reason, and
+«إلغاء الوصفة» with a required reason and the warning that it cannot be undone. The new-prescription form (a page on phones, a dialog on wide
+windows) takes up to 20 medicines, each one field that searches the clinic's own names and accepts a new one (D69); dose, frequency,
+duration, and note are free text with no default; a general note; an optional link to one of the latest visits. The allergy check runs when a
+line is finished and again at the review, shows an amber panel that names the allergy only when the answer carries it and always says it is a
+text match and that no warning proves nothing, and never blocks: issuing with a warning needs the doctor's explicit confirmation. The review
+states that an issued prescription cannot be edited. The `Idempotency-Key` is chosen once when the form opens and reused by every retry, and an
+uncertain result says the retry is safe. The demo store follows the server's rules (per-clinic numbering, idempotent issue, text match).
+**Not added:** the voice-assistant action for prescriptions (a follow-up, D21); the new permissions in the staff screen's grant list.
+
+**Not built.** The owner-approved screens; the clinic header and the document layout (C6, C5 settings); a bundled or reviewed drug list; any drug-class
 or interaction check; dosing advice; print, PDF, link, and WhatsApp; an issue time chosen by the device (the server's clock is used, so a
 prescription issued offline carries the time it reaches the server).
-**Verification.** The tests (`PrescriptionIntegrationTest`, `PrescriptionMigrationIntegrationTest`, `AllergyCheckTest`, and the new rows of
+**Verification.** The app tests (`mobile/test/prescriptions_test.dart`: contract against `openapi.yaml`, demo store, list, detail, cancel, form, layout in both themes) are written and have **not been run** either. The server tests (`PrescriptionIntegrationTest`, `PrescriptionMigrationIntegrationTest`, `AllergyCheckTest`, and the new rows of
 the staff matrix, the licence test, and the contract) are written and compile; they have **not been run** (the owner's rule: tests run on GitHub only).
 
 ## C5: invoices (proposal)
