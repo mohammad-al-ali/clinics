@@ -187,7 +187,7 @@ final digitsFolded = TextInputFormatter.withFunction((old, value) => value.copyW
 class Field extends StatelessWidget {
   const Field({super.key, required this.id, required this.label, required this.controller, this.validator,
     this.latin = false, this.obscure = false, this.number = false, this.hint, this.helper, this.maxLength,
-    this.enabled = true, this.onSubmit, this.autofill});
+    this.enabled = true, this.onSubmit, this.autofill, this.maxLines = 1});
   final String id;
   final String label;
   final TextEditingController controller;
@@ -197,14 +197,15 @@ class Field extends StatelessWidget {
   final int? maxLength;
   final VoidCallback? onSubmit;
   final Iterable<String>? autofill;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 14), child: TextFormField(
-    key: ValueKey(id), controller: controller, enabled: enabled, obscureText: obscure, maxLength: maxLength,
+    key: ValueKey(id), controller: controller, enabled: enabled, obscureText: obscure, maxLength: maxLength, maxLines: obscure ? 1 : maxLines,
     textDirection: latin || number ? TextDirection.ltr : null, autocorrect: !latin && !number, enableSuggestions: !latin && !number,
     keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : obscure ? TextInputType.visiblePassword : null,
     inputFormatters: number || latin ? [digitsFolded] : null, autofillHints: autofill,
-    textInputAction: onSubmit == null ? TextInputAction.next : TextInputAction.done,
+    textInputAction: maxLines > 1 ? TextInputAction.newline : onSubmit == null ? TextInputAction.next : TextInputAction.done,
     onFieldSubmitted: onSubmit == null ? null : (_) => onSubmit!(),
     decoration: InputDecoration(labelText: label, hintText: hint, helperText: helper, helperMaxLines: 3,
         errorMaxLines: 3, counterText: ''),

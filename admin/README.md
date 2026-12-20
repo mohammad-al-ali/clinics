@@ -23,6 +23,13 @@ by mistake (it stays listed, struck through, and leaves revenue; the licence is 
 revocation (the clinic becomes expired and needs activating). Under More, «حسابي» changes the owner's password (which
 signs him out everywhere) and issues new recovery codes.
 
+## Releases and the update policy
+
+The «الإصدارات» tab lists the builds of the doctors' app and decides which update is optional or mandatory (server
+rules: `docs/RELEASES.md`, "Update policy"). Anything that can force doctors to update or stop them (mandatory, revoke,
+the minimum build, a maintenance window) is counted by the server first (a dry run), explained in plain words, and
+sent only with a fresh authenticator code.
+
 ## Reviewing the screens without a server
 
 A build made with `--dart-define=ADMIN_DEMO=true` talks to an in-memory stand-in with invented clinics

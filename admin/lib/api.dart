@@ -21,6 +21,10 @@ String? adminMessage(String code) => switch (code) {
   'VALIDATION_FAILED' => 'راجع القيم المدخلة.',
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود.',
   'NOT_FOUND' => 'السجل غير موجود.',
+  'RELEASE_EXISTS' => 'رقم البناء هذا مسجّل من قبل. كل إصدار برقم بناء جديد.',
+  'INVALID_RELEASE_STATE' => 'هذا الإجراء لا يناسب حالة الإصدار الآن. أعدنا تحميله، راجع حالته ثم أعد المحاولة.',
+  'MIN_BUILD_ABOVE_PUBLISHED' => 'الحد الأدنى أعلى من أحدث إصدار منشور، فيُجبر الأطباء على نسخة غير موجودة. انشر الإصدار أولًا أو اخفض الحد.',
+  'STALE_VERSION' => 'تغيّر هذا السجل منذ فتحته (من جهاز آخر أو بإجراء سابق). أعدنا تحميله، راجعه ثم أعد المحاولة.',
   _ => null,
 };
 
@@ -206,6 +210,61 @@ class AdminApi {
 
   Future<PlatformSettings> saveSettings(PlatformSettings wanted) async =>
       PlatformSettings.fromJson(await _send('PUT', '/admin/api/settings', body: wanted.toJson()) as Map);
+
+  // ---- releases and the update policy (stage B3) ----
+
+  /// The builds of [app] (DOCTOR), newest first, with how many clinics last reported each.
+  Future<ReleaseListing> releases({String app = 'DOCTOR'}) async =>
+      ReleaseListing.fromJson(await _send('GET', '/admin/api/releases', query: {'app': app}) as Map);
+
+  /// Registers a build as STAGED: nobody is offered it until it is published.
+  Future<Release> registerRelease(NewRelease release, {String app = 'DOCTOR'}) async =>
+      Release.fromJson(await _send('POST', '/admin/api/releases', body: {
+        'app': app, 'build': release.build, 'versionName': release.versionName.trim(), 'apkUrl': release.apkUrl.trim(),
+        'sha256': release.sha256.trim(), 'sizeBytes': release.sizeBytes, 'notesAr': release.notesAr.trim(),
+      }) as Map);
+
+  Future<ReleaseResult> publish(int build, {int? version, String app = 'DOCTOR'}) async => ReleaseResult.fromJson(
+      await _send('POST', '/admin/api/releases/$app/$build/publish', body: {'version': ?version}) as Map);
+
+  Future<ReleaseResult> pause(int build, {int? version, String app = 'DOCTOR'}) async => ReleaseResult.fromJson(
+      await _send('POST', '/admin/api/releases/$app/$build/pause', body: {'version': ?version}) as Map);
+
+  /// A [dryRun] writes nothing, needs no step-up, and says how many clinics the change would reach.
+  /// Resuming a mandatory release needs [stepUp] first.
+  Future<ReleaseResult> resume(int build, {int? version, bool dryRun = false, String app = 'DOCTOR'}) async =>
+      ReleaseResult.fromJson(await _send('POST', '/admin/api/releases/$app/$build/resume',
+          body: {'version': ?version}, query: dryRun ? {'dryRun': 'true'} : null) as Map);
+
+  /// Needs [stepUp] first, unless [dryRun].
+  Future<ReleaseResult> revoke(int build, String reason, {int? version, bool dryRun = false, String app = 'DOCTOR'}) async =>
+      ReleaseResult.fromJson(await _send('POST', '/admin/api/releases/$app/$build/revoke',
+          body: {'reason': reason.trim(), 'version': ?version}, query: dryRun ? {'dryRun': 'true'} : null) as Map);
+
+  /// OPTIONAL or MANDATORY (from [mandatoryFrom], or at once), and the share of installs offered it. Needs [stepUp]
+  /// first when the release is or becomes mandatory, unless [dryRun].
+  Future<ReleaseResult> setRequirement(int build, String requirement, {required int version, DateTime? mandatoryFrom,
+    int? rolloutPercent, bool dryRun = false, String app = 'DOCTOR'}) async =>
+      ReleaseResult.fromJson(await _send('PUT', '/admin/api/releases/$app/$build/requirement', body: {
+        'requirement': requirement, 'version': version,
+        if (mandatoryFrom != null) 'mandatoryFrom': mandatoryFrom.toUtc().toIso8601String(),
+        'rolloutPercent': ?rolloutPercent,
+      }, query: dryRun ? {'dryRun': 'true'} : null) as Map);
+
+  Future<AppPolicy> policy({String app = 'DOCTOR'}) async =>
+      AppPolicy.fromJson(await _send('GET', '/admin/api/policy/$app') as Map);
+
+  /// The minimum build and the maintenance window as a whole: no [maintenanceUntil] clears the window. A change needs
+  /// [stepUp] first, unless [dryRun].
+  Future<PolicyResult> setPolicy({required int minBuild, required int version, String? maintenanceMessage,
+    DateTime? maintenanceUntil, bool dryRun = false, String app = 'DOCTOR'}) async => PolicyResult.fromJson(
+      await _send('PUT', '/admin/api/policy/$app', body: {
+        'minBuild': minBuild, 'version': version,
+        if (maintenanceUntil != null) ...{
+          'maintenanceMessage': maintenanceMessage?.trim(),
+          'maintenanceUntil': maintenanceUntil.toUtc().toIso8601String(),
+        },
+      }, query: dryRun ? {'dryRun': 'true'} : null) as Map);
 
   void close() => client.close();
 }

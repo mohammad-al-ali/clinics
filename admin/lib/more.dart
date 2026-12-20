@@ -258,6 +258,13 @@ class AuditPage extends StatelessWidget {
       'DOCTOR_PIN_RESET' => t.auditPinReset,
       'ADMIN_PASSWORD_CHANGED' => t.auditPasswordChanged,
       'ADMIN_RECOVERY_CODES_RENEWED' => t.auditCodesRenewed,
+      'RELEASE_REGISTERED' => t.auditReleaseRegistered,
+      'RELEASE_PUBLISHED' => t.auditReleasePublished,
+      'RELEASE_PAUSED' => t.auditReleasePaused,
+      'RELEASE_RESUMED' => t.auditReleaseResumed,
+      'RELEASE_REVOKED' => t.auditReleaseRevoked,
+      'RELEASE_REQUIREMENT_SET' => t.auditReleaseRequirement,
+      'APP_POLICY_CHANGED' => t.auditPolicyChanged,
       _ => action,
     };
   }

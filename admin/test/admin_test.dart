@@ -26,6 +26,106 @@ class _Server {
   ];
   Map<String, Object?> settings = {'trialDays': 14, 'supportWhatsapp': '+963935200536'};
 
+  // The doctors' app builds. 9 clinics, 2 of which never reported a build; every change would reach 5 of them.
+  final releases = <Map<String, Object?>>[
+    _release(62, '1.5.0', 'STAGED'),
+    _release(60, '1.4.0', 'PUBLISHED', rollout: 50),
+    _release(57, '1.3.2', 'PUBLISHED', requirement: 'MANDATORY', from: DateTime(2026, 12, 25, 9, 30)),
+  ];
+  static const adoption = {60: 4, 57: 3};
+  Map<String, Object?> policy = {'app': 'DOCTOR', 'minBuild': 0, 'maintenanceActive': false, 'version': 0};
+
+  /// The next change to a release or the policy is refused as out of date, as if another device had changed it.
+  bool forceStale = false;
+  final trail = <String>[];
+
+  static Map<String, Object?> _release(int build, String name, String status, {int rollout = 100,
+    String requirement = 'OPTIONAL', DateTime? from}) => {
+    'app': 'DOCTOR', 'build': build, 'versionName': name, 'apkUrl': 'https://downloads.example.test/clinics-$name.apk',
+    'sha256': 'ab' * 32, 'sizeBytes': 25165824, 'notesAr': 'تحسينات عامة.', 'status': status, 'requirement': requirement,
+    'mandatoryFrom': from?.toUtc().toIso8601String(), 'rolloutPercent': rollout, 'version': 0,
+    'publishedAt': status == 'STAGED' ? null : '2026-12-10T10:00:00Z',
+  };
+
+  Map<String, Object?> _releaseView(Map<String, Object?> row) => {...row, 'clinics': adoption[row['build']] ?? 0,
+    'mandatoryNow': row['status'] == 'PUBLISHED' && row['requirement'] == 'MANDATORY' && row['mandatoryFrom'] == null};
+
+  static const _impact = {'affectedClinics': 5, 'unknownClinics': 2};
+
+  /// `/admin/api/releases...` and `/admin/api/policy/DOCTOR`, with the server's rules: a dry run writes nothing and needs no
+  /// code, a guarded change needs one proven just before, and a stale version is 409.
+  http.Response _updates(http.Request request, Map<String, Object?> body) {
+    final segments = request.url.pathSegments;
+    final dryRun = request.url.queryParameters['dryRun'] == 'true';
+    trail.add('${request.method} ${request.url.path}${dryRun ? '?dryRun' : ''}');
+    if (request.method != 'GET' && forceStale) {
+      forceStale = false;
+      return _problem(409, 'STALE_VERSION');
+    }
+    if (segments[2] == 'policy') {
+      if (request.method == 'GET') return _json(policy);
+      if (body['version'] != policy['version']) return _problem(409, 'STALE_VERSION');
+      final wanted = body['minBuild'] as int;
+      if (wanted > 60 && wanted != policy['minBuild']) return _problem(409, 'MIN_BUILD_ABOVE_PUBLISHED');
+      final proposed = {...policy, 'minBuild': wanted, 'maintenanceMessage': body['maintenanceMessage'],
+        'maintenanceUntil': body['maintenanceUntil'], 'maintenanceActive': body['maintenanceUntil'] != null};
+      if (dryRun) return _json({'policy': proposed, 'impact': _impact, 'dryRun': true});
+      if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+      steppedUp = false;
+      policy = {...proposed, 'version': (policy['version'] as int) + 1};
+      return _json({'policy': policy, 'impact': _impact, 'dryRun': false});
+    }
+    if (segments.length == 3) {
+      if (request.method == 'GET') {
+        return _json({'app': 'DOCTOR', 'totalClinics': 9, 'unknownClinics': 2,
+          'releases': [for (final row in releases) _releaseView(row)]});
+      }
+      if (releases.any((row) => row['build'] == body['build'])) return _problem(409, 'RELEASE_EXISTS');
+      releases.insert(0, {..._release(body['build'] as int, body['versionName'] as String, 'STAGED'), ...body});
+      return _json(_releaseView(releases.first), 201);
+    }
+    final row = releases.firstWhere((row) => '${row['build']}' == segments[4]);
+    if (body['version'] != null && body['version'] != row['version']) return _problem(409, 'STALE_VERSION');
+    final status = row['status'];
+    bool guarded = false;
+    switch (segments[5]) {
+      case 'publish':
+        if (status != 'STAGED') return _problem(409, 'INVALID_RELEASE_STATE');
+        row['status'] = 'PUBLISHED';
+      case 'pause':
+        if (status != 'PUBLISHED') return _problem(409, 'INVALID_RELEASE_STATE');
+        row['status'] = 'PAUSED';
+      case 'resume':
+        if (status != 'PAUSED') return _problem(409, 'INVALID_RELEASE_STATE');
+        guarded = row['requirement'] == 'MANDATORY';
+        if (!dryRun && guarded && !steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        if (!dryRun) row['status'] = 'PUBLISHED';
+      case 'revoke':
+        if ((body['reason'] as String? ?? '').trim().isEmpty) return _problem(400, 'VALIDATION_FAILED');
+        guarded = true;
+        if (!dryRun && !steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        if (!dryRun) {
+          row['status'] = 'REVOKED';
+          row['revokeReason'] = body['reason'];
+        }
+      case 'requirement':
+        guarded = row['requirement'] == 'MANDATORY' || body['requirement'] == 'MANDATORY';
+        if (!dryRun && guarded && !steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        if (!dryRun) {
+          row['requirement'] = body['requirement'];
+          row['mandatoryFrom'] = body['mandatoryFrom'];
+          row['rolloutPercent'] = body['rolloutPercent'] ?? row['rolloutPercent'];
+        }
+      default:
+        return _problem(404, 'NOT_FOUND');
+    }
+    if (!dryRun) {
+      if (guarded) steppedUp = false;
+      row['version'] = (row['version'] as int) + 1;
+    }
+    return _json({'release': _releaseView(row), 'impact': _impact, 'dryRun': dryRun});
+  }
+
   late final api = AdminApi(client: MockClient(_answer), origin: Uri.parse('https://server.example.test/'));
 
   http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status,
@@ -74,6 +174,7 @@ class _Server {
         return _json({'token': 'full', 'expiresInSeconds': 900});
     }
     if (token != 'Bearer full' || tokenEnded) return _problem(401, 'AUTHENTICATION_REQUIRED');
+    if (path.startsWith('/admin/api/releases') || path.startsWith('/admin/api/policy/')) return _updates(request, body);
     switch ((request.method, path)) {
       case ('GET', '/admin/api/dashboard'):
         return _json({
@@ -154,6 +255,11 @@ class _Server {
 
   Map<String, Object?> sent(String method, String path) => jsonDecode(
       requests.lastWhere((request) => request.method == method && request.url.path == path).body) as Map<String, Object?>;
+
+  /// The last call that was not a dry run: what was really written.
+  Map<String, Object?> written(String method, String path) => jsonDecode(requests.lastWhere((request) =>
+      request.method == method && request.url.path == path && request.url.queryParameters['dryRun'] != 'true').body)
+      as Map<String, Object?>;
 }
 
 Future<void> _open(WidgetTester tester, _Server server, {Size size = const Size(390, 1600)}) async {
@@ -180,6 +286,41 @@ Future<void> _openClinic(WidgetTester tester) async {
   await tester.tap(find.text('العيادات').last);
   await tester.pumpAndSettle();
   await tester.tap(find.text('عيادة الشام'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openReleases(WidgetTester tester) async {
+  await tester.tap(find.text('الإصدارات').last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openRelease(WidgetTester tester, String versionName) async {
+  await _openReleases(tester);
+  await tester.tap(find.text(versionName));
+  await tester.pumpAndSettle();
+}
+
+/// A message shows for a few seconds and the next waits behind it; the tests look at them one at a time.
+Future<void> _clearMessages(WidgetTester tester) async {
+  ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _back(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls a lazily built list until the widget exists and is on screen.
+Future<void> _reveal(WidgetTester tester, Finder target, {double delta = 150}) async {
+  await tester.scrollUntilVisible(target, delta, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+}
+
+/// Types the authenticator code into the confirm window and presses its button.
+Future<void> _confirmWithCode(WidgetTester tester, String code) async {
+  await tester.enterText(find.byKey(const ValueKey('confirm-code')), code);
+  await tester.tap(find.byKey(const ValueKey('confirm-go')));
   await tester.pumpAndSettle();
 }
 
@@ -484,6 +625,349 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('activate')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('the releases list shows each build with its state, rollout, and how many clinics run it', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openReleases(tester);
+
+    expect(find.text('1.4.0'), findsOneWidget);
+    expect(find.text('البناء 60'), findsOneWidget);
+    expect(find.text('نسبة الطرح 50%'), findsOneWidget);
+    expect(find.text('عيادات على هذه النسخة: 4'), findsOneWidget);
+    expect(find.text('عيادات على هذه النسخة: 3'), findsOneWidget);
+    expect(find.text('عيادات على هذه النسخة: 0'), findsOneWidget, reason: 'a staged build has nobody');
+    // The totals above the list: all clinics, and those that never said which build they run.
+    expect(find.widgetWithText(Row, 'عدد العيادات'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('مجهّز (غير منشور)'), findsOneWidget);
+    expect(find.text('منشور'), findsNWidgets(2));
+    // The mandatory build carries its start: a weekday and a day/month/year, then a 12-hour time (D68, D76).
+    expect(find.text('إلزامي'), findsOneWidget);
+    expect(find.textContaining('من تاريخ'), findsOneWidget);
+    expect(find.textContaining('الجمعة'), findsOneWidget);
+    expect(find.textContaining('25/12/2026'), findsOneWidget);
+    expect(find.textContaining('9:30'), findsOneWidget);
+  });
+
+  testWidgets('a new release is checked before it is sent, and starts staged', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openReleases(tester);
+    await tester.tap(find.byKey(const ValueKey('new-release')));
+    await tester.pumpAndSettle();
+
+    Future<void> type(String key, String text) => tester.enterText(find.byKey(ValueKey(key)), text);
+    await type('release-build', '0');
+    await type('release-name', '-bad');
+    await type('release-url', 'http://downloads.example.test/a.apk');
+    await type('release-sha', 'abc');
+    await type('release-size', '0');
+    await tester.tap(find.byKey(const ValueKey('save-release')));
+    await tester.pumpAndSettle();
+    expect(find.text('رقم البناء عدد صحيح من 1.'), findsOneWidget);
+    expect(find.textContaining('حتى 40 حرفًا'), findsOneWidget);
+    expect(find.textContaining('يبدأ بـ https'), findsOneWidget);
+    expect(find.textContaining('64 خانة'), findsOneWidget);
+    expect(find.textContaining('من 1 بايت'), findsOneWidget);
+    expect(find.textContaining('اكتب ما الجديد'), findsOneWidget);
+    expect(server.requests.where((request) => request.method == 'POST' && request.url.path == '/admin/api/releases'), isEmpty);
+
+    // A build that exists is refused by the server, in words.
+    await type('release-build', '60');
+    await type('release-name', '1.4.0');
+    await type('release-url', 'https://downloads.example.test/clinics-1.4.0.apk');
+    await type('release-sha', 'cd' * 32);
+    await type('release-size', '25165824');
+    await type('release-notes', 'إصلاحات.');
+    await tester.tap(find.byKey(const ValueKey('save-release')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مسجّل من قبل'), findsOneWidget);
+
+    await type('release-build', '63');
+    await type('release-name', '1.5.1');
+    await tester.tap(find.byKey(const ValueKey('save-release')));
+    await tester.pumpAndSettle();
+    expect(server.written('POST', '/admin/api/releases'), {'app': 'DOCTOR', 'build': 63, 'versionName': '1.5.1',
+      'apkUrl': 'https://downloads.example.test/clinics-1.4.0.apk', 'sha256': 'cd' * 32,
+      'sizeBytes': 25165824, 'notesAr': 'إصلاحات.'});
+    expect(find.text('1.5.1'), findsOneWidget);
+    expect(find.text('مجهّز (غير منشور)'), findsNWidgets(2), reason: 'it is registered staged, offered to nobody');
+  });
+
+  testWidgets('a staged release is published after a plain confirmation, with the version it was read at', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openRelease(tester, '1.5.0');
+    await tester.tap(find.byKey(const ValueKey('publish-release')));
+    await tester.pumpAndSettle();
+    expect(find.text('نشر هذا الإصدار؟'), findsOneWidget);
+    expect(server.trail.where((line) => line.contains('publish')), isEmpty, reason: 'nothing is sent before the answer');
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+
+    expect(server.written('POST', '/admin/api/releases/DOCTOR/62/publish'), {'version': 0});
+    expect(find.text('نُشر الإصدار.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('publish-release')), findsNothing);
+    expect(find.byKey(const ValueKey('pause-release')), findsOneWidget);
+  });
+
+  testWidgets('making a release mandatory is counted first, then asks for a fresh code, and only then is sent', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openRelease(tester, '1.4.0');
+    await tester.tap(find.byKey(const ValueKey('set-requirement')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('req-mandatory')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-requirement')));
+    await tester.pumpAndSettle();
+
+    // The dry run came first and said how many clinics it reaches; nothing was written and no code was asked yet.
+    expect(server.trail.last, 'PUT /admin/api/releases/DOCTOR/60/requirement?dryRun');
+    expect(find.text('يؤثر على 5 عيادة (+2 لم تُبلغ نسخة)'), findsOneWidget);
+    expect(find.textContaining('لن يستطيعوا استعمال التطبيق'), findsOneWidget, reason: 'the effect is stated plainly');
+    expect(server.requests.where((request) => request.url.path.endsWith('/auth/step-up')), isEmpty);
+
+    // A missing code stops at the form; a wrong one stops at the code and nothing is written.
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+    expect(find.text('هذا الحقل مطلوب.'), findsOneWidget);
+    await _confirmWithCode(tester, '000000');
+    expect(find.textContaining('الرمز غير صحيح'), findsOneWidget);
+    expect(server.trail.where((line) => line.startsWith('PUT') && !line.contains('dryRun')), isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('save-requirement')));
+    await tester.pumpAndSettle();
+    await _confirmWithCode(tester, '123456');
+    final paths = [for (final request in server.requests) '${request.method} ${request.url.path}${request.url.query}'];
+    final dry = paths.lastIndexOf('PUT /admin/api/releases/DOCTOR/60/requirementdryRun=true');
+    final stepUp = paths.lastIndexOf('POST /admin/api/auth/step-up');
+    final real = paths.lastIndexOf('PUT /admin/api/releases/DOCTOR/60/requirement');
+    expect(dry, lessThan(stepUp));
+    expect(stepUp, lessThan(real));
+    expect(server.written('PUT', '/admin/api/releases/DOCTOR/60/requirement'),
+        {'requirement': 'MANDATORY', 'version': 0, 'rolloutPercent': 50});
+    // Back on the release, which now says it is mandatory.
+    expect(find.text('إلزامي'), findsWidgets);
+    expect(find.text('فورًا من نشره'), findsOneWidget);
+  });
+
+  testWidgets('a mandatory start can be set with the own calendar and a 12-hour clock', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openRelease(tester, '1.4.0');
+    await tester.tap(find.byKey(const ValueKey('set-requirement')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('req-mandatory')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('when-time')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick-from')));
+    await tester.pumpAndSettle();
+
+    final soon = DateTime.now().add(const Duration(days: 2));
+    await tester.tap(find.byKey(ValueKey('pick-day-${soon.day}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick-pm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick-done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-requirement')));
+    await tester.pumpAndSettle();
+    await _confirmWithCode(tester, '123456');
+
+    final from = DateTime.parse(server.written('PUT', '/admin/api/releases/DOCTOR/60/requirement')['mandatoryFrom'] as String).toLocal();
+    expect(from.day, soon.day);
+    expect(from.hour, greaterThanOrEqualTo(12), reason: 'the evening was chosen');
+    expect(find.textContaining('من تاريخ'), findsNothing, reason: 'the card text is on the list, not the detail');
+  });
+
+  testWidgets('a revocation asks for a reason first, is counted, and needs a fresh code', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openRelease(tester, '1.4.0');
+    await tester.ensureVisible(find.byKey(const ValueKey('revoke-release')));
+    await tester.tap(find.byKey(const ValueKey('revoke-release')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'سحب الإصدار'));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب سبب السحب أولًا.'), findsOneWidget);
+    expect(server.trail.where((line) => line.contains('revoke')), isEmpty, reason: 'no reason, no call, not even a dry run');
+    await _clearMessages(tester);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('revoke-release')));
+    await tester.tap(find.byKey(const ValueKey('revoke-release')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('confirm-input')), 'يتعطل عند الطباعة');
+    await tester.tap(find.widgetWithText(FilledButton, 'سحب الإصدار'));
+    await tester.pumpAndSettle();
+    expect(server.trail.last, 'POST /admin/api/releases/DOCTOR/60/revoke?dryRun');
+    expect(find.text('يؤثر على 5 عيادة (+2 لم تُبلغ نسخة)'), findsOneWidget);
+    expect(find.textContaining('لا يمكن التراجع'), findsWidgets);
+    await _confirmWithCode(tester, '123456');
+
+    expect(server.written('POST', '/admin/api/releases/DOCTOR/60/revoke'), {'reason': 'يتعطل عند الطباعة', 'version': 0});
+    expect(find.text('سُحب الإصدار.'), findsOneWidget);
+    expect(find.text('يتعطل عند الطباعة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('revoke-release')), findsNothing, reason: 'nothing more can be done to a revoked build');
+  });
+
+  testWidgets('a release that changed elsewhere is reloaded and the owner is told, in words', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openRelease(tester, '1.5.0');
+    final reads = server.requests.where((request) => request.method == 'GET' && request.url.path == '/admin/api/releases').length;
+    server.forceStale = true;
+    await tester.tap(find.byKey(const ValueKey('publish-release')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تغيّر هذا السجل منذ فتحته'), findsOneWidget);
+    expect(server.requests.where((request) => request.method == 'GET' && request.url.path == '/admin/api/releases').length,
+        reads + 1, reason: 'the release was read again');
+    expect(find.byKey(const ValueKey('publish-release')), findsOneWidget, reason: 'it is still staged');
+  });
+
+  testWidgets('the minimum build is counted before it is saved, and a number above the published builds is refused', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openReleases(tester);
+    await tester.tap(find.byKey(const ValueKey('open-policy')));
+    await tester.pumpAndSettle();
+    // What each switch does, once, in plain Arabic.
+    expect(find.textContaining('الحد الأدنى: كل نسخة'), findsOneWidget);
+    expect(find.textContaining('الصيانة: توقف التطبيق'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('save-policy')));
+    await tester.pumpAndSettle();
+    expect(find.text('لا تغيير لحفظه.'), findsOneWidget);
+    expect(server.trail.where((line) => line.startsWith('PUT')), isEmpty);
+    await _clearMessages(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('policy-min-build')), '99');
+    await tester.tap(find.byKey(const ValueKey('save-policy')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أعلى من أحدث إصدار منشور'), findsOneWidget);
+    expect(server.trail.where((line) => line.startsWith('PUT') && !line.contains('dryRun')), isEmpty);
+    await _clearMessages(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('policy-min-build')), '60');
+    await tester.tap(find.byKey(const ValueKey('save-policy')));
+    await tester.pumpAndSettle();
+    expect(server.trail.last, 'PUT /admin/api/policy/DOCTOR?dryRun');
+    expect(find.text('يؤثر على 5 عيادة (+2 لم تُبلغ نسخة)'), findsOneWidget);
+    expect(find.textContaining('أقل من 60'), findsOneWidget);
+    await _confirmWithCode(tester, '123456');
+
+    expect(server.written('PUT', '/admin/api/policy/DOCTOR'), {'minBuild': 60, 'version': 0});
+    expect(find.text('حُفظ الحد الأدنى والصيانة.'), findsOneWidget);
+    expect(server.policy['minBuild'], 60);
+  });
+
+  testWidgets('a maintenance window needs a message and an end, is counted first, and can be ended at once', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openReleases(tester);
+    await tester.tap(find.byKey(const ValueKey('open-policy')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('maintenance-switch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-policy')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اكتب رسالة للأطباء'), findsOneWidget);
+    expect(find.textContaining('اختر وقت انتهاء'), findsOneWidget, reason: 'no end chosen yet');
+    expect(server.trail.where((line) => line.startsWith('PUT')), isEmpty);
+
+    await tester.enterText(find.byKey(const ValueKey('policy-message')), 'صيانة للخادم، نعود قريبًا.');
+    await tester.tap(find.byKey(const ValueKey('pick-until')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick-done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-policy')));
+    await tester.pumpAndSettle();
+    expect(server.trail.last, 'PUT /admin/api/policy/DOCTOR?dryRun');
+    expect(find.text('يؤثر على 5 عيادة (+2 لم تُبلغ نسخة)'), findsOneWidget);
+    expect(find.textContaining('سيتوقف التطبيق عند كل الأطباء'), findsOneWidget);
+    await _confirmWithCode(tester, '123456');
+
+    final sent = server.written('PUT', '/admin/api/policy/DOCTOR');
+    expect(sent['maintenanceMessage'], 'صيانة للخادم، نعود قريبًا.');
+    expect(DateTime.parse(sent['maintenanceUntil'] as String).isAfter(DateTime.now().toUtc()), isTrue);
+    expect(find.textContaining('الصيانة قائمة الآن حتى'), findsOneWidget);
+
+    await _clearMessages(tester);
+    // Ending it is its own step, with its own plain sentence and a code.
+    await tester.tap(find.byKey(const ValueKey('end-maintenance')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ستنتهي الصيانة الآن'), findsOneWidget);
+    await _confirmWithCode(tester, '123456');
+    expect(server.written('PUT', '/admin/api/policy/DOCTOR'), {'minBuild': 0, 'version': 1});
+    expect(find.text('انتهت الصيانة.'), findsOneWidget);
+    expect(find.text('لا صيانة حاليًا.'), findsOneWidget);
+  });
+
+  testWidgets('the release screens fit a small phone and a tablet, in light and dark', (tester) async {
+    for (final dark in const [false, true]) {
+      tester.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      for (final size in const [Size(360, 640), Size(820, 1180)]) {
+        final server = _Server();
+        await _signIn(tester, server, size: size);
+        await _openReleases(tester);
+        expect(tester.takeException(), isNull, reason: 'list $size dark=$dark');
+        await tester.tap(find.byKey(const ValueKey('new-release')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'form $size dark=$dark');
+        await _reveal(tester, find.byKey(const ValueKey('save-release')));
+        await tester.tap(find.byKey(const ValueKey('save-release')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'form errors $size dark=$dark');
+        await _back(tester);
+        await _reveal(tester, find.text('1.4.0'));
+        await tester.tap(find.text('1.4.0'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'detail $size dark=$dark');
+        await _reveal(tester, find.byKey(const ValueKey('set-requirement')));
+        await tester.tap(find.byKey(const ValueKey('set-requirement')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('req-mandatory')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('when-time')));
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(const ValueKey('pick-from')));
+        await tester.tap(find.byKey(const ValueKey('pick-from')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pick-done')), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'picker $size dark=$dark');
+        await tester.tap(find.byKey(const ValueKey('pick-done')));
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(const ValueKey('save-requirement')));
+        await tester.tap(find.byKey(const ValueKey('save-requirement')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('confirm-go')), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'confirm $size dark=$dark');
+        await tester.tap(find.text('إلغاء'));
+        await tester.pumpAndSettle();
+        await _back(tester);
+        await _back(tester);
+        await _reveal(tester, find.byKey(const ValueKey('open-policy')), delta: -150);
+        await tester.tap(find.byKey(const ValueKey('open-policy')));
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(const ValueKey('maintenance-switch')));
+        await tester.tap(find.byKey(const ValueKey('maintenance-switch')));
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(const ValueKey('pick-until')));
+        await tester.tap(find.byKey(const ValueKey('pick-until')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pick-done')), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'policy $size dark=$dark');
+      }
     }
   });
 }

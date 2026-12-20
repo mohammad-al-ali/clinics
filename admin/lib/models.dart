@@ -303,3 +303,113 @@ class AuditEntry {
   final DateTime occurredAt;
   final String? details;
 }
+
+/// A build of an app the owner has registered (backend/openapi.yaml, AdminRelease). Never edited: a fix is a new build.
+class Release {
+  const Release({required this.app, required this.build, required this.versionName, required this.apkUrl,
+    required this.sha256, required this.sizeBytes, required this.status, required this.requirement,
+    required this.rolloutPercent, required this.version, required this.mandatoryNow, required this.clinics,
+    this.notesAr, this.mandatoryFrom, this.revokeReason, this.publishedAt});
+
+  factory Release.fromJson(Map input) => Release(
+    app: input['app'] as String, build: input['build'] as int, versionName: input['versionName'] as String,
+    apkUrl: input['apkUrl'] as String, sha256: input['sha256'] as String, sizeBytes: (input['sizeBytes'] as num).toInt(),
+    notesAr: input['notesAr'] as String?, status: input['status'] as String, requirement: input['requirement'] as String,
+    mandatoryFrom: _time(input['mandatoryFrom']), rolloutPercent: input['rolloutPercent'] as int? ?? 100,
+    revokeReason: input['revokeReason'] as String?, publishedAt: _time(input['publishedAt']),
+    version: input['version'] as int, mandatoryNow: input['mandatoryNow'] == true,
+    clinics: (input['clinics'] as num? ?? 0).toInt());
+
+  final String app;
+  final int build;
+  final String versionName, apkUrl, sha256;
+  final int sizeBytes;
+  final String? notesAr;
+
+  /// STAGED, PUBLISHED, PAUSED, or REVOKED.
+  final String status;
+
+  /// OPTIONAL or MANDATORY.
+  final String requirement;
+  final DateTime? mandatoryFrom;
+  final int rolloutPercent;
+  final String? revokeReason;
+  final DateTime? publishedAt;
+
+  /// Sent back with every change so that a screen that is out of date cannot overwrite a newer decision.
+  final int version;
+
+  /// Published, mandatory, and its start time has come.
+  final bool mandatoryNow;
+
+  /// How many clinics last reported this build.
+  final int clinics;
+
+  bool get mandatory => requirement == 'MANDATORY';
+}
+
+class ReleaseListing {
+  const ReleaseListing({required this.totalClinics, required this.unknownClinics, required this.releases});
+
+  factory ReleaseListing.fromJson(Map input) => ReleaseListing(
+    totalClinics: (input['totalClinics'] as num).toInt(), unknownClinics: (input['unknownClinics'] as num).toInt(),
+    releases: [for (final item in input['releases'] as List) Release.fromJson(item as Map)]);
+
+  final int totalClinics, unknownClinics;
+
+  /// Newest build first.
+  final List<Release> releases;
+}
+
+/// How many clinics a change would force to update (an upper bound while the rollout is below 100), and how many never
+/// reported a build, so the server cannot say.
+class Impact {
+  const Impact(this.affectedClinics, this.unknownClinics);
+  factory Impact.fromJson(Map input) =>
+      Impact((input['affectedClinics'] as num).toInt(), (input['unknownClinics'] as num).toInt());
+  final int affectedClinics, unknownClinics;
+}
+
+class ReleaseResult {
+  const ReleaseResult(this.release, this.impact, this.dryRun);
+  factory ReleaseResult.fromJson(Map input) => ReleaseResult(Release.fromJson(input['release'] as Map),
+      Impact.fromJson(input['impact'] as Map), input['dryRun'] == true);
+  final Release release;
+  final Impact impact;
+  final bool dryRun;
+}
+
+class NewRelease {
+  const NewRelease({required this.build, required this.versionName, required this.apkUrl, required this.sha256,
+    required this.sizeBytes, required this.notesAr});
+  final int build, sizeBytes;
+  final String versionName, apkUrl, sha256, notesAr;
+}
+
+/// The minimum build and the maintenance window of one app.
+class AppPolicy {
+  const AppPolicy({required this.minBuild, required this.maintenanceActive, required this.version,
+    this.maintenanceMessage, this.maintenanceUntil});
+
+  factory AppPolicy.fromJson(Map input) => AppPolicy(
+    minBuild: input['minBuild'] as int, maintenanceMessage: input['maintenanceMessage'] as String?,
+    maintenanceUntil: _time(input['maintenanceUntil']), maintenanceActive: input['maintenanceActive'] == true,
+    version: input['version'] as int);
+
+  final int minBuild;
+  final String? maintenanceMessage;
+  final DateTime? maintenanceUntil;
+
+  /// The window has an end that is still ahead.
+  final bool maintenanceActive;
+  final int version;
+}
+
+class PolicyResult {
+  const PolicyResult(this.policy, this.impact, this.dryRun);
+  factory PolicyResult.fromJson(Map input) => PolicyResult(AppPolicy.fromJson(input['policy'] as Map),
+      Impact.fromJson(input['impact'] as Map), input['dryRun'] == true);
+  final AppPolicy policy;
+  final Impact impact;
+  final bool dryRun;
+}

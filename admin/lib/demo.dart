@@ -71,6 +71,148 @@ class _Demo {
   var steppedUp = false;
   var codes = 0;
 
+  // The doctors' app builds, and how many of the eight clinics last reported each. Invented.
+  final releases = <Map<String, dynamic>>[
+    _release(62, '1.5.0', 'STAGED', 'OPTIONAL', 100, 'تحسين سرعة فتح ملف المريض وإصلاح خطأ في الطباعة.'),
+    _release(60, '1.4.0', 'PUBLISHED', 'OPTIONAL', 100, 'شاشة جديدة للمواعيد وإصلاحات عامة.', publishedDaysAgo: 9),
+    _release(57, '1.3.2', 'PUBLISHED', 'OPTIONAL', 100, 'تحسينات صغيرة.', publishedDaysAgo: 40),
+    _release(52, '1.2.0', 'REVOKED', 'OPTIONAL', 100, 'نسخة قديمة.', publishedDaysAgo: 90, revokeReason: 'خطأ في حفظ الدفعات'),
+  ];
+  static const _adoption = {60: 4, 57: 2, 52: 1};
+  var minBuild = 0;
+  String? maintenanceMessage;
+  DateTime? maintenanceUntil;
+  var policyVersion = 0;
+
+  static Map<String, dynamic> _release(int build, String name, String status, String requirement, int rollout, String notes,
+      {int? publishedDaysAgo, String? revokeReason}) => {
+    'app': 'DOCTOR', 'build': build, 'versionName': name, 'apkUrl': 'https://example.invalid/downloads/clinics-$name.apk',
+    'sha256': (build.toRadixString(16).padLeft(2, '0') * 32).substring(0, 64), 'sizeBytes': 24 * 1048576 + build * 1000,
+    'notesAr': notes, 'status': status, 'requirement': requirement, 'rolloutPercent': rollout,
+    'revokeReason': revokeReason, 'createdAt': DateTime.now().toUtc().toIso8601String(),
+    'publishedAt': publishedDaysAgo == null ? null : DateTime.now().toUtc().subtract(Duration(days: publishedDaysAgo)).toIso8601String(),
+    'updatedAt': DateTime.now().toUtc().toIso8601String(), 'version': 0,
+  };
+
+  Map<String, dynamic> _releaseView(Map<String, dynamic> row) {
+    final from = row['mandatoryFrom'] as String?;
+    return {
+      ...row, 'clinics': _adoption[row['build']] ?? 0,
+      'mandatoryNow': row['status'] == 'PUBLISHED' && row['requirement'] == 'MANDATORY' &&
+          (from == null || !DateTime.parse(from).isAfter(DateTime.now())),
+    };
+  }
+
+  /// How many clinics a change would force (those on a lower build than the lowest the change leaves unforced).
+  Map<String, dynamic> _impact({int? forcedBelow}) => {
+    'affectedClinics': forcedBelow == null ? 0 : _adoption.entries.where((entry) => entry.key < forcedBelow).fold<int>(0, (sum, entry) => sum + entry.value),
+    'unknownClinics': clinics.length - _adoption.values.fold<int>(0, (sum, count) => sum + count),
+  };
+
+  Map<String, dynamic> _policyView() => {
+    'app': 'DOCTOR', 'minBuild': minBuild, 'maintenanceMessage': maintenanceMessage,
+    'maintenanceUntil': maintenanceUntil?.toUtc().toIso8601String(),
+    'maintenanceActive': maintenanceUntil != null && maintenanceUntil!.isAfter(DateTime.now()),
+    'version': policyVersion, 'updatedAt': DateTime.now().toUtc().toIso8601String(),
+  };
+
+  /// A guarded move needs the code proven a moment ago, as the server asks; a dry run needs nothing.
+  http.Response? _needStepUp(bool dryRun) {
+    if (dryRun) return null;
+    if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+    steppedUp = false;
+    return null;
+  }
+
+  http.Response _releaseRoute(http.Request request, List<String> parts, Map<String, dynamic> body) {
+    final dryRun = request.url.queryParameters['dryRun'] == 'true';
+    final row = releases.where((release) => '${release['build']}' == parts[2]).firstOrNull;
+    if (row == null) return _problem(404, 'NOT_FOUND');
+    final version = body['version'] as int?;
+    if (version != null && version != row['version']) return _problem(409, 'STALE_VERSION');
+    final status = row['status'] as String;
+    Map<String, dynamic> done(String action, Map<String, dynamic> impact) {
+      row['version'] = (row['version'] as int) + 1;
+      audit(action, 'build=${row['build']}');
+      return {'release': _releaseView(row), 'impact': impact, 'dryRun': false};
+    }
+    switch (parts[3]) {
+      case 'publish':
+        if (status != 'STAGED') return _problem(409, 'INVALID_RELEASE_STATE');
+        row..['status'] = 'PUBLISHED'..['publishedAt'] = DateTime.now().toUtc().toIso8601String();
+        return _json(done('RELEASE_PUBLISHED', _impact()));
+      case 'pause':
+        if (status != 'PUBLISHED') return _problem(409, 'INVALID_RELEASE_STATE');
+        row['status'] = 'PAUSED';
+        return _json(done('RELEASE_PAUSED', _impact()));
+      case 'resume':
+        if (status != 'PAUSED') return _problem(409, 'INVALID_RELEASE_STATE');
+        final mandatory = row['requirement'] == 'MANDATORY';
+        final impact = _impact(forcedBelow: mandatory ? row['build'] as int : null);
+        if (dryRun) return _json({'release': _releaseView(row), 'impact': impact, 'dryRun': true});
+        if (mandatory) {
+          final refused = _needStepUp(false);
+          if (refused != null) return refused;
+        }
+        row['status'] = 'PUBLISHED';
+        return _json(done('RELEASE_RESUMED', impact));
+      case 'revoke':
+        if (status == 'REVOKED') return _problem(409, 'INVALID_RELEASE_STATE');
+        final reason = (body['reason'] as String? ?? '').trim();
+        if (reason.isEmpty) return _problem(400, 'VALIDATION_FAILED');
+        final impact = _impact(forcedBelow: row['build'] as int);
+        if (dryRun) return _json({'release': _releaseView(row), 'impact': impact, 'dryRun': true});
+        final refused = _needStepUp(false);
+        if (refused != null) return refused;
+        row..['status'] = 'REVOKED'..['revokeReason'] = reason;
+        return _json(done('RELEASE_REVOKED', impact));
+    }
+    return _problem(404, 'NOT_FOUND');
+  }
+
+  http.Response _requirement(http.Request request, Map<String, dynamic> row, Map<String, dynamic> body) {
+    final dryRun = request.url.queryParameters['dryRun'] == 'true';
+    if (body['version'] != row['version']) return _problem(409, 'STALE_VERSION');
+    if (row['status'] == 'REVOKED') return _problem(409, 'INVALID_RELEASE_STATE');
+    final mandatory = body['requirement'] == 'MANDATORY';
+    if (mandatory && row['status'] != 'PUBLISHED') return _problem(409, 'INVALID_RELEASE_STATE');
+    final percent = body['rolloutPercent'] as int? ?? row['rolloutPercent'] as int;
+    if (percent < 0 || percent > 100) return _problem(400, 'VALIDATION_FAILED');
+    final impact = _impact(forcedBelow: mandatory ? row['build'] as int : null);
+    if (dryRun) return _json({'release': _releaseView(row), 'impact': impact, 'dryRun': true});
+    if (row['requirement'] == 'MANDATORY' || mandatory) {
+      final refused = _needStepUp(false);
+      if (refused != null) return refused;
+    }
+    row..['requirement'] = body['requirement']..['mandatoryFrom'] = mandatory ? body['mandatoryFrom'] : null
+      ..['rolloutPercent'] = percent..['version'] = (row['version'] as int) + 1;
+    audit('RELEASE_REQUIREMENT_SET', 'build=${row['build']}');
+    return _json({'release': _releaseView(row), 'impact': impact, 'dryRun': false});
+  }
+
+  http.Response _setPolicy(http.Request request, Map<String, dynamic> body) {
+    final dryRun = request.url.queryParameters['dryRun'] == 'true';
+    if (body['version'] != policyVersion) return _problem(409, 'STALE_VERSION');
+    final wanted = body['minBuild'] as int;
+    final highest = releases.where((release) => release['status'] == 'PUBLISHED').fold<int>(0, (top, release) => top > (release['build'] as int) ? top : release['build'] as int);
+    if (wanted > highest && wanted != minBuild) return _problem(409, 'MIN_BUILD_ABOVE_PUBLISHED');
+    final until = body['maintenanceUntil'] == null ? null : DateTime.parse(body['maintenanceUntil'] as String);
+    final now = DateTime.now().toUtc();
+    if (until != null && (body['maintenanceMessage'] == null || !until.isAfter(now) || until.isAfter(now.add(const Duration(days: 7))))) {
+      return _problem(400, 'VALIDATION_FAILED');
+    }
+    final impact = _impact(forcedBelow: wanted > minBuild ? wanted : null);
+    if (dryRun) return _json({'policy': _policyView(), 'impact': impact, 'dryRun': true});
+    final refused = _needStepUp(false);
+    if (refused != null) return refused;
+    minBuild = wanted;
+    maintenanceUntil = until;
+    maintenanceMessage = until == null ? null : body['maintenanceMessage'] as String;
+    policyVersion++;
+    audit('APP_POLICY_CHANGED', 'minBuild=$wanted');
+    return _json({'policy': _policyView(), 'impact': impact, 'dryRun': false});
+  }
+
   void audit(String action, String? details) => audits.insert(0, {'seq': audits.length + 1, 'action': action,
     'details': ?details, 'occurredAt': DateTime.now().toUtc().toIso8601String()});
 
@@ -247,12 +389,32 @@ class _Demo {
         plans.add({'id': 'p${plans.length + 1}', ...body, 'price': num.parse(body['price'] as String)});
         audit('PLAN_CREATED', 'plan=${body['name']}');
         return _json(plans.last, 201);
+      case 'GET releases':
+        return _json({'app': 'DOCTOR', 'totalClinics': clinics.length,
+          'unknownClinics': clinics.length - _adoption.values.fold<int>(0, (sum, count) => sum + count),
+          'releases': [for (final release in releases) _releaseView(release)]});
+      case 'POST releases':
+        if (releases.any((release) => release['build'] == body['build'])) return _problem(409, 'RELEASE_EXISTS');
+        releases.insert(0, _release(body['build'] as int, body['versionName'] as String, 'STAGED', 'OPTIONAL', 100,
+            body['notesAr'] as String? ?? '')..['apkUrl'] = body['apkUrl']..['sha256'] = body['sha256']..['sizeBytes'] = body['sizeBytes']);
+        releases.sort((a, b) => (b['build'] as int).compareTo(a['build'] as int));
+        audit('RELEASE_REGISTERED', 'build=${body['build']}');
+        return _json(_releaseView(releases.firstWhere((release) => release['build'] == body['build'])), 201);
+      case 'GET policy/DOCTOR':
+        return _json(_policyView());
+      case 'PUT policy/DOCTOR':
+        return _setPolicy(request, body);
       case 'GET settings':
         return _json(settings);
       case 'PUT settings':
         settings = body;
         audit('SETTINGS_CHANGED', 'trialDays=${body['trialDays']}');
         return _json(settings);
+    }
+    if (parts.length == 4 && parts[0] == 'releases' && request.method == 'POST') return _releaseRoute(request, parts, body);
+    if (parts.length == 4 && parts[0] == 'releases' && parts[3] == 'requirement' && request.method == 'PUT') {
+      final row = releases.where((release) => '${release['build']}' == parts[2]).firstOrNull;
+      return row == null ? _problem(404, 'NOT_FOUND') : _requirement(request, row, body);
     }
     if (parts.length == 2 && parts[0] == 'plans' && request.method == 'PUT') {
       final plan = plans.firstWhere((plan) => plan['id'] == parts[1]);

@@ -228,5 +228,206 @@
   "auditCodeCancelled": "إلغاء رمز تنشيط",
   "auditPinReset": "رمز جديد لطبيب",
   "auditPasswordChanged": "تغيير كلمة مرور الإدارة",
-  "auditCodesRenewed": "تجديد رموز الاسترجاع"
+  "auditCodesRenewed": "تجديد رموز الاسترجاع",
+  "releases": "الإصدارات",
+  "releasesAbout": "نسخ تطبيق الطبيب: متى تُعرض للأطباء، ومتى يصبح التحديث إلزاميًا.",
+  "releaseClinicsTotal": "عدد العيادات",
+  "releaseClinicsUnknown": "عيادات لم تُبلغ نسخة",
+  "releaseClinicsUnknownHint": "لم يتصل تطبيق طبيبها بعد بنسخة تُرسل رقمها، فلا تدخل في أعداد العيادات على كل نسخة أدناه.",
+  "registerRelease": "تسجيل إصدار جديد",
+  "noReleases": "لا توجد إصدارات مسجّلة بعد.",
+  "policyEntry": "الحد الأدنى والصيانة",
+  "buildNumber": "البناء {build}",
+  "@buildNumber": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "relStaged": "مجهّز (غير منشور)",
+  "relPublished": "منشور",
+  "relPaused": "موقوف مؤقتًا",
+  "relRevoked": "مسحوب",
+  "reqOptional": "اختياري",
+  "reqMandatory": "إلزامي",
+  "mandatoryNowTag": "ملزِم الآن",
+  "fromDateLine": "من تاريخ {date}",
+  "@fromDateLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "rolloutLine": "نسبة الطرح {percent}%",
+  "@rolloutLine": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "adoptionLine": "عيادات على هذه النسخة: {count}",
+  "@adoptionLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "release": "الإصدار",
+  "versionNameLabel": "اسم النسخة",
+  "buildLabel": "رقم البناء",
+  "sizeLabel": "الحجم",
+  "sizeMb": "{size} ميغابايت",
+  "@sizeMb": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sha256Label": "بصمة الملف (SHA-256)",
+  "apkUrlLabel": "رابط التنزيل",
+  "notesLabel": "ما الجديد",
+  "publishedOn": "نُشر في",
+  "revokeReasonLabel": "سبب السحب",
+  "rolloutLabel": "نسبة الطرح",
+  "requirementLabel": "نوع التحديث",
+  "mandatoryFromLabel": "إلزامي من",
+  "adoptionLabel": "عيادات على هذه النسخة",
+  "mandatoryAtOnce": "فورًا من نشره",
+  "releaseGone": "لم يعد هذا الإصدار في القائمة.",
+  "publish": "نشر",
+  "publishQuestion": "نشر هذا الإصدار؟",
+  "publishHint": "سيُعرض على أطباء عياداتك كتحديث اختياري بحسب نسبة الطرح الحالية. لا يُجبر أحد على التحديث ما لم تجعله إلزاميًا.",
+  "publishDone": "نُشر الإصدار.",
+  "pause": "إيقاف مؤقت",
+  "pauseQuestion": "إيقاف هذا الإصدار مؤقتًا؟",
+  "pauseHint": "لن يُعرض الإصدار لأحد بعد الآن. من ثبّته يبقى يعمل، ويمكنك استئنافه لاحقًا.",
+  "pauseDone": "أُوقف الإصدار مؤقتًا.",
+  "resumeQuestion": "استئناف هذا الإصدار؟",
+  "resumeHint": "سيعود الإصدار يُعرض على الأطباء كتحديث اختياري.",
+  "resumeDone": "استُؤنف الإصدار.",
+  "revokeReleaseButton": "سحب الإصدار",
+  "revokeReleaseQuestion": "سحب هذا الإصدار؟",
+  "revokeReleaseHint": "يُطلب ممن يستعمله أن ينتقل إلى إصدار أحدث منشور إن وُجد. لا يمكن التراجع عن السحب. اكتب سببه ليبقى في السجل.",
+  "revokeReleaseEffect": "من يستعمل هذه النسخة سيُجبر على التحديث إلى أحدث إصدار منشور ولن يعمل التطبيق عنده قبل ذلك. إن لم يوجد إصدار أحدث منشور يبقى يعمل. لا يمكن التراجع عن السحب.",
+  "releaseRevoked": "سُحب الإصدار.",
+  "requirementButton": "النوع ونسبة الطرح",
+  "requirementTitle": "نوع التحديث ونسبة الطرح",
+  "requirementAbout": "الاختياري يظهر للطبيب كعرض يستطيع تأجيله. الإلزامي يمنع النسخ الأقدم من العمل حتى تُحدَّث.",
+  "mandatoryNeedsPublished": "يمكن جعل الإصدار إلزاميًا بعد نشره فقط.",
+  "mandatoryWhen": "متى يبدأ الإلزام",
+  "mandatoryAtTime": "في وقت محدد",
+  "pickDateTime": "اختر اليوم والوقت",
+  "rolloutField": "نسبة الطرح (%)",
+  "rolloutHelper": "نسبة التثبيتات التي يُعرض عليها الإصدار. ابدأ بنسبة صغيرة لتجربته ثم ارفعها.",
+  "rolloutInvalid": "النسبة عدد صحيح من 0 إلى 100.",
+  "requirementSaved": "حُفظ نوع التحديث.",
+  "mandatoryEffect": "الأطباء الذين يستعملون نسخة أقدم لن يستطيعوا استعمال التطبيق حتى يحدّثوه، ويرفض الخادم طلباتهم. تأكد أن ملف التحديث سليم وأن رابطه يعمل قبل المتابعة.",
+  "mandatoryScheduledEffect": "يبدأ الإلزام في {date}. بعدها لن يستطيع من يستعمل نسخة أقدم أن يعمل حتى يحدّث.",
+  "@mandatoryScheduledEffect": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "optionalEffect": "يصبح التحديث اختياريًا من جديد: من لم يحدّث يعمل بنسخته إلى أن يختار.",
+  "resumeMandatoryEffect": "هذا الإصدار إلزامي، فاستئنافه يُجبر الأطباء على التحديث ولا يعمل التطبيق عندهم قبل ذلك.",
+  "impactLine": "يؤثر على {affected} عيادة (+{unknown} لم تُبلغ نسخة)",
+  "@impactLine": {
+    "placeholders": {
+      "affected": {
+        "type": "int"
+      },
+      "unknown": {
+        "type": "int"
+      }
+    }
+  },
+  "impactHint": "العدد حدّ أعلى، فالخادم لا يعرف أي التثبيتات تقع في نسبة الطرح.",
+  "confirmCodeHint": "للتأكيد أدخل رمزًا جديدًا من تطبيق المصادقة.",
+  "confirmChange": "تأكيد التغيير",
+  "checkingImpact": "جارٍ حساب الأثر…",
+  "newRelease": "إصدار جديد",
+  "newReleaseHint": "يُسجَّل الإصدار «مجهّزًا» ولا يراه أحد حتى تنشره. ارفع ملف APK إلى الرابط الثابت أولًا ثم أدخل بياناته هنا.",
+  "buildField": "رقم البناء (versionCode)",
+  "buildInvalid": "رقم البناء عدد صحيح من 1.",
+  "versionNameField": "اسم النسخة",
+  "versionNameInvalid": "حتى 40 حرفًا: أحرف إنكليزية وأرقام ونقاط وشرطات، وتبدأ بحرف أو رقم.",
+  "apkUrlField": "رابط تنزيل APK (https)",
+  "apkUrlInvalid": "أدخل رابطًا يبدأ بـ https وبه اسم موقع، حتى 500 حرف.",
+  "shaField": "بصمة الملف SHA-256",
+  "shaInvalid": "64 خانة سداسية عشرية (الأرقام 0-9 والحروف a-f).",
+  "sizeField": "الحجم بالبايت",
+  "sizeInvalid": "الحجم من 1 بايت إلى 2 غيغابايت.",
+  "notesField": "ما الجديد (بالعربية)",
+  "notesInvalid": "اكتب ما الجديد في هذا الإصدار، حتى 1000 حرف.",
+  "releaseRegistered": "سُجّل الإصدار ولم يُنشر بعد.",
+  "policyTitle": "الحد الأدنى والصيانة",
+  "minBuildField": "الحد الأدنى للبناء",
+  "minBuildAbout": "الحد الأدنى: كل نسخة رقم بنائها أقل منه تُجبر على التحديث ولا تعمل قبله. اتركه 0 لعدم إجبار أحد.",
+  "minBuildInvalid": "عدد صحيح من 0.",
+  "maintenanceAbout": "الصيانة: توقف التطبيق مؤقتًا عند كل الأطباء وتعرض لهم رسالتك حتى الوقت الذي تحدده، بحد أقصى سبعة أيام.",
+  "maintenanceOn": "صيانة مؤقتة",
+  "maintenanceMessageField": "رسالة الصيانة للأطباء",
+  "maintenanceMessageInvalid": "اكتب رسالة للأطباء، حتى 300 حرف.",
+  "maintenanceUntilLabel": "تنتهي الصيانة",
+  "maintenanceTimeInvalid": "اختر وقت انتهاء يقع في المستقبل وخلال سبعة أيام.",
+  "maintenanceRunning": "الصيانة قائمة الآن حتى {until}",
+  "@maintenanceRunning": {
+    "placeholders": {
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceNone": "لا صيانة حاليًا.",
+  "endMaintenance": "إنهاء الصيانة الآن",
+  "policyNoChange": "لا تغيير لحفظه.",
+  "policySaved": "حُفظ الحد الأدنى والصيانة.",
+  "maintenanceEnded": "انتهت الصيانة.",
+  "minBuildRaiseEffect": "كل من رقم بنائه أقل من {build} سيُجبر على التحديث ولن يعمل التطبيق عنده قبل ذلك.",
+  "@minBuildRaiseEffect": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "minBuildLowerEffect": "يُخفَّض الحد الأدنى فتعمل النسخ الأقدم من جديد.",
+  "maintenanceStartEffect": "سيتوقف التطبيق عند كل الأطباء ويعرض رسالتك حتى {until}. لن يستطيع أحد العمل في هذه الفترة.",
+  "@maintenanceStartEffect": {
+    "placeholders": {
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceEndEffect": "ستنتهي الصيانة الآن ويعود التطبيق للعمل عند الأطباء.",
+  "pickerTitle": "اليوم والوقت",
+  "pickerHour": "الساعة",
+  "pickerMinute": "الدقيقة",
+  "pickerAm": "صباحًا",
+  "pickerPm": "مساءً",
+  "amShort": "ص",
+  "pmShort": "م",
+  "previousMonth": "الشهر السابق",
+  "nextMonth": "الشهر التالي",
+  "pickerChoose": "اختيار",
+  "auditReleaseRegistered": "تسجيل إصدار",
+  "auditReleasePublished": "نشر إصدار",
+  "auditReleasePaused": "إيقاف إصدار مؤقتًا",
+  "auditReleaseResumed": "استئناف إصدار",
+  "auditReleaseRevoked": "سحب إصدار",
+  "auditReleaseRequirement": "تغيير نوع تحديث إصدار",
+  "auditPolicyChanged": "تغيير الحد الأدنى أو الصيانة",
+  "resumeRelease": "استئناف",
+  "reasonRequired": "السبب (مطلوب)",
+  "reasonRequiredHint": "اكتب سبب السحب أولًا.",
+  "makeMandatoryQuestion": "جعل التحديث إلزاميًا؟",
+  "makeOptionalQuestion": "جعل التحديث اختياريًا؟"
 }

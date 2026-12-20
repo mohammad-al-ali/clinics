@@ -1196,6 +1196,774 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تجديد رموز الاسترجاع'**
   String get auditCodesRenewed;
+
+  /// No description provided for @releases.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدارات'**
+  String get releases;
+
+  /// No description provided for @releasesAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ تطبيق الطبيب: متى تُعرض للأطباء، ومتى يصبح التحديث إلزاميًا.'**
+  String get releasesAbout;
+
+  /// No description provided for @releaseClinicsTotal.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد العيادات'**
+  String get releaseClinicsTotal;
+
+  /// No description provided for @releaseClinicsUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيادات لم تُبلغ نسخة'**
+  String get releaseClinicsUnknown;
+
+  /// No description provided for @releaseClinicsUnknownHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتصل تطبيق طبيبها بعد بنسخة تُرسل رقمها، فلا تدخل في أعداد العيادات على كل نسخة أدناه.'**
+  String get releaseClinicsUnknownHint;
+
+  /// No description provided for @registerRelease.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل إصدار جديد'**
+  String get registerRelease;
+
+  /// No description provided for @noReleases.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد إصدارات مسجّلة بعد.'**
+  String get noReleases;
+
+  /// No description provided for @policyEntry.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحد الأدنى والصيانة'**
+  String get policyEntry;
+
+  /// No description provided for @buildNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'البناء {build}'**
+  String buildNumber(int build);
+
+  /// No description provided for @relStaged.
+  ///
+  /// In ar, this message translates to:
+  /// **'مجهّز (غير منشور)'**
+  String get relStaged;
+
+  /// No description provided for @relPublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'منشور'**
+  String get relPublished;
+
+  /// No description provided for @relPaused.
+  ///
+  /// In ar, this message translates to:
+  /// **'موقوف مؤقتًا'**
+  String get relPaused;
+
+  /// No description provided for @relRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسحوب'**
+  String get relRevoked;
+
+  /// No description provided for @reqOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختياري'**
+  String get reqOptional;
+
+  /// No description provided for @reqMandatory.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلزامي'**
+  String get reqMandatory;
+
+  /// No description provided for @mandatoryNowTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملزِم الآن'**
+  String get mandatoryNowTag;
+
+  /// No description provided for @fromDateLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'من تاريخ {date}'**
+  String fromDateLine(String date);
+
+  /// No description provided for @rolloutLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبة الطرح {percent}%'**
+  String rolloutLine(int percent);
+
+  /// No description provided for @adoptionLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيادات على هذه النسخة: {count}'**
+  String adoptionLine(int count);
+
+  /// No description provided for @release.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار'**
+  String get release;
+
+  /// No description provided for @versionNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم النسخة'**
+  String get versionNameLabel;
+
+  /// No description provided for @buildLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم البناء'**
+  String get buildLabel;
+
+  /// No description provided for @sizeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجم'**
+  String get sizeLabel;
+
+  /// No description provided for @sizeMb.
+  ///
+  /// In ar, this message translates to:
+  /// **'{size} ميغابايت'**
+  String sizeMb(String size);
+
+  /// No description provided for @sha256Label.
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمة الملف (SHA-256)'**
+  String get sha256Label;
+
+  /// No description provided for @apkUrlLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'رابط التنزيل'**
+  String get apkUrlLabel;
+
+  /// No description provided for @notesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما الجديد'**
+  String get notesLabel;
+
+  /// No description provided for @publishedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُشر في'**
+  String get publishedOn;
+
+  /// No description provided for @revokeReasonLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب السحب'**
+  String get revokeReasonLabel;
+
+  /// No description provided for @rolloutLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبة الطرح'**
+  String get rolloutLabel;
+
+  /// No description provided for @requirementLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع التحديث'**
+  String get requirementLabel;
+
+  /// No description provided for @mandatoryFromLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلزامي من'**
+  String get mandatoryFromLabel;
+
+  /// No description provided for @adoptionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيادات على هذه النسخة'**
+  String get adoptionLabel;
+
+  /// No description provided for @mandatoryAtOnce.
+  ///
+  /// In ar, this message translates to:
+  /// **'فورًا من نشره'**
+  String get mandatoryAtOnce;
+
+  /// No description provided for @releaseGone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يعد هذا الإصدار في القائمة.'**
+  String get releaseGone;
+
+  /// No description provided for @publish.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر'**
+  String get publish;
+
+  /// No description provided for @publishQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر هذا الإصدار؟'**
+  String get publishQuestion;
+
+  /// No description provided for @publishHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُعرض على أطباء عياداتك كتحديث اختياري بحسب نسبة الطرح الحالية. لا يُجبر أحد على التحديث ما لم تجعله إلزاميًا.'**
+  String get publishHint;
+
+  /// No description provided for @publishDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُشر الإصدار.'**
+  String get publishDone;
+
+  /// No description provided for @pause.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف مؤقت'**
+  String get pause;
+
+  /// No description provided for @pauseQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف هذا الإصدار مؤقتًا؟'**
+  String get pauseQuestion;
+
+  /// No description provided for @pauseHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يُعرض الإصدار لأحد بعد الآن. من ثبّته يبقى يعمل، ويمكنك استئنافه لاحقًا.'**
+  String get pauseHint;
+
+  /// No description provided for @pauseDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُوقف الإصدار مؤقتًا.'**
+  String get pauseDone;
+
+  /// No description provided for @resumeQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف هذا الإصدار؟'**
+  String get resumeQuestion;
+
+  /// No description provided for @resumeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيعود الإصدار يُعرض على الأطباء كتحديث اختياري.'**
+  String get resumeHint;
+
+  /// No description provided for @resumeDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'استُؤنف الإصدار.'**
+  String get resumeDone;
+
+  /// No description provided for @revokeReleaseButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'سحب الإصدار'**
+  String get revokeReleaseButton;
+
+  /// No description provided for @revokeReleaseQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'سحب هذا الإصدار؟'**
+  String get revokeReleaseQuestion;
+
+  /// No description provided for @revokeReleaseHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُطلب ممن يستعمله أن ينتقل إلى إصدار أحدث منشور إن وُجد. لا يمكن التراجع عن السحب. اكتب سببه ليبقى في السجل.'**
+  String get revokeReleaseHint;
+
+  /// No description provided for @revokeReleaseEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'من يستعمل هذه النسخة سيُجبر على التحديث إلى أحدث إصدار منشور ولن يعمل التطبيق عنده قبل ذلك. إن لم يوجد إصدار أحدث منشور يبقى يعمل. لا يمكن التراجع عن السحب.'**
+  String get revokeReleaseEffect;
+
+  /// No description provided for @releaseRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُحب الإصدار.'**
+  String get releaseRevoked;
+
+  /// No description provided for @requirementButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'النوع ونسبة الطرح'**
+  String get requirementButton;
+
+  /// No description provided for @requirementTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع التحديث ونسبة الطرح'**
+  String get requirementTitle;
+
+  /// No description provided for @requirementAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاختياري يظهر للطبيب كعرض يستطيع تأجيله. الإلزامي يمنع النسخ الأقدم من العمل حتى تُحدَّث.'**
+  String get requirementAbout;
+
+  /// No description provided for @mandatoryNeedsPublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكن جعل الإصدار إلزاميًا بعد نشره فقط.'**
+  String get mandatoryNeedsPublished;
+
+  /// No description provided for @mandatoryWhen.
+  ///
+  /// In ar, this message translates to:
+  /// **'متى يبدأ الإلزام'**
+  String get mandatoryWhen;
+
+  /// No description provided for @mandatoryAtTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'في وقت محدد'**
+  String get mandatoryAtTime;
+
+  /// No description provided for @pickDateTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر اليوم والوقت'**
+  String get pickDateTime;
+
+  /// No description provided for @rolloutField.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبة الطرح (%)'**
+  String get rolloutField;
+
+  /// No description provided for @rolloutHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبة التثبيتات التي يُعرض عليها الإصدار. ابدأ بنسبة صغيرة لتجربته ثم ارفعها.'**
+  String get rolloutHelper;
+
+  /// No description provided for @rolloutInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسبة عدد صحيح من 0 إلى 100.'**
+  String get rolloutInvalid;
+
+  /// No description provided for @requirementSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظ نوع التحديث.'**
+  String get requirementSaved;
+
+  /// No description provided for @mandatoryEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأطباء الذين يستعملون نسخة أقدم لن يستطيعوا استعمال التطبيق حتى يحدّثوه، ويرفض الخادم طلباتهم. تأكد أن ملف التحديث سليم وأن رابطه يعمل قبل المتابعة.'**
+  String get mandatoryEffect;
+
+  /// No description provided for @mandatoryScheduledEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'يبدأ الإلزام في {date}. بعدها لن يستطيع من يستعمل نسخة أقدم أن يعمل حتى يحدّث.'**
+  String mandatoryScheduledEffect(String date);
+
+  /// No description provided for @optionalEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'يصبح التحديث اختياريًا من جديد: من لم يحدّث يعمل بنسخته إلى أن يختار.'**
+  String get optionalEffect;
+
+  /// No description provided for @resumeMandatoryEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الإصدار إلزامي، فاستئنافه يُجبر الأطباء على التحديث ولا يعمل التطبيق عندهم قبل ذلك.'**
+  String get resumeMandatoryEffect;
+
+  /// No description provided for @impactLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'يؤثر على {affected} عيادة (+{unknown} لم تُبلغ نسخة)'**
+  String impactLine(int affected, int unknown);
+
+  /// No description provided for @impactHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'العدد حدّ أعلى، فالخادم لا يعرف أي التثبيتات تقع في نسبة الطرح.'**
+  String get impactHint;
+
+  /// No description provided for @confirmCodeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'للتأكيد أدخل رمزًا جديدًا من تطبيق المصادقة.'**
+  String get confirmCodeHint;
+
+  /// No description provided for @confirmChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد التغيير'**
+  String get confirmChange;
+
+  /// No description provided for @checkingImpact.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ حساب الأثر…'**
+  String get checkingImpact;
+
+  /// No description provided for @newRelease.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصدار جديد'**
+  String get newRelease;
+
+  /// No description provided for @newReleaseHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُسجَّل الإصدار «مجهّزًا» ولا يراه أحد حتى تنشره. ارفع ملف APK إلى الرابط الثابت أولًا ثم أدخل بياناته هنا.'**
+  String get newReleaseHint;
+
+  /// No description provided for @buildField.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم البناء (versionCode)'**
+  String get buildField;
+
+  /// No description provided for @buildInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم البناء عدد صحيح من 1.'**
+  String get buildInvalid;
+
+  /// No description provided for @versionNameField.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم النسخة'**
+  String get versionNameField;
+
+  /// No description provided for @versionNameInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'حتى 40 حرفًا: أحرف إنكليزية وأرقام ونقاط وشرطات، وتبدأ بحرف أو رقم.'**
+  String get versionNameInvalid;
+
+  /// No description provided for @apkUrlField.
+  ///
+  /// In ar, this message translates to:
+  /// **'رابط تنزيل APK (https)'**
+  String get apkUrlField;
+
+  /// No description provided for @apkUrlInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رابطًا يبدأ بـ https وبه اسم موقع، حتى 500 حرف.'**
+  String get apkUrlInvalid;
+
+  /// No description provided for @shaField.
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمة الملف SHA-256'**
+  String get shaField;
+
+  /// No description provided for @shaInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'64 خانة سداسية عشرية (الأرقام 0-9 والحروف a-f).'**
+  String get shaInvalid;
+
+  /// No description provided for @sizeField.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجم بالبايت'**
+  String get sizeField;
+
+  /// No description provided for @sizeInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجم من 1 بايت إلى 2 غيغابايت.'**
+  String get sizeInvalid;
+
+  /// No description provided for @notesField.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما الجديد (بالعربية)'**
+  String get notesField;
+
+  /// No description provided for @notesInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب ما الجديد في هذا الإصدار، حتى 1000 حرف.'**
+  String get notesInvalid;
+
+  /// No description provided for @releaseRegistered.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّل الإصدار ولم يُنشر بعد.'**
+  String get releaseRegistered;
+
+  /// No description provided for @policyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحد الأدنى والصيانة'**
+  String get policyTitle;
+
+  /// No description provided for @minBuildField.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحد الأدنى للبناء'**
+  String get minBuildField;
+
+  /// No description provided for @minBuildAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحد الأدنى: كل نسخة رقم بنائها أقل منه تُجبر على التحديث ولا تعمل قبله. اتركه 0 لعدم إجبار أحد.'**
+  String get minBuildAbout;
+
+  /// No description provided for @minBuildInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد صحيح من 0.'**
+  String get minBuildInvalid;
+
+  /// No description provided for @maintenanceAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصيانة: توقف التطبيق مؤقتًا عند كل الأطباء وتعرض لهم رسالتك حتى الوقت الذي تحدده، بحد أقصى سبعة أيام.'**
+  String get maintenanceAbout;
+
+  /// No description provided for @maintenanceOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'صيانة مؤقتة'**
+  String get maintenanceOn;
+
+  /// No description provided for @maintenanceMessageField.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسالة الصيانة للأطباء'**
+  String get maintenanceMessageField;
+
+  /// No description provided for @maintenanceMessageInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رسالة للأطباء، حتى 300 حرف.'**
+  String get maintenanceMessageInvalid;
+
+  /// No description provided for @maintenanceUntilLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي الصيانة'**
+  String get maintenanceUntilLabel;
+
+  /// No description provided for @maintenanceTimeInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر وقت انتهاء يقع في المستقبل وخلال سبعة أيام.'**
+  String get maintenanceTimeInvalid;
+
+  /// No description provided for @maintenanceRunning.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصيانة قائمة الآن حتى {until}'**
+  String maintenanceRunning(String until);
+
+  /// No description provided for @maintenanceNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا صيانة حاليًا.'**
+  String get maintenanceNone;
+
+  /// No description provided for @endMaintenance.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنهاء الصيانة الآن'**
+  String get endMaintenance;
+
+  /// No description provided for @policyNoChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تغيير لحفظه.'**
+  String get policyNoChange;
+
+  /// No description provided for @policySaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظ الحد الأدنى والصيانة.'**
+  String get policySaved;
+
+  /// No description provided for @maintenanceEnded.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الصيانة.'**
+  String get maintenanceEnded;
+
+  /// No description provided for @minBuildRaiseEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل من رقم بنائه أقل من {build} سيُجبر على التحديث ولن يعمل التطبيق عنده قبل ذلك.'**
+  String minBuildRaiseEffect(int build);
+
+  /// No description provided for @minBuildLowerEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُخفَّض الحد الأدنى فتعمل النسخ الأقدم من جديد.'**
+  String get minBuildLowerEffect;
+
+  /// No description provided for @maintenanceStartEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيتوقف التطبيق عند كل الأطباء ويعرض رسالتك حتى {until}. لن يستطيع أحد العمل في هذه الفترة.'**
+  String maintenanceStartEffect(String until);
+
+  /// No description provided for @maintenanceEndEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستنتهي الصيانة الآن ويعود التطبيق للعمل عند الأطباء.'**
+  String get maintenanceEndEffect;
+
+  /// No description provided for @pickerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم والوقت'**
+  String get pickerTitle;
+
+  /// No description provided for @pickerHour.
+  ///
+  /// In ar, this message translates to:
+  /// **'الساعة'**
+  String get pickerHour;
+
+  /// No description provided for @pickerMinute.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدقيقة'**
+  String get pickerMinute;
+
+  /// No description provided for @pickerAm.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحًا'**
+  String get pickerAm;
+
+  /// No description provided for @pickerPm.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساءً'**
+  String get pickerPm;
+
+  /// No description provided for @amShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'ص'**
+  String get amShort;
+
+  /// No description provided for @pmShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'م'**
+  String get pmShort;
+
+  /// No description provided for @previousMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر السابق'**
+  String get previousMonth;
+
+  /// No description provided for @nextMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر التالي'**
+  String get nextMonth;
+
+  /// No description provided for @pickerChoose.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار'**
+  String get pickerChoose;
+
+  /// No description provided for @auditReleaseRegistered.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل إصدار'**
+  String get auditReleaseRegistered;
+
+  /// No description provided for @auditReleasePublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر إصدار'**
+  String get auditReleasePublished;
+
+  /// No description provided for @auditReleasePaused.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف إصدار مؤقتًا'**
+  String get auditReleasePaused;
+
+  /// No description provided for @auditReleaseResumed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف إصدار'**
+  String get auditReleaseResumed;
+
+  /// No description provided for @auditReleaseRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'سحب إصدار'**
+  String get auditReleaseRevoked;
+
+  /// No description provided for @auditReleaseRequirement.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير نوع تحديث إصدار'**
+  String get auditReleaseRequirement;
+
+  /// No description provided for @auditPolicyChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الحد الأدنى أو الصيانة'**
+  String get auditPolicyChanged;
+
+  /// No description provided for @resumeRelease.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف'**
+  String get resumeRelease;
+
+  /// No description provided for @reasonRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (مطلوب)'**
+  String get reasonRequired;
+
+  /// No description provided for @reasonRequiredHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب سبب السحب أولًا.'**
+  String get reasonRequiredHint;
+
+  /// No description provided for @makeMandatoryQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'جعل التحديث إلزاميًا؟'**
+  String get makeMandatoryQuestion;
+
+  /// No description provided for @makeOptionalQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'جعل التحديث اختياريًا؟'**
+  String get makeOptionalQuestion;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

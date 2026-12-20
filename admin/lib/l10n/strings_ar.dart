@@ -591,4 +591,429 @@ class StringsAr extends Strings {
 
   @override
   String get auditCodesRenewed => 'تجديد رموز الاسترجاع';
+
+  @override
+  String get releases => 'الإصدارات';
+
+  @override
+  String get releasesAbout =>
+      'نسخ تطبيق الطبيب: متى تُعرض للأطباء، ومتى يصبح التحديث إلزاميًا.';
+
+  @override
+  String get releaseClinicsTotal => 'عدد العيادات';
+
+  @override
+  String get releaseClinicsUnknown => 'عيادات لم تُبلغ نسخة';
+
+  @override
+  String get releaseClinicsUnknownHint =>
+      'لم يتصل تطبيق طبيبها بعد بنسخة تُرسل رقمها، فلا تدخل في أعداد العيادات على كل نسخة أدناه.';
+
+  @override
+  String get registerRelease => 'تسجيل إصدار جديد';
+
+  @override
+  String get noReleases => 'لا توجد إصدارات مسجّلة بعد.';
+
+  @override
+  String get policyEntry => 'الحد الأدنى والصيانة';
+
+  @override
+  String buildNumber(int build) {
+    return 'البناء $build';
+  }
+
+  @override
+  String get relStaged => 'مجهّز (غير منشور)';
+
+  @override
+  String get relPublished => 'منشور';
+
+  @override
+  String get relPaused => 'موقوف مؤقتًا';
+
+  @override
+  String get relRevoked => 'مسحوب';
+
+  @override
+  String get reqOptional => 'اختياري';
+
+  @override
+  String get reqMandatory => 'إلزامي';
+
+  @override
+  String get mandatoryNowTag => 'ملزِم الآن';
+
+  @override
+  String fromDateLine(String date) {
+    return 'من تاريخ $date';
+  }
+
+  @override
+  String rolloutLine(int percent) {
+    return 'نسبة الطرح $percent%';
+  }
+
+  @override
+  String adoptionLine(int count) {
+    return 'عيادات على هذه النسخة: $count';
+  }
+
+  @override
+  String get release => 'الإصدار';
+
+  @override
+  String get versionNameLabel => 'اسم النسخة';
+
+  @override
+  String get buildLabel => 'رقم البناء';
+
+  @override
+  String get sizeLabel => 'الحجم';
+
+  @override
+  String sizeMb(String size) {
+    return '$size ميغابايت';
+  }
+
+  @override
+  String get sha256Label => 'بصمة الملف (SHA-256)';
+
+  @override
+  String get apkUrlLabel => 'رابط التنزيل';
+
+  @override
+  String get notesLabel => 'ما الجديد';
+
+  @override
+  String get publishedOn => 'نُشر في';
+
+  @override
+  String get revokeReasonLabel => 'سبب السحب';
+
+  @override
+  String get rolloutLabel => 'نسبة الطرح';
+
+  @override
+  String get requirementLabel => 'نوع التحديث';
+
+  @override
+  String get mandatoryFromLabel => 'إلزامي من';
+
+  @override
+  String get adoptionLabel => 'عيادات على هذه النسخة';
+
+  @override
+  String get mandatoryAtOnce => 'فورًا من نشره';
+
+  @override
+  String get releaseGone => 'لم يعد هذا الإصدار في القائمة.';
+
+  @override
+  String get publish => 'نشر';
+
+  @override
+  String get publishQuestion => 'نشر هذا الإصدار؟';
+
+  @override
+  String get publishHint =>
+      'سيُعرض على أطباء عياداتك كتحديث اختياري بحسب نسبة الطرح الحالية. لا يُجبر أحد على التحديث ما لم تجعله إلزاميًا.';
+
+  @override
+  String get publishDone => 'نُشر الإصدار.';
+
+  @override
+  String get pause => 'إيقاف مؤقت';
+
+  @override
+  String get pauseQuestion => 'إيقاف هذا الإصدار مؤقتًا؟';
+
+  @override
+  String get pauseHint =>
+      'لن يُعرض الإصدار لأحد بعد الآن. من ثبّته يبقى يعمل، ويمكنك استئنافه لاحقًا.';
+
+  @override
+  String get pauseDone => 'أُوقف الإصدار مؤقتًا.';
+
+  @override
+  String get resumeQuestion => 'استئناف هذا الإصدار؟';
+
+  @override
+  String get resumeHint => 'سيعود الإصدار يُعرض على الأطباء كتحديث اختياري.';
+
+  @override
+  String get resumeDone => 'استُؤنف الإصدار.';
+
+  @override
+  String get revokeReleaseButton => 'سحب الإصدار';
+
+  @override
+  String get revokeReleaseQuestion => 'سحب هذا الإصدار؟';
+
+  @override
+  String get revokeReleaseHint =>
+      'يُطلب ممن يستعمله أن ينتقل إلى إصدار أحدث منشور إن وُجد. لا يمكن التراجع عن السحب. اكتب سببه ليبقى في السجل.';
+
+  @override
+  String get revokeReleaseEffect =>
+      'من يستعمل هذه النسخة سيُجبر على التحديث إلى أحدث إصدار منشور ولن يعمل التطبيق عنده قبل ذلك. إن لم يوجد إصدار أحدث منشور يبقى يعمل. لا يمكن التراجع عن السحب.';
+
+  @override
+  String get releaseRevoked => 'سُحب الإصدار.';
+
+  @override
+  String get requirementButton => 'النوع ونسبة الطرح';
+
+  @override
+  String get requirementTitle => 'نوع التحديث ونسبة الطرح';
+
+  @override
+  String get requirementAbout =>
+      'الاختياري يظهر للطبيب كعرض يستطيع تأجيله. الإلزامي يمنع النسخ الأقدم من العمل حتى تُحدَّث.';
+
+  @override
+  String get mandatoryNeedsPublished =>
+      'يمكن جعل الإصدار إلزاميًا بعد نشره فقط.';
+
+  @override
+  String get mandatoryWhen => 'متى يبدأ الإلزام';
+
+  @override
+  String get mandatoryAtTime => 'في وقت محدد';
+
+  @override
+  String get pickDateTime => 'اختر اليوم والوقت';
+
+  @override
+  String get rolloutField => 'نسبة الطرح (%)';
+
+  @override
+  String get rolloutHelper =>
+      'نسبة التثبيتات التي يُعرض عليها الإصدار. ابدأ بنسبة صغيرة لتجربته ثم ارفعها.';
+
+  @override
+  String get rolloutInvalid => 'النسبة عدد صحيح من 0 إلى 100.';
+
+  @override
+  String get requirementSaved => 'حُفظ نوع التحديث.';
+
+  @override
+  String get mandatoryEffect =>
+      'الأطباء الذين يستعملون نسخة أقدم لن يستطيعوا استعمال التطبيق حتى يحدّثوه، ويرفض الخادم طلباتهم. تأكد أن ملف التحديث سليم وأن رابطه يعمل قبل المتابعة.';
+
+  @override
+  String mandatoryScheduledEffect(String date) {
+    return 'يبدأ الإلزام في $date. بعدها لن يستطيع من يستعمل نسخة أقدم أن يعمل حتى يحدّث.';
+  }
+
+  @override
+  String get optionalEffect =>
+      'يصبح التحديث اختياريًا من جديد: من لم يحدّث يعمل بنسخته إلى أن يختار.';
+
+  @override
+  String get resumeMandatoryEffect =>
+      'هذا الإصدار إلزامي، فاستئنافه يُجبر الأطباء على التحديث ولا يعمل التطبيق عندهم قبل ذلك.';
+
+  @override
+  String impactLine(int affected, int unknown) {
+    return 'يؤثر على $affected عيادة (+$unknown لم تُبلغ نسخة)';
+  }
+
+  @override
+  String get impactHint =>
+      'العدد حدّ أعلى، فالخادم لا يعرف أي التثبيتات تقع في نسبة الطرح.';
+
+  @override
+  String get confirmCodeHint => 'للتأكيد أدخل رمزًا جديدًا من تطبيق المصادقة.';
+
+  @override
+  String get confirmChange => 'تأكيد التغيير';
+
+  @override
+  String get checkingImpact => 'جارٍ حساب الأثر…';
+
+  @override
+  String get newRelease => 'إصدار جديد';
+
+  @override
+  String get newReleaseHint =>
+      'يُسجَّل الإصدار «مجهّزًا» ولا يراه أحد حتى تنشره. ارفع ملف APK إلى الرابط الثابت أولًا ثم أدخل بياناته هنا.';
+
+  @override
+  String get buildField => 'رقم البناء (versionCode)';
+
+  @override
+  String get buildInvalid => 'رقم البناء عدد صحيح من 1.';
+
+  @override
+  String get versionNameField => 'اسم النسخة';
+
+  @override
+  String get versionNameInvalid =>
+      'حتى 40 حرفًا: أحرف إنكليزية وأرقام ونقاط وشرطات، وتبدأ بحرف أو رقم.';
+
+  @override
+  String get apkUrlField => 'رابط تنزيل APK (https)';
+
+  @override
+  String get apkUrlInvalid =>
+      'أدخل رابطًا يبدأ بـ https وبه اسم موقع، حتى 500 حرف.';
+
+  @override
+  String get shaField => 'بصمة الملف SHA-256';
+
+  @override
+  String get shaInvalid => '64 خانة سداسية عشرية (الأرقام 0-9 والحروف a-f).';
+
+  @override
+  String get sizeField => 'الحجم بالبايت';
+
+  @override
+  String get sizeInvalid => 'الحجم من 1 بايت إلى 2 غيغابايت.';
+
+  @override
+  String get notesField => 'ما الجديد (بالعربية)';
+
+  @override
+  String get notesInvalid => 'اكتب ما الجديد في هذا الإصدار، حتى 1000 حرف.';
+
+  @override
+  String get releaseRegistered => 'سُجّل الإصدار ولم يُنشر بعد.';
+
+  @override
+  String get policyTitle => 'الحد الأدنى والصيانة';
+
+  @override
+  String get minBuildField => 'الحد الأدنى للبناء';
+
+  @override
+  String get minBuildAbout =>
+      'الحد الأدنى: كل نسخة رقم بنائها أقل منه تُجبر على التحديث ولا تعمل قبله. اتركه 0 لعدم إجبار أحد.';
+
+  @override
+  String get minBuildInvalid => 'عدد صحيح من 0.';
+
+  @override
+  String get maintenanceAbout =>
+      'الصيانة: توقف التطبيق مؤقتًا عند كل الأطباء وتعرض لهم رسالتك حتى الوقت الذي تحدده، بحد أقصى سبعة أيام.';
+
+  @override
+  String get maintenanceOn => 'صيانة مؤقتة';
+
+  @override
+  String get maintenanceMessageField => 'رسالة الصيانة للأطباء';
+
+  @override
+  String get maintenanceMessageInvalid => 'اكتب رسالة للأطباء، حتى 300 حرف.';
+
+  @override
+  String get maintenanceUntilLabel => 'تنتهي الصيانة';
+
+  @override
+  String get maintenanceTimeInvalid =>
+      'اختر وقت انتهاء يقع في المستقبل وخلال سبعة أيام.';
+
+  @override
+  String maintenanceRunning(String until) {
+    return 'الصيانة قائمة الآن حتى $until';
+  }
+
+  @override
+  String get maintenanceNone => 'لا صيانة حاليًا.';
+
+  @override
+  String get endMaintenance => 'إنهاء الصيانة الآن';
+
+  @override
+  String get policyNoChange => 'لا تغيير لحفظه.';
+
+  @override
+  String get policySaved => 'حُفظ الحد الأدنى والصيانة.';
+
+  @override
+  String get maintenanceEnded => 'انتهت الصيانة.';
+
+  @override
+  String minBuildRaiseEffect(int build) {
+    return 'كل من رقم بنائه أقل من $build سيُجبر على التحديث ولن يعمل التطبيق عنده قبل ذلك.';
+  }
+
+  @override
+  String get minBuildLowerEffect =>
+      'يُخفَّض الحد الأدنى فتعمل النسخ الأقدم من جديد.';
+
+  @override
+  String maintenanceStartEffect(String until) {
+    return 'سيتوقف التطبيق عند كل الأطباء ويعرض رسالتك حتى $until. لن يستطيع أحد العمل في هذه الفترة.';
+  }
+
+  @override
+  String get maintenanceEndEffect =>
+      'ستنتهي الصيانة الآن ويعود التطبيق للعمل عند الأطباء.';
+
+  @override
+  String get pickerTitle => 'اليوم والوقت';
+
+  @override
+  String get pickerHour => 'الساعة';
+
+  @override
+  String get pickerMinute => 'الدقيقة';
+
+  @override
+  String get pickerAm => 'صباحًا';
+
+  @override
+  String get pickerPm => 'مساءً';
+
+  @override
+  String get amShort => 'ص';
+
+  @override
+  String get pmShort => 'م';
+
+  @override
+  String get previousMonth => 'الشهر السابق';
+
+  @override
+  String get nextMonth => 'الشهر التالي';
+
+  @override
+  String get pickerChoose => 'اختيار';
+
+  @override
+  String get auditReleaseRegistered => 'تسجيل إصدار';
+
+  @override
+  String get auditReleasePublished => 'نشر إصدار';
+
+  @override
+  String get auditReleasePaused => 'إيقاف إصدار مؤقتًا';
+
+  @override
+  String get auditReleaseResumed => 'استئناف إصدار';
+
+  @override
+  String get auditReleaseRevoked => 'سحب إصدار';
+
+  @override
+  String get auditReleaseRequirement => 'تغيير نوع تحديث إصدار';
+
+  @override
+  String get auditPolicyChanged => 'تغيير الحد الأدنى أو الصيانة';
+
+  @override
+  String get resumeRelease => 'استئناف';
+
+  @override
+  String get reasonRequired => 'السبب (مطلوب)';
+
+  @override
+  String get reasonRequiredHint => 'اكتب سبب السحب أولًا.';
+
+  @override
+  String get makeMandatoryQuestion => 'جعل التحديث إلزاميًا؟';
+
+  @override
+  String get makeOptionalQuestion => 'جعل التحديث اختياريًا؟';
 }
