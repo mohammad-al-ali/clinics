@@ -12,11 +12,12 @@ import 'theme.dart';
 /// The raised round + button of the bar.
 ///
 /// - A tap does [onTap] (a new appointment on a role that may book).
-/// - Press and hold opens the quick actions in a half circle above the button. Without lifting the finger, slide it
-///   onto one and let go to choose it; let go anywhere else to close them. If the finger is lifted over the button
-///   itself, the half circle stays open and an action is chosen with a tap (also for a mouse, a keyboard user's
-///   switch, and a screen reader, which gets a «long press» action).
-/// - A role that may not book has no [onTap]: a tap opens the half circle.
+/// - Press and hold opens the quick actions in a half circle above the button, with the new appointment already
+///   chosen (lit): letting go without moving takes it. Slide onto another action to choose that one instead, with a
+///   light vibration at each change; slide onto empty space and let go to take nothing, and the half circle closes.
+/// - A role that may not book has no default action and no [onTap]: a tap opens the half circle, and so does letting
+///   go over the button after a hold; an action is then chosen with a tap (also for a mouse, a switch, and a screen
+///   reader, which gets a «long press» action).
 class QuickAddButton extends StatefulWidget {
   const QuickAddButton({super.key, required this.actions, this.onTap, this.size = 60});
 
@@ -39,6 +40,12 @@ class _QuickAddButtonState extends State<QuickAddButton> {
 
   /// How far from a tile's centre a finger still counts as on it.
   static const _reach = 56.0;
+
+  /// The action chosen from the start of a hold, if the role has one.
+  int? get _primary {
+    final index = widget.actions.indexWhere((action) => action.primary);
+    return index < 0 ? null : index;
+  }
 
   /// True while the finger that opened the half circle is still down. Once it is lifted over the button it stays
   /// open and its tiles take taps.
@@ -70,7 +77,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     _button = box.localToGlobal(Offset.zero) & box.size;
     HapticFeedback.mediumImpact();
     _fingerDown = fingerDown;
-    _highlight.value = null;
+    _highlight.value = fingerDown ? _primary : null;
     _portal.show();
   }
 
@@ -98,22 +105,29 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     return best;
   }
 
+  bool _onButton(Offset point) => _button.inflate(10).contains(point);
+
+  /// What a finger at [point] would choose now: the tile under it, the default while it is still on the button,
+  /// and nothing in the empty space between.
+  int? _target(Offset point) => _hit(point) ?? (_onButton(point) ? _primary : null);
+
   void _hover(Offset point) {
     if (!_fingerDown) return;
-    final index = _hit(point);
+    final index = _target(point);
     if (index != _highlight.value) {
-      if (index != null) HapticFeedback.selectionClick();
+      // A light tick each time the choice changes to another action, so it can be felt without looking.
+      if (index != null) HapticFeedback.lightImpact();
       _highlight.value = index;
     }
   }
 
   void _release(Offset point) {
     if (!_fingerDown) return;
-    final index = _hit(point);
+    final index = _target(point);
     if (index != null) {
       _choose(index);
-    } else if (_button.inflate(10).contains(point)) {
-      // Lifted over the button without choosing: keep the half circle for a tap.
+    } else if (_onButton(point)) {
+      // No default action (a role that may not book): keep the half circle open for a tap.
       _fingerDown = false;
       _highlight.value = null;
     } else {
@@ -278,23 +292,43 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final fill = g.tone(action.tone).foreground;
+    // The tone colours are dark in the light theme and light in the dark one: the mark on the fill follows.
+    final onFill = fill.computeLuminance() > 0.45 ? const Color(0xFF111827) : Colors.white;
+    const quick = Duration(milliseconds: 140);
     return Semantics(
       button: true, label: action.label, selected: active, excludeSemantics: true, onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque, onTap: onTap,
         child: AnimatedScale(
-          scale: active ? 1.14 : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut,
+          scale: active ? 1.16 : 1, duration: quick, curve: Curves.easeOutBack,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
+            // The chosen action fills with its own colour and gets a soft ring of it: it is the one that opens.
+            AnimatedContainer(
+              duration: quick, curve: Curves.easeOut,
               width: bubble, height: bubble, alignment: Alignment.center,
-              decoration: floating(g, radius: bubble / 2, selected: active),
-              child: IconBubble(action.icon, tone: action.tone, size: 40),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? fill : g.surface,
+                border: Border.all(width: active ? 3 : 1.5, color: active ? Colors.white : g.stroke),
+              ),
+              child: active
+                  ? Icon(action.icon, size: 28, color: onFill)
+                  : IconBubble(action.icon, tone: action.tone, size: 40),
             ),
             const SizedBox(height: 5),
-            // On the dimmed screen, so white in both themes.
-            FittedBox(fit: BoxFit.scaleDown, child: Text(action.label, maxLines: 1,
-                style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.2,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
+            // On the dimmed screen: white text, and a chip of the action's colour once it is the choice.
+            AnimatedContainer(
+              duration: quick,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+              decoration: BoxDecoration(
+                color: active ? fill : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(action.label, maxLines: 1,
+                  style: TextStyle(color: active ? onFill : Colors.white, fontSize: 13.5, height: 1.2,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
+            ),
           ]),
         ),
       ),

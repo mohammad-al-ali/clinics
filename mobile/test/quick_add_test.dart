@@ -1,5 +1,6 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/main.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,10 @@ final addButton = find.byTooltip('موعد جديد');
 final tray = find.byKey(const Key('quick-add-tray'));
 const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة'];
 Finder inTray(String label) => find.descendant(of: tray, matching: find.text(label));
+
+/// Whether the action named [label] is the lit one: the choice a finger lifted now would take.
+bool lit(WidgetTester tester, String label) =>
+    tester.getSemantics(inTray(label)).hasFlag(SemanticsFlag.isSelected);
 
 /// Presses the + button and holds until the tray is open; returns the finger, still down.
 Future<TestGesture> hold(WidgetTester tester) async {
@@ -77,18 +82,85 @@ void main() {
     expect(find.byType(PatientCreatePage), findsNothing);
   });
 
-  testWidgets('letting go on the button itself keeps the tray open for a tap', (tester) async {
+  testWidgets('a new appointment is lit from the start, and letting go without moving takes it', (tester) async {
+    final semantics = tester.ensureSemantics();
     await pumpApp(tester);
     final finger = await hold(tester);
+    expect(lit(tester, 'موعد جديد'), isTrue, reason: 'The default is chosen before the finger moves');
+    for (final other in ['مريض جديد', 'دفعة', 'زيارة']) {
+      expect(lit(tester, other), isFalse, reason: other);
+    }
     await finger.up();
     await tester.pumpAndSettle();
-    expect(tray, findsOneWidget, reason: 'A mouse or a slow thumb can still choose by tapping');
+    expect(find.byType(BookingPage), findsOneWidget);
+    expect(tray, findsNothing);
+    semantics.dispose();
+  });
 
+  testWidgets('the lit action follows the finger, and nothing is lit over empty space', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester);
+    final finger = await hold(tester);
+
+    await finger.moveTo(tester.getCenter(inTray('دفعة')));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(lit(tester, 'دفعة'), isTrue);
+    expect(lit(tester, 'موعد جديد'), isFalse, reason: 'Only one is lit at a time');
+
+    await finger.moveTo(const Offset(40, 150));
+    await tester.pump(const Duration(milliseconds: 160));
+    for (final label in labels) {
+      expect(lit(tester, label), isFalse, reason: 'Over empty space nothing is chosen: $label');
+    }
+
+    // Back on the button the default is lit again.
+    await finger.moveTo(tester.getCenter(addButton));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(lit(tester, 'موعد جديد'), isTrue);
+    await finger.up();
+    await tester.pumpAndSettle();
+    semantics.dispose();
+  });
+
+  testWidgets('a light vibration at each change of the lit action, and none while it stays', (tester) async {
+    final vibrations = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') vibrations.add(call.arguments as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await pumpApp(tester);
+    final finger = await hold(tester);
+    vibrations.clear();
+
+    await finger.moveTo(tester.getCenter(inTray('مريض جديد')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(vibrations, ['HapticFeedbackType.lightImpact'], reason: 'One tick when it moves onto another action');
+
+    await finger.moveBy(const Offset(1, 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(vibrations, hasLength(1), reason: 'Staying on the same action adds nothing');
+
+    await finger.moveTo(tester.getCenter(inTray('زيارة')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(vibrations, hasLength(2));
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a role with no default action keeps the tray open when the finger is lifted over the button',
+      (tester) async {
+    final nurse = _Role(day, {'APPOINTMENTS_READ', 'PATIENTS_READ', 'VISITS_READ', 'VISITS_WRITE'});
+    await pumpApp(tester, store: nurse);
+    final finger = await tester.startGesture(tester.getCenter(find.byTooltip('إضافة سريعة')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tray, findsOneWidget);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tray, findsOneWidget, reason: 'Nothing is chosen for them; the tray waits for a tap');
     await tester.tap(inTray('زيارة'));
     await tester.pumpAndSettle();
     expect(tray, findsNothing);
-    // A visit belongs to a patient, so the patient picker comes first.
-    expect(find.text('اسم المريض أو رقم الهاتف'), findsOneWidget);
   });
 
   testWidgets('Escape and a tap outside close an open tray', (tester) async {

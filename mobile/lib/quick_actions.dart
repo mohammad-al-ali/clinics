@@ -13,12 +13,16 @@ import 'visits.dart';
 /// The home screen's tiles and the raised + button of the bar show the same list, so what a role may start is
 /// decided in one place (a secretary never gets the payment).
 class QuickAction {
-  const QuickAction({required this.icon, required this.label, required this.tone, required this.run});
+  const QuickAction({required this.icon, required this.label, required this.tone, required this.run,
+    this.primary = false});
 
   final IconData icon;
   final String label;
   final GlassTone tone;
   final VoidCallback run;
+
+  /// The one a press and hold on the + button has chosen from the start: letting go without moving takes it.
+  final bool primary;
 }
 
 /// The actions the signed-in role may start, in a fixed order. [book] opens the booking page, because the
@@ -35,7 +39,7 @@ List<QuickAction> quickActions(State owner, ClinicStore store, VoidCallback book
 
   return [
     if (store.can('APPOINTMENTS_WRITE')) QuickAction(icon: Icons.event_rounded, label: strings.newAppointment,
-        tone: GlassTone.brand, run: book),
+        tone: GlassTone.brand, run: book, primary: true),
     if (store.can('PATIENTS_WRITE')) QuickAction(icon: Icons.person_add_alt_1_rounded, label: strings.newPatient,
         tone: GlassTone.ok, run: () => open<void>(owner.context, PatientCreatePage(store: store))),
     if (store.can('FINANCE_WRITE')) QuickAction(icon: Icons.payments_rounded, label: strings.payment,
