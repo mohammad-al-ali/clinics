@@ -63,6 +63,10 @@ logging:
     # DEBUG on the HTTP client would log request bodies, which contain the doctor's words.
     org.springframework.web.client: INFO
 clinics:
+  updates:
+    # SHA-256 (64 hex characters) of the token CI sends in X-Release-Token to register a STAGED release. Blank: the route
+    # POST /api/app/releases does not exist. Generate the token with scripts/New-ReleaseToken.ps1; the server never holds it.
+    release-token-sha256: ${CLINICS_RELEASE_TOKEN_SHA256:}
   admin:
     # The first administrator, created at start-up only when there is none (docs/PLATFORM_READINESS.md, P3a). Remove the
     # password from the environment afterwards. secret-key is the base64 of 32 random bytes that seals authenticator secrets.

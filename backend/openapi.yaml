@@ -30,8 +30,9 @@ info:
     and the server enforces it. The app sends X-Clinics-Build (its build number, a whole number), X-Clinics-App (DOCTOR when
     absent) and X-Clinics-Install (the UUID of the install, which places it in a staged rollout) on every /api request. When the
     policy says the build must update, the server answers 426 UPGRADE_REQUIRED with the policy (schema UpgradeRequiredProblem)
-    before it looks at the session, for every route except GET /api/app/policy and GET /api/health. While the owner's maintenance
-    window runs, every route except those two answers 503 MAINTENANCE, with or without the headers. A request without a usable
+    before it looks at the session, for every route except GET /api/app/policy, GET /api/health and POST /api/app/releases (CI's
+    registration of a STAGED release). While the owner's maintenance
+    window runs, every route except those three answers 503 MAINTENANCE, with or without the headers. A request without a usable
     X-Clinics-Build (the web client, builds from before this existed, tools) is never refused for its build, which is why the
     app also blocks itself from the policy it reads. The administrator routes under /admin/api are never affected.
 servers:
@@ -1432,6 +1433,66 @@ paths:
           headers:
             Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
           content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  /api/app/releases:
+    post:
+      operationId: registerReleaseFromCi
+      tags: [Operations]
+      security: [{releaseToken: []}]
+      description: >-
+        CI registers a build it has just uploaded, as STAGED and OPTIONAL at 100 percent: offered to nobody until the owner
+        publishes it in the admin app (docs/RELEASES.md, "Registering a release from CI"). A machine call: no cookie, no
+        session, no CSRF token (this one method and path is exempt from CSRF, and nothing else is), and it is not affected by
+        the build headers, the maintenance window, the licence or the membership checks. It exists only when the server has
+        CLINICS_RELEASE_TOKEN_SHA256 (the SHA-256 of the token; the token itself is never stored): otherwise 404.
+        The token can add staged releases and nothing else. It cannot publish, pause, resume, revoke, make anything mandatory,
+        set a minimum build or change a release that exists.
+
+
+        Idempotent for a re-run: the same app and build with the same SHA-256 answers 200 with the build and its status as
+        it is now (even when the owner has since published it) and changes nothing; the same app and build with a different
+        SHA-256 answers 409 RELEASE_EXISTS and changes nothing. The body takes the same fields and rules as the administrator's
+        POST /admin/api/releases and is at most 16 KiB (413 PAYLOAD_TOO_LARGE). A wrong, missing or malformed token is 401
+        UNAUTHORIZED with no detail; an address that sends 10 wrong tokens in a minute, or more than 30 calls, is refused with
+        429 RATE_LIMITED for the rest of the minute. Each created release is recorded in the administrator audit as
+        RELEASE_REGISTERED with adminId "release-token".
+      parameters:
+        - {in: header, name: X-Release-Token, required: true, schema: {type: string, maxLength: 512}, description: 'The release token (base64url of 32 random bytes). Also declared as the releaseToken security scheme.'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminNewRelease'}
+      responses:
+        '200':
+          description: Already registered with the same SHA-256. Nothing changed; status is what the release is now.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CiReleaseRegistered'}
+        '201':
+          description: Registered as STAGED.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CiReleaseRegistered'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401':
+          description: A wrong, missing or malformed X-Release-Token (UNAUTHORIZED). The answer has no detail.
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+        '404':
+          description: The server has no release token configured (CLINICS_RELEASE_TOKEN_SHA256 is blank), so the route does not exist.
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413':
+          description: The body is larger than 16 KiB (PAYLOAD_TOO_LARGE).
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+        '429':
+          description: Too many wrong tokens or too many calls from this client address (RATE_LIMITED).
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
   /admin/api/auth/login:
     post:
       operationId: adminLogin
@@ -2208,6 +2269,7 @@ paths:
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: JSESSIONID}
+    releaseToken: {type: apiKey, in: header, name: X-Release-Token, description: 'The secret CI uses to register a STAGED release (POST /api/app/releases). The server keeps only its SHA-256. It is not a session and not an administrator token.'}
     adminToken: {type: http, scheme: bearer, description: 'An administrator token from /admin/api/auth. It is not a clinic session and a clinic session is not one.'}
   requestBodies:
     ReleaseVersion:
@@ -2317,6 +2379,13 @@ components:
         sha256: {type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-fA-F]{64}$'}
         sizeBytes: {type: integer, format: int64, minimum: 1, maximum: 2147483648}
         notesAr: {type: string, maxLength: 1000}
+    CiReleaseRegistered:
+      type: object
+      required: [app, build, status]
+      properties:
+        app: {$ref: '#/components/schemas/AppId'}
+        build: {type: integer}
+        status: {$ref: '#/components/schemas/ReleaseStatus'}
     AdminRelease:
       type: object
       required: [app, build, versionName, apkUrl, sha256, sizeBytes, status, requirement, rolloutPercent, createdAt, updatedAt, version, mandatoryNow, clinics]
@@ -3685,7 +3754,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, FORM_COMPLETED, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy and /api/health can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, FORM_COMPLETED, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy, /api/health and POST /api/app/releases can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED. POST /api/app/releases (CI) adds UNAUTHORIZED (401, no detail), PAYLOAD_TOO_LARGE (413) and RATE_LIMITED (429).
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

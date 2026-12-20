@@ -89,8 +89,9 @@ checking that its host is `github.com`, the API host or an allowed one.
 2. **Add it as a secret** of the private repository `clinics`: Settings > Secrets and variables > Actions > New repository
    secret, name `RELEASES_REPO_TOKEN`. Paste the token only into that GitHub page; never into chat or a file. The workflow uses
    it only as `GH_TOKEN` for `gh` commands against `clinics-releases`.
-3. **Optional, automatic registration.** Run `scripts/New-ReleaseToken.ps1` (it prints the value for the repository secret
-   `RELEASE_REGISTER_TOKEN` and the SHA-256 for the server). Add the secret `RELEASE_REGISTER_TOKEN` in the same place, and set the
+3. **Optional, automatic registration.** Run `scripts/New-ReleaseToken.ps1` (it writes the token for the repository secret
+   `RELEASE_REGISTER_TOKEN` and its SHA-256 for the server to `.local\release-token\`, and prints neither; see
+   "Registering a release from CI" below). Add the secret `RELEASE_REGISTER_TOKEN` in the same place, and set the
    server variable `CLINICS_RELEASE_TOKEN_SHA256` to the printed hash (the server keeps only the hash). The repository variable
    `PILOT_HOST` is already needed by the build. With these the job calls `POST https://<PILOT_HOST>/api/app/releases` (header
    `X-Release-Token`): 201 registers the build as STAGED, 200 is a repeated run with the same SHA-256, 409 is the same build with
@@ -258,6 +259,46 @@ transaction, and drops the server's copy on commit):
 
 **Not covered yet.** The doctors' app sends the headers and reads the policy (B2); the admin app does not (B3); the APK is not uploaded by this API (the
 admin gives its address); patch (delta) updates are not part of the policy; the 426 body has no `Upgrade` header.
+
+## Registering a release from CI (stage C3, 2026-12-20; D86 addendum)
+After CI has uploaded an APK it calls the server, so the build appears in the admin app as **STAGED** and the owner no longer types
+the build, address, SHA-256 and size by hand. The owner still publishes it there. A STAGED release is offered to no app, so the
+worst a leaked token can do is add staged rows: it cannot publish, resume, pause, revoke, make anything mandatory, set a minimum
+build or change a release that exists. Nothing here has run against a real CI job or a deployed server.
+
+**`POST /api/app/releases`** (header `X-Release-Token: <secret>`; no cookie, no session, no CSRF token; JSON body
+`{app: "DOCTOR"|"ADMIN", build, versionName, apkUrl (https only), sha256 (64 hex), sizeBytes, notesAr?}` with the same rules as the
+administrator's registration; at most 16 KiB):
+
+| Answer | Meaning |
+| --- | --- |
+| `201 {app, build, status: "STAGED"}` | Registered. An `admin_audit` row `RELEASE_REGISTERED` is written with the actor `release-token` |
+| `200 {app, build, status}` | The same app and build with the same SHA-256 (a CI re-run). Nothing changed; `status` is what the release is now, even PUBLISHED |
+| `409 RELEASE_EXISTS` | The same app and build with another SHA-256. Nothing changed |
+| `400 VALIDATION_FAILED` | An `http` address, a short hash, a bad build, an unknown field or app, and so on |
+| `401 UNAUTHORIZED` | A wrong, missing or malformed token (also a token in another header). The body has no detail |
+| `404 NOT_FOUND` | The server has no token hash configured: the route does not exist |
+| `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMITED` | Body over 16 KiB; or an address with 10 wrong tokens in a minute, or over 30 calls in a minute (`Retry-After: 60`) |
+
+**The secret.** `scripts/New-ReleaseToken.ps1` makes 32 random bytes (256 bits) with the operating system's cryptographic generator and
+writes `.local\release-token\token.txt` (base64url) and `token.sha256.txt` (the SHA-256 of the token's text as 64 lower-case hex
+characters), and prints neither. `token.txt` is the GitHub Actions secret `RELEASE_REGISTER_TOKEN`; `token.sha256.txt` is the server
+variable `CLINICS_RELEASE_TOKEN_SHA256` (property `clinics.updates.release-token-sha256`). The server stores and compares only the
+hash, in constant time, so reading its settings does not give the token. With the variable blank or not a 64-character hex
+string the route answers 404 as if it did not exist (a malformed value also logs a warning). To rotate, move the folder away,
+run the script again and replace both values. The script refuses to overwrite an existing token. In the pilot's compose file the
+server's environment needs the line `CLINICS_RELEASE_TOKEN_SHA256=<the hash>`; this is documented here only, `deploy/` is unchanged.
+
+**What keeps it narrow.** A security chain of its own matches exactly the method POST and the path `/api/app/releases`; CSRF is off
+for that and for nothing else (another method on the path, a trailing slash or a longer path stay in the clinics' chain with their CSRF
+check). The route is skipped by the build-header and maintenance filter, so CI can register during maintenance and while a build is
+mandatory, and it is outside the licence and membership filters, answers nothing about a clinic or a patient, and sets no cookie.
+The token is checked before the body is read. Wrong tokens and calls are counted per address in memory (one server, like the
+policy route's limit; behind the proxy the address is only as good as the proxy). Registering drops the server's policy copy
+like the admin routes do, though a STAGED release cannot change any decision.
+
+**Audit.** `admin_audit.admin_id` is already optional text without a foreign key (V20), so no migration was needed: the actor of a
+CI registration is the text `release-token`, in the same hash chain (`AdminAuditLog.verify` stays true). It is never the token.
 
 ## Checked
 Stage B2 (2026-12-20), `mobile/test/update_test.dart` (25 tests, run against a stand-in server, not a real one or a phone): reading each policy state and reason, link validation, failed checks (timeout, 500, 429, 404, garbage) never blocking or lifting a block, a mandatory screen clearing after the fix and on return to the foreground, postponing the optional card, the `mandatoryFrom` note, the headers on every request with a stable install id across requests and restarts, no headers or checks for build 0, a 426 and a 503 in the middle of a session, and layout on three sizes in both themes. `build_pages.py` was run with a stand-in APK to check `version.json`, the page, and its escaping. The CI job itself has not run: it needs the signing variables and a push to `main`.

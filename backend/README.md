@@ -316,6 +316,10 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   `/admin/api/policy/{app}`. The contract, the rules, the second-factor and dry-run behaviour, and the limit that a request
   without `X-Clinics-Build` cannot be refused are in [RELEASES](../docs/RELEASES.md#update-policy-server-stage-b1-2026-12-20).
   Settings: `clinics.updates.cache-ttl` (30s), `policy-per-minute` (60 per client address), `report-every` (1h).
+- **CI registers a release (C3):** `POST /api/app/releases` with `X-Release-Token` adds a release as STAGED only (no cookie or CSRF
+  token; 404 unless `CLINICS_RELEASE_TOKEN_SHA256`, the SHA-256 of the token from `scripts/New-ReleaseToken.ps1`, is set; 10 wrong
+  tokens and 30 calls a minute per address; 16 KiB body). See
+  [RELEASES](../docs/RELEASES.md#registering-a-release-from-ci-stage-c3-2026-12-20-d86-addendum).
 - There is no admin application yet (P3c): use the routes directly with synthetic data.
 
 ## Before a real-data deployment

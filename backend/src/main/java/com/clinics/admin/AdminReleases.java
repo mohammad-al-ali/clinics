@@ -103,6 +103,50 @@ public class AdminReleases {
 
     @Transactional
     public ReleaseView register(AdminSessions.Principal admin, NewRelease request) {
+        Checked release = check(request);
+        Instant now = now();
+        if (!insertStaged(release, now)) throw ApiException.conflict("RELEASE_EXISTS", "This build is already registered.");
+        audit.record(admin.adminId(), AdminAuditLog.Action.RELEASE_REGISTERED, "release", key(release.app, release.build),
+                release.versionName + "; " + release.sizeBytes + " bytes; STAGED");
+        policies.invalidateAfterCommit();
+        return one(release.app, release.build);
+    }
+
+    /** What the CI route answers: the build and what it is now. {@code created} is false when it was already registered. */
+    public record CiOutcome(boolean created, AppId app, int build, ReleaseStatus status) {}
+
+    /** The actor written to the audit for a release that CI registered: the release token, not an administrator. */
+    public static final String RELEASE_TOKEN_ACTOR = "release-token";
+
+    /**
+     * Registers a build as STAGED for CI (docs/RELEASES.md, "Registering a release from CI"). The same build with the same
+     * SHA-256 is the answer to a re-run: the existing row is returned and nothing is written, whatever its status. The same
+     * build with another SHA-256 is 409 RELEASE_EXISTS and nothing changes. A release that exists is never modified here.
+     */
+    @Transactional
+    public CiOutcome registerFromCi(NewRelease request) {
+        Checked release = check(request);
+        if (insertStaged(release, now())) {
+            audit.record(RELEASE_TOKEN_ACTOR, AdminAuditLog.Action.RELEASE_REGISTERED, "release", key(release.app, release.build),
+                    release.versionName + "; " + release.sizeBytes + " bytes; STAGED; by the release token");
+            policies.invalidateAfterCommit();
+            return new CiOutcome(true, release.app, release.build, ReleaseStatus.STAGED);
+        }
+        // A locking read sees the row that won a race with another run; a plain one would read the older snapshot.
+        var existing = jdbc.sql("SELECT sha256, status FROM app_release WHERE app = :app AND build = :build FOR SHARE")
+                .param("app", release.app.name()).param("build", release.build)
+                .query((rs, n) -> new String[] {rs.getString("sha256"), rs.getString("status")}).optional()
+                .orElseThrow(() -> ApiException.conflict("RELEASE_EXISTS", "This build is already registered."));
+        if (!existing[0].equalsIgnoreCase(release.sha256)) {
+            throw ApiException.conflict("RELEASE_EXISTS", "This build is already registered with another SHA-256.");
+        }
+        return new CiOutcome(false, release.app, release.build, ReleaseStatus.valueOf(existing[1]));
+    }
+
+    private record Checked(AppId app, int build, String versionName, String apkUrl, String sha256, long sizeBytes, String notes) {}
+
+    /** The one validation of a new release, for the administrator's route and CI's. */
+    private static Checked check(NewRelease request) {
         AppId app = AppId.parse(request.app()).orElseThrow(() -> ApiException.invalid("The app is DOCTOR or ADMIN."));
         if (request.build() < 1) throw ApiException.invalid("A build is a whole number from 1.");
         String versionName = request.versionName() == null ? "" : request.versionName().strip();
@@ -114,22 +158,23 @@ public class AdminReleases {
         if (request.sizeBytes() < 1 || request.sizeBytes() > 2_147_483_648L) throw ApiException.invalid("The size is 1 byte to 2 GiB.");
         String notes = request.notesAr() == null || request.notesAr().isBlank() ? null : request.notesAr().strip();
         if (notes != null && notes.length() > 1000) throw ApiException.invalid("The notes are at most 1000 characters.");
-        Instant now = now();
+        return new Checked(app, request.build(), versionName, url, hash.toLowerCase(Locale.ROOT), request.sizeBytes(), notes);
+    }
+
+    /** False when the build is already registered. */
+    private boolean insertStaged(Checked release, Instant now) {
         try {
             jdbc.sql("""
                     INSERT INTO app_release (app, build, version_name, apk_url, sha256, size_bytes, notes_ar, status, requirement,
                                              rollout_percent, created_at, updated_at, version)
                     VALUES (:app, :build, :name, :url, :sha, :size, :notes, 'STAGED', 'OPTIONAL', 100, :now, :now, 0)
-                    """).param("app", app.name()).param("build", request.build()).param("name", versionName).param("url", url)
-                    .param("sha", hash.toLowerCase(Locale.ROOT)).param("size", request.sizeBytes()).param("notes", notes)
-                    .param("now", utc(now)).update();
+                    """).param("app", release.app.name()).param("build", release.build).param("name", release.versionName)
+                    .param("url", release.apkUrl).param("sha", release.sha256).param("size", release.sizeBytes)
+                    .param("notes", release.notes).param("now", utc(now)).update();
+            return true;
         } catch (DuplicateKeyException exists) {
-            throw ApiException.conflict("RELEASE_EXISTS", "This build is already registered.");
+            return false;
         }
-        audit.record(admin.adminId(), AdminAuditLog.Action.RELEASE_REGISTERED, "release", key(app, request.build()),
-                versionName + "; " + request.sizeBytes() + " bytes; STAGED");
-        policies.invalidateAfterCommit();
-        return one(app, request.build());
     }
 
     @Transactional

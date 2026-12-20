@@ -39,6 +39,8 @@ final class AppPolicyFilter extends OncePerRequestFilter {
     static final String INSTALL = "X-Clinics-Install";
     /** The only routes a refused or paused app can still reach: asking what to do, and the health check. */
     static final Set<String> EXEMPT = Set.of("/api/app/policy", "/api/health");
+    /** The machine route CI registers a STAGED release with: it must work during maintenance and while a build is mandatory. */
+    static final String CI_RELEASES = "/api/app/releases";
     private static final Pattern WHOLE_NUMBER = Pattern.compile("[0-9]{1,10}");
 
     private final UpdatePolicies policies;
@@ -65,7 +67,8 @@ final class AppPolicyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = ApiPaths.of(request);
-        return !ApiPaths.isApi(path) || EXEMPT.contains(path);
+        return !ApiPaths.isApi(path) || EXEMPT.contains(path)
+                || (CI_RELEASES.equals(path) && "POST".equals(request.getMethod()));
     }
 
     @Override
