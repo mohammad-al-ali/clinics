@@ -1,7 +1,5 @@
-import 'package:clinics_mobile/booking.dart';
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/main.dart';
-import 'package:clinics_mobile/patients/patient_form.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

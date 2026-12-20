@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'clinic.dart';
 import 'finance.dart';
-import 'l10n/strings.dart';
+import 'kit.dart';
 import 'patients/patient_form.dart';
 import 'patients/search.dart';
 import 'theme.dart';

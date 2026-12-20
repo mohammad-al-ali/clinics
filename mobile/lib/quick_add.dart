@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'floating.dart';
 import 'kit.dart';
-import 'l10n/strings.dart';
 import 'quick_actions.dart';
 import 'theme.dart';
 
@@ -38,8 +37,8 @@ class _QuickAddButtonState extends State<QuickAddButton> {
   late List<GlobalKey> _tiles = _keys();
   Rect _button = Rect.zero;
 
-  /// True once the finger was lifted over the button: the tray stays and its tiles take taps.
-  bool _open = false;
+  /// True while the finger that opened the tray is still down. Once it is lifted over the button the tray stays
+  /// open and its tiles take taps.
   bool _fingerDown = false;
 
   List<GlobalKey> _keys() => [for (final _ in widget.actions) GlobalKey()];
@@ -67,10 +66,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     final box = context.findRenderObject() as RenderBox;
     _button = box.localToGlobal(Offset.zero) & box.size;
     HapticFeedback.mediumImpact();
-    setState(() {
-      _fingerDown = fingerDown;
-      _open = !fingerDown;
-    });
+    _fingerDown = fingerDown;
     _highlight.value = null;
     _portal.show();
   }
@@ -79,10 +75,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
     if (!_portal.isShowing) return;
     _portal.hide();
     _highlight.value = null;
-    setState(() {
-      _open = false;
-      _fingerDown = false;
-    });
+    _fingerDown = false;
   }
 
   /// The tile under [point], with a little give so a thumb does not have to be exact.
@@ -109,10 +102,7 @@ class _QuickAddButtonState extends State<QuickAddButton> {
       _choose(index);
     } else if (_button.inflate(10).contains(point)) {
       // Lifted over the button without choosing: keep the tray for a tap.
-      setState(() {
-        _fingerDown = false;
-        _open = true;
-      });
+      _fingerDown = false;
       _highlight.value = null;
     } else {
       _close();

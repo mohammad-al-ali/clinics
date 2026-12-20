@@ -158,7 +158,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _quick() {
-    final strings = context.strings;
     final actions = quickActions(this, store, () => openBooking(context, store, widget.now()));
     final g = context.glass;
     return Row(children: [
