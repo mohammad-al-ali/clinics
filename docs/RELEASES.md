@@ -6,7 +6,9 @@ Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no pai
 > `.github/workflows/android-release.yml`, and published on the pilot server. The GitLab `pages` job below was never
 > run and is not used. The signing key still holds. **Since 2026-12-20 (stage B2) the doctors' app no longer reads
 > `version.json` or `mobile/update-policy.json`: it asks the server's update policy** (see "Optional and mandatory updates"
-> and "Update policy" below). The release job still writes both files until the pipeline is reconciled.
+> and "Update policy" below). **Stage C2 (2026-12-20):** `mobile/update-policy.json` is deleted and `version.json` no longer
+> has `minSupportedVersionCode`; the same workflow also publishes a pre-release to a public GitHub repository (see "The
+> GitHub pre-release").
 
 ## Update of 2026-12-20: demo opt-in, no test wording, icon, obfuscation
 - **The demo is opt-in.** `mobile/lib/main.dart` no longer defaults to the in-memory demo. A build made without any
@@ -33,20 +35,73 @@ Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no pai
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and the variable `PILOT_HOST` exist. Then
   `flutter analyze`, `flutter test`, and a signed arm64 release APK with `--dart-define=CLINICS_DEMO=false`,
   `CLINICS_API_BASE=https://<PILOT_HOST>` (native builds have no same-origin fallback) and
-  `CLINICS_UPDATE_URL=https://<PILOT_HOST>/download` (no longer read by the app since stage B2). `versionCode` is the run number. Afterwards `apksigner` checks the
+  (`CLINICS_UPDATE_URL` was removed in C2: the app no longer reads it). `versionCode` is the run number. Afterwards `apksigner` checks the
   signature (a debug key is refused) and `aapt2` checks the package name and version code. The key and its properties
   file exist only inside that step. The symbols of the obfuscated build are kept as an artifact for 30 days.
-- **Job `publish`:** needs the `pilot` environment and the SSH secrets of the pilot pipeline, never the signing key. It
+- **Job `publish` (the mirror):** needs the `pilot` environment and the SSH secrets of the pilot pipeline, never the signing key. It
   refuses a `versionCode` that is not above the published one (so re-run a failed publish as a **new** run), copies the
   four files to `~/clinics/download` on the server (the APK first, `version.json` last), then downloads the public
   address without a login and compares the sha256.
-- **Public address for doctors:** `https://<PILOT_HOST>/download/` (the QR on that page holds it). Caddy serves the
+- **Mirror address for doctors:** `https://<PILOT_HOST>/download/` (the QR on that page holds it). Caddy serves the
   folder read-only (deploy/pilot). The address changes if the pilot host name changes, and then a new APK is needed.
 - **Only fictional data.** The APK talks to the pilot server (D52, D82). Real patients need paid hosting first.
 - **Keys:** one key per app (`scripts/New-AndroidKeystore.ps1 -App clinics`). The admin app has its own secrets and
   workflow. The key files are in `.local\android-signing`; copy that folder off this computer, because a lost key
   means every doctor must uninstall and reinstall.
 - **Checked:** the first run is the check; see the report that came with it.
+
+## The GitHub pre-release (stage C2, 2026-12-20; D86 addendum)
+**Two download addresses**
+- **GitHub, permanent:** `https://github.com/mohammad-al-ali/clinics-releases/releases/latest/download/clinics.apk`. It never
+  changes and always serves the build last promoted. The repository `mohammad-al-ali/clinics-releases` is **public and holds
+  binaries only**; the source repository `mohammad-al-ali/clinics` stays private.
+- **Pilot server, mirror:** `https://<PILOT_HOST>/download/` (above). It stays because github.com may not be reachable from
+  Syria. **That reachability has not been checked.**
+
+**From build to promoted.** Run the workflow by hand (Actions > android-release > Run workflow). The inputs `publish` (mirror)
+and `github_release` are both on by default. After `build` succeeds, two independent jobs start:
+1. `publish` copies the site to the pilot server (unchanged).
+2. `github-release` checks that the secret `RELEASES_REPO_TOKEN` exists, downloads the signed APK from the build's artifact,
+   and makes `release.json` (`schema`, `app` DOCTOR, `build`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `releasedAt`).
+   It refuses a tag that already exists or a build number not above the highest `clinics-N` tag (re-run as a **new** run: the
+   build number is the run number). It creates the **pre-release** `clinics-<build>` with the assets `clinics.apk` and
+   `release.json` (a pre-release is excluded from `releases/latest`, so no new install is offered it), then downloads the
+   immutable address `.../releases/download/clinics-<build>/clinics.apk` without any token and compares the SHA-256. Last it
+   registers the build with the server if it can, and writes a job summary with the two addresses, the SHA-256, the size and
+   the next steps.
+3. The owner registers and publishes the build in the admin app (الإصدارات) unless the job registered it, then runs the
+   **promote** workflow in `clinics-releases` with the tag `clinics-<build>`. Only then does the permanent address serve it.
+
+The two jobs do not depend on each other: both need only `build`, the new one uses neither the `pilot` environment nor the SSH
+secrets, and a failure in one does not cancel the other. `github-release` never runs on a push, even a test push with
+`ANDROID_PUBLISH_ON_PUSH`.
+
+**Who must update.** Not this workflow and not the files above: the server's update policy (below). A build is offered to an
+install only when it is registered and PUBLISHED there; OPTIONAL or MANDATORY, a start time, a rollout percentage, pausing and
+revoking are all set in the admin app. The release's `apkUrl` (the immutable GitHub address) is what the app opens, after
+checking that its host is `github.com`, the API host or an allowed one.
+
+**One-time setup by the owner**
+1. **Fine-grained token.** GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new
+   token. Resource owner: your own account. Repository access: **Only select repositories** > `clinics-releases`. Repository
+   permissions: **Contents = Read and write** (Metadata = Read is added automatically). Expiration: 1 year; put a reminder in
+   your calendar for 11 months, because after expiry the job stops with an authorization error (nothing else breaks).
+2. **Add it as a secret** of the private repository `clinics`: Settings > Secrets and variables > Actions > New repository
+   secret, name `RELEASES_REPO_TOKEN`. Paste the token only into that GitHub page; never into chat or a file. The workflow uses
+   it only as `GH_TOKEN` for `gh` commands against `clinics-releases`.
+3. **Optional, automatic registration.** Run `scripts/New-ReleaseToken.ps1` (it prints the value for the repository secret
+   `RELEASE_REGISTER_TOKEN` and the SHA-256 for the server). Add the secret `RELEASE_REGISTER_TOKEN` in the same place, and set the
+   server variable `CLINICS_RELEASE_TOKEN_SHA256` to the printed hash (the server keeps only the hash). The repository variable
+   `PILOT_HOST` is already needed by the build. With these the job calls `POST https://<PILOT_HOST>/api/app/releases` (header
+   `X-Release-Token`): 201 registers the build as STAGED, 200 is a repeated run with the same SHA-256, 409 is the same build with
+   another SHA-256 (the job fails: start a new run), 401 is a wrong token (the job fails), and 404 or no connection is only a
+   warning (the server is not updated yet or the feature is off). Without these the step is skipped and the summary says to
+   register by hand with the printed values.
+
+**Not verified.** No run of this workflow has happened: the job was only parsed as YAML and its shell steps syntax-checked
+(`bash -n`); no `actionlint` or `shellcheck` was available. Untested: the token's real permissions, `gh release create` against
+the public repository, the unauthenticated download, the registration route against a real server, and the real asset size.
+github.com reachability from Syria is unknown, and so is whether the app's download link opens there.
 
 ## What the owner gets
 - One QR code that never changes: [docs/qr/clinics-download.png](qr/clinics-download.png) (SVG beside it). It holds the address `https://muhbackend.gitlab.io/clinics/`.
@@ -71,15 +126,14 @@ The pipeline minutes of the free GitLab plan are limited (400 a month on GitLab.
 5. **Optional, the server address**: add a CI variable `CLINICS_API_BASE` (for example `https://api.example.com`) so the APK connects to a server. Left empty, the APK now shows the missing-server message (since 2026-12-20 the demo is `CLINICS_DEMO=true` only). The server itself is a separate deployment task.
 6. **Merge the feature branch into `main`**. The job runs only on `main`.
 
-## version.json (the contract; no longer read by the app)
-Published at `<site>/version.json`. **The doctors' app stopped reading it on 2026-12-20 (stage B2)**; a person or tool can still read it.
+## version.json (the mirror's contract; no longer read by the app)
+Published at `<site>/version.json` on the pilot mirror. **The doctors' app stopped reading it on 2026-12-20 (stage B2)**; the publish job still compares it with the published one, and a person or tool can read it.
 
 ```json
 {
   "schema": 1,
   "versionName": "0.1.0",
   "versionCode": 57,
-  "minSupportedVersionCode": 40,
   "apkUrl": "https://muhbackend.gitlab.io/clinics/clinics.apk",
   "sha256": "…",
   "sizeBytes": 21345678,
@@ -88,7 +142,7 @@ Published at `<site>/version.json`. **The doctors' app stopped reading it on 202
 }
 ```
 - `versionCode` is the build number and decides what is newer. `versionName` is only for display.
-- `minSupportedVersionCode` makes an update **required** (below).
+- There is no `minSupportedVersionCode` any more (removed in C2): what is required is decided by the server's update policy.
 - The app ignores a document that is incomplete, not `schema` 1, or whose `apkUrl` is not `https` on the same host as `version.json`. A tampered document therefore cannot send a doctor to another site.
 - `sha256` lets anyone verify the downloaded file; the download page shows it too.
 

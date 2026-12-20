@@ -9,7 +9,8 @@ of the page's stable address. Reads its inputs from the environment so nothing s
   BUILD           the version code, a number that only ever grows
   PAGES_URL       the stable address of the site, without a trailing slash
   NOTES           one line shown with the update (the commit title)
-  POLICY_PATH     mobile/update-policy.json
+
+version.json no longer carries a minimum build: what a build must do is decided by the server's update policy.
 """
 import hashlib
 import html
@@ -28,13 +29,8 @@ def main() -> int:
     build = int(os.environ["BUILD"])
     site = os.environ["PAGES_URL"].rstrip("/")
     notes = os.environ.get("NOTES", "").strip()[:200]
-    policy = json.loads(pathlib.Path(os.environ["POLICY_PATH"]).read_text(encoding="utf-8"))
-    minimum = int(policy["minSupportedVersionCode"])
     if not site.startswith("https://"):
         print("PAGES_URL must be https.", file=sys.stderr)
-        return 1
-    if minimum > build:
-        print(f"minSupportedVersionCode {minimum} is above this build {build}: nobody could use it.", file=sys.stderr)
         return 1
 
     out = pathlib.Path("public")
@@ -48,7 +44,6 @@ def main() -> int:
         "schema": 1,
         "versionName": version,
         "versionCode": build,
-        "minSupportedVersionCode": minimum,
         "apkUrl": f"{site}/clinics.apk",
         "sha256": digest,
         "sizeBytes": len(data),

@@ -4,7 +4,13 @@
 #   (versionCode = the run number, which only grows), verifies the signature, and makes the download site.
 #   The signing key exists only in this job and is removed at the end of it.
 # - `publish` copies the site to the pilot server over SSH (the same secrets and pinned host key as pilot.yml),
-#   where Caddy serves it at https://<PILOT_HOST>/download/ without a login. It holds no signing key.
+#   where Caddy serves it at https://<PILOT_HOST>/download/ without a login. It holds no signing key. This is the
+#   MIRROR: github.com may not be reachable from Syria.
+# - `github-release` (D86 addendum, stage C2) creates a PRE-RELEASE `clinics-<build>` with the APK and release.json in the
+#   PUBLIC repository mohammad-al-ali/clinics-releases, checks the download without a login, and registers the build with
+#   the server when RELEASE_REGISTER_TOKEN is set. Nothing reaches new installs until the owner runs the `promote`
+#   workflow of that repository. It needs only the secret RELEASES_REPO_TOKEN (Contents read/write on that one repository),
+#   never the signing key or the SSH secrets, and it does not depend on `publish`, nor `publish` on it.
 #
 # Started by hand (Run workflow on the deploy branch): a release takes 15 to 25 minutes of the free Actions allowance
 # of a private repository. GitHub lists a manual-only workflow only once it is on the default branch, so a push that
@@ -22,6 +28,10 @@ on:
     inputs:
       publish:
         description: 'Publish the APK and the download page to the pilot server'
+        type: boolean
+        default: true
+      github_release:
+        description: 'Create the pre-release in the public clinics-releases repository'
         type: boolean
         default: true
 
@@ -138,9 +148,8 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$jks" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > android/key.properties
           # Native builds have no same-origin fallback, so the server address is baked in (lib/transport_native.dart).
-          # The update address is the folder the publish job fills, on the same host as the API.
+          # What to update to is asked of the server's update policy (GET /api/app/policy), not of a file.
           defines="--dart-define=CLINICS_BUILD=$BUILD_NUMBER --dart-define=CLINICS_VERSION=$VERSION_BASE"
-          defines="$defines --dart-define=CLINICS_UPDATE_URL=https://$PILOT_HOST/download"
           defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=https://$PILOT_HOST"
           # Obfuscation deters casual reverse engineering. The symbol files read a crash trace of this build;
           # they hold no secret and are kept as an artifact.
@@ -176,7 +185,7 @@ jobs:
           set -euo pipefail
           APK_PATH=mobile/build/app/outputs/flutter-apk/app-release.apk \
           VERSION_NAME="$VERSION_BASE" BUILD="$BUILD_NUMBER" PAGES_URL="https://$PILOT_HOST/download" \
-          NOTES="$(git log -1 --format=%s)" POLICY_PATH=mobile/update-policy.json \
+          NOTES="$(git log -1 --format=%s)" \
           python3 scripts/release/build_pages.py
           # Only these four files are published. Never a key, a store, or a properties file.
           [ "$(ls public | sort | tr '\n' ' ')" = "clinics.apk index.html qr.svg version.json " ] \
@@ -304,3 +313,156 @@ jobs:
           type="$(curl -sI --max-time 20 "$base/clinics.apk" | tr -d '\r' | grep -i '^content-type:' || true)"
           echo "$type"
           echo "Published and downloaded again from the public address: sha256 matches."
+
+  github-release:
+    name: Pre-release on GitHub (public repository)
+    needs: build
+    # Only by hand: a push never creates a public release, not even with ANDROID_PUBLISH_ON_PUSH.
+    if: github.event_name == 'workflow_dispatch' && inputs.github_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    env:
+      RELEASES_REPO: mohammad-al-ali/clinics-releases
+      PILOT_HOST: ${{ vars.PILOT_HOST }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: Check the token for the public repository
+        env:
+          RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$RELEASES_REPO_TOKEN" ]; then
+            echo "The secret RELEASES_REPO_TOKEN is missing. Create a fine-grained token limited to the repository $RELEASES_REPO (Contents: read and write) and add it as a secret of this repository (docs/RELEASES.md, section The GitHub pre-release). Nothing was published to GitHub." >&2
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-release
+          path: site
+
+      - name: Describe the release
+        run: |
+          set -euo pipefail
+          # The APK is the one the build job signed; its name in the public repository is fixed.
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          site = pathlib.Path("site")
+          build = int(os.environ["BUILD_NUMBER"])
+          source = json.loads((site / "version.json").read_text(encoding="utf-8"))
+          data = (site / "clinics.apk").read_bytes()
+          digest = hashlib.sha256(data).hexdigest()
+          if source["versionCode"] != build or source["sha256"] != digest or source["sizeBytes"] != len(data):
+              raise SystemExit("version.json does not describe this APK and this run.")
+          tag = f"clinics-{build}"
+          repo = os.environ["RELEASES_REPO"]
+          url = f"https://github.com/{repo}/releases/download/{tag}/clinics.apk"
+          release = {
+              "schema": 1, "app": "DOCTOR", "build": build, "versionName": source["versionName"],
+              "apkUrl": url, "sha256": digest, "sizeBytes": len(data), "releasedAt": source["releasedAt"],
+          }
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "gh-release"
+          out.mkdir()
+          (out / "clinics.apk").write_bytes(data)
+          (out / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
+          notes = (f"Doctors' app {source['versionName']} (build {build}).\n\nSHA-256 of clinics.apk: {digest}\n\n"
+                   "Pre-release: not offered to new installs until it is promoted (the promote workflow of this repository).\n")
+          (out / "notes.md").write_text(notes, encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"RELEASE_TAG={tag}\nRELEASE_VERSION={source['versionName']}\nRELEASE_SHA256={digest}\n"
+                        f"RELEASE_SIZE={len(data)}\nRELEASE_URL={url}\nRELEASE_DIR={out}\n")
+          print(f"{tag}: {len(data)} bytes, sha256 {digest}")
+          PY
+
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A tag is never reused: a published build must stay exactly what it was.
+          existing="$(gh api --paginate "repos/$RELEASES_REPO/git/matching-refs/tags/clinics-" --jq '.[].ref' | sed -n 's#^refs/tags/clinics-\([0-9][0-9]*\)$#\1#p')"
+          if grep -qx "$BUILD_NUMBER" <<< "$existing"; then
+            echo "The tag $RELEASE_TAG already exists in $RELEASES_REPO. Start a NEW run (the build number is the run number); do not re-run this one." >&2
+            exit 1
+          fi
+          highest="$(sed '/^$/d' <<< "$existing" | sort -n | tail -n 1)"
+          if [ -n "$highest" ] && [ "$BUILD_NUMBER" -le "$highest" ]; then
+            echo "Build $BUILD_NUMBER is not above the highest published build $highest. Start a new run." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "$RELEASE_DIR/clinics.apk" "$RELEASE_DIR/release.json" \
+            --repo "$RELEASES_REPO" --prerelease \
+            --title "Clinics $RELEASE_VERSION ($BUILD_NUMBER)" --notes-file "$RELEASE_DIR/notes.md"
+
+      - name: Download it again without a login and compare
+        run: |
+          set -euo pipefail
+          # No token, no header: what a doctor's phone sends. The first seconds after creation may still say 404.
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --location --max-time 300 --output "$RUNNER_TEMP/public.apk" "$RELEASE_URL"; then
+              break
+            fi
+            echo "attempt $attempt: not downloadable yet"; sleep 10
+          done
+          actual="$(sha256sum "$RUNNER_TEMP/public.apk" | cut -d' ' -f1)"
+          [ "$actual" = "$RELEASE_SHA256" ] \
+            || { echo "The APK downloaded from $RELEASE_URL differs from the built one." >&2; exit 1; }
+          echo "Downloaded from the immutable address without a login: sha256 matches."
+
+      - name: Next steps for the owner
+        run: |
+          set -euo pipefail
+          permanent="https://github.com/$RELEASES_REPO/releases/latest/download/clinics.apk"
+          {
+            echo "### Doctors' app $RELEASE_VERSION, build $BUILD_NUMBER: pre-release created"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Fixed address of this build | $RELEASE_URL |"
+            echo "| Permanent address (after promotion) | $permanent |"
+            echo "| SHA-256 | \`$RELEASE_SHA256\` |"
+            echo "| Size in bytes | $RELEASE_SIZE |"
+            echo
+            echo "It is a **pre-release**: new installs are not offered it yet. Do these, in order:"
+            echo
+            echo "1. In the admin app (الإصدارات) register this build unless the registration step below says it did: app DOCTOR, build $BUILD_NUMBER, version $RELEASE_VERSION, the fixed address, the SHA-256 and the size above. Then publish it, optional or mandatory."
+            echo "2. In the public repository run the **promote** workflow (Actions > promote > Run workflow) with tag \`$RELEASE_TAG\`. That makes the permanent address serve this build."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Register the build with the server (optional)
+        env:
+          RELEASE_REGISTER_TOKEN: ${{ secrets.RELEASE_REGISTER_TOKEN }}
+        run: |
+          set -euo pipefail
+          manual="Register it by hand in the admin app (الإصدارات) with the values listed above."
+          if [ -z "$RELEASE_REGISTER_TOKEN" ] || [ -z "${PILOT_HOST:-}" ]; then
+            echo "Registration step skipped: the secret RELEASE_REGISTER_TOKEN or the variable PILOT_HOST is not set. $manual"
+            echo "**Registration:** skipped (no RELEASE_REGISTER_TOKEN or PILOT_HOST). $manual" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'PY' > "$RUNNER_TEMP/register.json"
+          import json, os
+          print(json.dumps({"app": "DOCTOR", "build": int(os.environ["BUILD_NUMBER"]), "versionName": os.environ["RELEASE_VERSION"],
+                            "apkUrl": os.environ["RELEASE_URL"], "sha256": os.environ["RELEASE_SHA256"],
+                            "sizeBytes": int(os.environ["RELEASE_SIZE"])}))
+          PY
+          # The token goes to curl on its standard input (a shell builtin writes it), never on a command line or to disk.
+          set +e
+          code="$(printf 'header = "X-Release-Token: %s"\n' "$RELEASE_REGISTER_TOKEN" | curl --silent --show-error --config - \
+            --max-time 30 --retry 2 --request POST --header 'Content-Type: application/json' \
+            --data @"$RUNNER_TEMP/register.json" --output "$RUNNER_TEMP/register.out" --write-out '%{http_code}' \
+            "https://$PILOT_HOST/api/app/releases" 2>/dev/null)"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then code=000; fi
+          case "$code" in
+            201) echo "Registered as STAGED." ; echo "**Registration:** registered on the server as STAGED. Publish it in the admin app." >> "$GITHUB_STEP_SUMMARY" ;;
+            200) echo "Already registered with the same SHA-256." ; echo "**Registration:** this build was already registered (same SHA-256)." >> "$GITHUB_STEP_SUMMARY" ;;
+            401) echo "::error::The server refused the release token (401). Check RELEASE_REGISTER_TOKEN and CLINICS_RELEASE_TOKEN_SHA256." ; echo "**Registration:** FAILED, the server refused the token (401). $manual" >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
+            409) echo "::error::The server already has build $BUILD_NUMBER with a different SHA-256 (409). Never edit a release: start a new run." ; echo "**Registration:** FAILED, the server holds this build with a different SHA-256 (409). Start a new run." >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
+            404|000|429|5??) echo "::warning::The server did not take the registration (HTTP $code; 404 means it is not updated or the feature is off). $manual" ; echo "**Registration:** not done (HTTP $code). $manual" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "::error::Unexpected answer from the server (HTTP $code)." ; echo "**Registration:** FAILED (HTTP $code). $manual" >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
+          esac

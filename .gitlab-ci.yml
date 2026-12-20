@@ -293,7 +293,7 @@ pages:
     - flutter test --reporter expanded
     - |
       api_base="${CLINICS_API_BASE:-}"
-      defines="--dart-define=CLINICS_BUILD=$CI_PIPELINE_IID --dart-define=CLINICS_VERSION=$VERSION_BASE --dart-define=CLINICS_UPDATE_URL=$CI_PAGES_URL"
+      defines="--dart-define=CLINICS_BUILD=$CI_PIPELINE_IID --dart-define=CLINICS_VERSION=$VERSION_BASE"
       if [ -n "$api_base" ]; then defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=$api_base"; fi
       # Obfuscation is a deterrent against casual reverse engineering. The symbol files are needed to read a
       # crash trace of this build; they hold no secret and are kept as a job artifact.
@@ -303,7 +303,7 @@ pages:
     - |
       APK_PATH=mobile/build/app/outputs/flutter-apk/app-release.apk \
       VERSION_NAME="$VERSION_BASE" BUILD="$CI_PIPELINE_IID" PAGES_URL="$CI_PAGES_URL" \
-      NOTES="$CI_COMMIT_TITLE" POLICY_PATH=mobile/update-policy.json \
+      NOTES="$CI_COMMIT_TITLE" \
       python3 scripts/release/build_pages.py
   artifacts:
     paths:
