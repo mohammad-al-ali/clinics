@@ -463,6 +463,6 @@ jobs:
             200) echo "Already registered with the same SHA-256." ; echo "**Registration:** this build was already registered (same SHA-256)." >> "$GITHUB_STEP_SUMMARY" ;;
             401) echo "::error::The server refused the release token (401). Check RELEASE_REGISTER_TOKEN and CLINICS_RELEASE_TOKEN_SHA256." ; echo "**Registration:** FAILED, the server refused the token (401). $manual" >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
             409) echo "::error::The server already has build $BUILD_NUMBER with a different SHA-256 (409). Never edit a release: start a new run." ; echo "**Registration:** FAILED, the server holds this build with a different SHA-256 (409). Start a new run." >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
-            404|000|429|5??) echo "::warning::The server did not take the registration (HTTP $code; 404 means it is not updated or the feature is off). $manual" ; echo "**Registration:** not done (HTTP $code). $manual" >> "$GITHUB_STEP_SUMMARY" ;;
+            403|404|000|429|5??) echo "::warning::The server did not take the registration (HTTP $code; 404 means the feature is off, and 403 is what a server from before this route answers: deploy the new server). $manual" ; echo "**Registration:** not done (HTTP $code). $manual" >> "$GITHUB_STEP_SUMMARY" ;;
             *) echo "::error::Unexpected answer from the server (HTTP $code)." ; echo "**Registration:** FAILED (HTTP $code). $manual" >> "$GITHUB_STEP_SUMMARY" ; exit 1 ;;
           esac
