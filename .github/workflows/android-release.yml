@@ -1,0 +1,298 @@
+# Signed Android release of the doctors' app (docs/RELEASES.md, D31, D85). Two jobs:
+#
+# - `build` checks the four signing secrets, runs flutter analyze and test, builds a signed arm64 release APK
+#   (versionCode = the run number, which only grows), verifies the signature, and makes the download site.
+#   The signing key exists only in this job and is removed at the end of it.
+# - `publish` copies the site to the pilot server over SSH (the same secrets and pinned host key as pilot.yml),
+#   where Caddy serves it at https://<PILOT_HOST>/download/ without a login. It holds no signing key.
+#
+# Started by hand only: a release takes 15 to 25 minutes of the free Actions allowance of a private repository.
+# Never sign with a throwaway key: without the secrets the job stops. Actions are pinned to a commit and only
+# GitHub-owned actions are used, as in pilot.yml. The admin app has its own workflow (admin-release.yml).
+name: android-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the APK and the download page to the pilot server'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: '3.47.5'
+      FLUTTER_SHA256: '2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      VERSION_BASE: '0.1.0'
+      PILOT_HOST: ${{ vars.PILOT_HOST }}
+    steps:
+      - name: Check the signing secrets and the server address
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "The secret $name is missing. Run scripts/New-AndroidKeystore.ps1 -App clinics -SetGitHubSecrets (docs/RELEASES.md). An APK signed with another key could not update an installed app, so nothing is built." >&2
+              exit 1
+            fi
+          done
+          if [ -z "${PILOT_HOST:-}" ]; then
+            echo "The repository variable PILOT_HOST is missing (deploy/pilot/README.md, section Pipeline). The app needs the server address." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('mobile/pubspec.yaml', 'mobile/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install Flutter
+        run: |
+          set -euo pipefail
+          archive="flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          curl --fail --location --retry 2 --max-time 420 --output "$RUNNER_TEMP/$archive" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/$archive"
+          printf '%s  %s\n' "$FLUTTER_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check
+          tar --extract --xz --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" --no-same-owner
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Android SDK packages
+        run: |
+          set -euo pipefail
+          # The runner image ships an Android SDK; make sure the licences are accepted and the packages the
+          # project needs are there (the same set as the GitLab job). Installed packages are skipped.
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$sdkmanager" ] || { echo "sdkmanager not found under $ANDROID_HOME." >&2; exit 1; }
+          for i in $(seq 1 100); do printf 'y\n'; done > "$RUNNER_TEMP/android-license-answers"
+          "$sdkmanager" --licenses < "$RUNNER_TEMP/android-license-answers" > /dev/null
+          "$sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+
+      - name: Install the QR encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qrencode
+
+      - name: Analyze and test
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+          flutter analyze
+          flutter test --reporter expanded
+
+      - name: Build the signed APK
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          # The key and its properties file exist only for this step and are removed when it ends, even on failure.
+          jks="$RUNNER_TEMP/release.jks"
+          cleanup() { rm -f "$jks" android/key.properties; }
+          trap cleanup EXIT
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$jks" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > android/key.properties
+          # Native builds have no same-origin fallback, so the server address is baked in (lib/transport_native.dart).
+          # The update address is the folder the publish job fills, on the same host as the API.
+          defines="--dart-define=CLINICS_BUILD=$BUILD_NUMBER --dart-define=CLINICS_VERSION=$VERSION_BASE"
+          defines="$defines --dart-define=CLINICS_UPDATE_URL=https://$PILOT_HOST/download"
+          defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=https://$PILOT_HOST"
+          # Obfuscation deters casual reverse engineering. The symbol files read a crash trace of this build;
+          # they hold no secret and are kept as an artifact.
+          # shellcheck disable=SC2086
+          flutter build apk --release --target-platform android-arm64 --build-name "$VERSION_BASE" \
+            --build-number "$BUILD_NUMBER" --obfuscate --split-debug-info=build/symbols --no-pub $defines
+
+      - name: Verify the signature and the version
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          apk=mobile/build/app/outputs/flutter-apk/app-release.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apksigner.txt"
+          if grep -qi 'Android Debug' "$RUNNER_TEMP/apksigner.txt"; then
+            echo "The APK is signed with the debug key. Refusing to publish it." >&2; exit 1
+          fi
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/apksigner.txt" \
+            || grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' "$RUNNER_TEMP/apksigner.txt" \
+            || { echo "No v2 or v3 signature found." >&2; exit 1; }
+          badging="$("$tools/aapt2" dump badging "$apk" | head -n 1)"
+          echo "$badging"
+          case "$badging" in
+            *"name='com.clinics.mobile'"*"versionCode='$BUILD_NUMBER'"*) ;;
+            *) echo "The package name or versionCode is not what was asked for." >&2; exit 1 ;;
+          esac
+
+      - name: Make the download site
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK_PATH=mobile/build/app/outputs/flutter-apk/app-release.apk \
+          VERSION_NAME="$VERSION_BASE" BUILD="$BUILD_NUMBER" PAGES_URL="https://$PILOT_HOST/download" \
+          NOTES="$(git log -1 --format=%s)" POLICY_PATH=mobile/update-policy.json \
+          python3 scripts/release/build_pages.py
+          # Only these four files are published. Never a key, a store, or a properties file.
+          [ "$(ls public | sort | tr '\n' ' ')" = "clinics.apk index.html qr.svg version.json " ] \
+            || { echo "Unexpected files in public/: $(ls public)" >&2; exit 1; }
+          ls -l public
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-release
+          path: public/
+          retention-days: 7
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-symbols
+          path: mobile/build/symbols/
+          retention-days: 30
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the pilot server
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: pilot
+    concurrency:
+      group: deploy-pilot
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      PILOT_HOST: ${{ vars.PILOT_HOST }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-release
+          path: site
+
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          for name in DEPLOY_HOST PILOT_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "$name is not set. See deploy/pilot/README.md, section Pipeline." >&2
+              exit 1
+            fi
+          done
+          umask 077
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          # The host key is pinned: a changed or unknown server stops the publication.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+
+      - name: The version code must grow
+        run: |
+          set -euo pipefail
+          # Android installs an update only when versionCode is higher. A repeated or older number would
+          # replace the page with a build nobody could update to, so stop here.
+          current="$(curl -s --max-time 15 "https://$PILOT_HOST/download/version.json" || true)"
+          python3 - "$current" site/version.json <<'PY'
+          import json, sys
+          new = json.load(open(sys.argv[2], encoding="utf-8"))["versionCode"]
+          try:
+              old = json.loads(sys.argv[1])["versionCode"]
+          except Exception:
+              print("No release is published yet.")
+              sys.exit(0)
+          if new <= old:
+              print(f"versionCode {new} is not above the published {old}. Start a new run instead of re-running this one.", file=sys.stderr)
+              sys.exit(1)
+          print(f"versionCode {old} -> {new}")
+          PY
+
+      - name: Upload and switch
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh "${ssh_options[@]}" "$target" 'rm -rf ~/releases/android && mkdir -p ~/releases/android'
+          scp "${ssh_options[@]}" site/clinics.apk site/qr.svg site/index.html site/version.json "$target:releases/android/"
+          ssh "${ssh_options[@]}" "$target" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          dest=~/clinics/download
+          mkdir -p "$dest"
+          if [ ! -w "$dest" ]; then
+            echo "$dest is not writable by this user. If Docker created it as root, run: sudo chown -R $USER $dest" >&2
+            exit 1
+          fi
+          cd ~/releases/android
+          expected="$(sed -n 's/.*"sha256": "\([0-9a-f]\{64\}\)".*/\1/p' version.json)"
+          actual="$(sha256sum clinics.apk | cut -d' ' -f1)"
+          [ -n "$expected" ] && [ "$expected" = "$actual" ] || { echo "The APK does not match version.json." >&2; exit 1; }
+          # Rename into place file by file: the APK first and version.json last, so nobody is told about an APK
+          # that is not there yet. The folder is mounted read-only into the proxy (deploy/pilot/compose.yaml).
+          for name in clinics.apk qr.svg index.html version.json; do
+            install -m 644 "$name" "$dest/.$name.new"
+            mv -f "$dest/.$name.new" "$dest/$name"
+          done
+          rm -rf ~/releases/android
+          REMOTE
+
+      - name: Check the public address from outside
+        run: |
+          set -euo pipefail
+          # No cookie and no header: what a doctor's phone sends.
+          base="https://$PILOT_HOST/download"
+          expected="$(python3 -c 'import json; print(json.load(open("site/version.json", encoding="utf-8"))["sha256"])')"
+          for attempt in 1 2 3 4 5 6; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/" || true)"
+            [ "$code" = "200" ] && break
+            echo "attempt $attempt: the page answered '$code'"; sleep 5
+          done
+          [ "$code" = "200" ] || { echo "The download page is not public (is the proxy updated? deploy/pilot/README.md, Download)." >&2; exit 1; }
+          curl -fsS --max-time 20 "$base/version.json" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["schema"]==1; print("version.json:", d["versionName"], d["versionCode"])'
+          curl -fsS --max-time 300 --output "$RUNNER_TEMP/public.apk" "$base/clinics.apk"
+          actual="$(sha256sum "$RUNNER_TEMP/public.apk" | cut -d' ' -f1)"
+          [ "$actual" = "$expected" ] || { echo "The published APK differs from the built one." >&2; exit 1; }
+          type="$(curl -sI --max-time 20 "$base/clinics.apk" | tr -d '\r' | grep -i '^content-type:' || true)"
+          echo "$type"
+          echo "Published and downloaded again from the public address: sha256 matches."

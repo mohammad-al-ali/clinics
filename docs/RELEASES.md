@@ -2,6 +2,32 @@
 
 Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no paid service.
 
+> **Update (D85, 2026-12-20): the doctors' app is now released by GitHub Actions**, workflow
+> `.github/workflows/android-release.yml`, and published on the pilot server. The GitLab `pages` job below was never
+> run and is not used. The rest (version.json, optional and required updates, the signing key) still holds.
+
+## The GitHub release (D85)
+- **Start it by hand:** GitHub › Actions › android-release › Run workflow. It is not run on every push: a release takes
+  15 to 25 minutes of the free Actions allowance of a private repository.
+- **Job `build`:** stops with a clear message unless the four secrets `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and the variable `PILOT_HOST` exist. Then
+  `flutter analyze`, `flutter test`, and a signed arm64 release APK with `--dart-define=CLINICS_DEMO=false`,
+  `CLINICS_API_BASE=https://<PILOT_HOST>` (native builds have no same-origin fallback) and
+  `CLINICS_UPDATE_URL=https://<PILOT_HOST>/download`. `versionCode` is the run number. Afterwards `apksigner` checks the
+  signature (a debug key is refused) and `aapt2` checks the package name and version code. The key and its properties
+  file exist only inside that step. The symbols of the obfuscated build are kept as an artifact for 30 days.
+- **Job `publish`:** needs the `pilot` environment and the SSH secrets of the pilot pipeline, never the signing key. It
+  refuses a `versionCode` that is not above the published one (so re-run a failed publish as a **new** run), copies the
+  four files to `~/clinics/download` on the server (the APK first, `version.json` last), then downloads the public
+  address without a login and compares the sha256.
+- **Public address for doctors:** `https://<PILOT_HOST>/download/` (the QR on that page holds it). Caddy serves the
+  folder read-only (deploy/pilot). The address changes if the pilot host name changes, and then a new APK is needed.
+- **Only fictional data.** The APK talks to the pilot server (D52, D82). Real patients need paid hosting first.
+- **Keys:** one key per app (`scripts/New-AndroidKeystore.ps1 -App clinics`). The admin app has its own secrets and
+  workflow. The key files are in `.local\android-signing`; copy that folder off this computer, because a lost key
+  means every doctor must uninstall and reinstall.
+- **Checked:** the first run is the check; see the report that came with it.
+
 ## What the owner gets
 - One QR code that never changes: [docs/qr/clinics-download.png](qr/clinics-download.png) (SVG beside it). It holds the address `https://muhbackend.gitlab.io/clinics/`.
 - That address is a download page that always offers the newest APK. Print the QR once; later releases need no new code.

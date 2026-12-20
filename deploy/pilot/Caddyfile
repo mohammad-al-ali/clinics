@@ -1,4 +1,19 @@
 {$PILOT_HOST} {
 	encode gzip
-	reverse_proxy app:8080
+
+	# The public download page of the Android app (docs/RELEASES.md, D85). No login. Only the four files the
+	# android-release workflow puts in ./download are reachable; nothing of the server or the data is.
+	redir /download /download/ 308
+	handle /download/* {
+		root * /srv
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		@document path /download/version.json /download/index.html /download/
+		header @document Cache-Control "no-cache"
+		file_server
+	}
+
+	handle {
+		reverse_proxy app:8080
+	}
 }

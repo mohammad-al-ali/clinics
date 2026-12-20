@@ -20,6 +20,9 @@ services:
       - '443:443'
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The Android download page and APK (docs/RELEASES.md). Create the folder once as the deploy user before the
+      # first start (mkdir -p ~/clinics/download); otherwise Docker makes it as root and the workflow cannot write.
+      - ./download:/srv/download:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

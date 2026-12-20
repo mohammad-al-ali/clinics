@@ -114,6 +114,20 @@ Then open the host in a browser, register a synthetic clinic and patient, edit t
 refresh again, and confirm the session cookie is `Secure` and `HttpOnly`. Repeat on an iPhone and an Android
 phone. The Flutter app's server address is `https://<host>`.
 
+## Download page for the Android app (D85)
+
+Caddy serves `~/clinics/download` read-only at `https://<host>/download/`, with no login: the APK, `version.json`,
+the page, and its QR, put there by the `android-release` workflow (docs/RELEASES.md). Nothing else is reachable.
+Create the folder once as the deploy user **before** starting the proxy with this configuration, or Docker makes it as
+root and the workflow cannot write to it:
+
+```sh
+mkdir -p ~/clinics/download
+```
+
+A release archive does not touch this folder. Check it with `curl -sI https://<host>/download/version.json` (200 once
+a release was published, 404 before).
+
 ## Memory
 
 The limits in `compose.yaml` (server 512 MB with a 256 MB heap, MySQL 450 MB with a 128 MB buffer pool and
