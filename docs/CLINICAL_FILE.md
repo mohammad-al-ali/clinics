@@ -1,6 +1,6 @@
 # Clinical file: tooth chart, diagnosis, treatment plan, prescriptions, invoices, links, dashboard
 
-Status: **proposal of 2026-12-20; the order is confirmed (D83), the designs are not approved.** C1 is built on the server only (below); nothing else here is built, and no screen exists yet.
+Status: **proposal of 2026-12-20; the order is confirmed (D83).** C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2 onward is not built and its designs are not approved.
 It answers the owner's request to complete the missing features of D46. Screens follow the rule of D53 and D59: a prototype in
 Flutter with demo data, reviewed in the browser, approved, then connected to the server.
 
@@ -58,12 +58,42 @@ Arabic label, and a flag «needs treatment» (نخر، يحتاج قلع، مك�
 - Recording a visit procedure for a tooth can offer to update that tooth's state (for example «حشوة» to محشو), never silently.
 - Every change is audited without medical content, and the assistant can answer «ما حالة السن ٣٦؟» from the record without advice.
 
-## C2: diagnosis forms (proposal)
-Configurable form templates (D46): a template is a list of fields (choice, multiple choice, number, text, tooth, date) grouped into
-sections, with the dental set first: chief complaint, clinical examination, per-tooth diagnosis, radiographic findings, and the plan.
-A completed form belongs to a patient and a visit, keeps the template version it used, and can fill the chart and the plan.
-The template editor is for the doctor only; a clinic starts from the dental set and edits a copy. The wording of the dental set
-needs the two dentists' review.
+## C2: diagnosis forms (scope chosen, D87; server not built yet)
+**Chosen scope (owner, 2026-12-20).** The dental set ships ready as a template stored as data, filled by the doctor in a visit; the
+template **editor** (copy a template, add fields and sections) comes later. A completed form **suggests** updating the tooth chart and
+changes nothing until the doctor taps to confirm.
+
+**Template.** A list of sections, each a list of fields. Field types: `choice`, `multi_choice`, `number`, `text`, `date`, `tooth`, and
+`tooth_findings` (a list of {tooth, finding, note} rows, the per-tooth diagnosis). A choice option may carry `suggestsState`, a tooth
+state (D84) the client offers for the tooth when that finding is chosen. A field may be required (checked when the form is completed,
+not while it is a draft). The definition is JSON validated by the server; the dental set is built in (`clinic_id` null, code
+`DENTAL`, version 1) and every clinic reads it. A later clinic copy is a row with the clinic's id and a higher version.
+
+**Dental set (draft wording, to be reviewed by the two dentists).**
+1. Chief complaint: the complaint in the patient's words (text), how long (choice), pain (none, mild, moderate, severe), pain kind
+   (multi: on cold, on heat, on biting, spontaneous, at night).
+2. Clinical examination: extra-oral (text), soft tissue (text), oral hygiene (good, fair, poor), gums (healthy, gingivitis,
+   periodontitis), tooth mobility (none, mild, moderate, severe), bite (text).
+3. Per-tooth diagnosis (`tooth_findings`): findings such as superficial, moderate, or deep caries; reversible or irreversible
+   pulpitis; pulp necrosis; apical periodontitis; fracture; needs extraction; impacted; each with the tooth state it suggests.
+4. Radiographic findings: kind (periapical, bitewing, panoramic; multi), findings (text).
+5. Plan: the proposed plan in words (text), which C3 later turns into items.
+
+**Completed form.** Belongs to a patient and optionally a visit of that patient, keeps the template id, code, and version it used,
+holds the answers as JSON, and has a version per form. Draft until completed; a saved change appends to an append-only history, as the
+chart does. The id is chosen by the device and a repeat is safe (D78).
+
+**Server (to build).** Migration V28 (or the next free number): `diagnosis_templates`, `diagnosis_forms`, `diagnosis_form_history`.
+`GET /api/diagnosis/templates`; `GET /api/patients/{id}/diagnosis-forms` and `GET .../{formId}`; `PUT .../{formId}` creates or
+updates with the version read (0 for new), `complete` true or false, and an optional `visitId`. Read needs `VISITS_READ` (a secretary
+reads), write needs `VISITS_WRITE`. The server validates the answers against the template (types, options, required fields when
+completing, FDI tooth codes, lengths). Audit event `DIAGNOSIS_FORM_SAVED` with the patient and version only. Sync kind
+`DIAGNOSIS_FORM`, readable with `VISITS_READ`. The chart suggestion is made on the client from `suggestsState`; the server never changes
+the chart from a form.
+
+**Screens (after the server).** From a visit or the record: «تشخيص جديد», the template's sections as steps with the progress shown,
+tooth findings added from the chart's own tooth picker, a save as draft, a complete button, and the suggestion sheet «تحديث مخطط
+الأسنان؟» listing the proposed changes with a tick each. Prototype on demo data first, reviewed in the browser (D53, D59).
 
 ## C3: the treatment plan (proposal)
 A plan is a list of items; each item has a tooth or a general scope, a procedure from the catalogue, a status (proposed, accepted,
