@@ -14,6 +14,7 @@ import 'transport_native.dart'
 import 'clinic.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'prescriptions.dart';
 import 'update_policy.dart';
 
 /// The doctor-facing message for a server error code, or null for a code without its own.
@@ -450,6 +451,52 @@ class ApiClinicStore implements ClinicStore {
         'version': version,
         'complete': complete,
       }) as Map, local);
+
+  @override
+  Future<List<Prescription>> prescriptions(String patientId, {int page = 0}) async => [
+    for (final row in await api.request('GET', '/api/patients/$patientId/prescriptions?page=$page&size=20') as List)
+      Prescription.fromJson(row as Map, local),
+  ];
+
+  @override
+  Future<Prescription> prescription(String patientId, String prescriptionId) async => Prescription.fromJson(
+      await api.request('GET', '/api/patients/$patientId/prescriptions/$prescriptionId') as Map, local);
+
+  /// The key is the prescription's id, so the same request sent again after a lost answer returns the stored one: the
+  /// caller keeps [id] across retries.
+  @override
+  Future<Prescription> issuePrescription(String patientId, String id, {required List<PrescriptionLine> lines,
+      String? note, String? visitId}) async =>
+      Prescription.fromJson(await api.request('POST', '/api/patients/$patientId/prescriptions',
+          headers: {'Idempotency-Key': id}, body: {
+            if (visitId != null) 'visitId': visitId,
+            'lines': [for (final line in lines) line.toJson()],
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          }) as Map, local);
+
+  @override
+  Future<List<PrescriptionWarning>> checkPrescription(String patientId, List<PrescriptionLine> lines) async {
+    final answer = await api.request('POST', '/api/patients/$patientId/prescriptions/check', body: {
+      'lines': [for (final line in lines) {'medicine': line.medicine.trim()}],
+    }) as Map;
+    final warnings = answer['warnings'];
+    return [if (warnings is List) for (final warning in warnings) ?PrescriptionWarning.tryParse(warning)];
+  }
+
+  @override
+  Future<Prescription> cancelPrescription(String patientId, String prescriptionId, {required String reason}) async =>
+      Prescription.fromJson(await api.request('POST', '/api/patients/$patientId/prescriptions/$prescriptionId/cancel',
+          body: {'reason': reason.trim()}) as Map, local);
+
+  @override
+  Future<List<String>> medicineSuggestions({String query = '', int limit = 20}) async {
+    final typed = query.trim();
+    final path = Uri(path: '/api/prescriptions/medicines', queryParameters: {
+      if (typed.isNotEmpty) 'q': typed.length > 80 ? typed.substring(0, 80) : typed,
+      'limit': '${limit < 1 ? 1 : limit > 50 ? 50 : limit}',
+    });
+    return [for (final name in await api.request('GET', path.toString()) as List) if (name is String) name];
+  }
 
   @override
   Future<List<DentalVisit>> visits(String patientId, {int page = 0}) async {

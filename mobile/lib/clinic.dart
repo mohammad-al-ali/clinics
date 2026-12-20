@@ -8,6 +8,7 @@ import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'money.dart';
+import 'prescriptions.dart';
 
 class Patient {
   const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
@@ -683,6 +684,34 @@ abstract interface class ClinicStore {
   /// Required fields are enforced only with [complete]. Never changes the tooth chart. Needs VISITS_WRITE.
   FutureOr<DiagnosisForm> saveDiagnosisForm(String patientId, String formId, {required String templateId,
       required Map<String, Object?> answers, String? visitId, required int version, bool complete = false});
+
+  /// The patient's prescriptions, issued and cancelled, highest number first, 20 per [page]. Each carries its lines and
+  /// [Prescription.warningCount]; a read never carries the warnings themselves (C4). Needs PRESCRIPTIONS_READ.
+  FutureOr<List<Prescription>> prescriptions(String patientId, {int page = 0});
+
+  /// One prescription with its lines. Needs PRESCRIPTIONS_READ.
+  FutureOr<Prescription> prescription(String patientId, String prescriptionId);
+
+  /// Issues a prescription of 1 to 20 [lines]. [id] is the Idempotency-Key and becomes the prescription's id: the
+  /// caller chooses it once per form and sends the same one on every retry. The same request again returns the stored
+  /// prescription, so a lost answer cannot make two; another request with that id is an IDEMPOTENCY_CONFLICT. The
+  /// answer carries the allergy warnings of that moment; a warning never blocks. The issue time is the server's.
+  /// Needs PRESCRIPTIONS_WRITE.
+  FutureOr<Prescription> issuePrescription(String patientId, String id, {required List<PrescriptionLine> lines,
+      String? note, String? visitId});
+
+  /// What issuing [lines] would warn about, saving nothing. Only the medicine names are read. The warning's line is an
+  /// index into [lines]. A text match against the recorded allergies, not a drug-class check: an empty answer proves
+  /// nothing. Needs PRESCRIPTIONS_WRITE.
+  FutureOr<List<PrescriptionWarning>> checkPrescription(String patientId, List<PrescriptionLine> lines);
+
+  /// Cancels an issued prescription for a required [reason] (1 to 500 characters). It cannot be undone, and cancelling
+  /// one that is already cancelled returns it unchanged. Needs PRESCRIPTIONS_WRITE.
+  FutureOr<Prescription> cancelPrescription(String patientId, String prescriptionId, {required String reason});
+
+  /// The medicine names this clinic has prescribed before (not cancelled ones), the most used first; with [query],
+  /// those that contain it. No bundled list: a clinic that prescribed nothing gets none. Needs PRESCRIPTIONS_WRITE.
+  FutureOr<List<String>> medicineSuggestions({String query = '', int limit = 20});
 }
 
 class DemoClinicStore implements ClinicStore {
@@ -694,6 +723,7 @@ class DemoClinicStore implements ClinicStore {
     ]);
     _seedChart();
     _seedForms();
+    _seedPrescriptions();
   }
 
   /// The demo's clock: arrivals on later days cannot be marked arrived or missed yet.
@@ -999,6 +1029,142 @@ class DemoClinicStore implements ClinicStore {
 
   static Map<String, Object?> _sorted(Map<String, Object?> answers) =>
       {for (final key in answers.keys.toList()..sort()) key: answers[key]};
+
+  // Prescriptions (C4): by patient, highest number first. The clinic numbers them 1, 2, 3 ... across its patients.
+  final _prescriptions = <String, List<Prescription>>{};
+
+  static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+  /// Fictional prescriptions for the first demo patient: an old one, a cancelled one, and a recent one that was issued
+  /// after an allergy warning (the patient's history records a penicillin allergy).
+  void _seedPrescriptions() {
+    Prescription seed(int number, int daysAgo, List<PrescriptionLine> lines,
+        {String? note, int warnings = 0, String? cancelReason}) {
+      final at = _now.subtract(Duration(days: daysAgo));
+      final issued = Prescription(id: '00000000-0000-4000-8000-${'$number'.padLeft(12, '0')}', patientId: '1',
+          number: number, status: PrescriptionStatus.issued, issuedAt: at, issuedBy: _staff.first.id, note: note,
+          warningCount: warnings, lines: lines);
+      return cancelReason == null ? issued
+          : issued.cancelledWith(reason: cancelReason, at: at.add(const Duration(hours: 3)), by: _staff.first.id);
+    }
+    _prescriptions['1'] = [
+      seed(3, 3, const [
+        PrescriptionLine(medicine: 'Penicillin V 500', dose: 'حبة', frequency: 'كل ٦ ساعات', duration: '٥ أيام',
+            note: 'بعد الأكل'),
+        PrescriptionLine(medicine: 'Ibuprofen 400 mg', frequency: 'عند الألم'),
+      ], note: 'مراجعة بعد خمسة أيام', warnings: 1),
+      seed(2, 40, const [
+        PrescriptionLine(medicine: 'Amoxicillin 500 mg', dose: 'كبسولة', frequency: 'كل ٨ ساعات', duration: '٥ أيام'),
+      ], cancelReason: 'كُتب الدواء لمريض آخر'),
+      seed(1, 90, const [
+        PrescriptionLine(medicine: 'Ibuprofen 400 mg', frequency: 'عند الألم', duration: 'ثلاثة أيام'),
+        PrescriptionLine(medicine: 'Chlorhexidine 0.2%', dose: 'مضمضة', frequency: 'مرتين يوميًا', note: 'دقيقة واحدة'),
+        PrescriptionLine(medicine: 'Paracetamol 500 mg', frequency: 'عند الحاجة'),
+      ]),
+    ];
+  }
+
+  /// The allergies the demo knows of a patient: the allergy classes ticked in the history, with no note.
+  List<PrescriptionAllergy> _allergies(String patientId) => [
+    for (final condition in (_histories[patientId] ?? MedicalHistory.none).conditions)
+      if (allergyClassCodes.contains(condition.wire)) PrescriptionAllergy(code: condition.wire),
+  ];
+
+  @override
+  List<Prescription> prescriptions(String patientId, {int page = 0}) {
+    _knownPatient(patientId);
+    final all = [...?_prescriptions[patientId]]..sort((a, b) => b.number.compareTo(a.number));
+    return all.skip(page * 20).take(20).toList();
+  }
+
+  @override
+  Prescription prescription(String patientId, String prescriptionId) {
+    _knownPatient(patientId);
+    return [...?_prescriptions[patientId]].where((item) => item.id == prescriptionId).firstOrNull ?? _refuse('HTTP_404');
+  }
+
+  /// The server's rules: a UUID key, 1 to 20 lines that fit, a visit of the same patient, the next number of the clinic,
+  /// and a repeat of the request that produced the stored prescription returns it. Another request with the key, or a
+  /// key used for another patient, is an IDEMPOTENCY_CONFLICT. The warnings are matched at that moment, as by the
+  /// server's text match.
+  @override
+  Prescription issuePrescription(String patientId, String id, {required List<PrescriptionLine> lines, String? note,
+      String? visitId}) {
+    _knownPatient(patientId);
+    if (!_uuid.hasMatch(id) || !prescriptionFits(lines, note)) _refuse('VALIDATION_FAILED');
+    final cleaned = [for (final line in lines) line.cleaned];
+    final cleanNote = _clean(note);
+    final warnings = matchAllergies(cleaned, _allergies(patientId));
+    for (final entry in _prescriptions.entries) {
+      for (final stored in entry.value) {
+        if (stored.id != id) continue;
+        final same = entry.key == patientId && stored.visitId == visitId && stored.note == cleanNote &&
+            jsonEncode([for (final line in stored.lines) line.toJson()]) ==
+                jsonEncode([for (final line in cleaned) line.toJson()]);
+        if (!same) _refuse('IDEMPOTENCY_CONFLICT');
+        return stored.withWarnings(warnings);
+      }
+    }
+    if (visitId != null && !(_visits[patientId] ?? const []).any((visit) => visit.id == visitId)) _refuse('HTTP_404');
+    var number = 0;
+    for (final list in _prescriptions.values) {
+      for (final item in list) {
+        if (item.number > number) number = item.number;
+      }
+    }
+    final issued = Prescription(id: id, patientId: patientId, visitId: visitId, number: number + 1,
+        status: PrescriptionStatus.issued, issuedAt: _now, issuedBy: _staff.first.id, note: cleanNote,
+        warningCount: warnings.length, lines: cleaned);
+    (_prescriptions[patientId] ??= []).insert(0, issued);
+    return issued.withWarnings(warnings);
+  }
+
+  @override
+  List<PrescriptionWarning> checkPrescription(String patientId, List<PrescriptionLine> lines) {
+    _knownPatient(patientId);
+    if (!prescriptionFits(lines, null)) _refuse('VALIDATION_FAILED');
+    return matchAllergies(lines, _allergies(patientId));
+  }
+
+  @override
+  Prescription cancelPrescription(String patientId, String prescriptionId, {required String reason}) {
+    final stored = prescription(patientId, prescriptionId);
+    final text = reason.trim();
+    if (text.isEmpty || text.length > maxCancelReasonLength) _refuse('VALIDATION_FAILED');
+    if (stored.cancelled) return stored;
+    final cancelled = stored.cancelledWith(reason: text, at: _now, by: _staff.first.id);
+    final list = _prescriptions[patientId]!;
+    list[list.indexWhere((item) => item.id == prescriptionId)] = cancelled;
+    return cancelled;
+  }
+
+  @override
+  List<String> medicineSuggestions({String query = '', int limit = 20}) {
+    final issued = [
+      for (final list in _prescriptions.values) for (final item in list) if (!item.cancelled) item,
+    ]..sort((a, b) => a.issuedAt.compareTo(b.issuedAt));
+    final names = <String, String>{};
+    final uses = <String, int>{};
+    final latest = <String, DateTime>{};
+    for (final item in issued) {
+      for (final line in item.lines) {
+        final key = foldMedicine(line.medicine);
+        names.putIfAbsent(key, () => line.medicine);
+        uses[key] = (uses[key] ?? 0) + 1;
+        latest[key] = item.issuedAt;
+      }
+    }
+    final typed = foldMedicine(query);
+    int rank(String key) => key.startsWith(typed) || key.split(' ').any((word) => word.startsWith(typed)) ? 0 : 1;
+    final keys = [for (final key in names.keys) if (key.contains(typed)) key]
+      ..sort((a, b) {
+        final byRank = rank(a).compareTo(rank(b));
+        if (byRank != 0) return byRank;
+        final byUse = uses[b]!.compareTo(uses[a]!);
+        return byUse != 0 ? byUse : latest[b]!.compareTo(latest[a]!);
+      });
+    return [for (final key in keys.take(limit < 1 ? 1 : limit > 50 ? 50 : limit)) names[key]!];
+  }
 
   @override
   List<Arrival> today(DateTime day) => _arrivals
