@@ -23,9 +23,9 @@ public enum PermissionTemplate {
             EnumSet.of(PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ,
                     VISITS_READ, FILES_READ, STATISTICS_READ, ASSISTANT_USE)),
     NURSE("ممرضة",
-            "تقرأ بيانات المرضى والمواعيد وتسجّل السجل الطبي والزيارات والملفات، ولا تحجز المواعيد ولا ترى الأمور المالية.",
+            "تقرأ بيانات المرضى والمواعيد والوصفات وتسجّل السجل الطبي والزيارات والملفات، ولا تحجز المواعيد ولا ترى الأمور المالية.",
             EnumSet.of(PATIENTS_READ, APPOINTMENTS_READ, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE,
-                    FILES_READ, FILES_WRITE, ASSISTANT_USE)),
+                    PRESCRIPTIONS_READ, FILES_READ, FILES_WRITE, ASSISTANT_USE)),
     ACCOUNTANT("محاسب",
             "يسجّل الدفعات والرسوم ويرى الحسابات والإحصاءات، ولا يرى السجل الطبي ولا يعدّل المرضى والمواعيد.",
             EnumSet.of(PATIENTS_READ, APPOINTMENTS_READ, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ));

@@ -109,6 +109,7 @@ class StaffAccessIntegrationTest {
     @Autowired MedicalHistoryService medicalHistoryService;
     @Autowired AppointmentService appointmentService;
     @Autowired DentalVisitService dentalVisitService;
+    @Autowired com.clinics.prescriptions.PrescriptionService prescriptionService;
     @Autowired AttachmentService attachmentService;
     @Autowired LedgerService ledgerService;
     @Autowired StatisticsService statisticsService;
@@ -131,10 +132,10 @@ class StaffAccessIntegrationTest {
 
     /** Records of one clinic for one request, and the person making it. */
     private record Fixture(Caller caller, String patient, String appointment, String attachment, String entry,
-                           String member, String form) {
+                           String member, String form, String prescription) {
         /** The same records, with a spare staff member the staff operations of the matrix may change. */
         Fixture withMember(String spare) {
-            return new Fixture(caller, patient, appointment, attachment, entry, spare, form);
+            return new Fixture(caller, patient, appointment, attachment, entry, spare, form, prescription);
         }
     }
 
@@ -144,6 +145,10 @@ class StaffAccessIntegrationTest {
     private static Map<String, Object> diagnosisForm() {
         return Map.of("templateId", DENTAL_TEMPLATE, "answers", Map.of("chiefComplaint", "ألم", "pain", "MILD"),
                 "version", 0, "complete", false);
+    }
+
+    private static Map<String, Object> prescriptionBody() {
+        return Map.of("lines", List.of(Map.of("medicine", "Amoxicillin 500 mg", "frequency", "كل ٨ ساعات")));
     }
 
     private interface Request {
@@ -272,6 +277,22 @@ class StaffAccessIntegrationTest {
         matrix.put("PUT /api/patients/{id}/diagnosis-forms/{formId}", new Operation(200, DOCTOR_ONLY,
                 f -> write(put("/api/patients/" + f.patient() + "/diagnosis-forms/" + UUID.randomUUID()), f,
                         diagnosisForm())));
+
+        // Prescriptions: nobody but the doctor holds a key in the secretary preset or its finance extension.
+        matrix.put("POST /api/patients/{id}/prescriptions", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/patients/" + f.patient() + "/prescriptions"), f, prescriptionBody())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("GET /api/patients/{id}/prescriptions", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/patients/" + f.patient() + "/prescriptions").session(f.caller().session())));
+        matrix.put("POST /api/patients/{id}/prescriptions/check", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/patients/" + f.patient() + "/prescriptions/check"), f, prescriptionBody())));
+        matrix.put("GET /api/patients/{id}/prescriptions/{prescriptionId}", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/patients/" + f.patient() + "/prescriptions/" + f.prescription()).session(f.caller().session())));
+        matrix.put("POST /api/patients/{id}/prescriptions/{prescriptionId}/cancel", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/patients/" + f.patient() + "/prescriptions/" + f.prescription() + "/cancel"), f,
+                        Map.of("reason", "خطأ"))));
+        matrix.put("GET /api/prescriptions/medicines", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/prescriptions/medicines").param("q", "amox").session(f.caller().session())));
 
         matrix.put("POST /api/patients/{id}/payments", new Operation(201, WITH_FINANCE,
                 f -> write(post("/api/patients/" + f.patient() + "/payments"), f, Map.of("amount", "5", "currency", "USD"))
@@ -732,6 +753,18 @@ class StaffAccessIntegrationTest {
                         f -> write(put(p + "/diagnosis-forms/" + UUID.randomUUID()), f, diagnosisForm())),
                 new Foreign("overwrite their diagnosis form", Set.of(Permission.VISITS_WRITE),
                         f -> write(put(p + "/diagnosis-forms/" + foreign.form()), f, diagnosisForm())),
+                new Foreign("list prescriptions", Set.of(Permission.PRESCRIPTIONS_READ),
+                        f -> get(p + "/prescriptions").session(f.caller().session())),
+                new Foreign("read prescription", Set.of(Permission.PRESCRIPTIONS_READ),
+                        f -> get(p + "/prescriptions/" + foreign.prescription()).session(f.caller().session())),
+                new Foreign("issue a prescription", Set.of(Permission.PRESCRIPTIONS_WRITE),
+                        f -> write(post(p + "/prescriptions"), f, prescriptionBody())
+                                .header("Idempotency-Key", UUID.randomUUID().toString())),
+                new Foreign("check a prescription", Set.of(Permission.PRESCRIPTIONS_WRITE),
+                        f -> write(post(p + "/prescriptions/check"), f, prescriptionBody())),
+                new Foreign("cancel their prescription", Set.of(Permission.PRESCRIPTIONS_WRITE),
+                        f -> write(post(p + "/prescriptions/" + foreign.prescription() + "/cancel"), f,
+                                Map.of("reason", "x"))),
                 new Foreign("list files", Set.of(Permission.FILES_READ),
                         f -> get(p + "/attachments").session(f.caller().session())),
                 new Foreign("open file", Set.of(Permission.FILES_READ),
@@ -762,7 +795,7 @@ class StaffAccessIntegrationTest {
             if (round == 2) grant(mine, Permission.FINANCE_READ, Permission.FINANCE_WRITE);
             Caller caller = round == 0 ? mine.doctor() : round == 1 ? mine.secretary() : mine.secretary().as(SECRETARY_WITH_FINANCE);
             Actor actor = actor(caller);
-            Fixture own = new Fixture(caller, null, null, null, null, null, null);
+            Fixture own = new Fixture(caller, null, null, null, null, null, null, null);
             for (Foreign attempt : attempts) {
                 // With the permission the record is simply not there; without it the answer is 403 either way.
                 int expected = actor.permissions().containsAll(attempt.needs()) ? 404 : 403;
@@ -806,7 +839,7 @@ class StaffAccessIntegrationTest {
         // Returns nothing: other services call it after their own check, to answer 404 for another clinic's patient.
         Set<String> withoutCaller = Set.of("PatientService.requireExists");
         var checked = new ArrayList<String>();
-        for (Object service : List.of(patientService, medicalHistoryService, appointmentService, dentalVisitService,
+        for (Object service : List.of(patientService, medicalHistoryService, appointmentService, dentalVisitService, prescriptionService,
                 attachmentService, ledgerService, statisticsService, assistantService, staff)) {
             Class<?> type = ClassUtils.getUserClass(service);
             for (Method method : type.getDeclaredMethods()) {
@@ -1269,7 +1302,11 @@ class StaffAccessIntegrationTest {
                 .session(doctor.session()).with(csrf()))).path("id").asString();
         String form = UUID.randomUUID().toString();
         expect(200, write(put("/api/patients/" + patient + "/diagnosis-forms/" + form), doctor, diagnosisForm()));
-        return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null, form);
+        String prescription = UUID.randomUUID().toString();
+        expect(201, write(post("/api/patients/" + patient + "/prescriptions"), doctor, prescriptionBody())
+                .header("Idempotency-Key", prescription));
+        return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null, form,
+                prescription);
     }
 
     private String patient(Caller caller, String name, String phone) throws Exception {

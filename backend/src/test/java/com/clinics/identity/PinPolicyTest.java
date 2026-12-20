@@ -84,7 +84,8 @@ class PinPolicyTest {
                 .containsExactly("SECRETARY", "NURSE", "ACCOUNTANT");
         assertThat(PermissionTemplate.NURSE.permissions()).isEqualTo(EnumSet.of(Permission.PATIENTS_READ,
                 Permission.APPOINTMENTS_READ, Permission.MEDICAL_READ, Permission.MEDICAL_WRITE, Permission.VISITS_READ,
-                Permission.VISITS_WRITE, Permission.FILES_READ, Permission.FILES_WRITE, Permission.ASSISTANT_USE));
+                Permission.VISITS_WRITE, Permission.PRESCRIPTIONS_READ, Permission.FILES_READ, Permission.FILES_WRITE,
+                Permission.ASSISTANT_USE));
         assertThat(PermissionTemplate.ACCOUNTANT.permissions()).isEqualTo(EnumSet.of(Permission.PATIENTS_READ,
                 Permission.APPOINTMENTS_READ, Permission.FINANCE_READ, Permission.FINANCE_WRITE,
                 Permission.STATISTICS_READ));

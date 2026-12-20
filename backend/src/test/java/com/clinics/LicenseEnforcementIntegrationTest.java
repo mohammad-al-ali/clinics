@@ -113,6 +113,7 @@ class LicenseEnforcementIntegrationTest {
         routes.add(new Route("GET staff", true, c -> get("/api/staff").session(c.who().session())));
         routes.add(new Route("GET audit", true, c -> get("/api/audit").session(c.who().session())));
         routes.add(new Route("GET tooth chart", true, c -> get("/api/patients/" + c.patient() + "/tooth-chart").session(c.who().session())));
+        routes.add(new Route("GET prescriptions", true, c -> get("/api/patients/" + c.patient() + "/prescriptions").session(c.who().session())));
         routes.add(new Route("GET ledger", true, c -> get("/api/patients/" + c.patient() + "/ledger").session(c.who().session())));
         routes.add(new Route("GET balance", true, c -> get("/api/patients/" + c.patient() + "/balance").session(c.who().session())));
         routes.add(new Route("GET medical history", true,
@@ -130,6 +131,8 @@ class LicenseEnforcementIntegrationTest {
         routes.add(new Route("POST assistant answer (a read, but a POST)", false, c -> jsonRequest(post("/api/assistant/answers"), c,
                 Map.of("requestId", UUID.randomUUID().toString(), "patientId", c.patient(),
                         "question", Map.of("kind", "BALANCE")))));
+        routes.add(new Route("POST prescription", false, c -> jsonRequest(post("/api/patients/" + c.patient() + "/prescriptions"), c,
+                Map.of("lines", List.of(Map.of("medicine", "Amoxicillin 500 mg")))).header("Idempotency-Key", UUID.randomUUID().toString())));
         routes.add(new Route("PUT tooth", false, c -> jsonRequest(put("/api/patients/" + c.patient() + "/tooth-chart/46"), c,
                 Map.of("state", "FILLED", "surfaces", List.of(), "version", 0))));
         routes.add(new Route("POST payment", false, c -> jsonRequest(post("/api/patients/" + c.patient() + "/payments"), c,

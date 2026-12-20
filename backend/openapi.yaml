@@ -47,6 +47,7 @@ tags:
   - name: Dental visits
   - name: Tooth chart
   - name: Diagnosis forms
+  - name: Prescriptions
   - name: Finance
   - name: Statistics
   - name: Assistant
@@ -915,6 +916,172 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/prescriptions:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: issuePrescription
+      tags: [Prescriptions]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key, which is the
+        prescription's id (chosen by the device, so an offline device can repeat the request). The same request with the
+        same key returns the stored prescription; another request with that key, or a key already used by another
+        clinic, is a 409 IDEMPOTENCY_CONFLICT. A prescription has 1 to 20 lines in the doctor's order; only the medicine
+        name is required (free text, there is no drug list). A visitId must be a visit of the same patient in the same
+        clinic, else 404. The server numbers it with the next number of the clinic, without gaps (1, 2, 3 ...), in the
+        same transaction. The issue time is the server's. A prescription is never edited or deleted (see
+        cancelPrescription).
+        The answer always carries warnings: the recorded allergies of the patient's medical history, matched against each
+        medicine name by plain text (case, diacritics, hamza and digit forms folded; a name containing an allergy's note
+        term or the substance its class names, or the other way round; terms under 3 letters never match). This is NOT a
+        drug-class check: «amoxicillin» is not found for a penicillin allergy unless the note says so, so an empty list
+        proves nothing; a class dictionary is medical content that needs the dentists' review and is not built. A warning
+        never blocks the issue, the doctor decides. The warning names an allergy only, never another condition, and only
+        a caller who also holds MEDICAL_READ receives the allergy itself (a caller without it receives the line index
+        alone). Issuing with warnings is recorded in the audit event (PRESCRIPTION_ISSUED, whose version is the number
+        of warnings shown). There is no dosing advice anywhere. The audit event and the sync log never carry the medicines.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrescriptionInput'}
+            example:
+              lines:
+                - {medicine: 'Amoxicillin 500 mg', dose: 'كبسولة', frequency: 'كل ٨ ساعات', duration: '٥ أيام', note: 'بعد الأكل'}
+                - {medicine: 'Ibuprofen 400 mg', frequency: 'عند الألم'}
+              note: 'مراجعة بعد خمسة أيام'
+      responses:
+        '201':
+          description: The issued prescription (also for a repeat of the same request), with its warnings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prescription'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    get:
+      operationId: listPrescriptions
+      tags: [Prescriptions]
+      description: >-
+        Requires PRESCRIPTIONS_READ and a patient of the caller's clinic. The patient's prescriptions, issued and
+        cancelled, newest first (highest number first), with their lines. The answers carry warningCount, not warnings.
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: A page of prescriptions, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Prescription'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/prescriptions/check:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: checkPrescription
+      tags: [Prescriptions]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE, a patient of the caller's clinic, and CSRF. What issuing these lines would warn about,
+        without saving anything and without an audit event: the same text match against the recorded allergies as
+        issuePrescription, with the same limits (not a drug-class check; an empty list proves nothing; the allergy is
+        returned only to a caller who also holds MEDICAL_READ). Only the medicine names are read. A client may call it while
+        the doctor types, and issuing returns the warnings again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrescriptionCheckInput'}
+            example: {lines: [{medicine: 'Penicillin V 500'}]}
+      responses:
+        '200':
+          description: The warnings, possibly none.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrescriptionCheck'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/prescriptions/{prescriptionId}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: prescriptionId, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getPrescription
+      tags: [Prescriptions]
+      description: Requires PRESCRIPTIONS_READ and a patient of the caller's clinic. One prescription with its lines; one of another patient or clinic is a 404.
+      responses:
+        '200':
+          description: The prescription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prescription'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/prescriptions/{prescriptionId}/cancel:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: prescriptionId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: cancelPrescription
+      tags: [Prescriptions]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE, a patient of the caller's clinic, and CSRF. Cancels an issued prescription: status
+        CANCELLED, with the time, the account, and the required reason (1 to 500 characters, not blank, else 400). The
+        lines and the number stay; a correction is this cancellation plus a new prescription. Cancelling one that is
+        already cancelled returns it unchanged (the first reason is kept; no second event is recorded). Recorded as
+        PRESCRIPTION_CANCELLED with the prescription's id, never the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrescriptionCancelInput'}
+            example: {reason: 'كُتب الدواء لمريض آخر'}
+      responses:
+        '200':
+          description: The cancelled prescription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prescription'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/prescriptions/medicines:
+    get:
+      operationId: suggestMedicines
+      tags: [Prescriptions]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE. The medicine names this clinic prescribed before (on issued, not cancelled
+        prescriptions), for the form's suggestions, like GET /api/appointments/reasons. With q (case, diacritics, hamza
+        and digit forms are ignored), only the names that contain it: those that start with it or have a word that does
+        come first, then the ones that only contain it; within each group the most used first, then the most recent.
+        Without q, the most used. There is no bundled drug list and no advice: a clinic that has prescribed nothing gets
+        an empty array.
+      parameters:
+        - {in: query, name: q, required: false, schema: {type: string, maxLength: 80}}
+        - {in: query, name: limit, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: Medicine names as they were first written, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/patients/{id}/payments:
     parameters:
       - {$ref: '#/components/parameters/Id'}
@@ -2699,7 +2866,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -2953,9 +3120,91 @@ components:
       properties:
         patientId: {type: string, format: uuid}
         forms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForm'}}
+    PrescriptionLineInput:
+      type: object
+      required: [medicine]
+      properties:
+        medicine: {type: string, minLength: 1, maxLength: 120, description: 'Free text; a blank one is a 400.'}
+        dose: {type: string, maxLength: 60}
+        frequency: {type: string, maxLength: 60}
+        duration: {type: string, maxLength: 60}
+        note: {type: string, maxLength: 200}
+    PrescriptionInput:
+      type: object
+      required: [lines]
+      properties:
+        visitId: {type: string, format: uuid, description: 'A visit of the same patient in the same clinic.'}
+        lines: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/PrescriptionLineInput'}}
+        note: {type: string, maxLength: 1000}
+    PrescriptionCheckInput:
+      type: object
+      required: [lines]
+      properties:
+        lines: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/PrescriptionLineInput'}}
+    PrescriptionCancelInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+    PrescriptionLine:
+      type: object
+      required: [medicine, dose, frequency, duration, note]
+      properties:
+        medicine: {type: string}
+        dose: {type: string, nullable: true}
+        frequency: {type: string, nullable: true}
+        duration: {type: string, nullable: true}
+        note: {type: string, nullable: true}
+    PrescriptionWarning:
+      type: object
+      description: >-
+        The medicine of line (a zero-based index into the request's lines) matched a recorded allergy by text. allergy is
+        absent when the caller does not hold MEDICAL_READ. Never a condition other than an allergy.
+      required: [line]
+      properties:
+        line: {type: integer, minimum: 0}
+        allergy: {$ref: '#/components/schemas/MedicalAllergy'}
+    PrescriptionCheck:
+      type: object
+      required: [warnings]
+      properties:
+        warnings: {type: array, items: {$ref: '#/components/schemas/PrescriptionWarning'}}
+    Prescription:
+      type: object
+      required: [id, patientId, visitId, number, status, issuedAt, issuedBy, cancelledAt, cancelledBy, cancelReason, note, warningCount, lines]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        visitId: {type: string, format: uuid, nullable: true}
+        number: {type: integer, format: int64, minimum: 1, description: 'The clinic''s own number, 1, 2, 3 ... with no gaps; cancelling keeps it.'}
+        status: {type: string, enum: [ISSUED, CANCELLED]}
+        issuedAt: {type: string, format: date-time}
+        issuedBy: {type: string, format: uuid, description: The account that issued it.}
+        cancelledAt: {type: string, format: date-time, nullable: true}
+        cancelledBy: {type: string, format: uuid, nullable: true}
+        cancelReason: {type: string, nullable: true}
+        note: {type: string, nullable: true}
+        warningCount: {type: integer, minimum: 0, description: How many allergy warnings were shown when it was issued.}
+        lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
+        warnings: {type: array, items: {$ref: '#/components/schemas/PrescriptionWarning'}, description: 'Only in the answer to issuePrescription (and its repeat): matched against the allergies recorded now. Reads leave it out.'}
+    SyncPrescription:
+      type: object
+      description: One prescription with its lines, identified by its own id. A cancelled one stays, with its reason.
+      required: [id, patientId, number, status, issuedAt, lines]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        visitId: {type: string, format: uuid}
+        number: {type: integer, format: int64}
+        status: {type: string, enum: [ISSUED, CANCELLED]}
+        issuedAt: {type: string, format: date-time}
+        cancelledAt: {type: string, format: date-time}
+        cancelReason: {type: string}
+        note: {type: string}
+        lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION]
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -3047,6 +3296,7 @@ components:
               - {$ref: '#/components/schemas/SyncLedgerEntry'}
               - {$ref: '#/components/schemas/SyncToothChart'}
               - {$ref: '#/components/schemas/SyncDiagnosisForms'}
+              - {$ref: '#/components/schemas/SyncPrescription'}
         next: {type: string}
     SyncChanges:
       type: object
@@ -3064,6 +3314,7 @@ components:
         ledgerEntries: {type: array, items: {$ref: '#/components/schemas/SyncLedgerEntry'}}
         toothCharts: {type: array, items: {$ref: '#/components/schemas/SyncToothChart'}}
         diagnosisForms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForms'}}
+        prescriptions: {type: array, items: {$ref: '#/components/schemas/SyncPrescription'}}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]
@@ -3088,12 +3339,13 @@ components:
         granted. PATIENTS_READ: search patients and open basic details. PATIENTS_WRITE: create and edit patient
         details. APPOINTMENTS_READ: the day list and a patient's appointments. APPOINTMENTS_WRITE: book,
         reschedule, and change status. MEDICAL_READ: the medical history and alerts. MEDICAL_WRITE: save the
-        medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. FILES_READ: list
+        medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. PRESCRIPTIONS_READ: read a
+        patient's prescriptions. PRESCRIPTIONS_WRITE: issue and cancel prescriptions and read the medicine suggestions. FILES_READ: list
         and open attachments. FILES_WRITE: upload attachments. FINANCE_READ: fees, balances, the ledger, and money
         in statistics. FINANCE_WRITE: record payments, charges, and reversals. STATISTICS_READ: counts of
         appointments, visits, and patients. ASSISTANT_USE: use the assistant, whose answers obey the other keys.
         STAFF_MANAGE: add staff and edit their permissions.
-      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
+      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
     Role:
       type: string
       description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.

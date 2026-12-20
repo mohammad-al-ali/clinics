@@ -56,6 +56,8 @@ owner confirms them (DECISIONS, pending 13). The server side is built; see
 | `MEDICAL_WRITE` | Save the medical history |
 | `VISITS_READ` | Read visits and their procedures |
 | `VISITS_WRITE` | Record a visit |
+| `PRESCRIPTIONS_READ` | Read a patient's prescriptions |
+| `PRESCRIPTIONS_WRITE` | Issue and cancel prescriptions, check them against the recorded allergies, and read the clinic's medicine suggestions |
 | `FILES_READ` | List and open attachments |
 | `FILES_WRITE` | Upload attachments |
 | `FINANCE_READ` | See fees, balances, the ledger, and money in statistics |
@@ -77,6 +79,7 @@ The clinic's doctor holds every key. A new secretary starts with:
 | Patients, appointments (read and write) | yes |
 | `MEDICAL_READ`, `VISITS_READ`, `FILES_READ` | yes |
 | `MEDICAL_WRITE`, `VISITS_WRITE`, `FILES_WRITE` | no |
+| `PRESCRIPTIONS_READ`, `PRESCRIPTIONS_WRITE` | no (the NURSE template holds `PRESCRIPTIONS_READ`; the doctor grants more per person, C4) |
 | `FINANCE_READ`, `FINANCE_WRITE` | no |
 | `STATISTICS_READ`, `ASSISTANT_USE` | yes |
 | `STAFF_MANAGE` | no |

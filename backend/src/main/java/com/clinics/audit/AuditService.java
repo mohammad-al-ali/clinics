@@ -30,7 +30,10 @@ public class AuditService {
         // The doctor entered an activation code: the target is the subscription payment it recorded.
         LICENSE_ACTIVATED,
         // A diagnosis form was saved (draft or completed): the target is the patient, the version the form's new one.
-        DIAGNOSIS_FORM_SAVED }
+        DIAGNOSIS_FORM_SAVED,
+        // A prescription was issued (the target is its id; the version is how many allergy warnings were shown, 0 for
+        // none) or cancelled (the target is its id, the version 0). Never the medicines or the reason.
+        PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED }
 
     public static final int MAX_PAGE = 100;
 

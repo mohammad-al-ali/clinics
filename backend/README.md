@@ -104,6 +104,13 @@ visit time. They require `VISITS_READ` and `VISITS_WRITE` in the same clinic; PO
 There is no automatic POST retry, amendment, or delete in this slice. See
 [dental visit rules](../docs/DENTAL_RECORDS.md) before extending it.
 
+Prescriptions (C4, [clinical file](../docs/CLINICAL_FILE.md)):
+`POST /api/patients/{id}/prescriptions` (a UUID `Idempotency-Key` is its id) issues one, numbered per clinic without gaps;
+`GET` lists a patient's, `GET .../{prescriptionId}` reads one, `POST .../{prescriptionId}/cancel` cancels with a required reason,
+`POST .../prescriptions/check` previews the allergy warnings, and `GET /api/prescriptions/medicines?q=` suggests the clinic's own
+medicine names. They need `PRESCRIPTIONS_READ` or `PRESCRIPTIONS_WRITE`. The allergy warning is a text match against the recorded
+allergies, never blocks, and is not a drug-class check. A prescription is never edited or deleted.
+
 GET /api/statistics/activity?from=2025-04-01&to=2025-04-30 returns the
 authenticated doctor's appointment counts by current status and completed visit
 count. Both dates are inclusive in the clinic timezone. The maximum range is

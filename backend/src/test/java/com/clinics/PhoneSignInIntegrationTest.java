@@ -403,7 +403,8 @@ class PhoneSignInIntegrationTest {
         assertThat(keys(templates.get(0))).containsExactly("PATIENTS_READ", "PATIENTS_WRITE", "APPOINTMENTS_READ",
                 "APPOINTMENTS_WRITE", "MEDICAL_READ", "VISITS_READ", "FILES_READ", "STATISTICS_READ", "ASSISTANT_USE");
         assertThat(keys(templates.get(1))).containsExactly("PATIENTS_READ", "APPOINTMENTS_READ", "MEDICAL_READ",
-                "MEDICAL_WRITE", "VISITS_READ", "VISITS_WRITE", "FILES_READ", "FILES_WRITE", "ASSISTANT_USE");
+                "MEDICAL_WRITE", "VISITS_READ", "VISITS_WRITE", "PRESCRIPTIONS_READ", "FILES_READ", "FILES_WRITE",
+                "ASSISTANT_USE");
         assertThat(keys(templates.get(2))).containsExactly("PATIENTS_READ", "APPOINTMENTS_READ", "FINANCE_READ",
                 "FINANCE_WRITE", "STATISTICS_READ");
         for (JsonNode template : templates) {

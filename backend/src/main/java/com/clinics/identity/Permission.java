@@ -25,6 +25,10 @@ public enum Permission {
     VISITS_READ,
     /** Record a visit. */
     VISITS_WRITE,
+    /** Read a patient's prescriptions. */
+    PRESCRIPTIONS_READ,
+    /** Issue and cancel prescriptions, and read the clinic's medicine suggestions. */
+    PRESCRIPTIONS_WRITE,
     /** List and open attachments. */
     FILES_READ,
     /** Upload attachments. */

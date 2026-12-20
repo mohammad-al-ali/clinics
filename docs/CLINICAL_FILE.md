@@ -1,6 +1,6 @@
 # Clinical file: tooth chart, diagnosis, treatment plan, prescriptions, invoices, links, dashboard
 
-Status: **proposal of 2026-12-20; the order is confirmed (D83).** C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2's server is built and verified on GitHub (2026-12-20, 819 server tests); its screens are not built and not approved, and C3 onward is not built.
+Status: **proposal of 2026-12-20; the order is confirmed (D83).** C4 (prescriptions) is built on the server, tests not yet run (see C4); C1 is built, and its screens (a tab «الأسنان» in the record, reviewed in the browser on demo data) were **approved by the owner on 2026-12-20**; they are not yet connected to the server. C2's server is built and verified on GitHub (2026-12-20, 819 server tests); its screens are not built and not approved, and C3 onward is not built.
 It answers the owner's request to complete the missing features of D46. Screens follow the rule of D53 and D59: a prototype in
 Flutter with demo data, reviewed in the browser, approved, then connected to the server.
 
@@ -103,10 +103,45 @@ in progress, done, declined), an estimate in the clinic's currency, and an order
 procedure moves the item forward and suggests the matching charge. The plan shows progress and the remaining estimate and feeds the
 dashboard's «خطط العلاج المعلّقة».
 
-## C4: prescriptions (proposal)
-A prescription holds the medicines (name, dose, frequency, duration, note) for a patient and a visit, from a clinic list that grows as
-the doctor types. It warns when a medicine's class matches a recorded allergy of the interview (D80) and never gives dosing advice. It
-is a document (C6) with the clinic's header, numbered per clinic, and cancelled rather than deleted.
+## C4: prescriptions (server built 2026-12-20, written and compiled, tests NOT run; screens not built)
+**Scope chosen by the owner:** prescriptions only. Invoices (C5) are postponed. No public link, PDF, or WhatsApp (C6, later), and
+no dosing advice anywhere.
+
+**Built on the server (migration V30; V29 belongs to another session).**
+- A prescription belongs to a clinic and a patient, optionally to one visit of that patient, and holds 1 to 20 ordered lines
+  (medicine name in free text, up to 120 characters, required; dose, frequency, duration up to 60; a line note up to 200), a free note
+  (up to 1000), and the server's issue time. It is numbered per clinic from 1 without gaps: the number comes from a counter row locked in
+  the same transaction that inserts the prescription, so a refused or rolled-back issue gives its number back. A cancelled prescription
+  keeps its number.
+- Never edited, never deleted. `POST /api/patients/{id}/prescriptions` issues (a UUID `Idempotency-Key` is the prescription's id; the same
+  request again returns the stored row, another request with that id or an id of another clinic is 409 `IDEMPOTENCY_CONFLICT`).
+  `GET` on the same path lists the patient's prescriptions, newest first, with `page` and `size`. `GET .../{prescriptionId}` reads one.
+  `POST .../{prescriptionId}/cancel` takes a required `reason` (status ISSUED to CANCELLED with time, account, and reason; cancelling twice
+  returns the first cancellation unchanged). A correction is a cancellation plus a new prescription.
+- `GET /api/prescriptions/medicines?q=&limit=` suggests the clinic's own previously issued medicine names (not cancelled ones), the most
+  used first, names that start with the typed text or have a word that does before names that only contain it, ignoring case, Arabic
+  diacritics, hamza forms, and digit forms. There is no bundled drug list (unresolved 4 stays a later choice).
+- Permissions: `PRESCRIPTIONS_READ` (list, read) and `PRESCRIPTIONS_WRITE` (issue, check, cancel, suggestions). The doctor holds both, the
+  NURSE template holds READ, the SECRETARY template and ACCOUNTANT hold neither; the doctor may grant them per person (D55).
+- Audit: `PRESCRIPTION_ISSUED` (target: the prescription; version: how many allergy warnings were shown, 0 for none) and
+  `PRESCRIPTION_CANCELLED`; never the medicines or the reason. Sync: a new kind `PRESCRIPTION`, one item per prescription with its lines,
+  readable with `PRESCRIPTIONS_READ`.
+
+**Allergy warning (a text match, not a drug-class check).** Issuing, and `POST .../prescriptions/check` (which saves nothing), compare
+each medicine name with the allergies of the patient's medical interview (D80): the allergy's free note (whole and split at commas,
+slashes, semicolons, plus signs) and the one substance an allergy class itself names (penicillin, sulfa, iodine, latex, codeine), after
+folding case, diacritics, and digits. A medicine matches when its name contains such a term or such a term contains the whole name; names
+and terms under three letters never match. An allergy ticked on the checklist of an older history is matched by its class's substance.
+The answer lists `warnings` (the line index and the allergy). A warning never blocks the issue: the doctor decides. It names an allergy
+only, never HIV, syphilis, or hepatitis (D80), and a caller without `MEDICAL_READ` receives the line index alone. Limits the screens must
+state: **a missing warning proves nothing** (amoxicillin is not found for a penicillin allergy unless the note says so), and a drug-class
+dictionary is medical content that needs the two dentists' review and is not built.
+
+**Not built.** Every screen; the clinic header and the document layout (C6, C5 settings); a bundled or reviewed drug list; any drug-class
+or interaction check; dosing advice; print, PDF, link, and WhatsApp; an issue time chosen by the device (the server's clock is used, so a
+prescription issued offline carries the time it reaches the server).
+**Verification.** The tests (`PrescriptionIntegrationTest`, `PrescriptionMigrationIntegrationTest`, `AllergyCheckTest`, and the new rows of
+the staff matrix, the licence test, and the contract) are written and compile; they have **not been run** (the owner's rule: tests run on GitHub only).
 
 ## C5: invoices (proposal)
 An invoice groups charges of a patient, gets the next number of its clinic without gaps (a counter row locked in the same
