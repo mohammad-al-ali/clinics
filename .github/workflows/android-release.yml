@@ -6,12 +6,18 @@
 # - `publish` copies the site to the pilot server over SSH (the same secrets and pinned host key as pilot.yml),
 #   where Caddy serves it at https://<PILOT_HOST>/download/ without a login. It holds no signing key.
 #
-# Started by hand only: a release takes 15 to 25 minutes of the free Actions allowance of a private repository.
+# Started by hand (Run workflow on the deploy branch): a release takes 15 to 25 minutes of the free Actions allowance
+# of a private repository. GitHub lists a manual-only workflow only once it is on the default branch, so a push that
+# changes THIS FILE also runs the build, to test it on a feature branch. That run never publishes unless the repository
+# variable ANDROID_PUBLISH_ON_PUSH is 'true' (set it only for such a test, then remove it).
 # Never sign with a throwaway key: without the secrets the job stops. Actions are pinned to a commit and only
 # GitHub-owned actions are used, as in pilot.yml. The admin app has its own workflow (admin-release.yml).
 name: android-release
 
 on:
+  push:
+    paths:
+      - '.github/workflows/android-release.yml'
   workflow_dispatch:
     inputs:
       publish:
@@ -194,7 +200,9 @@ jobs:
   publish:
     name: Publish to the pilot server
     needs: build
-    if: inputs.publish
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish)
+      || (github.event_name == 'push' && vars.ANDROID_PUBLISH_ON_PUSH == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: pilot
