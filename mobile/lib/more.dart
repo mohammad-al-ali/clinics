@@ -46,7 +46,7 @@ class MorePage extends StatelessWidget {
               )),
           const SizedBox(height: 14),
           SettingCard(children: [
-            if (updates != null) _UpdateRow(service: updates),
+            if (updates != null && updates.active) _UpdateRow(service: updates),
             SettingRow(icon: Icons.info_rounded, title: context.strings.aboutApp, onTap: () => showAboutDialog(
               context: context,
               applicationName: context.strings.appName,
@@ -73,15 +73,16 @@ class _UpdateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: service, builder: (context, _) {
-    final newer = service.status == UpdateStatus.optional || service.status == UpdateStatus.required;
+    final offer = service.offer;
+    final newer = offer != null && (service.status == UpdateStatus.optional || service.status == UpdateStatus.mandatory);
     final strings = context.strings;
     final subtitle = service.checking ? strings.updateChecking
-        : newer ? strings.updateAvailable(service.info!.versionName)
+        : newer ? strings.updateAvailable(offer.versionName)
         : service.failed ? strings.updateCheckFailed
         : service.status == UpdateStatus.current ? strings.updateCurrent : strings.updateTapToCheck;
     return SettingRow(
       icon: newer ? Icons.system_update_alt_rounded : Icons.update_rounded,
-      title: newer ? strings.updateTo(service.info!.versionName) : strings.versionLine('$appVersion ($appBuild)'),
+      title: newer ? strings.updateTo(offer.versionName) : strings.versionLine('$appVersion ($appBuild)'),
       subtitle: subtitle,
       onTap: service.checking ? null : newer ? service.install : service.check,
     );

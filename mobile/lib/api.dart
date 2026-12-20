@@ -13,6 +13,7 @@ import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'update_policy.dart';
 
 /// The doctor-facing message for a server error code, or null for a code without its own.
 /// The demo store uses the same messages.
@@ -46,6 +47,8 @@ String? apiMessage(String code) => switch (code) {
   'UNKNOWN_PERMISSION' => 'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.',
   'UNKNOWN_TEMPLATE' => 'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.',
   'CLINIC_DOCTOR_PROTECTED' => 'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.',
+  'UPGRADE_REQUIRED' => 'يلزم تحديث التطبيق لمتابعة العمل.',
+  'MAINTENANCE' => 'الخدمة في صيانة مؤقتة. حاول بعد قليل.',
   'HTTP_401' => 'انتهت الجلسة. سجّل الدخول مجددًا.',
   'HTTP_403' => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
   'HTTP_404' => 'السجل غير متاح.',
@@ -62,11 +65,15 @@ class ApiFailure implements Exception {
 }
 
 class ClinicApi {
-  ClinicApi({http.Client? client, Uri? origin})
+  /// [identity] is what the app tells the server about its build (X-Clinics-Build, -App and -Install on every
+  /// request). Left out, it is the installed app's own, which is null on the web and in a local build: those send nothing.
+  ClinicApi({http.Client? client, Uri? origin, ClientIdentity? identity})
       : client = client ?? platformTransport(),
-        origin = origin ?? defaultOrigin();
+        origin = origin ?? defaultOrigin(),
+        identity = identity ?? ClientIdentity.device;
 
   final http.Client client;
+  final ClientIdentity? identity;
 
   /// Null in a native build made without CLINICS_API_BASE.
   final Uri? origin;
@@ -76,6 +83,12 @@ class ClinicApi {
 
   /// Called with LICENSE_BLOCKED or LICENSE_READ_ONLY when the server refuses a request for the clinic's licence.
   void Function(String code)? onLicense;
+
+  /// Called when the server answers 426 UPGRADE_REQUIRED, with the policy it sent (null if that was unreadable).
+  void Function(UpdatePolicy? policy)? onUpgrade;
+
+  /// Called when the server answers 503 MAINTENANCE.
+  void Function(MaintenanceNotice notice)? onMaintenance;
   int _generation = 0;
 
   Future<dynamic> request(String method, String path,
@@ -108,7 +121,7 @@ class ClinicApi {
       throw const ApiFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
     }
     try {
-      final requestHeaders = <String, String>{'Accept': 'application/json'};
+      final requestHeaders = <String, String>{'Accept': 'application/json', ...?await identity?.headers()};
       if (method != 'GET') {
         if (_csrf == null) await refreshCsrf();
         if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
@@ -122,8 +135,9 @@ class ClinicApi {
         return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
       }
       var code = 'HTTP_${response.statusCode}';
+      Map? problem;
       try {
-        final problem = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
+        problem = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
         code = problem['code'] as String? ?? code;
       } on FormatException {
         // A reverse proxy can return HTML. Present a local message.
@@ -131,6 +145,11 @@ class ClinicApi {
         // An unexpected response shape must not expose its content.
       }
       if (response.statusCode == 403) _csrf = null;
+      if (response.statusCode == 426 && code == 'UPGRADE_REQUIRED') {
+        onUpgrade?.call(UpdatePolicy.parse(problem?['policy'], apiHost: base.host));
+      } else if (response.statusCode == 503 && code == 'MAINTENANCE') {
+        onMaintenance?.call(MaintenanceNotice.parse(problem?['maintenance']) ?? const MaintenanceNotice());
+      }
       if (code == 'LICENSE_BLOCKED' || code == 'LICENSE_READ_ONLY') onLicense?.call(code);
       if (response.statusCode == 401 && !anonymous) {
         _generation++;

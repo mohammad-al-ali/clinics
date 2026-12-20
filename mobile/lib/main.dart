@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -52,9 +51,9 @@ Future<void> main() async {
     // Fails closed: a build made without the define is the connected app with sign-in. The
     // no-login fictional-data demo exists only with --dart-define=CLINICS_DEMO=true.
     connected: !isDemoBuild,
-    // The browser always loads the newest build, so only the installed app checks for updates.
-    updates: kIsWeb || updateUrl.isEmpty || appBuild <= 0 ? null
-        : UpdateService(source: HttpUpdateSource(Uri.parse(updateUrl)))));
+    // The server's update policy and maintenance window. The browser always loads the newest build and a local
+    // build is build 0, so those never check or prompt; they still hear of maintenance (503). The demo has no server.
+    updates: isDemoBuild ? null : UpdateService(source: HttpUpdateSource())));
 }
 
 /// Bumped after every save, so lists underneath refresh when they are shown again.
@@ -72,7 +71,7 @@ class ClinicsApp extends StatefulWidget {
   /// demo has none, so it shows no microphone.
   final AssistantController? assistant;
 
-  /// Checks for newer builds of the installed app. Null on the web, in the demo, and in most tests.
+  /// The server's update policy and maintenance window. Null in the demo and in most tests.
   final UpdateService? updates;
 
   @override

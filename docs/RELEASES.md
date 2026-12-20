@@ -4,7 +4,9 @@ Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no pai
 
 > **Update (D85, 2026-12-20): the doctors' app is now released by GitHub Actions**, workflow
 > `.github/workflows/android-release.yml`, and published on the pilot server. The GitLab `pages` job below was never
-> run and is not used. The rest (version.json, optional and required updates, the signing key) still holds.
+> run and is not used. The signing key still holds. **Since 2026-12-20 (stage B2) the doctors' app no longer reads
+> `version.json` or `mobile/update-policy.json`: it asks the server's update policy** (see "Optional and mandatory updates"
+> and "Update policy" below). The release job still writes both files until the pipeline is reconciled.
 
 ## Update of 2026-12-20: demo opt-in, no test wording, icon, obfuscation
 - **The demo is opt-in.** `mobile/lib/main.dart` no longer defaults to the in-memory demo. A build made without any
@@ -31,7 +33,7 @@ Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no pai
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and the variable `PILOT_HOST` exist. Then
   `flutter analyze`, `flutter test`, and a signed arm64 release APK with `--dart-define=CLINICS_DEMO=false`,
   `CLINICS_API_BASE=https://<PILOT_HOST>` (native builds have no same-origin fallback) and
-  `CLINICS_UPDATE_URL=https://<PILOT_HOST>/download`. `versionCode` is the run number. Afterwards `apksigner` checks the
+  `CLINICS_UPDATE_URL=https://<PILOT_HOST>/download` (no longer read by the app since stage B2). `versionCode` is the run number. Afterwards `apksigner` checks the
   signature (a debug key is refused) and `aapt2` checks the package name and version code. The key and its properties
   file exist only inside that step. The symbols of the obfuscated build are kept as an artifact for 30 days.
 - **Job `publish`:** needs the `pilot` environment and the SSH secrets of the pilot pipeline, never the signing key. It
@@ -69,8 +71,8 @@ The pipeline minutes of the free GitLab plan are limited (400 a month on GitLab.
 5. **Optional, the server address**: add a CI variable `CLINICS_API_BASE` (for example `https://api.example.com`) so the APK connects to a server. Left empty, the APK now shows the missing-server message (since 2026-12-20 the demo is `CLINICS_DEMO=true` only). The server itself is a separate deployment task.
 6. **Merge the feature branch into `main`**. The job runs only on `main`.
 
-## version.json (the contract)
-Published at `<site>/version.json`. The app reads it; a person or tool can too.
+## version.json (the contract; no longer read by the app)
+Published at `<site>/version.json`. **The doctors' app stopped reading it on 2026-12-20 (stage B2)**; a person or tool can still read it.
 
 ```json
 {
@@ -90,38 +92,42 @@ Published at `<site>/version.json`. The app reads it; a person or tool can too.
 - The app ignores a document that is incomplete, not `schema` 1, or whose `apkUrl` is not `https` on the same host as `version.json`. A tampered document therefore cannot send a doctor to another site.
 - `sha256` lets anyone verify the downloaded file; the download page shows it too.
 
-## Optional and required updates
-| Case | Rule | What the doctor sees |
-| --- | --- | --- |
-| Current | build ≥ `versionCode` | «أنت على أحدث إصدار» in المزيد |
-| Optional | `minSupportedVersionCode` ≤ build < `versionCode` | A card at the top: «يتوفر إصدار جديد» with «تحديث» and «لاحقًا». «لاحقًا» hides it until the app restarts. المزيد always offers the update |
-| Required | build < `minSupportedVersionCode` | A full screen «تحديث مطلوب» with «تحديث الآن» and «ثبّتُّ التحديث، تحقق مجددًا». It cannot be dismissed |
+## Optional and mandatory updates (the doctors' app, stage B2, 2026-12-20)
+The owner decides in the admin API (see "Update policy" below); the app asks `GET /api/app/policy?app=doctor&build=N&installId=UUID`
+and follows the answer. This replaces `version.json` and `mobile/update-policy.json` as the source of what to do.
 
-**Making an update required is a deliberate edit** of `mobile/update-policy.json`:
-```json
-{ "minSupportedVersionCode": 57 }
-```
-Set it to the build number of the release that must be installed. Do it only when an older build can no longer work, for example when the server changes in a way old apps cannot read. Everything else stays optional automatically. The job refuses a value above its own build number, so a typo cannot lock everyone out.
+| `state` | What the doctor sees |
+| --- | --- |
+| `CURRENT` | Nothing. «أنت على أحدث إصدار» in المزيد |
+| `OPTIONAL` | One card at the top: «يتوفر إصدار جديد» with the version name, the Arabic notes and the size, «تحديث» and «لاحقًا». «لاحقًا» hides it until the app restarts. المزيد keeps the update entry. When `mandatoryFrom` is set the card adds «سيصبح هذا التحديث إلزاميًا يوم <weekday dd/mm/yyyy> الساعة <12-hour time>» |
+| `MANDATORY` | A full screen «تحديث مطلوب» with «تحديث الآن» and «ثبّتُّ التحديث، تحقق مجددًا». It cannot be dismissed |
+| a 426 `UPGRADE_REQUIRED` from **any** `/api` call, mid-session too | The same blocking screen, from the policy in the body. It does not loop: the screen leaves when a policy check reads `CURRENT` or `OPTIONAL` |
+| a 503 `MAINTENANCE` from any `/api` call, or `maintenance` in the policy | A calm screen: the server's message, «تنتهي الصيانة نحو <time>» when an end is given, and «إعادة المحاولة». It clears only when a retry reads that the window is over; a first screen that failed during maintenance is then repeated by itself. Builds without a build number (web, local) are also told of maintenance |
 
 **Best practices followed**
-- Required is rare and explicit; optional is the default and never nags (one card, postponable).
-- A failed check never blocks: without a connection, or when the page is down, the doctor keeps working. Only a document that was read can block.
-- A required screen is rechecked every time the app returns, so installing the fix unblocks it at once.
-- Ordinary checks run on start and when the app returns after 6 hours or more, and on demand from المزيد. The request is cache-busted and times out after 8 seconds.
-- Local builds (build 0, and the web) never check or prompt.
+- Mandatory is rare and explicit; optional is the default and never nags (one card, postponable).
+- A failed or unverifiable check (8 second timeout, no network, 429, 5xx, a page that is not JSON or not a policy) never blocks, and never lifts an existing block. Only a policy that was read, or a 426 the server itself sent, can block.
+- A mandatory screen is rechecked every time the app returns to the foreground, so installing the fix unblocks it at once.
+- Ordinary checks run on start, when the app returns after 6 hours or more, and on demand from المزيد.
+- Local builds (build 0) and the web never check or prompt, and send no `X-Clinics-Build`, so the server never refuses them for their build.
+- **The download link is validated.** `latest.apkUrl` is used only if it is `https`, has no credentials and the usual port, and its host is the API server's own or `github.com` or one listed in `--dart-define=CLINICS_UPDATE_HOSTS=host1,host2`. Any other link is ignored as if the policy offered nothing (so it blocks nobody and is never opened).
 - Updates are signed with one stable key, and `versionCode` only grows, so Android installs them over the old app and keeps its data.
 - The blocking screen says the data is on the server and will not be lost.
 
+**Headers.** A native connected build sends `X-Clinics-Build` (the `CLINICS_BUILD` versionCode), `X-Clinics-App: DOCTOR` and
+`X-Clinics-Install` (a random version-4 UUID made with `Random.secure` on first use and kept in the app's support folder as
+`install.txt`) on **every** `/api` request, and the policy check sends the same. The web and build 0 send none.
+
 **Limits to know**
-- Without Google Play the app cannot install itself silently. «تحديث» opens the APK in the browser; the doctor taps the downloaded file and Android asks to confirm. The first install also asks to allow installs from the browser.
-- A required update blocks the app screen, but the server is the real gate: since stage B1 it refuses builds that must update (see "Update policy" below), for builds that send `X-Clinics-Build`.
+- Without Google Play the app cannot install itself silently. «تحديث» opens the APK link in the browser; the doctor taps the downloaded file and Android asks to confirm. The first install also asks to allow installs from the browser. The screen says so. The in-app resumable installer is a later stage.
+- The app does **not** verify `sha256` yet; it keeps it from the policy for that installer.
+- A mandatory update blocks the app screen, but the server is the real gate: it refuses builds that must update (see "Update policy" below), for builds that send `X-Clinics-Build`.
 - arm64 phones only (nearly all current Android phones). A 32-bit phone needs another build.
 
 ## Update policy (server, stage B1, 2026-12-20)
 The owner now decides, per build number, which builds are optional or mandatory, from the admin API, and **the server enforces
-it**. This replaces the repository file `mobile/update-policy.json` and the `minSupportedVersionCode` of `version.json`, once the
-apps read it (stages B2 and B3: the doctors' app and the admin screens are not changed yet, and the file still works in the
-client until then). Contract: `backend/openapi.yaml`. Server only; nothing here has run against a phone.
+it**. This replaces the repository file `mobile/update-policy.json` and the `minSupportedVersionCode` of `version.json`. The doctors' app
+reads it since stage B2 (2026-12-20); the admin screens are stage B3. Contract: `backend/openapi.yaml`. Nothing here has run against a phone.
 
 **Data.** `app_release` (one row per app and build: version name, https APK address, SHA-256, size, Arabic notes, status
 `STAGED|PUBLISHED|PAUSED|REVOKED`, requirement `OPTIONAL|MANDATORY`, `mandatory_from`, `rollout_percent` 0 to 100),
@@ -196,8 +202,8 @@ transaction, and drops the server's copy on commit):
 - **Reporting.** A signed-in request of a current member with `X-Clinics-Build` (and `X-Clinics-App` DOCTOR or absent) sets
   `clinics.last_build`, written when the value changes or at most once an hour.
 
-**Not covered yet.** Nothing in the apps sends the headers or reads the policy (B2, B3); the APK is not uploaded by this API (the
+**Not covered yet.** The doctors' app sends the headers and reads the policy (B2); the admin app does not (B3); the APK is not uploaded by this API (the
 admin gives its address); patch (delta) updates are not part of the policy; the 426 body has no `Upgrade` header.
 
 ## Checked
-Unit and widget tests cover reading and rejecting `version.json`, current/optional/required, a failed check not blocking, a required state clearing after a fix, the cache-busting request, the optional card and its postponing, and the required screen. `build_pages.py` was run with a stand-in APK to check `version.json`, the page, and its escaping. The CI job itself has not run: it needs the signing variables and a push to `main`.
+Stage B2 (2026-12-20), `mobile/test/update_test.dart` (25 tests, run against a stand-in server, not a real one or a phone): reading each policy state and reason, link validation, failed checks (timeout, 500, 429, 404, garbage) never blocking or lifting a block, a mandatory screen clearing after the fix and on return to the foreground, postponing the optional card, the `mandatoryFrom` note, the headers on every request with a stable install id across requests and restarts, no headers or checks for build 0, a 426 and a 503 in the middle of a session, and layout on three sizes in both themes. `build_pages.py` was run with a stand-in APK to check `version.json`, the page, and its escaping. The CI job itself has not run: it needs the signing variables and a push to `main`.

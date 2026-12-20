@@ -96,6 +96,12 @@ input is set, and the in-memory demo (`CLINICS_DEMO=true`) when it is empty. Ent
 GitLab UI when running the manual job: on 2026-11-20 the jobs API ignored an
 `inputs` value and the job built the demo.
 
+Updates (stage B2): a native build with `--dart-define=CLINICS_BUILD=<versionCode>` sends
+`X-Clinics-Build`, `X-Clinics-App` and `X-Clinics-Install` on every request and asks the server's
+`/api/app/policy`; a download link is opened only if its host is the API server's, `github.com`, or listed in
+`--dart-define=CLINICS_UPDATE_HOSTS=host1,host2`. Builds without `CLINICS_BUILD` and the web send nothing and
+never prompt. See [RELEASES](../docs/RELEASES.md).
+
 ## CI verification
 
 `flutter_web` analyzes/tests and builds both modes. `connected_browser` uses the

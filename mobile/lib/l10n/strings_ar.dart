@@ -1059,6 +1059,39 @@ class StringsAr extends Strings {
   String get updateCheckingShort => 'جارٍ التحقق';
 
   @override
+  String updateMandatoryFrom(String date, String time) {
+    return 'سيصبح هذا التحديث إلزاميًا يوم $date الساعة $time.';
+  }
+
+  @override
+  String updateSize(String size) {
+    return 'الحجم $size ميغابايت';
+  }
+
+  @override
+  String get updateDownloadHint =>
+      'يُفتح رابط التنزيل في المتصفح. بعد انتهائه افتح الملف لتثبيته.';
+
+  @override
+  String get updateRequiredNoLink =>
+      'هذه النسخة لم تعد مدعومة. تواصل مع الدعم للحصول على الإصدار الجديد. بياناتك محفوظة على الخادم ولن تضيع.';
+
+  @override
+  String get maintenanceTitle => 'الخدمة في صيانة مؤقتة';
+
+  @override
+  String get maintenanceBody =>
+      'بياناتك محفوظة على الخادم ولن تضيع. جرّب مجددًا بعد قليل.';
+
+  @override
+  String maintenanceUntil(String when) {
+    return 'تنتهي الصيانة نحو $when.';
+  }
+
+  @override
+  String get maintenanceStill => 'ما زالت الصيانة مستمرة.';
+
+  @override
   String get assistantAlsoAsked => 'وطلبتَ أيضًا:';
 
   @override

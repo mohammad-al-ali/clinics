@@ -21,3 +21,18 @@ Future<void> writeAppearance(String text) async {
     // The choice still applies until the app closes.
   }
 }
+
+Future<File> _installFile() async => File('${(await getApplicationSupportDirectory()).path}/install.txt');
+
+/// The random id of this install (InstallId in update_policy.dart), or null before it was made.
+Future<String?> readInstallId() async {
+  try {
+    final file = await _installFile();
+    return await file.exists() ? await file.readAsString() : null;
+  } on Exception {
+    return null;
+  }
+}
+
+/// Throws when the id cannot be kept; the caller then uses it for this run only.
+Future<void> writeInstallId(String id) async => (await _installFile()).writeAsString(id, flush: true);

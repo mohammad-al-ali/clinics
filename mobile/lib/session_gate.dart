@@ -12,6 +12,7 @@ import 'floating.dart';
 import 'kit.dart';
 import 'pickers.dart';
 import 'theme.dart';
+import 'update.dart';
 
 class SessionGate extends StatefulWidget {
   const SessionGate({super.key, required this.builder, this.api});
@@ -42,8 +43,34 @@ class _SessionGateState extends State<SessionGate> {
   @override
   void initState() {
     super.initState();
-    api = (widget.api ?? ClinicApi())..onExpired = expire..onLicense = licenseRefused;
+    api = (widget.api ?? ClinicApi())
+      ..onExpired = expire
+      ..onLicense = licenseRefused
+      ..onUpgrade = upgradeRequired
+      ..onMaintenance = maintenanceStarted;
     restore();
+  }
+
+  /// Whether an update or a maintenance screen covered the app at the last build.
+  bool _covered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = UpdateScope.maybeOf(context)?.holding ?? false;
+    // The first screen failed while something covered the app and the cover is gone: ask again, once.
+    if (_covered && !covered && error != null && !loading) scheduleMicrotask(() { if (mounted) restore(); });
+    _covered = covered;
+  }
+
+  /// The server refused a request because this build must update (426): the update screen takes over.
+  void upgradeRequired(UpdatePolicy? policy) {
+    if (mounted) UpdateScope.read(context)?.refuse(policy);
+  }
+
+  /// The server is in maintenance (503): a calm screen takes over until a retry finds it over.
+  void maintenanceStarted(MaintenanceNotice notice) {
+    if (mounted) UpdateScope.read(context)?.startMaintenance(notice);
   }
 
   void expire({bool signedOut = false}) {
@@ -105,6 +132,8 @@ class _SessionGateState extends State<SessionGate> {
   void dispose() {
     api.onExpired = null;
     api.onLicense = null;
+    api.onUpgrade = null;
+    api.onMaintenance = null;
     api.close();
     super.dispose();
   }

@@ -2049,6 +2049,54 @@ abstract class Strings {
   /// **'جارٍ التحقق'**
   String get updateCheckingShort;
 
+  /// No description provided for @updateMandatoryFrom.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيصبح هذا التحديث إلزاميًا يوم {date} الساعة {time}.'**
+  String updateMandatoryFrom(String date, String time);
+
+  /// No description provided for @updateSize.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجم {size} ميغابايت'**
+  String updateSize(String size);
+
+  /// No description provided for @updateDownloadHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُفتح رابط التنزيل في المتصفح. بعد انتهائه افتح الملف لتثبيته.'**
+  String get updateDownloadHint;
+
+  /// No description provided for @updateRequiredNoLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه النسخة لم تعد مدعومة. تواصل مع الدعم للحصول على الإصدار الجديد. بياناتك محفوظة على الخادم ولن تضيع.'**
+  String get updateRequiredNoLink;
+
+  /// No description provided for @maintenanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخدمة في صيانة مؤقتة'**
+  String get maintenanceTitle;
+
+  /// No description provided for @maintenanceBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'بياناتك محفوظة على الخادم ولن تضيع. جرّب مجددًا بعد قليل.'**
+  String get maintenanceBody;
+
+  /// No description provided for @maintenanceUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي الصيانة نحو {when}.'**
+  String maintenanceUntil(String when);
+
+  /// No description provided for @maintenanceStill.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما زالت الصيانة مستمرة.'**
+  String get maintenanceStill;
+
   /// No description provided for @assistantAlsoAsked.
   ///
   /// In ar, this message translates to:
