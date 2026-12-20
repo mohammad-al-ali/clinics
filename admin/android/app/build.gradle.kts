@@ -53,7 +53,6 @@ android {
             signingConfig = if (signing.isNotEmpty()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
-    }
 }
 
 kotlin {
