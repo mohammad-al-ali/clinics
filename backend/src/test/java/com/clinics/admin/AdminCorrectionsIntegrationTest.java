@@ -70,7 +70,7 @@ class AdminCorrectionsIntegrationTest {
             jdbc.update("DELETE FROM " + table);
         }
         jdbc.update("UPDATE admin_audit_head SET hash = ?", "0".repeat(64));
-        jdbc.update("UPDATE platform_settings SET trial_days = 14, support_whatsapp = '+963935200536'");
+        jdbc.update("UPDATE platform_settings SET trial_days = 14, support_whatsapp = '+963935200536', expired_read_only_days = 30");
         bootstrap.run(null);
 
         String enrolling = login().path("token").asString();

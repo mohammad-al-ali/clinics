@@ -76,7 +76,11 @@ paths:
         send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. The doctor's name is
         required (D63): a missing or blank one answers 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
         phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
-        included), 409 DATA_CONFLICT for a taken email. The password is the doctor's PIN (D61): 400 WEAK_PASSWORD
+        included), 409 DATA_CONFLICT for a taken email. An email is compared in its canonical form: lower case, with
+        any +tag removed from the local part, and for gmail.com and googlemail.com with the dots removed as well, so
+        another spelling of a mailbox that already has an account, of any clinic and in any licence state, is refused
+        with the same 409 DATA_CONFLICT as the identical address, and a stopped clinic's doctor cannot start a new
+        trial that way. Sign-in still takes the address as it was typed. The password is the doctor's PIN (D61): 400 WEAK_PASSWORD
         with reason PIN_FORMAT when it is not exactly eight digits, or PIN_OBVIOUS when it is one digit repeated,
         a plain ascending or descending run, or the last eight digits of the phone sent; the response never
         repeats it.
@@ -169,7 +173,8 @@ paths:
         it. The code is typed in any case, with or without dashes or spaces. A code that is unknown, made for another
         clinic, used, cancelled, or expired answers 400 INVALID_ACTIVATION_CODE alike. Wrong codes count like failed
         sign-ins, per clinic and per address: 429 TOO_MANY_ATTEMPTS with Retry-After. On success the licence is ACTIVE
-        until the end of the plan's period, which starts where a still-running paid period ends, otherwise now.
+        until the end of the plan's period, which starts where a still-running paid period ends, otherwise now. A
+        success is recorded as an audit event (LICENSE_ACTIVATED) with the payment's id.
       requestBody:
         required: true
         content:
@@ -1483,9 +1488,14 @@ paths:
         Sets the clinic's licence: activate, extend, start a trial, suspend, expire, or revoke. It replaces what was stored,
         and it applies to the clinic's next request, open sessions included. No status deletes data. A TRIAL needs
         trialEndsAt in the future; an ACTIVE licence's validUntil, when given, must be in the future, and without one it has
-        no end. An unusable licence is READ_ONLY when EXPIRED and BLOCK when SUSPENDED unless enforcement says otherwise;
-        REVOKED is always BLOCK. REVOKED answers 401 STEP_UP_REQUIRED unless the second factor was proven in the last five
-        minutes. Recorded in the licence history and as LICENSE_CHANGED.
+        no end. An unusable licence is READ_ONLY when EXPIRED, for the number of days the owner set
+        (expiredReadOnlyDays of /admin/api/settings, counted from the date it ended, or from this change for an
+        EXPIRED status without a date), then BLOCK; it is BLOCK at once when SUSPENDED, unless enforcement says
+        otherwise, and an enforcement set here never changes with time. REVOKED is always BLOCK. Revoking, and
+        setting a clinic that is REVOKED to any other status, answer 401 STEP_UP_REQUIRED unless the second factor was
+        proven in the last five minutes. Recorded in the licence history and as LICENSE_CHANGED; stopping the clinic
+        (any status but TRIAL and ACTIVE) cancels its unused activation codes and records
+        ACTIVATION_CODE_CANCELLED when there were any.
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody:
@@ -1511,7 +1521,8 @@ paths:
         Activates the clinic on a plan now (D81): the licence becomes ACTIVE until the end of the plan's period, which
         starts where a still-running paid period ends, otherwise now, and one payment is recorded with the plan's price,
         or with amount and currency when they are sent. The money itself changes hands outside the product. The plan must
-        be active. Recorded in the licence history and as CLINIC_ACTIVATED.
+        be active. A clinic whose licence is REVOKED answers 401 STEP_UP_REQUIRED unless the second factor was proven in
+        the last five minutes, as for revoking. Recorded in the licence history and as CLINIC_ACTIVATED.
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody:
@@ -1538,7 +1549,9 @@ paths:
         answer only; the server keeps its SHA-256. It works once, for this clinic, for seven days. Nothing is activated and
         no payment is recorded until it is entered; then the same happens as with a direct activation, with the plan,
         amount, and currency chosen here. Setting the clinic's licence to SUSPENDED, EXPIRED, or REVOKED cancels its unused
-        codes. Recorded as ACTIVATION_CODE_CREATED, without the code.
+        codes. A clinic whose licence is REVOKED answers 401 STEP_UP_REQUIRED unless the second factor was proven in the
+        last five minutes, because the doctor could enter the code and lift the revocation. Recorded as
+        ACTIVATION_CODE_CREATED, without the code.
       parameters:
         - {$ref: '#/components/parameters/Id'}
       requestBody:
@@ -1582,7 +1595,10 @@ paths:
       description: >-
         trialDays is the trial of a clinic that registers from now on (0 to 365; 0 means it must be activated before it can
         write); clinics already registered keep their dates. supportWhatsapp is the number a clinic is told to contact.
-        Recorded as SETTINGS_CHANGED.
+        expiredReadOnlyDays (0 to 365, default 30; leave it out to keep the current value) is how many days a clinic whose
+        licence expired stays read-only before it is blocked (LICENSE_BLOCKED); 0 blocks at once. It applies to every
+        clinic at its next request, so raising it revives a clinic that was just blocked, and it does not apply to a
+        clinic whose licence carries its own enforcement. Recorded as SETTINGS_CHANGED.
       requestBody:
         required: true
         content:
@@ -1920,6 +1936,7 @@ components:
                 status: {$ref: '#/components/schemas/LicenseStatus'}
                 endsAt: {type: string, format: date-time}
                 enforcement: {allOf: [{$ref: '#/components/schemas/Enforcement'}], description: Absent while the clinic may work.}
+                blocksAt: {type: string, format: date-time, description: 'Present while an expired clinic is read-only by default: when it becomes blocked. Absent otherwise, and for a licence whose enforcement was set explicitly.'}
             stored:
               type: object
               description: What the administrator last set.
@@ -2036,6 +2053,7 @@ components:
       properties:
         trialDays: {type: integer, minimum: 0, maximum: 365}
         supportWhatsapp: {type: string, maxLength: 20, example: '+963935200536'}
+        expiredReadOnlyDays: {type: integer, minimum: 0, maximum: 365, default: 30, description: 'Always in the answer; optional in the request, where leaving it out keeps the current value.'}
     AdminPlanInput:
       type: object
       additionalProperties: false
@@ -2085,7 +2103,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -2441,8 +2459,12 @@ components:
     Enforcement:
       type: string
       description: >-
-        What an unusable licence does. READ_ONLY keeps every read and refuses every write (LICENSE_READ_ONLY). BLOCK refuses every
-        route except signing in and out and the caller's own account (LICENSE_BLOCKED). Neither deletes data.
+        What an unusable licence does. READ_ONLY keeps every read and refuses every write (LICENSE_READ_ONLY); a POST that
+        only reads, such as the assistant's, is refused too. BLOCK refuses every route except the account routes: sign-in
+        and sign-out, GET /api/auth/me, the activation code, the caller's own password and photo, the CSRF token, and the
+        health check (LICENSE_BLOCKED). Any other route under /api/auth is checked like a record route. An EXPIRED licence
+        is READ_ONLY for the owner's expiredReadOnlyDays and then BLOCK, unless the owner set an enforcement for the clinic.
+        Neither deletes data.
       enum: [READ_ONLY, BLOCK]
     LicenseSummary:
       type: object
@@ -2451,6 +2473,7 @@ components:
         status: {$ref: '#/components/schemas/LicenseStatus'}
         endsAt: {type: string, format: date-time, description: 'The end of the current trial or licence period, or the date it ended; absent when there is none.'}
         enforcement: {$ref: '#/components/schemas/Enforcement'}
+        blocksAt: {type: string, format: date-time, description: 'Present only while the licence is EXPIRED and READ_ONLY by default: the moment it becomes BLOCK (the date it ended plus the owner''s expiredReadOnlyDays). Lets the app say how many days are left. Absent for any other state and for a licence whose enforcement the owner set himself.'}
       description: Absent enforcement means the licence is usable.
     Sex:
       type: string
@@ -3010,7 +3033,7 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED.
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED.
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

@@ -181,6 +181,59 @@ class MigrationIntegrationTest {
         }
     }
 
+    /**
+     * V26 gives every account a canonical e-mail (lower case, +tag removed, dots removed for Gmail) behind a unique index.
+     * Accounts that already collide once canonical must not make the migration fail: all keep signing in, the oldest keeps
+     * the canonical form, and the later ones are left without one.
+     */
+    @Test
+    void canonicalEmailsAreBackfilledAndAnExistingCollisionKeepsEveryAccountWithTheOldestGuardingTheName() {
+        String url = System.getenv("DB_URL");
+        assertThat(url).as("DB_URL must name a disposable test database").isNotNull().contains("/clinics_test_");
+        DataSource source = new DriverManagerDataSource(url, System.getenv("DB_USERNAME"), System.getenv("DB_PASSWORD"));
+        JdbcTemplate jdbc = new JdbcTemplate(source);
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).startsWith("clinics_test_");
+        Flyway current = Flyway.configure().dataSource(source).locations("classpath:db/migration").load();
+        try {
+            Flyway before = Flyway.configure().dataSource(source).locations("classpath:db/migration").target("25")
+                    .cleanDisabled(false).load();
+            before.clean();
+            before.migrate();
+            String hash = new BCryptPasswordEncoder(4).encode(PASSWORD);
+            Map<String, String> typed = new java.util.LinkedHashMap<>();
+            typed.put("First.Last@Gmail.com", "2026-01-01 00:00:00");
+            typed.put("firstlast+x@gmail.com", "2026-02-01 00:00:00");
+            typed.put("Sam+Tag@Example.Test", "2026-01-05 00:00:00");
+            typed.put("sam@example.test", "2026-03-01 00:00:00");
+            typed.put("dotted.name@example.test", "2026-01-01 00:00:00");
+            typed.put("someone@googlemail.com", "2026-01-01 00:00:00");
+            typed.put("+odd@example.test", "2026-01-01 00:00:00");
+            typed.forEach((email, created) -> jdbc.update("INSERT INTO accounts (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+                    UUID.randomUUID().toString(), email, hash, created));
+            jdbc.update("INSERT INTO accounts (id, display_name, phone, password_hash, created_at) VALUES (?, 'موظفة', '+963944000101', ?, NOW(6))",
+                    UUID.randomUUID().toString(), hash);
+
+            current.migrate();
+
+            Map<String, Object> canonical = new java.util.HashMap<>();
+            jdbc.query("SELECT email, email_canonical FROM accounts WHERE email IS NOT NULL",
+                    rs -> { canonical.put(rs.getString(1), rs.getString(2)); });
+            assertThat(canonical).hasSize(7).containsEntry("First.Last@Gmail.com", "firstlast@gmail.com")
+                    .containsEntry("firstlast+x@gmail.com", null).containsEntry("Sam+Tag@Example.Test", "sam@example.test")
+                    .containsEntry("sam@example.test", null).containsEntry("dotted.name@example.test", "dotted.name@example.test")
+                    .containsEntry("someone@googlemail.com", "someone@gmail.com").containsEntry("+odd@example.test", "+odd@example.test");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accounts", Integer.class)).as("nobody is removed").isEqualTo(8);
+            assertThat(jdbc.queryForObject("SELECT email_canonical FROM accounts WHERE phone IS NOT NULL", String.class))
+                    .as("an account with no e-mail has none").isNull();
+            assertThat(jdbc.queryForObject("SELECT expired_read_only_days FROM platform_settings", Integer.class)).isEqualTo(30);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO accounts (id, email, email_canonical, password_hash, created_at) "
+                    + "VALUES (?, 'another@example.test', 'sam@example.test', ?, NOW(6))", UUID.randomUUID().toString(), hash))
+                    .as("the canonical e-mail is unique now").isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            current.migrate();
+        }
+    }
+
     /** Rows as the application wrote them at V9, one in every table, in two clinics. */
     private static void insertVersionNineRows(JdbcTemplate jdbc, String hash) {
         jdbc.update("INSERT INTO doctors (id, email, password_hash, created_at) VALUES (?, 'before@example.test', ?, "

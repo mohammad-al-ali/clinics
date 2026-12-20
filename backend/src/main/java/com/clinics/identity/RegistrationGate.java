@@ -21,7 +21,7 @@ final class RegistrationGate extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = ApiPaths.of(request);
         return registration.enabled() || !path.equals("/api/auth/register");
     }
 

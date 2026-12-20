@@ -25,7 +25,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.OptionalLong;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.PlatformSettings;
-import com.clinics.licensing.Subscriptions;
 import com.clinics.shared.ApiException;
 
 @RestController
@@ -36,15 +35,15 @@ public class AuthController {
     private final PasswordService passwords;
     private final AccountProfileService profiles;
     private final LicenseService licenses;
-    private final Subscriptions subscriptions;
+    private final ActivationService activations;
     private final PlatformSettings settings;
     private final LoginThrottle throttle;
 
     public AuthController(RegistrationService registrations, ClinicContext clinics, PasswordService passwords,
-                          AccountProfileService profiles, LicenseService licenses, Subscriptions subscriptions,
+                          AccountProfileService profiles, LicenseService licenses, ActivationService activations,
                           PlatformSettings settings, LoginThrottle throttle) {
         this.licenses = licenses;
-        this.subscriptions = subscriptions;
+        this.activations = activations;
         this.settings = settings;
         this.throttle = throttle;
         this.registrations = registrations;
@@ -109,12 +108,13 @@ public class AuthController {
         String key = "activation:" + actor.clinicId();
         OptionalLong locked = throttle.lockedFor(key, http.getRemoteAddr());
         if (locked.isPresent()) throw ApiException.tooManyAttempts(locked.getAsLong());
-        if (subscriptions.redeem(actor.clinicId(), request.code()).isEmpty()) {
+        var activated = activations.redeem(actor, request.code());
+        if (activated.isEmpty()) {
             throttle.recordFailure(key, http.getRemoteAddr());
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ACTIVATION_CODE", "The activation code is not valid.");
         }
         throttle.clear(key);
-        return licenses.effective(actor.clinicId());
+        return activated.get();
     }
 
     /** Needs a signed-in session and no permission: everyone may change their own password. */

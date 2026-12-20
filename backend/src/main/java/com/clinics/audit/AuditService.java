@@ -26,7 +26,9 @@ public class AuditService {
         LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED,
         ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED,
         ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED,
-        TOOTH_CHART_SAVED }
+        TOOTH_CHART_SAVED,
+        // The doctor entered an activation code: the target is the subscription payment it recorded.
+        LICENSE_ACTIVATED }
 
     public static final int MAX_PAGE = 100;
 

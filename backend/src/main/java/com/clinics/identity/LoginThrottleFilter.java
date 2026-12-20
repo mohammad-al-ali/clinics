@@ -36,7 +36,7 @@ final class LoginThrottleFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = ApiPaths.of(request);
         return !request.getMethod().equals("POST") || !path.equals("/api/auth/login");
     }
 

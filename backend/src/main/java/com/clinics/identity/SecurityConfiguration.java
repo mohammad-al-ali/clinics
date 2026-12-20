@@ -4,6 +4,8 @@ import static com.clinics.identity.Permission.*;
 
 import java.util.Arrays;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.Ordered;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -35,6 +37,17 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
+
+    /**
+     * Ahead of every other filter, the security chains included: an API or administrator path that carries an encoded
+     * character is refused, so that no filter can read a different path from the one the container routes (see {@link ApiPaths}).
+     */
+    @Bean
+    FilterRegistrationBean<ApiPaths.Guard> encodedPathGuard() {
+        FilterRegistrationBean<ApiPaths.Guard> registration = new FilterRegistrationBean<>(new ApiPaths.Guard());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        return registration;
+    }
 
     private static final String ACTIVE_ONCE = """
             AND (SELECT COUNT(*) FROM clinic_memberships m WHERE m.account_id = a.id AND m.status = 'ACTIVE') = 1

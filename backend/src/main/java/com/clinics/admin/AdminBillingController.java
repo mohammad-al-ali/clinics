@@ -25,7 +25,9 @@ import com.clinics.licensing.Subscriptions;
 @RestController
 @RequestMapping("/admin/api")
 class AdminBillingController {
-    record SettingsRequest(@NotNull Integer trialDays, @NotBlank @Size(max = 20) String supportWhatsapp) {}
+    /** {@code expiredReadOnlyDays} may be left out, which keeps the value as it is. */
+    record SettingsRequest(@NotNull Integer trialDays, @NotBlank @Size(max = 20) String supportWhatsapp,
+                           Integer expiredReadOnlyDays) {}
 
     record PlanRequest(@NotBlank @Size(max = 80) String name, @NotNull Integer durationDays, @NotNull BigDecimal price,
                        @NotNull Currency currency, Boolean active) {
@@ -57,8 +59,8 @@ class AdminBillingController {
 
     @PutMapping("/settings")
     PlatformSettings.Settings updateSettings(Authentication authentication, @Valid @RequestBody SettingsRequest request) {
-        return billing.updateSettings(principal(authentication),
-                new PlatformSettings.Settings(request.trialDays(), request.supportWhatsapp()));
+        return billing.updateSettings(principal(authentication), request.trialDays(), request.supportWhatsapp(),
+                request.expiredReadOnlyDays());
     }
 
     @GetMapping("/plans")

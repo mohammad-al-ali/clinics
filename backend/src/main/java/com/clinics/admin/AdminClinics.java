@@ -13,6 +13,7 @@ import com.clinics.identity.PasswordService;
 import com.clinics.identity.RegistrationService;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.LicenseStatus;
+import com.clinics.licensing.PlatformSettings;
 import com.clinics.licensing.Subscriptions;
 import com.clinics.shared.ApiException;
 
@@ -70,9 +71,11 @@ public class AdminClinics {
     private final AdminAuditLog audit;
     private final Subscriptions subscriptions;
     private final PasswordService passwords;
+    private final PlatformSettings settings;
 
     public AdminClinics(JdbcClient jdbc, LicenseService licenses, RegistrationService registrations, AdminAuditLog audit,
-                        Subscriptions subscriptions, PasswordService passwords) {
+                        Subscriptions subscriptions, PasswordService passwords, PlatformSettings settings) {
+        this.settings = settings;
         this.subscriptions = subscriptions;
         this.passwords = passwords;
         this.jdbc = jdbc;
@@ -86,8 +89,9 @@ public class AdminClinics {
     public List<Clinic> list() {
         Map<String, LicenseService.Stored> stored = licenses.storedAll();
         Instant now = Instant.now();
+        int graceDays = settings.get().expiredReadOnlyDays();
         return jdbc.sql(SELECT + "ORDER BY c.name, c.id LIMIT :limit").param("limit", MAX_LISTED)
-                .query(AdminClinics::row).list().stream().map(row -> clinic(row, stored.get(row.id()), now)).toList();
+                .query(AdminClinics::row).list().stream().map(row -> clinic(row, stored.get(row.id()), now, graceDays)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -123,12 +127,29 @@ public class AdminClinics {
     public Details changeLicense(AdminSessions.Principal admin, String clinicId, LicenseService.Change requested) {
         LicenseService.Change change = checked(requested);
         Clinic before = one(clinicId);
-        if (change.status() == LicenseStatus.REVOKED) AdminSessions.requireRecentSecondFactor(admin);
-        licenses.apply(clinicId, change, admin.adminId());
-        if (change.status() != LicenseStatus.TRIAL && change.status() != LicenseStatus.ACTIVE) subscriptions.cancelCodes(clinicId);
         LicenseStatus from = before.license().stored() == null ? null : before.license().stored().status();
+        // Revoking, and lifting a revocation, are the two moves that take or give back a clinic wholesale: same proof for both.
+        if (change.status() == LicenseStatus.REVOKED || from == LicenseStatus.REVOKED) AdminSessions.requireRecentSecondFactor(admin);
+        licenses.apply(clinicId, change, admin.adminId());
         audit.record(admin.adminId(), AdminAuditLog.Action.LICENSE_CHANGED, "clinic", clinicId, describe(from, change));
+        if (change.status() != LicenseStatus.TRIAL && change.status() != LicenseStatus.ACTIVE) {
+            int cancelled = subscriptions.cancelCodes(clinicId);
+            if (cancelled > 0) {
+                audit.record(admin.adminId(), AdminAuditLog.Action.ACTIVATION_CODE_CANCELLED, "clinic", clinicId,
+                        cancelled + " unused code(s) cancelled because the clinic was stopped");
+            }
+        }
         return get(clinicId);
+    }
+
+    /**
+     * Whoever gives a revoked clinic its use back, by activating it or by making it a code to enter, proves the second
+     * factor first, exactly as revoking does; otherwise a stolen administrator token could undo a revocation quietly.
+     */
+    @Transactional(readOnly = true)
+    public void requireStepUpToLift(AdminSessions.Principal admin, String clinicId) {
+        LicenseService.Stored stored = licenses.stored(clinicId).orElse(null);
+        if (stored != null && stored.status() == LicenseStatus.REVOKED) AdminSessions.requireRecentSecondFactor(admin);
     }
 
     /**
@@ -173,7 +194,7 @@ public class AdminClinics {
     private Clinic one(String clinicId) {
         Row row = jdbc.sql(SELECT + "WHERE c.id = :id").param("id", clinicId).query(AdminClinics::row).optional()
                 .orElseThrow(ApiException::notFound);
-        return clinic(row, licenses.stored(clinicId).orElse(null), Instant.now());
+        return clinic(row, licenses.stored(clinicId).orElse(null), Instant.now(), settings.get().expiredReadOnlyDays());
     }
 
     /** A date that sets when a trial or a licence ends must still be ahead; to end one now, choose EXPIRED or SUSPENDED. */
@@ -208,8 +229,8 @@ public class AdminClinics {
         return text.toString();
     }
 
-    private static Clinic clinic(Row row, LicenseService.Stored stored, Instant now) {
-        LicenseService.Effective effective = LicenseService.effective(stored, now);
+    private static Clinic clinic(Row row, LicenseService.Stored stored, Instant now, int expiredReadOnlyDays) {
+        LicenseService.Effective effective = LicenseService.effective(stored, now, expiredReadOnlyDays);
         Long daysLeft = effective.usable() && effective.endsAt() != null
                 ? Math.max(0, Math.ceilDiv(java.time.Duration.between(now, effective.endsAt()).toSeconds(), 86_400L)) : null;
         return new Clinic(row.id(), row.name(), row.timezone(), new Doctor(row.doctorName(), row.email(), row.phone()),

@@ -34,8 +34,8 @@ class Accounts {
     /**
      * Stores the account of a clinic's doctor. At least one of the email (lowercase ASCII) and the phone
      * (any spelling {@link PhoneNumbers} reads, else 400 INVALID_PHONE) is required; a blank one counts as
-     * absent. {@code name} is required (D63), so no new doctor is listed by a phone or an email. A taken phone answers 409 PHONE_TAKEN; a duplicate email fails
-     * with a data conflict. Call it inside the transaction that also stores the membership, so the two
+     * absent. {@code name} is required (D63), so no new doctor is listed by a phone or an email. A taken phone answers 409 PHONE_TAKEN; a duplicate email, or another
+     * spelling of the same mailbox ({@link EmailAddresses}), fails with a data conflict (409 DATA_CONFLICT). Call it inside the transaction that also stores the membership, so the two
      * commit together.
      */
     Created createDoctor(String rawEmail, String rawPhone, String pin, String name) {
@@ -70,9 +70,11 @@ class Accounts {
     private Created insert(String email, String phone, String name, String pin) {
         PinPolicy.require(pin, phone);
         String id = UUID.randomUUID().toString();
-        jdbc.sql("INSERT INTO accounts (id, email, display_name, phone, password_hash, created_at) "
-                + "VALUES (:id, :email, :name, :phone, :hash, :now)")
-                .param("id", id).param("email", email).param("name", name).param("phone", phone)
+        // The canonical e-mail is unique too, so another spelling of a taken mailbox fails like the same one (a DATA_CONFLICT).
+        jdbc.sql("INSERT INTO accounts (id, email, email_canonical, display_name, phone, password_hash, created_at) "
+                + "VALUES (:id, :email, :canonical, :name, :phone, :hash, :now)")
+                .param("id", id).param("email", email).param("canonical", email == null ? null : EmailAddresses.canonical(email))
+                .param("name", name).param("phone", phone)
                 .param("hash", passwords.encode(PinPolicy.normalise(pin))).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
         return new Created(id, email, phone);
     }

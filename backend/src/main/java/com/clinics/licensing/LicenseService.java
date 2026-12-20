@@ -1,5 +1,6 @@
 package com.clinics.licensing;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -24,32 +26,43 @@ import com.clinics.shared.ApiException;
 @Service
 public class LicenseService {
     private final JdbcClient jdbc;
+    private final PlatformSettings settings;
 
-    public LicenseService(JdbcClient jdbc) {
+    public LicenseService(JdbcClient jdbc, PlatformSettings settings) {
         this.jdbc = jdbc;
+        this.settings = settings;
     }
 
     /**
      * What the owner sets. {@code trialEndsAt} is required for TRIAL. {@code validUntil} may be null for ACTIVE
-     * (no end date). {@code enforcement} overrides the default of EXPIRED and SUSPENDED; a revoked clinic is always blocked.
+     * (no end date). {@code enforcement} overrides the default of EXPIRED (read-only for the owner's grace days, then
+     * blocked) and SUSPENDED (blocked); a revoked clinic is always blocked.
      */
     public record Change(LicenseStatus status, String plan, Instant trialEndsAt, Instant validUntil,
                          Enforcement enforcement, String reason) {}
 
     /**
      * What applies to a clinic now. {@code endsAt} is the date that ended or will end the current period, when there is one.
-     * {@code enforcement} is null while the licence is usable.
+     * {@code enforcement} is null while the licence is usable. {@code blocksAt} is when an expired clinic that is still
+     * read-only becomes blocked (the owner's expired-read-only days after it expired); it is absent for any other state,
+     * and for a licence whose enforcement the owner chose himself, which never changes by itself.
      */
     public record Effective(LicenseStatus status, @JsonInclude(JsonInclude.Include.NON_NULL) Instant endsAt,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) Enforcement enforcement) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) Enforcement enforcement,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) Instant blocksAt) {
+        public Effective(LicenseStatus status, Instant endsAt, Enforcement enforcement) {
+            this(status, endsAt, enforcement, null);
+        }
+
         public boolean usable() {
             return enforcement == null;
         }
     }
 
-    record Row(LicenseStatus status, Instant trialEndsAt, Instant validUntil, Enforcement enforcement) {}
+    /** {@code updatedAt} is when the owner last set the row: the start of the read-only period of an expiry with no date. */
+    record Row(LicenseStatus status, Instant trialEndsAt, Instant validUntil, Enforcement enforcement, Instant updatedAt) {}
 
-    /** The row as the owner last set it, for the administrator. What applies now is {@link #effective(Stored, Instant)}. */
+    /** The row as the owner last set it, for the administrator. What applies now is {@link #effective(Stored, Instant, int)}. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Stored(LicenseStatus status, String plan, Instant trialEndsAt, Instant validUntil, Enforcement enforcement,
                          Instant updatedAt) {}
@@ -82,10 +95,13 @@ public class LicenseService {
                 enforcement(rs.getString("enforcement")), instant(rs.getObject("updated_at", LocalDateTime.class)));
     }
 
-    /** What a stored licence means at {@code now}; a null one (a clinic with no row) is revoked. */
-    public static Effective effective(Stored stored, Instant now) {
+    /**
+     * What a stored licence means at {@code now}; a null one (a clinic with no row) is revoked. {@code expiredReadOnlyDays}
+     * is the owner's setting ({@link PlatformSettings.Settings}).
+     */
+    public static Effective effective(Stored stored, Instant now, int expiredReadOnlyDays) {
         return effective(Optional.ofNullable(stored).map(row -> new Row(row.status(), row.trialEndsAt(), row.validUntil(),
-                row.enforcement())), now);
+                row.enforcement(), row.updatedAt())), now, () -> expiredReadOnlyDays);
     }
 
     /** The clinic's licence changes, newest first. */
@@ -108,21 +124,25 @@ public class LicenseService {
 
     /** Computed from the stored row and the server's clock, never from the device's. */
     public Effective effective(String clinicId) {
-        return effective(row(clinicId, false), Instant.now());
+        // The setting is read only when an expiry needs it, so a clinic that may work costs no extra query.
+        return effective(row(clinicId, false), Instant.now(), () -> settings.get().expiredReadOnlyDays());
     }
 
-    static Effective effective(Optional<Row> stored, Instant now) {
+    static Effective effective(Optional<Row> stored, Instant now, IntSupplier expiredReadOnlyDays) {
         if (stored.isEmpty()) return new Effective(LicenseStatus.REVOKED, null, Enforcement.BLOCK);
         Row row = stored.get();
         return switch (row.status()) {
             case TRIAL -> ended(row.trialEndsAt(), now)
-                    ? unusable(LicenseStatus.EXPIRED, row.trialEndsAt(), row.enforcement())
+                    ? expired(row.trialEndsAt(), row.trialEndsAt(), row.enforcement(), now, expiredReadOnlyDays)
                     : new Effective(LicenseStatus.TRIAL, row.trialEndsAt(), null);
             case ACTIVE -> ended(row.validUntil(), now)
-                    ? unusable(LicenseStatus.EXPIRED, row.validUntil(), row.enforcement())
+                    ? expired(row.validUntil(), row.validUntil(), row.enforcement(), now, expiredReadOnlyDays)
                     : new Effective(LicenseStatus.ACTIVE, row.validUntil(), null);
-            case EXPIRED -> unusable(LicenseStatus.EXPIRED, row.validUntil(), row.enforcement());
-            case SUSPENDED -> unusable(LicenseStatus.SUSPENDED, row.validUntil(), row.enforcement());
+            // Set by hand (or a clinic registered with no trial): without a date, it expired when the owner set it.
+            case EXPIRED -> expired(row.validUntil(), row.validUntil() != null ? row.validUntil() : row.updatedAt(),
+                    row.enforcement(), now, expiredReadOnlyDays);
+            case SUSPENDED -> new Effective(LicenseStatus.SUSPENDED, row.validUntil(),
+                    row.enforcement() != null ? row.enforcement() : Enforcement.BLOCK);
             case REVOKED -> new Effective(LicenseStatus.REVOKED, null, Enforcement.BLOCK);
         };
     }
@@ -131,10 +151,17 @@ public class LicenseService {
         return end != null && !end.isAfter(now);
     }
 
-    /** An expired clinic is read-only (D48) and a suspended one is blocked, unless the owner chose otherwise. */
-    private static Effective unusable(LicenseStatus status, Instant endsAt, Enforcement override) {
-        Enforcement defaultFor = status == LicenseStatus.SUSPENDED ? Enforcement.BLOCK : Enforcement.READ_ONLY;
-        return new Effective(status, endsAt, override != null ? override : defaultFor);
+    /**
+     * An expired clinic is read-only (D48) for the owner's number of days after {@code since}, then blocked. A licence
+     * whose enforcement the owner chose himself keeps it: that choice never changes with time. With no date to count
+     * from (which a stored row always has), the clinic is blocked rather than left read-only forever.
+     */
+    private static Effective expired(Instant endsAt, Instant since, Enforcement override, Instant now, IntSupplier days) {
+        if (override != null) return new Effective(LicenseStatus.EXPIRED, endsAt, override);
+        if (since == null) return new Effective(LicenseStatus.EXPIRED, endsAt, Enforcement.BLOCK);
+        Instant blocksAt = since.plus(Duration.ofDays(days.getAsInt()));
+        if (!now.isBefore(blocksAt)) return new Effective(LicenseStatus.EXPIRED, endsAt, Enforcement.BLOCK);
+        return new Effective(LicenseStatus.EXPIRED, endsAt, Enforcement.READ_ONLY, blocksAt);
     }
 
     /**
@@ -178,12 +205,13 @@ public class LicenseService {
     }
 
     private Optional<Row> row(String clinicId, boolean forUpdate) {
-        return jdbc.sql("SELECT status, trial_ends_at, valid_until, enforcement FROM clinic_license WHERE clinic_id = :clinic"
+        return jdbc.sql("SELECT status, trial_ends_at, valid_until, enforcement, updated_at FROM clinic_license WHERE clinic_id = :clinic"
                         + (forUpdate ? " FOR UPDATE" : ""))
                 .param("clinic", clinicId)
                 .query((rs, row) -> new Row(LicenseStatus.valueOf(rs.getString("status")),
                         instant(rs.getObject("trial_ends_at", LocalDateTime.class)), instant(rs.getObject("valid_until", LocalDateTime.class)),
-                        rs.getString("enforcement") == null ? null : Enforcement.valueOf(rs.getString("enforcement"))))
+                        rs.getString("enforcement") == null ? null : Enforcement.valueOf(rs.getString("enforcement")),
+                        instant(rs.getObject("updated_at", LocalDateTime.class))))
                 .optional();
     }
 

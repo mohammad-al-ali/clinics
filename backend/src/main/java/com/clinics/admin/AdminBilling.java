@@ -29,10 +29,12 @@ public class AdminBilling {
     }
 
     @Transactional
-    public PlatformSettings.Settings updateSettings(AdminSessions.Principal admin, PlatformSettings.Settings wanted) {
-        PlatformSettings.Settings saved = settings.update(wanted);
+    public PlatformSettings.Settings updateSettings(AdminSessions.Principal admin, Integer trialDays, String supportWhatsapp,
+                                                    Integer expiredReadOnlyDays) {
+        PlatformSettings.Settings saved = settings.update(trialDays, supportWhatsapp, expiredReadOnlyDays);
         audit.record(admin.adminId(), AdminAuditLog.Action.SETTINGS_CHANGED, "settings", null,
-                "trial " + saved.trialDays() + " days; support " + saved.supportWhatsapp());
+                "trial " + saved.trialDays() + " days; support " + saved.supportWhatsapp()
+                        + "; expired read-only " + saved.expiredReadOnlyDays() + " days");
         return saved;
     }
 
@@ -57,6 +59,7 @@ public class AdminBilling {
     /** Activates the clinic on a plan now and records the amount. */
     @Transactional
     public AdminClinics.Details activate(AdminSessions.Principal admin, String clinicId, Subscriptions.Terms terms) {
+        clinics.requireStepUpToLift(admin, clinicId);
         Subscriptions.Payment payment = subscriptions.activate(clinicId, terms, admin.adminId());
         audit.record(admin.adminId(), AdminAuditLog.Action.CLINIC_ACTIVATED, "clinic", clinicId,
                 "plan " + payment.planName() + "; " + payment.amount() + " " + payment.currency() + "; until " + payment.periodEnd());
@@ -66,6 +69,7 @@ public class AdminBilling {
     /** Makes a code for the clinic's doctor to enter. The code is in the answer only. */
     @Transactional
     public Subscriptions.IssuedCode issueCode(AdminSessions.Principal admin, String clinicId, Subscriptions.Terms terms) {
+        clinics.requireStepUpToLift(admin, clinicId);
         Subscriptions.IssuedCode issued = subscriptions.issueCode(clinicId, terms, admin.adminId());
         audit.record(admin.adminId(), AdminAuditLog.Action.ACTIVATION_CODE_CREATED, "clinic", clinicId,
                 "plan " + issued.plan().name() + "; " + issued.amount() + " " + issued.currency() + "; expires " + issued.expiresAt());

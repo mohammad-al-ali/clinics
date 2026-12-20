@@ -239,6 +239,38 @@ complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILEST
   so it is safe only when the application is reachable through the proxy alone (bind it to loopback or a private
   network) and the proxy replaces any `X-Forwarded-*` header the client sent. Otherwise a client could
   choose its own address and escape the per-address limit.
+  **What was checked (L4, `ClientAddressIntegrationTest`, real Tomcat):** `getRemoteAddr()` is the `X-Forwarded-For` value,
+  not the proxy's own address, and when the header holds a chain (`a, b`) the application takes the **left** element,
+  which is the one a client can choose. So the sign-in and registration address limits are only as good as the
+  proxy: in `deploy/pilot` the application publishes no port and shares only the `frontend` network with Caddy, which
+  by its documented default replaces `X-Forwarded-For` from an untrusted client with the peer's address; that Caddy
+  behaviour was **not run or verified here** (no Docker on this machine). To remove the doubt, set it explicitly in
+  the Caddyfile (`reverse_proxy app:8080 { header_up X-Forwarded-For {remote_host} }`), which overwrites whatever
+  the client sent. The code is left unchanged on purpose: trusting only the known proxy (Tomcat's remote-ip valve)
+  changes how the secure flag and host are read and cannot be tested without the proxy.
+- **Paths (L1).** The licence, membership, sign-in-lock and registration filters used to test the raw text of the URI, so
+  `/%61pi/patients` (which Tomcat and Spring MVC route as `/api/patients`) skipped all four: a stopped clinic's member read
+  patient data, and the sign-in lock did not apply (both shown over real HTTP by `EncodedPathIntegrationTest` before the fix).
+  They now decide on the decoded path (`ApiPaths`), and a filter ahead of the security chains answers 400 `INVALID_PATH` to any
+  `/api` or `/admin` path with an encoded character. No client needs one: ids are UUIDs and tooth numbers, and search text and
+  dates travel in the query string, which stays free to be encoded.
+- **Licence enforcement.** An expired clinic (a trial or paid period that ended, or EXPIRED set by the owner) is read-only for
+  `expiredReadOnlyDays` after that date (default 30, set at `PUT /admin/api/settings`, 0 blocks at once) and then blocked.
+  SUSPENDED and REVOKED are blocked at once. An enforcement the owner set on the clinic itself is kept as it is. A blocked
+  clinic reaches only the exact account routes in `LicenseFilter.OPEN` (CSRF token, register, login, logout, `me`, activation
+  code, password, photo, health); any other route, `/api/auth/*` included, answers the licence's 403. A read-only clinic is
+  refused every POST, the assistant's included, although the assistant writes nothing. `GET /api/auth/me` shows `blocksAt`
+  while the clinic is read-only.
+- **One person, one trial (L3).** `accounts.email_canonical` (V26, unique) holds the e-mail in canonical form (lower case, `+tag`
+  removed on every domain, dots removed on gmail.com and googlemail.com read as gmail.com). Registration is refused with the
+  same 409 as the identical address (`DATA_CONFLICT` for an e-mail, `PHONE_TAKEN` for a phone, whose normalised form was
+  already unique) when it matches an account of any clinic in any licence state. Sign-in uses the address as typed. The V26
+  backfill cannot fail on existing near-duplicates: the oldest account keeps the canonical value, later ones keep NULL and
+  still sign in. Nothing verifies a phone or a mailbox, so a different real number or mailbox gets a new trial.
+- **Lifting a revocation.** Activating or issuing a code for a REVOKED clinic, and setting a REVOKED clinic to any other status,
+  need a second factor proven in the last five minutes, like revoking. Stopping a clinic that had unused activation codes
+  records `ACTIVATION_CODE_CANCELLED` in the administrator's audit; a doctor entering a code records `LICENSE_ACTIVATED`
+  (target: the payment) in the clinic's audit.
 - **Audit trail**: signing in and out, creating and opening a patient (and their medical history), booking, recording
   a visit, uploading and downloading a file, and changing a password are recorded, with the ones from 1.1 to 1.3.
   Events hold the acting account, the record's id, and the time, never patient data or search text. The doctor
@@ -262,7 +294,8 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   `PUT /admin/api/clinics/{id}/license` (activate, extend, trial, suspend, expire, revoke). A change applies to the
   clinic's next request and deletes nothing. Revoking needs `POST /admin/api/auth/step-up` in the last five minutes.
   These routes return who a clinic is and its licence, never patient, appointment, visit, or money records.
-- **Settings, plans, activation (D81):** `GET`/`PUT /admin/api/settings` (trial days, support WhatsApp number);
+- **Settings, plans, activation (D81):** `GET`/`PUT /admin/api/settings` (trial days, support WhatsApp number, and
+  `expiredReadOnlyDays`, how long an expired clinic stays read-only before it is blocked; leave it out to keep it);
   `GET`/`POST /admin/api/plans` and `PUT /admin/api/plans/{id}` (name, days, price in SYP or USD);
   `POST /admin/api/clinics/{id}/activation` activates on a plan now and records the amount (the plan's price, or
   the amount sent); `POST /admin/api/clinics/{id}/activation-codes` returns a one-time code for that clinic, valid

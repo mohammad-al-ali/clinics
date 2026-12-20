@@ -65,7 +65,7 @@ class AdminBillingIntegrationTest {
             jdbc.update("DELETE FROM " + table);
         }
         jdbc.update("UPDATE admin_audit_head SET hash = ?", "0".repeat(64));
-        jdbc.update("UPDATE platform_settings SET trial_days = 14, support_whatsapp = '+963935200536'");
+        jdbc.update("UPDATE platform_settings SET trial_days = 14, support_whatsapp = '+963935200536', expired_read_only_days = 30");
         bootstrap.run(null);
 
         String enrolling = login().path("token").asString();
@@ -111,6 +111,31 @@ class AdminBillingIntegrationTest {
                 .isEqualTo("EXPIRED");
         createPatient(untried, 403);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit WHERE action = 'SETTINGS_CHANGED'", Long.class)).isEqualTo(2);
+    }
+
+    @Test
+    void theOwnerSetsHowLongAnExpiredClinicStaysReadOnlyAndTheChangeAppliesToClinicsAlreadyExpired() throws Exception {
+        assertThat(body(expect(200, authed(get("/admin/api/settings"), token))).path("expiredReadOnlyDays").asInt()).isEqualTo(30);
+        Clinic clinic = register();
+        jdbc.update("UPDATE clinic_license SET trial_ends_at = UTC_TIMESTAMP(6) - INTERVAL 8 DAY WHERE clinic_id = ?", clinic.id);
+        assertThat(body(createPatient(clinic, 403)).path("code").asString()).as("inside the 30 days").isEqualTo("LICENSE_READ_ONLY");
+
+        JsonNode saved = body(expect(200, admin(put("/admin/api/settings"),
+                Map.of("trialDays", 14, "supportWhatsapp", "+963935200536", "expiredReadOnlyDays", 7))));
+        assertThat(saved.path("expiredReadOnlyDays").asInt()).isEqualTo(7);
+        MvcResult blocked = mvc.perform(get("/api/patients").session(clinic.doctor)).andReturn();
+        assertThat(blocked.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(blocked).path("code").asString()).isEqualTo("LICENSE_BLOCKED");
+        JsonNode adminView = body(expect(200, authed(get("/admin/api/clinics/" + clinic.id), token))).path("clinic").path("license").path("effective");
+        assertThat(adminView.path("enforcement").asString()).isEqualTo("BLOCK");
+
+        // Leaving the field out keeps it, and a longer period reopens the reading.
+        expect(200, admin(put("/admin/api/settings"), Map.of("trialDays", 14, "supportWhatsapp", "+963935200536")));
+        assertThat(jdbc.queryForObject("SELECT expired_read_only_days FROM platform_settings", Integer.class)).isEqualTo(7);
+        expect(200, admin(put("/admin/api/settings"), Map.of("trialDays", 14, "supportWhatsapp", "+963935200536", "expiredReadOnlyDays", 10)));
+        expect(200, get("/api/patients").session(clinic.doctor));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit WHERE action = 'SETTINGS_CHANGED' AND details LIKE '%expired read-only 10 days'",
+                Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -271,7 +296,9 @@ class AdminBillingIntegrationTest {
         Clinic clinic = register();
         List<Map<String, Object>> badSettings = List.of(Map.of("trialDays", -1, "supportWhatsapp", "+963935200536"),
                 Map.of("trialDays", 366, "supportWhatsapp", "+963935200536"), Map.of("trialDays", 14, "supportWhatsapp", "0935200536"),
-                Map.of("trialDays", 14));
+                Map.of("trialDays", 14),
+                Map.of("trialDays", 14, "supportWhatsapp", "+963935200536", "expiredReadOnlyDays", -1),
+                Map.of("trialDays", 14, "supportWhatsapp", "+963935200536", "expiredReadOnlyDays", 366));
         for (Map<String, Object> request : badSettings) {
             assertThat(mvc.perform(admin(put("/admin/api/settings"), request)).andReturn().getResponse().getStatus())
                     .as(request.toString()).isEqualTo(400);
