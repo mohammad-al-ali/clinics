@@ -132,6 +132,8 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/diagnosis/**", "/api/patients/*/diagnosis-forms",
                             "/api/patients/*/diagnosis-forms/**")
                         .access(anyOf(clinics, VISITS_READ, VISITS_WRITE))
+                    .requestMatchers("/api/patients/*/treatment-plan", "/api/patients/*/treatment-plan/**")
+                        .access(anyOf(clinics, VISITS_READ, VISITS_WRITE))
                     .requestMatchers("/api/prescriptions/**", "/api/patients/*/prescriptions",
                             "/api/patients/*/prescriptions/**")
                         .access(anyOf(clinics, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE))

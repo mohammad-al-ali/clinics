@@ -77,6 +77,7 @@ class ContractTest {
                 Map.entry("ToothState", com.clinics.dental.ToothState.class),
                 Map.entry("ToothSurface", com.clinics.dental.ToothSurface.class),
                 Map.entry("SyncKind", com.clinics.sync.SyncLog.Kind.class),
+                Map.entry("PlanStatus", com.clinics.plan.PlanStatus.class),
                 Map.entry("MedicalQuestion", MedicalInterview.Question.class),
                 Map.entry("MedicalStep", MedicalInterview.Step.class),
                 Map.entry("MedicalStepState", MedicalInterview.StepState.class),
@@ -106,6 +107,10 @@ class ContractTest {
         // medicine class, and step is in the contract.
         assertThat((List<String>) schemas.get("ToothState").get("x-needs-treatment")).containsExactlyElementsOf(
                 Arrays.stream(com.clinics.dental.ToothState.values()).filter(com.clinics.dental.ToothState::needsTreatment)
+                        .map(Enum::name).toList());
+        // Treatment plan (D90): the statuses whose estimates make up the remaining total.
+        assertThat((List<String>) schemas.get("PlanStatus").get("x-pending")).containsExactlyElementsOf(
+                Arrays.stream(com.clinics.plan.PlanStatus.values()).filter(com.clinics.plan.PlanStatus::pending)
                         .map(Enum::name).toList());
         // Diagnosis templates (D87): the field types are written in lower case in the template's JSON.
         assertThat((List<String>) schemas.get("DiagnosisFieldType").get("enum")).containsExactlyElementsOf(

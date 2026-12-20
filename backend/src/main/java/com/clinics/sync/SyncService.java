@@ -16,6 +16,7 @@ import java.util.Set;
 import com.clinics.dental.ToothChartService;
 import com.clinics.diagnosis.DiagnosisService;
 import com.clinics.identity.Actor;
+import com.clinics.identity.Permission;
 import com.clinics.prescriptions.PrescriptionService;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.MedicalInterview;
@@ -82,6 +83,17 @@ public class SyncService {
     public record SyncPrescription(String id, String patientId, String visitId, long number, String status,
             Instant issuedAt, Instant cancelledAt, String cancelReason, String note, List<PrescriptionService.Line> lines) {}
 
+    /** An estimate; present only when the caller holds FINANCE_READ (D33). */
+    public record SyncEstimate(String amount, String currency) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SyncPlanItem(String id, String tooth, String procedure, String description, String status,
+            SyncEstimate estimate, String note, int sortOrder, String visitId, long version, Instant createdAt,
+            Instant updatedAt) {}
+
+    /** All the treatment plan items of one patient; like the chart it is identified by the patient's id. */
+    public record SyncTreatmentPlan(String patientId, List<SyncPlanItem> items) {}
+
     public record SyncProcedure(String description, String toothCode) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -97,7 +109,8 @@ public class SyncService {
     public record Changes(long cursor, boolean more, List<String> kinds, Instant serverTime, List<SyncPatient> patients,
             List<SyncAppointment> appointments, List<SyncMedicalHistory> medicalHistories, List<SyncVisit> visits,
             List<SyncLedgerEntry> ledgerEntries, List<SyncToothChart> toothCharts,
-            List<SyncDiagnosisForms> diagnosisForms, List<SyncPrescription> prescriptions) {}
+            List<SyncDiagnosisForms> diagnosisForms, List<SyncPrescription> prescriptions,
+            List<SyncTreatmentPlan> treatmentPlans) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Page(String kind, long cursor, List<?> items, String next) {}
@@ -137,15 +150,17 @@ public class SyncService {
         var ids = new HashMap<Kind, Set<String>>();
         for (Row row : rows) ids.computeIfAbsent(Kind.valueOf(row.entity()), k -> new LinkedHashSet<>()).add(row.id());
         boolean doctor = actor.clinicDoctor();
+        boolean finance = actor.can(Permission.FINANCE_READ);
         return new Changes(cursor, more, names, Instant.now(),
-                fetch(allowed, Kind.PATIENT, clinic, doctor, ids, SyncPatient.class),
-                fetch(allowed, Kind.APPOINTMENT, clinic, doctor, ids, SyncAppointment.class),
-                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, ids, SyncMedicalHistory.class),
-                fetch(allowed, Kind.VISIT, clinic, doctor, ids, SyncVisit.class),
-                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, ids, SyncLedgerEntry.class),
-                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, ids, SyncToothChart.class),
-                fetch(allowed, Kind.DIAGNOSIS_FORM, clinic, doctor, ids, SyncDiagnosisForms.class),
-                fetch(allowed, Kind.PRESCRIPTION, clinic, doctor, ids, SyncPrescription.class));
+                fetch(allowed, Kind.PATIENT, clinic, doctor, finance, ids, SyncPatient.class),
+                fetch(allowed, Kind.APPOINTMENT, clinic, doctor, finance, ids, SyncAppointment.class),
+                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, finance, ids, SyncMedicalHistory.class),
+                fetch(allowed, Kind.VISIT, clinic, doctor, finance, ids, SyncVisit.class),
+                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, finance, ids, SyncLedgerEntry.class),
+                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, finance, ids, SyncToothChart.class),
+                fetch(allowed, Kind.DIAGNOSIS_FORM, clinic, doctor, finance, ids, SyncDiagnosisForms.class),
+                fetch(allowed, Kind.PRESCRIPTION, clinic, doctor, finance, ids, SyncPrescription.class),
+                fetch(allowed, Kind.TREATMENT_PLAN, clinic, doctor, finance, ids, SyncTreatmentPlan.class));
     }
 
     /**
@@ -157,7 +172,8 @@ public class SyncService {
         actor.require(kind.reads());
         String clinic = actor.clinicId();
         long cursor = newest(clinic);
-        List<?> items = query(kind, clinic, actor.clinicDoctor(), null, after == null ? "" : after, limit + 1);
+        List<?> items = query(kind, clinic, actor.clinicDoctor(), actor.can(Permission.FINANCE_READ), null,
+                after == null ? "" : after, limit + 1);
         String next = null;
         if (items.size() > limit) {
             items = items.subList(0, limit);
@@ -172,12 +188,13 @@ public class SyncService {
     }
 
     /** Null, so it is left out of the answer, for a kind the caller may not read. */
-    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, boolean doctor, Map<Kind, Set<String>> ids,
-            Class<T> type) {
+    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, boolean doctor, boolean finance,
+            Map<Kind, Set<String>> ids, Class<T> type) {
         if (!allowed.contains(kind)) return null;
         Set<String> wanted = ids.get(kind);
         if (wanted == null) return List.of();
-        return query(kind, clinic, doctor, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast).toList();
+        return query(kind, clinic, doctor, finance, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast)
+                .toList();
     }
 
     private static String idOf(Object item) {
@@ -190,15 +207,18 @@ public class SyncService {
             case SyncToothChart value -> value.patientId();
             case SyncDiagnosisForms value -> value.patientId();
             case SyncPrescription value -> value.id();
+            case SyncTreatmentPlan value -> value.patientId();
             default -> throw new IllegalStateException("Not a synced item.");
         };
     }
 
     /**
      * Rows of one kind, either the given ids or the ones after an id, always in id order. A sensitive medical
-     * condition is named only when {@code doctor} (the clinic's doctor) is reading (D80).
+     * condition is named only when {@code doctor} (the clinic's doctor) is reading (D80), and an estimate of the
+     * treatment plan is read from the database only when {@code finance} (FINANCE_READ) is held (D33).
      */
-    private List<?> query(Kind kind, String clinic, boolean doctor, List<String> ids, String after, int limit) {
+    private List<?> query(Kind kind, String clinic, boolean doctor, boolean finance, List<String> ids, String after,
+            int limit) {
         String key = kind == Kind.MEDICAL_HISTORY ? "patient_id" : "id";
         String where = "WHERE clinic_id = :clinic AND " + (ids != null ? key + " IN (:ids)" : key + " > :after")
                 + (ids == null ? scope(kind) : "") + " ORDER BY " + key + " LIMIT :limit";
@@ -234,6 +254,7 @@ public class SyncService {
             case TOOTH_CHART -> toothCharts(clinic, ids, after, limit);
             case DIAGNOSIS_FORM -> diagnosisForms(clinic, ids, after, limit);
             case PRESCRIPTION -> prescriptions(clinic, where, ids, after, limit);
+            case TREATMENT_PLAN -> treatmentPlans(clinic, finance, ids, after, limit);
             case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
                     + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,
                     (rs, row) -> new SyncLedgerEntry(rs.getString("id"), rs.getString("patient_id"), rs.getString("kind"),
@@ -286,6 +307,34 @@ public class SyncService {
                         utc(rs.getObject("created_at", LocalDateTime.class)),
                         utc(rs.getObject("updated_at", LocalDateTime.class)))));
         return forms.entrySet().stream().map(entry -> new SyncDiagnosisForms(entry.getKey(), List.copyOf(entry.getValue())))
+                .toList();
+    }
+
+    private List<SyncTreatmentPlan> treatmentPlans(String clinic, boolean finance, List<String> ids, String after, int limit) {
+        String patients = ids != null ? "patient_id IN (:ids)" : "patient_id > :after";
+        List<String> wanted = run("SELECT DISTINCT patient_id FROM treatment_plan_items WHERE clinic_id = :clinic AND "
+                + patients + " ORDER BY patient_id LIMIT :limit", clinic, ids, after, limit,
+                (rs, row) -> rs.getString("patient_id"));
+        if (wanted.isEmpty()) return List.of();
+        var items = new LinkedHashMap<String, List<SyncPlanItem>>();
+        wanted.forEach(patient -> items.put(patient, new ArrayList<>()));
+        // Without FINANCE_READ the estimate is not even selected, so it cannot reach the answer by a slip.
+        String estimate = finance ? "estimate_amount, estimate_currency"
+                : "NULL AS estimate_amount, NULL AS estimate_currency";
+        jdbc.sql("SELECT id, patient_id, tooth, procedure_code, description, status, " + estimate + ", note, sort_order, "
+                        + "visit_id, version, created_at, updated_at FROM treatment_plan_items "
+                        + "WHERE clinic_id = :clinic AND patient_id IN (:ids) ORDER BY patient_id, sort_order, created_at, id")
+                .param("clinic", clinic).param("ids", wanted)
+                .query((RowCallbackHandler) rs -> items.get(rs.getString("patient_id")).add(new SyncPlanItem(
+                        rs.getString("id"), rs.getString("tooth"), rs.getString("procedure_code"),
+                        rs.getString("description"), rs.getString("status"),
+                        finance && rs.getBigDecimal("estimate_amount") != null
+                                ? new SyncEstimate(rs.getBigDecimal("estimate_amount").toPlainString(),
+                                        rs.getString("estimate_currency")) : null,
+                        rs.getString("note"), rs.getInt("sort_order"), rs.getString("visit_id"), rs.getLong("version"),
+                        utc(rs.getObject("created_at", LocalDateTime.class)),
+                        utc(rs.getObject("updated_at", LocalDateTime.class)))));
+        return items.entrySet().stream().map(entry -> new SyncTreatmentPlan(entry.getKey(), List.copyOf(entry.getValue())))
                 .toList();
     }
 

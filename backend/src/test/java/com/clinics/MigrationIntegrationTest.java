@@ -136,7 +136,8 @@ class MigrationIntegrationTest {
                     + "WHERE constraint_schema = DATABASE() AND referenced_table_name = 'accounts' ORDER BY table_name",
                     String.class)).containsExactly("account_photos", "audit_events", "clinic_memberships", "clinics", "diagnosis_form_history",
                     "diagnosis_forms", "diagnosis_forms", "ledger_entries", "patient_medical_history_revisions", "prescriptions", "prescriptions",
-                    "tooth_state_history", "tooth_states");
+                    "tooth_state_history", "tooth_states", "treatment_plan_item_history", "treatment_plan_items",
+                    "treatment_plan_items");
             String nobody = UUID.randomUUID().toString();
             assertThatThrownBy(() -> audit(jdbc, nobody)).isInstanceOf(DataIntegrityViolationException.class);
             assertThatThrownBy(() -> ledger(jdbc, nobody)).isInstanceOf(DataIntegrityViolationException.class);

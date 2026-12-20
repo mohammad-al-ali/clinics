@@ -33,7 +33,9 @@ public class AuditService {
         DIAGNOSIS_FORM_SAVED,
         // A prescription was issued (the target is its id; the version is how many allergy warnings were shown, 0 for
         // none) or cancelled (the target is its id, the version 0). Never the medicines or the reason.
-        PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED }
+        PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED,
+        // A treatment plan item was saved: the target is the patient, the version the item's new one. Never its wording or estimate.
+        TREATMENT_PLAN_SAVED }
 
     public static final int MAX_PAGE = 100;
 

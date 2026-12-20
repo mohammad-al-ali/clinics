@@ -18,7 +18,9 @@ public class SyncLog {
         PATIENT(Permission.PATIENTS_READ), APPOINTMENT(Permission.APPOINTMENTS_READ),
         MEDICAL_HISTORY(Permission.MEDICAL_READ), VISIT(Permission.VISITS_READ),
         LEDGER_ENTRY(Permission.FINANCE_READ), TOOTH_CHART(Permission.VISITS_READ),
-        DIAGNOSIS_FORM(Permission.VISITS_READ), PRESCRIPTION(Permission.PRESCRIPTIONS_READ);
+        DIAGNOSIS_FORM(Permission.VISITS_READ), PRESCRIPTION(Permission.PRESCRIPTIONS_READ),
+        // One item per patient holding the plan's items; the estimates are removed for a caller without FINANCE_READ.
+        TREATMENT_PLAN(Permission.VISITS_READ);
 
         private final Permission reads;
 

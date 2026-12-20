@@ -110,6 +110,7 @@ class StaffAccessIntegrationTest {
     @Autowired AppointmentService appointmentService;
     @Autowired DentalVisitService dentalVisitService;
     @Autowired com.clinics.prescriptions.PrescriptionService prescriptionService;
+    @Autowired com.clinics.plan.TreatmentPlanService treatmentPlanService;
     @Autowired AttachmentService attachmentService;
     @Autowired LedgerService ledgerService;
     @Autowired StatisticsService statisticsService;
@@ -145,6 +146,10 @@ class StaffAccessIntegrationTest {
     private static Map<String, Object> diagnosisForm() {
         return Map.of("templateId", DENTAL_TEMPLATE, "answers", Map.of("chiefComplaint", "ألم", "pain", "MILD"),
                 "version", 0, "complete", false);
+    }
+
+    private static Map<String, Object> planItem() {
+        return Map.of("description", "حشوة", "status", "PROPOSED", "sortOrder", 0, "version", 0);
     }
 
     private static Map<String, Object> prescriptionBody() {
@@ -277,6 +282,13 @@ class StaffAccessIntegrationTest {
         matrix.put("PUT /api/patients/{id}/diagnosis-forms/{formId}", new Operation(200, DOCTOR_ONLY,
                 f -> write(put("/api/patients/" + f.patient() + "/diagnosis-forms/" + UUID.randomUUID()), f,
                         diagnosisForm())));
+
+        // The treatment plan is read with VISITS_READ and written with VISITS_WRITE; money in it follows FINANCE_*.
+        matrix.put("GET /api/patients/{id}/treatment-plan", new Operation(200, EVERYONE,
+                f -> get("/api/patients/" + f.patient() + "/treatment-plan").session(f.caller().session())));
+        matrix.put("PUT /api/patients/{id}/treatment-plan/items/{itemId}", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/patients/" + f.patient() + "/treatment-plan/items/" + UUID.randomUUID()), f,
+                        planItem())));
 
         // Prescriptions: nobody but the doctor holds a key in the secretary preset or its finance extension.
         matrix.put("POST /api/patients/{id}/prescriptions", new Operation(201, DOCTOR_ONLY,
@@ -722,6 +734,8 @@ class StaffAccessIntegrationTest {
         expect(200, write(put("/api/patients/" + foreign.patient() + "/medical-history"), theirs.doctor(),
                 Map.of("conditions", List.of("DIABETES"), "version", 0)));
         String p = "/api/patients/" + foreign.patient();
+        String foreignItem = UUID.randomUUID().toString();
+        expect(200, write(put(p + "/treatment-plan/items/" + foreignItem), theirs.doctor(), planItem()));
         String a = "/api/appointments/" + foreign.appointment();
         String day = today().plusDays(3).toString();
         var patientFields = Map.of("name", "اسم", "phone", "0", "sex", "MALE", "birthDate", "1990-01-01", "version", 0);
@@ -753,6 +767,12 @@ class StaffAccessIntegrationTest {
                         f -> write(put(p + "/diagnosis-forms/" + UUID.randomUUID()), f, diagnosisForm())),
                 new Foreign("overwrite their diagnosis form", Set.of(Permission.VISITS_WRITE),
                         f -> write(put(p + "/diagnosis-forms/" + foreign.form()), f, diagnosisForm())),
+                new Foreign("read treatment plan", Set.of(Permission.VISITS_READ),
+                        f -> get(p + "/treatment-plan").session(f.caller().session())),
+                new Foreign("save treatment plan item", Set.of(Permission.VISITS_WRITE),
+                        f -> write(put(p + "/treatment-plan/items/" + UUID.randomUUID()), f, planItem())),
+                new Foreign("overwrite their treatment plan item", Set.of(Permission.VISITS_WRITE),
+                        f -> write(put(p + "/treatment-plan/items/" + foreignItem), f, planItem())),
                 new Foreign("list prescriptions", Set.of(Permission.PRESCRIPTIONS_READ),
                         f -> get(p + "/prescriptions").session(f.caller().session())),
                 new Foreign("read prescription", Set.of(Permission.PRESCRIPTIONS_READ),
@@ -840,7 +860,7 @@ class StaffAccessIntegrationTest {
         Set<String> withoutCaller = Set.of("PatientService.requireExists");
         var checked = new ArrayList<String>();
         for (Object service : List.of(patientService, medicalHistoryService, appointmentService, dentalVisitService, prescriptionService,
-                attachmentService, ledgerService, statisticsService, assistantService, staff)) {
+                treatmentPlanService, attachmentService, ledgerService, statisticsService, assistantService, staff)) {
             Class<?> type = ClassUtils.getUserClass(service);
             for (Method method : type.getDeclaredMethods()) {
                 String name = type.getSimpleName() + "." + method.getName();

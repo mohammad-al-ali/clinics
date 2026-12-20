@@ -47,6 +47,7 @@ tags:
   - name: Dental visits
   - name: Tooth chart
   - name: Diagnosis forms
+  - name: Treatment plan
   - name: Prescriptions
   - name: Finance
   - name: Statistics
@@ -911,6 +912,84 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DiagnosisForm'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/patients/{id}/treatment-plan:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getTreatmentPlan
+      tags: [Treatment plan]
+      description: >-
+        Requires VISITS_READ and a patient of the caller's clinic. The patient's plan (D90): its items ordered by sortOrder,
+        then by when each was created, at most 200, and how many items are in each status (counts, not financial). An
+        item's estimate and the totals are financial (D33): they are present only for a caller who also holds
+        FINANCE_READ. For anyone else (a secretary, a nurse) every item comes without estimate and the answer has no
+        totals. The totals are computed by the server per currency with exact decimals: remaining is the sum of the
+        estimates of the items that are not DONE and not DECLINED (PROPOSED, ACCEPTED, IN_PROGRESS), and done the sum of
+        the DONE ones; DECLINED items count in neither. An item without an estimate adds nothing. Both currencies are
+        always listed, with 0.00 when there is nothing.
+      responses:
+        '200':
+          description: The plan, or an empty list of items with every count 0.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TreatmentPlan'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/treatment-plan/items/{itemId}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {in: path, name: itemId, required: true, description: 'Chosen by the device when the item is first saved.', schema: {type: string, format: uuid}}
+    put:
+      operationId: saveTreatmentPlanItem
+      tags: [Treatment plan]
+      description: >-
+        Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF. Creates the item (version 0) or replaces it
+        (the version last read); the id in the path is the item's id, chosen by the device. There is one plan per
+        patient and no delete: a mistaken or refused item is saved as DECLINED. Statuses move freely in any direction.
+        The tooth, when given, is an FDI code (400 otherwise), the procedure one of VisitProcedure, the description is
+        required (1 to 120 characters after stripping), the note up to 300, and sortOrder 0 to 1000000 (items are
+        shown in this order; reordering is one save per moved item). A visitId must be a visit of the same patient in the
+        same clinic, else 404; a request without visitId clears the link. A patient's plan holds at most 200 items (a new
+        one beyond that is 400). Another version is a 409 STALE_VERSION, unless the request is the same as what is
+        stored, which returns the stored item so a device that lost the answer can repeat it. An id used by another
+        patient's item or another clinic's is a 409 IDEMPOTENCY_CONFLICT. Every save is kept in the item's history and
+        recorded as an audit event (TREATMENT_PLAN_SAVED) with the patient's id and the item's version, never its wording
+        or its estimate.
+
+        The estimate is money (D33). A caller who holds FINANCE_WRITE and FINANCE_READ sets it with estimate, and clears
+        it by sending none or null (the request replaces the whole item). A caller without FINANCE_WRITE may not set or
+        change it: a request that carries an estimate other than the stored one, or any estimate on a new item, is a 403
+        ACCESS_DENIED and nothing is saved; the only estimate such a caller may send is the stored one, echoed back unchanged,
+        and only if the caller holds FINANCE_READ (to a caller without it every estimate is refused, so an answer never
+        tells a guess from the truth). A request without an estimate from such a caller, or from one who holds
+        FINANCE_WRITE but not FINANCE_READ, keeps the stored estimate untouched. The answer carries the estimate only for a
+        caller who holds FINANCE_READ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TreatmentPlanItemInput'}
+            example:
+              tooth: '36'
+              procedure: ROOT_CANAL
+              description: 'معالجة جذور'
+              status: PROPOSED
+              estimate: {amount: '250000', currency: SYP}
+              note: 'بعد تهدئة الالتهاب'
+              sortOrder: 0
+              version: 0
+      responses:
+        '200':
+          description: The item as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TreatmentPlanItem'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -2866,7 +2945,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -3120,6 +3199,101 @@ components:
       properties:
         patientId: {type: string, format: uuid}
         forms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForm'}}
+    PlanStatus:
+      type: string
+      description: >-
+        Where a treatment plan item stands. The doctor moves it freely in any direction; an item is never deleted, a
+        mistaken or refused one is DECLINED. The pending statuses (x-pending) are the ones whose estimates make up the
+        remaining total.
+      enum: [PROPOSED, ACCEPTED, IN_PROGRESS, DONE, DECLINED]
+      x-pending: [PROPOSED, ACCEPTED, IN_PROGRESS]
+    TreatmentPlanItemInput:
+      type: object
+      additionalProperties: false
+      required: [description, status, sortOrder, version]
+      properties:
+        tooth: {type: string, nullable: true, pattern: '^([1-4][1-8]|[5-8][1-5])$', description: 'FDI code, or none for a general scope.'}
+        procedure: {allOf: [{$ref: '#/components/schemas/VisitProcedure'}], nullable: true}
+        description: {type: string, minLength: 1, maxLength: 120, description: 'Required, in Arabic, stripped.'}
+        status: {$ref: '#/components/schemas/PlanStatus'}
+        estimate:
+          allOf: [{$ref: '#/components/schemas/Money'}]
+          nullable: true
+          description: 'Financial (D33): only a caller with FINANCE_WRITE sets or changes it; see saveTreatmentPlanItem for what the others may send.'
+        note: {type: string, nullable: true, maxLength: 300}
+        sortOrder: {type: integer, minimum: 0, maximum: 1000000, description: 'Items are shown by this number, then by when they were created.'}
+        visitId: {type: string, format: uuid, nullable: true, description: 'A visit of the same patient in the same clinic, the one that did the work.'}
+        version: {type: integer, format: int64, minimum: 0, description: '0 for a new item, then the version last read.'}
+    TreatmentPlanItem:
+      type: object
+      description: Null fields are absent. estimate is absent for a caller without FINANCE_READ, and also when the item has none.
+      required: [id, description, status, sortOrder, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        tooth: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}
+        procedure: {$ref: '#/components/schemas/VisitProcedure'}
+        description: {type: string, maxLength: 120}
+        status: {$ref: '#/components/schemas/PlanStatus'}
+        estimate: {$ref: '#/components/schemas/Money'}
+        note: {type: string, maxLength: 300}
+        sortOrder: {type: integer}
+        visitId: {type: string, format: uuid}
+        version: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    TreatmentPlanCurrencyTotal:
+      type: object
+      required: [currency, remaining, done]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        remaining: {type: string, description: 'Exact decimal text with two decimals: the estimates of the items that are not DONE and not DECLINED.'}
+        done: {type: string, description: 'Exact decimal text with two decimals: the estimates of the DONE items.'}
+    TreatmentPlanTotals:
+      type: object
+      required: [byCurrency]
+      properties:
+        byCurrency: {type: array, description: 'Both currencies, SYP then USD; each has its own total and nothing is converted.', items: {$ref: '#/components/schemas/TreatmentPlanCurrencyTotal'}}
+    TreatmentPlan:
+      type: object
+      required: [items, counts]
+      properties:
+        items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/TreatmentPlanItem'}}
+        counts:
+          type: object
+          description: How many items are in each status; every status is listed. Not financial, so every reader gets it.
+          additionalProperties: {type: integer, minimum: 0}
+        totals:
+          allOf: [{$ref: '#/components/schemas/TreatmentPlanTotals'}]
+          description: Financial (D33). Present only for a caller who holds FINANCE_READ.
+    SyncEstimate:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+    SyncPlanItem:
+      type: object
+      required: [id, description, status, sortOrder, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        tooth: {type: string}
+        procedure: {$ref: '#/components/schemas/VisitProcedure'}
+        description: {type: string}
+        status: {$ref: '#/components/schemas/PlanStatus'}
+        estimate: {allOf: [{$ref: '#/components/schemas/SyncEstimate'}], description: 'Present only when the caller holds FINANCE_READ (D33); it is not even read from the database otherwise.'}
+        note: {type: string}
+        sortOrder: {type: integer}
+        visitId: {type: string, format: uuid}
+        version: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncTreatmentPlan:
+      type: object
+      description: All the treatment plan items of one patient, identified by the patient's id, in plan order.
+      required: [patientId, items]
+      properties:
+        patientId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/SyncPlanItem'}}
     PrescriptionLineInput:
       type: object
       required: [medicine]
@@ -3204,7 +3378,7 @@ components:
         lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION, TREATMENT_PLAN]
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -3297,6 +3471,7 @@ components:
               - {$ref: '#/components/schemas/SyncToothChart'}
               - {$ref: '#/components/schemas/SyncDiagnosisForms'}
               - {$ref: '#/components/schemas/SyncPrescription'}
+              - {$ref: '#/components/schemas/SyncTreatmentPlan'}
         next: {type: string}
     SyncChanges:
       type: object
@@ -3315,6 +3490,7 @@ components:
         toothCharts: {type: array, items: {$ref: '#/components/schemas/SyncToothChart'}}
         diagnosisForms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForms'}}
         prescriptions: {type: array, items: {$ref: '#/components/schemas/SyncPrescription'}}
+        treatmentPlans: {type: array, items: {$ref: '#/components/schemas/SyncTreatmentPlan'}}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]
