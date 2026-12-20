@@ -603,7 +603,7 @@ What stays free regardless: the update pipeline logic, signing, and policy; the 
 | Offline lease length | Free use while offline | The owner's chosen number; default 7 days. |
 | Web version cannot be hard-locked | A cached web app may run for a while | Same lease rule (D78: the web is offline-capable only on a personal device, opt in). |
 | Backup copies leak | Patient data exposed | Encrypt before upload; keys separate. |
-| Legal: privacy notice, terms, consent, data location | Real data cannot be admitted | Pending item 16 (legal review); not an engineering task. |
+| Legal: privacy notice, terms, consent, data location | Real data cannot be admitted | Pending item 16 (legal review); not an engineering task. Research memo and draft texts: [legal/LEGAL_SYRIA.md](legal/LEGAL_SYRIA.md). |
 | Overengineering | Delay | The plan adds no organization tier, no microservices, no billing, no vault, and no field-level encryption now. |
 | Local database migration bugs | Data unreadable after an update | Copy before migration, upgrade tests from the previous two schemas, additive changes. |
 
