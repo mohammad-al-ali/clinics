@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tooth of the launcher icon and the splash screen (scripts/make_launcher_icons.py). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,38 C50,33.5 43,32 38.5,35.5 C34,39 33,45 34.5,51 C36,57 38,60 39,66 C40,72 41,76 44.5,76 C48,76 48.5,70 50,65 C51,61 52.5,60 54,60 C55.5,60 57,61 58,65 C59.5,70 60,76 63.5,76 C67,76 68,72 69,66 C70,60 72,57 73.5,51 C75,45 74,39 69.5,35.5 C65,32 58,33.5 54,38 Z" />
+</vector>
