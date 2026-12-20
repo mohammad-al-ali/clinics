@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
+import 'diagnosis.dart';
 import 'money.dart';
 
 class Patient {
@@ -664,6 +666,23 @@ abstract interface class ClinicStore {
 
   /// Every change of one tooth, newest first, with who made it. Empty for a tooth never examined.
   FutureOr<List<ToothChange>> toothHistory(String patientId, String tooth);
+
+  /// Every template the clinic can use, every version, with `latest` marking the newest of each code (C2).
+  /// Needs VISITS_READ.
+  FutureOr<List<DiagnosisTemplate>> diagnosisTemplates();
+
+  /// The patient's diagnosis forms, drafts and completed ones, most recently saved first, without answers.
+  FutureOr<List<DiagnosisFormSummary>> diagnosisForms(String patientId);
+
+  /// One form with its answers.
+  FutureOr<DiagnosisForm> diagnosisForm(String patientId, String formId);
+
+  /// Creates or updates a form. [formId] is chosen by the device and kept across retries, so sending the same request
+  /// again after a lost answer is safe. [version] is 0 for a new form, then the version last read; another one is a
+  /// STALE_VERSION failure. A completed form refuses a draft save (FORM_COMPLETED); completing again corrects it.
+  /// Required fields are enforced only with [complete]. Never changes the tooth chart. Needs VISITS_WRITE.
+  FutureOr<DiagnosisForm> saveDiagnosisForm(String patientId, String formId, {required String templateId,
+      required Map<String, Object?> answers, String? visitId, required int version, bool complete = false});
 }
 
 class DemoClinicStore implements ClinicStore {
@@ -674,6 +693,7 @@ class DemoClinicStore implements ClinicStore {
       Arrival(_patients[2], DateTime(day.year, day.month, day.day, 11), id: 'a2'),
     ]);
     _seedChart();
+    _seedForms();
   }
 
   /// The demo's clock: arrivals on later days cannot be marked arrived or missed yet.
@@ -892,6 +912,93 @@ class DemoClinicStore implements ClinicStore {
     if (Fdi.parse(tooth) != tooth) _refuse('VALIDATION_FAILED');
     return List.of(_toothChanges[patientId]?[tooth] ?? const []);
   }
+
+  // Diagnosis forms (C2): by patient, then by form id.
+  final _diagnosisForms = <String, Map<String, DiagnosisForm>>{};
+
+  /// Fictional forms for the first demo patient: a completed one from two months ago, and a draft with tooth findings.
+  void _seedForms() {
+    DiagnosisForm form(String id, Map<String, Object?> answers, DateTime at, {bool completed = false}) => DiagnosisForm(
+        id: id, patientId: '1', templateId: dentalTemplateId, templateCode: 'DENTAL', templateVersion: 1,
+        answers: answers, completedAt: completed ? at : null, version: completed ? 2 : 1, createdAt: at, updatedAt: at);
+    final earlier = _now.subtract(const Duration(days: 60));
+    final recent = _now.subtract(const Duration(days: 2));
+    _diagnosisForms['1'] = {
+      'f1': form('f1', {
+        'chiefComplaint': 'ألم في الأسفل عند الأكل',
+        'duration': 'WEEKS', 'pain': 'MODERATE', 'painKind': ['ON_COLD', 'ON_BITING'],
+        'oralHygiene': 'FAIR', 'gums': 'GINGIVITIS', 'mobility': 'NONE',
+        'teethFindings': [
+          {'tooth': '36', 'finding': 'CARIES_DEEP', 'note': 'قرب اللب'},
+          {'tooth': '47', 'finding': 'CARIES_MODERATE'},
+        ],
+        'radiographKinds': ['PERIAPICAL'], 'plan': 'علاج عصب للسن 36 ثم تركيب تاج.',
+      }, earlier, completed: true),
+      'f2': form('f2', {
+        'chiefComplaint': 'حساسية عند البارد في الأعلى',
+        'duration': 'DAYS', 'pain': 'MILD', 'painKind': ['ON_COLD'],
+        'teethFindings': [
+          {'tooth': '36', 'finding': 'CARIES_DEEP'},
+          {'tooth': '12', 'finding': 'CARIES_SUPERFICIAL', 'note': 'سطح إنسي'},
+          {'tooth': '16', 'finding': 'FRACTURE'},
+        ],
+      }, recent),
+    };
+  }
+
+  @override
+  List<DiagnosisTemplate> diagnosisTemplates() => [dentalTemplate];
+
+  @override
+  List<DiagnosisFormSummary> diagnosisForms(String patientId) {
+    _knownPatient(patientId);
+    final forms = (_diagnosisForms[patientId] ?? const {}).values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return [for (final form in forms) form.summary];
+  }
+
+  @override
+  DiagnosisForm diagnosisForm(String patientId, String formId) {
+    _knownPatient(patientId);
+    return _diagnosisForms[patientId]?[formId] ?? _refuse('HTTP_404');
+  }
+
+  /// The server's rules, simplified: a known template that a form keeps, answers that fit it, the version last read
+  /// (0 for a new form), a completed form that refuses a draft, and a repeat of the request that produced the stored
+  /// form, which returns it. Another patient's form id is an IDEMPOTENCY_CONFLICT.
+  @override
+  DiagnosisForm saveDiagnosisForm(String patientId, String formId, {required String templateId,
+      required Map<String, Object?> answers, String? visitId, required int version, bool complete = false}) {
+    _knownPatient(patientId);
+    final template = diagnosisTemplates().where((item) => item.id == templateId).firstOrNull;
+    if (template == null) _refuse('HTTP_404');
+    final stored = _diagnosisForms[patientId]?[formId];
+    if (stored == null && _diagnosisForms.values.any((forms) => forms.containsKey(formId))) {
+      _refuse('IDEMPOTENCY_CONFLICT');
+    }
+    if (stored != null && stored.templateId != templateId) _refuse('VALIDATION_FAILED');
+    final kept = <String, Object?>{
+      for (final entry in answers.entries)
+        if (isAnswered(entry.value)) entry.key: entry.value is String ? (entry.value! as String).trim() : entry.value,
+    };
+    if (answersProblem(template, kept, complete: complete) != null) _refuse('VALIDATION_FAILED');
+    final storedVersion = stored?.version ?? 0;
+    if (stored != null && version == storedVersion - 1 && stored.completed == complete &&
+        jsonEncode(_sorted(stored.answers)) == jsonEncode(_sorted(kept))) {
+      return stored;
+    }
+    if (version != storedVersion) _refuse('STALE_VERSION');
+    if (stored != null && stored.completed && !complete) _refuse('FORM_COMPLETED');
+    final saved = DiagnosisForm(id: formId, patientId: patientId, visitId: visitId ?? stored?.visitId,
+        templateId: templateId, templateCode: template.code, templateVersion: template.version, answers: kept,
+        completedAt: complete ? stored?.completedAt ?? _now : null, version: storedVersion + 1,
+        createdAt: stored?.createdAt ?? _now, updatedAt: _now);
+    (_diagnosisForms[patientId] ??= {})[formId] = saved;
+    return saved;
+  }
+
+  static Map<String, Object?> _sorted(Map<String, Object?> answers) =>
+      {for (final key in answers.keys.toList()..sort()) key: answers[key]};
 
   @override
   List<Arrival> today(DateTime day) => _arrivals

@@ -1262,4 +1262,278 @@ class StringsAr extends Strings {
   String visitToothHint(String code) {
     return 'المعالجات التي تضيفها هنا تُسجَّل على السن $code.';
   }
+
+  @override
+  String get tabDiagnosis => 'التشخيص';
+
+  @override
+  String get diagLoadFailed => 'تعذّر تحميل نماذج التشخيص.';
+
+  @override
+  String get diagNew => 'تشخيص جديد';
+
+  @override
+  String get diagEmptyTitle => 'لا توجد نماذج تشخيص بعد';
+
+  @override
+  String get diagEmptyHint =>
+      'اضغط «تشخيص جديد» لتسجّل الفحص والتشخيص خطوة بخطوة.';
+
+  @override
+  String get diagEmptyReadOnly => 'لم يسجّل الطبيب أي نموذج تشخيص لهذا المريض.';
+
+  @override
+  String get diagDraft => 'مسودة';
+
+  @override
+  String get diagCompleted => 'مكتمل';
+
+  @override
+  String diagSavedOn(String when) {
+    return 'آخر حفظ: $when';
+  }
+
+  @override
+  String diagCompletedOn(String when) {
+    return 'اكتمل: $when';
+  }
+
+  @override
+  String get diagFindingsOne => 'سن واحد مشخَّص';
+
+  @override
+  String get diagFindingsTwo => 'سنّان مشخَّصان';
+
+  @override
+  String diagFindingsFew(String count) {
+    return '$count أسنان مشخَّصة';
+  }
+
+  @override
+  String diagFindingsMany(String count) {
+    return '$count سنًّا مشخَّصًا';
+  }
+
+  @override
+  String get diagNoFindingsCount => 'بلا تشخيص أسنان';
+
+  @override
+  String get diagChooseTemplate => 'اختر نموذج التشخيص';
+
+  @override
+  String get diagTemplatesFailed => 'تعذّر تحميل قوالب التشخيص. حاول مجددًا.';
+
+  @override
+  String get diagNoTemplates => 'لا يوجد قالب تشخيص متاح لعيادتك.';
+
+  @override
+  String get diagFormLoadFailed => 'تعذّر فتح النموذج.';
+
+  @override
+  String get diagTemplateMissing =>
+      'قالب هذا النموذج غير متاح في هذه النسخة من التطبيق.';
+
+  @override
+  String get diagDraftWording =>
+      'صياغة هذا النموذج مسودة بانتظار مراجعة أطباء الأسنان.';
+
+  @override
+  String diagStepOf(String step, String total) {
+    return 'الخطوة $step من $total';
+  }
+
+  @override
+  String diagStepSemantics(String step, String title) {
+    return 'الخطوة $step: $title';
+  }
+
+  @override
+  String get diagNext => 'التالي';
+
+  @override
+  String get diagSaveDraft => 'حفظ كمسودة';
+
+  @override
+  String get diagComplete => 'إكمال';
+
+  @override
+  String get diagSaveCorrection => 'حفظ التصحيح';
+
+  @override
+  String get diagCorrect => 'تصحيح';
+
+  @override
+  String get diagReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.';
+
+  @override
+  String get diagCompletedNotice =>
+      'هذا النموذج مكتمل. اضغط «تصحيح» لتعديله؛ يبقى مكتملًا بعد الحفظ.';
+
+  @override
+  String get diagCorrecting =>
+      'أنت تصحّح نموذجًا مكتملًا. يُحفظ التصحيح كاملًا ولا يعود النموذج مسودة.';
+
+  @override
+  String get diagRequiredWord => 'مطلوب';
+
+  @override
+  String get diagFieldRequired => 'هذا الحقل مطلوب.';
+
+  @override
+  String diagRequiredMissing(String field) {
+    return 'أكمل الحقل المطلوب: $field';
+  }
+
+  @override
+  String get diagNumberFormat => 'أدخل رقمًا صحيحًا.';
+
+  @override
+  String diagNumberRange(String min, String max) {
+    return 'أدخل رقمًا بين $min و$max.';
+  }
+
+  @override
+  String diagFixNumber(String field) {
+    return 'صحّح الرقم المدخل في الحقل: $field';
+  }
+
+  @override
+  String get diagTypeHere => 'اكتب هنا';
+
+  @override
+  String get diagNotRecorded => 'لم يُسجَّل';
+
+  @override
+  String get diagPickDate => 'اختر التاريخ';
+
+  @override
+  String get diagClear => 'مسح';
+
+  @override
+  String diagToothNow(String state) {
+    return 'في المخطط: $state';
+  }
+
+  @override
+  String get diagAddTooth => 'إضافة سن';
+
+  @override
+  String diagFindingTitle(String code) {
+    return 'تشخيص السن $code';
+  }
+
+  @override
+  String get diagFindingHint =>
+      'اختر التشخيص الأقرب. الحالة المقترحة للمخطط تظهر بجانبه.';
+
+  @override
+  String get diagFindingNote => 'ملاحظة (اختياري)';
+
+  @override
+  String get diagRemoveRow => 'حذف هذا السن من التشخيص';
+
+  @override
+  String get diagNoFindings => 'لم تُضف أسنان بعد. اضغط «إضافة سن».';
+
+  @override
+  String get diagDuplicate => 'هذا التشخيص مسجّل لهذا السن.';
+
+  @override
+  String get diagMaxRows => 'وصلت إلى الحد الأعلى من الأسنان في هذا النموذج.';
+
+  @override
+  String diagSuggestsChip(String state) {
+    return 'يقترح: $state';
+  }
+
+  @override
+  String get diagDraftSaved => 'حُفظت المسودة.';
+
+  @override
+  String get diagCompletedSaved => 'اكتمل التشخيص وحُفظ.';
+
+  @override
+  String get diagSaveFailed =>
+      'تعذّر حفظ النموذج. ما كتبته ما زال هنا؛ حاول مجددًا.';
+
+  @override
+  String get diagStale =>
+      'تغيّر هذا النموذج منذ فتحته، ربما من جهاز آخر. ما كتبته ما زال هنا. أعد التحميل لتراجع آخر نسخة، وسيُستبدل ما على الشاشة بها.';
+
+  @override
+  String get diagCompletedElsewhere =>
+      'اكتمل هذا النموذج من جهاز آخر، ولا يقبل مسودة جديدة. أعد التحميل لعرض النسخة المكتملة، وسيُستبدل ما على الشاشة بها.';
+
+  @override
+  String get diagInputKept => 'ما كتبته ما زال هنا.';
+
+  @override
+  String get diagIdConflict =>
+      'تعذّر حفظ النموذج لأن رقمه مستخدم لسجل آخر. ابدأ نموذجًا جديدًا.';
+
+  @override
+  String get diagReload => 'إعادة التحميل';
+
+  @override
+  String get diagReloaded => 'حُمّلت آخر نسخة من النموذج.';
+
+  @override
+  String get diagNotSaved => 'ما أدخلته في النموذج لم يُحفظ بعد.';
+
+  @override
+  String get diagSuggestTitle => 'تحديث مخطط الأسنان؟';
+
+  @override
+  String get diagSuggestHint =>
+      'اقترح التشخيص تغيير حالة هذه الأسنان في المخطط. لا يتغيّر شيء قبل أن تضغط «تطبيق».';
+
+  @override
+  String diagSuggestRow(String code, String proposed, String current) {
+    return 'السن $code: $proposed ← الحالة الحالية: $current';
+  }
+
+  @override
+  String diagSuggestFrom(String finding) {
+    return 'من تشخيص: $finding';
+  }
+
+  @override
+  String diagSuggestApply(String count) {
+    return 'تطبيق المحدد ($count)';
+  }
+
+  @override
+  String diagSuggestRetry(String count) {
+    return 'إعادة محاولة المتعثر ($count)';
+  }
+
+  @override
+  String get diagSuggestNotNow => 'ليس الآن';
+
+  @override
+  String get diagSuggestDone => 'تم';
+
+  @override
+  String get diagSuggestApplying => 'جارٍ تحديث المخطط…';
+
+  @override
+  String get diagSuggestRowOk => 'تم تحديث السن';
+
+  @override
+  String diagSuggestRowFailed(String reason) {
+    return 'تعذّر: $reason';
+  }
+
+  @override
+  String get diagSuggestStale =>
+      'تغيّر هذا السن منذ فتح النموذج. حدّثه من تبويب «الأسنان».';
+
+  @override
+  String diagSuggestSummary(String done, String total) {
+    return 'حُدّث $done من $total.';
+  }
+
+  @override
+  String get diagSuggestChartFailed =>
+      'تعذّر قراءة مخطط الأسنان لاقتراح التحديثات. يمكنك تحديثه من تبويب «الأسنان».';
 }

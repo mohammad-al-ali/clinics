@@ -17,6 +17,13 @@ for the owner's review (D59): in the demo, the first patient (`نور سالم`,
 the connected mode reads `/api/patients/{id}/tooth-chart`. The files are `lib/patients/tooth_chart.dart` (the chart and
 its summary), `tooth_sheet.dart` (one tooth), and `tooth_look.dart` (icon and tone of each state).
 
+The diagnosis forms (C2) are a tab «التشخيص» of the record, also a prototype for the owner's review: in the demo, the first
+patient has a completed form and a draft with tooth findings; the connected mode reads `/api/diagnosis/templates` and
+`/api/patients/{id}/diagnosis-forms`. The files are `lib/diagnosis.dart` (models, the demo copy of the built-in dental set),
+`lib/patients/diagnosis.dart` (the list), `diagnosis_form.dart` (the steps on a phone, the sections side by side on a wide
+window) and `diagnosis_suggest.dart` (the sheet that proposes chart changes, applied only after a tap). With six tabs a phone
+shows two rows of three.
+
 The connected mode uses the existing [HTTP contract](../backend/openapi.yaml).
 It keeps the session in the browser's HttpOnly cookie and the CSRF token in
 memory; passwords and patient records are not stored in localStorage. It

@@ -2408,6 +2408,456 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'المعالجات التي تضيفها هنا تُسجَّل على السن {code}.'**
   String visitToothHint(String code);
+
+  /// No description provided for @tabDiagnosis.
+  ///
+  /// In ar, this message translates to:
+  /// **'التشخيص'**
+  String get tabDiagnosis;
+
+  /// No description provided for @diagLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل نماذج التشخيص.'**
+  String get diagLoadFailed;
+
+  /// No description provided for @diagNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشخيص جديد'**
+  String get diagNew;
+
+  /// No description provided for @diagEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد نماذج تشخيص بعد'**
+  String get diagEmptyTitle;
+
+  /// No description provided for @diagEmptyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط «تشخيص جديد» لتسجّل الفحص والتشخيص خطوة بخطوة.'**
+  String get diagEmptyHint;
+
+  /// No description provided for @diagEmptyReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يسجّل الطبيب أي نموذج تشخيص لهذا المريض.'**
+  String get diagEmptyReadOnly;
+
+  /// No description provided for @diagDraft.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسودة'**
+  String get diagDraft;
+
+  /// No description provided for @diagCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتمل'**
+  String get diagCompleted;
+
+  /// No description provided for @diagSavedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر حفظ: {when}'**
+  String diagSavedOn(String when);
+
+  /// No description provided for @diagCompletedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتمل: {when}'**
+  String diagCompletedOn(String when);
+
+  /// No description provided for @diagFindingsOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'سن واحد مشخَّص'**
+  String get diagFindingsOne;
+
+  /// No description provided for @diagFindingsTwo.
+  ///
+  /// In ar, this message translates to:
+  /// **'سنّان مشخَّصان'**
+  String get diagFindingsTwo;
+
+  /// No description provided for @diagFindingsFew.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} أسنان مشخَّصة'**
+  String diagFindingsFew(String count);
+
+  /// No description provided for @diagFindingsMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} سنًّا مشخَّصًا'**
+  String diagFindingsMany(String count);
+
+  /// No description provided for @diagNoFindingsCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا تشخيص أسنان'**
+  String get diagNoFindingsCount;
+
+  /// No description provided for @diagChooseTemplate.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر نموذج التشخيص'**
+  String get diagChooseTemplate;
+
+  /// No description provided for @diagTemplatesFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل قوالب التشخيص. حاول مجددًا.'**
+  String get diagTemplatesFailed;
+
+  /// No description provided for @diagNoTemplates.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد قالب تشخيص متاح لعيادتك.'**
+  String get diagNoTemplates;
+
+  /// No description provided for @diagFormLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح النموذج.'**
+  String get diagFormLoadFailed;
+
+  /// No description provided for @diagTemplateMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'قالب هذا النموذج غير متاح في هذه النسخة من التطبيق.'**
+  String get diagTemplateMissing;
+
+  /// No description provided for @diagDraftWording.
+  ///
+  /// In ar, this message translates to:
+  /// **'صياغة هذا النموذج مسودة بانتظار مراجعة أطباء الأسنان.'**
+  String get diagDraftWording;
+
+  /// No description provided for @diagStepOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة {step} من {total}'**
+  String diagStepOf(String step, String total);
+
+  /// No description provided for @diagStepSemantics.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة {step}: {title}'**
+  String diagStepSemantics(String step, String title);
+
+  /// No description provided for @diagNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get diagNext;
+
+  /// No description provided for @diagSaveDraft.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ كمسودة'**
+  String get diagSaveDraft;
+
+  /// No description provided for @diagComplete.
+  ///
+  /// In ar, this message translates to:
+  /// **'إكمال'**
+  String get diagComplete;
+
+  /// No description provided for @diagSaveCorrection.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ التصحيح'**
+  String get diagSaveCorrection;
+
+  /// No description provided for @diagCorrect.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصحيح'**
+  String get diagCorrect;
+
+  /// No description provided for @diagReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'**
+  String get diagReadOnly;
+
+  /// No description provided for @diagCompletedNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا النموذج مكتمل. اضغط «تصحيح» لتعديله؛ يبقى مكتملًا بعد الحفظ.'**
+  String get diagCompletedNotice;
+
+  /// No description provided for @diagCorrecting.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنت تصحّح نموذجًا مكتملًا. يُحفظ التصحيح كاملًا ولا يعود النموذج مسودة.'**
+  String get diagCorrecting;
+
+  /// No description provided for @diagRequiredWord.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطلوب'**
+  String get diagRequiredWord;
+
+  /// No description provided for @diagFieldRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الحقل مطلوب.'**
+  String get diagFieldRequired;
+
+  /// No description provided for @diagRequiredMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكمل الحقل المطلوب: {field}'**
+  String diagRequiredMissing(String field);
+
+  /// No description provided for @diagNumberFormat.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقمًا صحيحًا.'**
+  String get diagNumberFormat;
+
+  /// No description provided for @diagNumberRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقمًا بين {min} و{max}.'**
+  String diagNumberRange(String min, String max);
+
+  /// No description provided for @diagFixNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'صحّح الرقم المدخل في الحقل: {field}'**
+  String diagFixNumber(String field);
+
+  /// No description provided for @diagTypeHere.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب هنا'**
+  String get diagTypeHere;
+
+  /// No description provided for @diagNotRecorded.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُسجَّل'**
+  String get diagNotRecorded;
+
+  /// No description provided for @diagPickDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر التاريخ'**
+  String get diagPickDate;
+
+  /// No description provided for @diagClear.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get diagClear;
+
+  /// No description provided for @diagToothNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'في المخطط: {state}'**
+  String diagToothNow(String state);
+
+  /// No description provided for @diagAddTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة سن'**
+  String get diagAddTooth;
+
+  /// No description provided for @diagFindingTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشخيص السن {code}'**
+  String diagFindingTitle(String code);
+
+  /// No description provided for @diagFindingHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر التشخيص الأقرب. الحالة المقترحة للمخطط تظهر بجانبه.'**
+  String get diagFindingHint;
+
+  /// No description provided for @diagFindingNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة (اختياري)'**
+  String get diagFindingNote;
+
+  /// No description provided for @diagRemoveRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف هذا السن من التشخيص'**
+  String get diagRemoveRow;
+
+  /// No description provided for @diagNoFindings.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُضف أسنان بعد. اضغط «إضافة سن».'**
+  String get diagNoFindings;
+
+  /// No description provided for @diagDuplicate.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا التشخيص مسجّل لهذا السن.'**
+  String get diagDuplicate;
+
+  /// No description provided for @diagMaxRows.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلت إلى الحد الأعلى من الأسنان في هذا النموذج.'**
+  String get diagMaxRows;
+
+  /// No description provided for @diagSuggestsChip.
+  ///
+  /// In ar, this message translates to:
+  /// **'يقترح: {state}'**
+  String diagSuggestsChip(String state);
+
+  /// No description provided for @diagDraftSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت المسودة.'**
+  String get diagDraftSaved;
+
+  /// No description provided for @diagCompletedSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتمل التشخيص وحُفظ.'**
+  String get diagCompletedSaved;
+
+  /// No description provided for @diagSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ النموذج. ما كتبته ما زال هنا؛ حاول مجددًا.'**
+  String get diagSaveFailed;
+
+  /// No description provided for @diagStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر هذا النموذج منذ فتحته، ربما من جهاز آخر. ما كتبته ما زال هنا. أعد التحميل لتراجع آخر نسخة، وسيُستبدل ما على الشاشة بها.'**
+  String get diagStale;
+
+  /// No description provided for @diagCompletedElsewhere.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتمل هذا النموذج من جهاز آخر، ولا يقبل مسودة جديدة. أعد التحميل لعرض النسخة المكتملة، وسيُستبدل ما على الشاشة بها.'**
+  String get diagCompletedElsewhere;
+
+  /// No description provided for @diagInputKept.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما كتبته ما زال هنا.'**
+  String get diagInputKept;
+
+  /// No description provided for @diagIdConflict.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ النموذج لأن رقمه مستخدم لسجل آخر. ابدأ نموذجًا جديدًا.'**
+  String get diagIdConflict;
+
+  /// No description provided for @diagReload.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة التحميل'**
+  String get diagReload;
+
+  /// No description provided for @diagReloaded.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُمّلت آخر نسخة من النموذج.'**
+  String get diagReloaded;
+
+  /// No description provided for @diagNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما أدخلته في النموذج لم يُحفظ بعد.'**
+  String get diagNotSaved;
+
+  /// No description provided for @diagSuggestTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث مخطط الأسنان؟'**
+  String get diagSuggestTitle;
+
+  /// No description provided for @diagSuggestHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترح التشخيص تغيير حالة هذه الأسنان في المخطط. لا يتغيّر شيء قبل أن تضغط «تطبيق».'**
+  String get diagSuggestHint;
+
+  /// No description provided for @diagSuggestRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'السن {code}: {proposed} ← الحالة الحالية: {current}'**
+  String diagSuggestRow(String code, String proposed, String current);
+
+  /// No description provided for @diagSuggestFrom.
+  ///
+  /// In ar, this message translates to:
+  /// **'من تشخيص: {finding}'**
+  String diagSuggestFrom(String finding);
+
+  /// No description provided for @diagSuggestApply.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيق المحدد ({count})'**
+  String diagSuggestApply(String count);
+
+  /// No description provided for @diagSuggestRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة محاولة المتعثر ({count})'**
+  String diagSuggestRetry(String count);
+
+  /// No description provided for @diagSuggestNotNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليس الآن'**
+  String get diagSuggestNotNow;
+
+  /// No description provided for @diagSuggestDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم'**
+  String get diagSuggestDone;
+
+  /// No description provided for @diagSuggestApplying.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ تحديث المخطط…'**
+  String get diagSuggestApplying;
+
+  /// No description provided for @diagSuggestRowOk.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديث السن'**
+  String get diagSuggestRowOk;
+
+  /// No description provided for @diagSuggestRowFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر: {reason}'**
+  String diagSuggestRowFailed(String reason);
+
+  /// No description provided for @diagSuggestStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر هذا السن منذ فتح النموذج. حدّثه من تبويب «الأسنان».'**
+  String get diagSuggestStale;
+
+  /// No description provided for @diagSuggestSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُدّث {done} من {total}.'**
+  String diagSuggestSummary(String done, String total);
+
+  /// No description provided for @diagSuggestChartFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر قراءة مخطط الأسنان لاقتراح التحديثات. يمكنك تحديثه من تبويب «الأسنان».'**
+  String get diagSuggestChartFailed;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

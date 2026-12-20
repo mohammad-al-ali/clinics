@@ -20,6 +20,7 @@ import '../money.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../visits.dart';
+import 'diagnosis.dart';
 import 'medical.dart';
 import 'patient_form.dart';
 import 'tooth_chart.dart';
@@ -137,6 +138,7 @@ class _PatientPageState extends State<PatientPage> {
     (_Part.overview, strings.tabOverview),
     if (store.can('VISITS_READ')) (_Part.visits, strings.tabVisits),
     if (store.can('VISITS_READ')) (_Part.teeth, strings.tabTeeth),
+    if (store.can('VISITS_READ')) (_Part.diagnosis, strings.tabDiagnosis),
     if (store.can('FINANCE_READ')) (_Part.money, strings.tabMoney),
     if (store.can('FILES_READ')) (_Part.files, strings.tabFiles),
   ];
@@ -282,6 +284,9 @@ class _PatientPageState extends State<PatientPage> {
           _Part.teeth => [
             ToothChartCard(store: store, patient: current, inset: gutter - bodyGutter),
           ],
+          _Part.diagnosis => [
+            DiagnosisCard(store: store, patient: current),
+          ],
           _Part.money => [
             AccountCard(store: store, patient: current, balances: balances, ledger: ledger,
                 onRetry: () => setState(load)),
@@ -298,7 +303,7 @@ class _PatientPageState extends State<PatientPage> {
   }
 }
 
-enum _Part { overview, visits, teeth, money, files }
+enum _Part { overview, visits, teeth, diagnosis, money, files }
 
 /// One of the buttons that overlap the header: a coloured icon over a short word.
 class _QuickAction extends StatelessWidget {
@@ -368,21 +373,38 @@ class _PartTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    Widget tab((_Part, String) entry) => Expanded(child: Pressable(
+      radius: 19, selected: entry.$1 == current, onTap: () => onSelect(entry.$1),
+      child: Container(
+        height: 44, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(color: entry.$1 == current ? g.brand : null, borderRadius: BorderRadius.circular(19)),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(entry.$2, maxLines: 1, style: TextStyle(
+            color: entry.$1 == current ? g.onBrand : g.ink2, fontSize: 15, fontWeight: FontWeight.w700))),
+      ),
+    ));
     return Container(
       decoration: floating(g, radius: 24), padding: const EdgeInsets.all(5),
-      child: Row(children: [
-        for (final (part, label) in parts) Expanded(child: Pressable(
-          radius: 19, selected: part == current, onTap: () => onSelect(part),
-          child: Container(
-            height: 44, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(color: part == current ? g.brand : null, borderRadius: BorderRadius.circular(19)),
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
-                color: part == current ? g.onBrand : g.ink2, fontSize: 15, fontWeight: FontWeight.w700))),
-          ),
-        )),
-      ]),
+      // More than five parts do not fit one row of a phone at a readable size: they take two rows of the same width.
+      child: LayoutBuilder(builder: (context, box) {
+        if (parts.length <= _maxInOneRow || box.maxWidth / parts.length >= _minTabWidth) {
+          return Row(children: [for (final entry in parts) tab(entry)]);
+        }
+        final firstRow = (parts.length + 1) ~/ 2;
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [for (final entry in parts.take(firstRow)) tab(entry)]),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (final entry in parts.skip(firstRow)) tab(entry),
+            // A shorter second row keeps the tabs of the same width.
+            for (var i = parts.length - firstRow; i < firstRow; i++) const Expanded(child: SizedBox.shrink()),
+          ]),
+        ]);
+      }),
     );
   }
+
+  static const _maxInOneRow = 5;
+  static const _minTabWidth = 80.0;
 }
 
 class _Details extends StatelessWidget {

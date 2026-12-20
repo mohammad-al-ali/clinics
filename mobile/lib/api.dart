@@ -13,6 +13,7 @@ import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
 import 'codes.dart';
+import 'diagnosis.dart';
 import 'update_policy.dart';
 
 /// The doctor-facing message for a server error code, or null for a code without its own.
@@ -29,6 +30,7 @@ String? apiMessage(String code) => switch (code) {
   'LICENSE_BLOCKED' => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.',
   'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
   'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
+  'FORM_COMPLETED' => 'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.',
   'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
   'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
   'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
@@ -420,6 +422,34 @@ class ApiClinicStore implements ClinicStore {
     for (final row in await api.request('GET', '/api/patients/$patientId/tooth-chart/$tooth/history') as List)
       ?ToothChange.tryParse(row as Map, local),
   ];
+
+  @override
+  Future<List<DiagnosisTemplate>> diagnosisTemplates() async => [
+    for (final row in await api.request('GET', '/api/diagnosis/templates') as List) ?DiagnosisTemplate.tryParse(row),
+  ];
+
+  @override
+  Future<List<DiagnosisFormSummary>> diagnosisForms(String patientId) async => [
+    for (final row in await api.request('GET', '/api/patients/$patientId/diagnosis-forms') as List)
+      DiagnosisFormSummary.fromJson(row as Map, local),
+  ];
+
+  @override
+  Future<DiagnosisForm> diagnosisForm(String patientId, String formId) async => DiagnosisForm.fromJson(
+      await api.request('GET', '/api/patients/$patientId/diagnosis-forms/$formId') as Map, local);
+
+  /// Sent again after a lost answer, with the same id, version and answers, it returns the stored form, so a retry needs
+  /// no key of its own: the caller keeps [formId] and [version] until the server answers.
+  @override
+  Future<DiagnosisForm> saveDiagnosisForm(String patientId, String formId, {required String templateId,
+      required Map<String, Object?> answers, String? visitId, required int version, bool complete = false}) async =>
+      DiagnosisForm.fromJson(await api.request('PUT', '/api/patients/$patientId/diagnosis-forms/$formId', body: {
+        'templateId': templateId,
+        'answers': answers,
+        if (visitId != null) 'visitId': visitId,
+        'version': version,
+        'complete': complete,
+      }) as Map, local);
 
   @override
   Future<List<DentalVisit>> visits(String patientId, {int page = 0}) async {
