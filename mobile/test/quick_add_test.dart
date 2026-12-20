@@ -243,7 +243,8 @@ void main() {
     expect(spots[2].dy, lessThan(spots[3].dy));
     // (The lit first action is scaled up about its own centre, so its label sits a little lower.)
     expect((spots[0].dy - spots[3].dy).abs(), lessThan(6));
-    expect((spots[1].dy - spots[2].dy).abs(), lessThan(3));
+    // (Labels that are too wide for their tile are scaled down, so their centres differ by a few pixels.)
+    expect((spots[1].dy - spots[2].dy).abs(), lessThan(8));
     // Neighbouring labels do not touch.
     for (var i = 1; i < tiles.length; i++) {
       expect(tiles[i].overlaps(tiles[i - 1]), isFalse, reason: 'Neighbours do not overlap');
@@ -270,10 +271,12 @@ void main() {
         expect(box.bottom, lessThan(tester.getTopLeft(addButton).dy), reason: 'Above the button: $label');
       }
       expect(tester.takeException(), isNull);
+      // Let go over empty space: closes without choosing (lifting on the button would open the booking).
+      await finger.moveTo(const Offset(30, 120));
+      await tester.pump(const Duration(milliseconds: 100));
       await finger.up();
       await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(30, 120));
-      await tester.pumpAndSettle();
+      expect(tray, findsNothing);
     }
   });
 }
