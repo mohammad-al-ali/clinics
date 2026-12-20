@@ -178,8 +178,11 @@ Future<void> typeInto(WidgetTester tester, String text, {int index = 0}) async {
 
 /// Picks a tooth in the tooth picker by its quadrant and code.
 Future<void> pickCode(WidgetTester tester, String code) async {
-  await tapText(tester, code.substring(0, 1));
-  await tapText(tester, code);
+  // The picker is the last route in the tree: a row of the page behind it may show the same tooth code, so `.last`.
+  for (final label in [code.substring(0, 1), code]) {
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Goes to the last step of the dental form (five sections).
