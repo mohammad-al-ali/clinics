@@ -2858,6 +2858,492 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تعذّر قراءة مخطط الأسنان لاقتراح التحديثات. يمكنك تحديثه من تبويب «الأسنان».'**
   String get diagSuggestChartFailed;
+
+  /// No description provided for @tabPrescriptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوصفات'**
+  String get tabPrescriptions;
+
+  /// No description provided for @rxLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الوصفات.'**
+  String get rxLoadFailed;
+
+  /// No description provided for @rxNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصفة جديدة'**
+  String get rxNew;
+
+  /// No description provided for @rxEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد وصفات بعد'**
+  String get rxEmptyTitle;
+
+  /// No description provided for @rxEmptyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط «وصفة جديدة» لتكتب أدوية هذا المريض.'**
+  String get rxEmptyHint;
+
+  /// No description provided for @rxEmptyReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُصدر أي وصفة لهذا المريض بعد.'**
+  String get rxEmptyReadOnly;
+
+  /// No description provided for @rxNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصفة رقم {number}'**
+  String rxNumber(String number);
+
+  /// No description provided for @rxActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'سارية'**
+  String get rxActive;
+
+  /// No description provided for @rxCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغاة'**
+  String get rxCancelled;
+
+  /// No description provided for @rxWarningTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه حساسية'**
+  String get rxWarningTag;
+
+  /// No description provided for @rxMedicinesOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'دواء واحد'**
+  String get rxMedicinesOne;
+
+  /// No description provided for @rxMedicinesTwo.
+  ///
+  /// In ar, this message translates to:
+  /// **'دواءان'**
+  String get rxMedicinesTwo;
+
+  /// No description provided for @rxMedicinesFew.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} أدوية'**
+  String rxMedicinesFew(String count);
+
+  /// No description provided for @rxMedicinesMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} دواءً'**
+  String rxMedicinesMany(String count);
+
+  /// No description provided for @rxMoreNames.
+  ///
+  /// In ar, this message translates to:
+  /// **'و{count} أخرى'**
+  String rxMoreNames(String count);
+
+  /// No description provided for @rxShowMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض وصفات أقدم'**
+  String get rxShowMore;
+
+  /// No description provided for @rxLoadMoreFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل المزيد. حاول مجددًا.'**
+  String get rxLoadMoreFailed;
+
+  /// No description provided for @rxIssuedAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'صدرت: {when}'**
+  String rxIssuedAt(String when);
+
+  /// No description provided for @rxIssuedBy.
+  ///
+  /// In ar, this message translates to:
+  /// **'أصدرها: {name}'**
+  String rxIssuedBy(String name);
+
+  /// No description provided for @rxCancelledAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغيت: {when}'**
+  String rxCancelledAt(String when);
+
+  /// No description provided for @rxCancelledBy.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألغاها: {name}'**
+  String rxCancelledBy(String name);
+
+  /// No description provided for @rxCancelReason.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الإلغاء: {reason}'**
+  String rxCancelReason(String reason);
+
+  /// No description provided for @rxLinkedVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتبطة بزيارة'**
+  String get rxLinkedVisit;
+
+  /// No description provided for @rxWarnedOnIssue.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُبّه عند إصدارها إلى احتمال حساسية. الفحص مطابقة نصية فقط، وغياب التنبيه لا يعني أن الدواء آمن.'**
+  String get rxWarnedOnIssue;
+
+  /// No description provided for @rxDose.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجرعة'**
+  String get rxDose;
+
+  /// No description provided for @rxFrequency.
+  ///
+  /// In ar, this message translates to:
+  /// **'التكرار'**
+  String get rxFrequency;
+
+  /// No description provided for @rxDuration.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة'**
+  String get rxDuration;
+
+  /// No description provided for @rxLineNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة الدواء'**
+  String get rxLineNote;
+
+  /// No description provided for @rxNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة عامة'**
+  String get rxNote;
+
+  /// No description provided for @rxNoteOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة عامة (اختيارية)'**
+  String get rxNoteOptional;
+
+  /// No description provided for @rxCancelAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الوصفة'**
+  String get rxCancelAction;
+
+  /// No description provided for @rxCancelTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الوصفة رقم {number}'**
+  String rxCancelTitle(String number);
+
+  /// No description provided for @rxCancelWarning.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن التراجع عن الإلغاء. تبقى الوصفة في السجل بحالة ملغاة، وتصحيحها يكون بإلغائها وإصدار وصفة جديدة.'**
+  String get rxCancelWarning;
+
+  /// No description provided for @rxCancelReasonField.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الإلغاء (مطلوب)'**
+  String get rxCancelReasonField;
+
+  /// No description provided for @rxCancelReasonRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب سبب الإلغاء.'**
+  String get rxCancelReasonRequired;
+
+  /// No description provided for @rxCancelConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد الإلغاء'**
+  String get rxCancelConfirm;
+
+  /// No description provided for @rxCancelBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get rxCancelBack;
+
+  /// No description provided for @rxCancelDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغيت الوصفة رقم {number}.'**
+  String rxCancelDone(String number);
+
+  /// No description provided for @rxCancelFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إلغاء الوصفة. حاول مجددًا.'**
+  String get rxCancelFailed;
+
+  /// No description provided for @rxReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'للعرض فقط: لا تملك صلاحية إصدار الوصفات أو إلغائها.'**
+  String get rxReadOnly;
+
+  /// No description provided for @rxMedicineN.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدواء {n}'**
+  String rxMedicineN(String n);
+
+  /// No description provided for @rxMedicineLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الدواء'**
+  String get rxMedicineLabel;
+
+  /// No description provided for @rxMedicineListTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدوية سبق وصفها في عيادتك'**
+  String get rxMedicineListTitle;
+
+  /// No description provided for @rxMedicinePlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب اسم الدواء أو اختره من القائمة'**
+  String get rxMedicinePlaceholder;
+
+  /// No description provided for @rxSuggestionsFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الأسماء المقترحة. اكتب اسم الدواء بنفسك.'**
+  String get rxSuggestionsFailed;
+
+  /// No description provided for @rxAddMedicine.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة دواء'**
+  String get rxAddMedicine;
+
+  /// No description provided for @rxRemoveMedicine.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف هذا الدواء'**
+  String get rxRemoveMedicine;
+
+  /// No description provided for @rxMaxMedicines.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلت إلى الحد الأعلى: {count} دواءً في الوصفة.'**
+  String rxMaxMedicines(String count);
+
+  /// No description provided for @rxLinkVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'ربط بزيارة (اختياري)'**
+  String get rxLinkVisit;
+
+  /// No description provided for @rxLinkedTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتبطة بزيارة {when}'**
+  String rxLinkedTo(String when);
+
+  /// No description provided for @rxLinkClear.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة الربط بالزيارة'**
+  String get rxLinkClear;
+
+  /// No description provided for @rxChooseVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الزيارة'**
+  String get rxChooseVisit;
+
+  /// No description provided for @rxNoLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون ربط بزيارة'**
+  String get rxNoLink;
+
+  /// No description provided for @rxNoVisits.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد زيارات مسجّلة لهذا المريض.'**
+  String get rxNoVisits;
+
+  /// No description provided for @rxVisitsFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الزيارات.'**
+  String get rxVisitsFailed;
+
+  /// No description provided for @rxReview.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة وإصدار'**
+  String get rxReview;
+
+  /// No description provided for @rxChecking.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ فحص الحساسية…'**
+  String get rxChecking;
+
+  /// No description provided for @rxNeedMedicine.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف دواءً واحدًا على الأقل.'**
+  String get rxNeedMedicine;
+
+  /// No description provided for @rxMedicineMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدواء {n}: اكتب اسم الدواء أو احذف هذا السطر.'**
+  String rxMedicineMissing(String n);
+
+  /// No description provided for @rxReviewTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة الوصفة'**
+  String get rxReviewTitle;
+
+  /// No description provided for @rxReviewPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض: {name}'**
+  String rxReviewPatient(String name);
+
+  /// No description provided for @rxBackToEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع للتعديل'**
+  String get rxBackToEdit;
+
+  /// No description provided for @rxIssue.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصدار الوصفة'**
+  String get rxIssue;
+
+  /// No description provided for @rxIssuing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الإصدار…'**
+  String get rxIssuing;
+
+  /// No description provided for @rxFinalNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد الإصدار لا يمكن تعديل الوصفة ولا حذفها. تصحيحها يكون بإلغائها وإصدار وصفة جديدة.'**
+  String get rxFinalNotice;
+
+  /// No description provided for @rxConfirmWarnings.
+  ///
+  /// In ar, this message translates to:
+  /// **'اطّلعتُ على التنبيهات وأريد إصدار الوصفة رغم ذلك'**
+  String get rxConfirmWarnings;
+
+  /// No description provided for @rxNoWarnings.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يظهر تنبيه حساسية. هذا لا يعني أن الأدوية آمنة، فالفحص مطابقة نصية فقط. راجع السجل الطبي.'**
+  String get rxNoWarnings;
+
+  /// No description provided for @rxCheckUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فحص الحساسية الآن. راجع السجل الطبي قبل الإصدار.'**
+  String get rxCheckUnavailable;
+
+  /// No description provided for @rxCheckUnavailableLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فحص الحساسية لهذا الدواء. راجع السجل الطبي.'**
+  String get rxCheckUnavailableLine;
+
+  /// No description provided for @rxWarnTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه حساسية محتمل'**
+  String get rxWarnTitle;
+
+  /// No description provided for @rxWarnNamed.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الدواء يطابق نصًّا حساسية مسجّلة: {allergy}'**
+  String rxWarnNamed(String allergy);
+
+  /// No description provided for @rxWarnGeneric.
+  ///
+  /// In ar, this message translates to:
+  /// **'للمريض حساسية مسجّلة قد تتعلق بهذا الدواء. راجع السجل الطبي.'**
+  String get rxWarnGeneric;
+
+  /// No description provided for @rxWarnCaveat.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا فحص مطابقة نصية فقط، وغياب التنبيه لا يعني أن الدواء آمن. القرار للطبيب.'**
+  String get rxWarnCaveat;
+
+  /// No description provided for @rxIssued.
+  ///
+  /// In ar, this message translates to:
+  /// **'صدرت الوصفة رقم {number}.'**
+  String rxIssued(String number);
+
+  /// No description provided for @rxIssueFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إصدار الوصفة. ما كتبته ما زال هنا؛ حاول مجددًا.'**
+  String get rxIssueFailed;
+
+  /// No description provided for @rxIssueMaybe.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يصل رد الخادم، فقد تكون الوصفة صدرت. أعد المحاولة بأمان: الطلب نفسه لا يُنشئ وصفتين. ما كتبته ما زال هنا.'**
+  String get rxIssueMaybe;
+
+  /// No description provided for @rxIdConflict.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الإصدار: ربما صدرت هذه الوصفة فعلًا. افتح قائمة الوصفات وتحقق منها قبل أن تكتب غيرها.'**
+  String get rxIdConflict;
+
+  /// No description provided for @rxInputKept.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما كتبته ما زال هنا.'**
+  String get rxInputKept;
+
+  /// No description provided for @rxNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُصدر هذه الوصفة بعد. إن خرجت الآن فسيضيع ما كتبته.'**
+  String get rxNotSaved;
+
+  /// No description provided for @rxLateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيهات ظهرت عند الإصدار'**
+  String get rxLateTitle;
+
+  /// No description provided for @rxLateBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: {medicines}. راجع السجل الطبي.'**
+  String rxLateBody(String medicines);
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

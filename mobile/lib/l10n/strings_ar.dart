@@ -1536,4 +1536,300 @@ class StringsAr extends Strings {
   @override
   String get diagSuggestChartFailed =>
       'تعذّر قراءة مخطط الأسنان لاقتراح التحديثات. يمكنك تحديثه من تبويب «الأسنان».';
+
+  @override
+  String get tabPrescriptions => 'الوصفات';
+
+  @override
+  String get rxLoadFailed => 'تعذّر تحميل الوصفات.';
+
+  @override
+  String get rxNew => 'وصفة جديدة';
+
+  @override
+  String get rxEmptyTitle => 'لا توجد وصفات بعد';
+
+  @override
+  String get rxEmptyHint => 'اضغط «وصفة جديدة» لتكتب أدوية هذا المريض.';
+
+  @override
+  String get rxEmptyReadOnly => 'لم تُصدر أي وصفة لهذا المريض بعد.';
+
+  @override
+  String rxNumber(String number) {
+    return 'وصفة رقم $number';
+  }
+
+  @override
+  String get rxActive => 'سارية';
+
+  @override
+  String get rxCancelled => 'ملغاة';
+
+  @override
+  String get rxWarningTag => 'تنبيه حساسية';
+
+  @override
+  String get rxMedicinesOne => 'دواء واحد';
+
+  @override
+  String get rxMedicinesTwo => 'دواءان';
+
+  @override
+  String rxMedicinesFew(String count) {
+    return '$count أدوية';
+  }
+
+  @override
+  String rxMedicinesMany(String count) {
+    return '$count دواءً';
+  }
+
+  @override
+  String rxMoreNames(String count) {
+    return 'و$count أخرى';
+  }
+
+  @override
+  String get rxShowMore => 'عرض وصفات أقدم';
+
+  @override
+  String get rxLoadMoreFailed => 'تعذّر تحميل المزيد. حاول مجددًا.';
+
+  @override
+  String rxIssuedAt(String when) {
+    return 'صدرت: $when';
+  }
+
+  @override
+  String rxIssuedBy(String name) {
+    return 'أصدرها: $name';
+  }
+
+  @override
+  String rxCancelledAt(String when) {
+    return 'أُلغيت: $when';
+  }
+
+  @override
+  String rxCancelledBy(String name) {
+    return 'ألغاها: $name';
+  }
+
+  @override
+  String rxCancelReason(String reason) {
+    return 'سبب الإلغاء: $reason';
+  }
+
+  @override
+  String get rxLinkedVisit => 'مرتبطة بزيارة';
+
+  @override
+  String get rxWarnedOnIssue =>
+      'نُبّه عند إصدارها إلى احتمال حساسية. الفحص مطابقة نصية فقط، وغياب التنبيه لا يعني أن الدواء آمن.';
+
+  @override
+  String get rxDose => 'الجرعة';
+
+  @override
+  String get rxFrequency => 'التكرار';
+
+  @override
+  String get rxDuration => 'المدة';
+
+  @override
+  String get rxLineNote => 'ملاحظة الدواء';
+
+  @override
+  String get rxNote => 'ملاحظة عامة';
+
+  @override
+  String get rxNoteOptional => 'ملاحظة عامة (اختيارية)';
+
+  @override
+  String get rxCancelAction => 'إلغاء الوصفة';
+
+  @override
+  String rxCancelTitle(String number) {
+    return 'إلغاء الوصفة رقم $number';
+  }
+
+  @override
+  String get rxCancelWarning =>
+      'لا يمكن التراجع عن الإلغاء. تبقى الوصفة في السجل بحالة ملغاة، وتصحيحها يكون بإلغائها وإصدار وصفة جديدة.';
+
+  @override
+  String get rxCancelReasonField => 'سبب الإلغاء (مطلوب)';
+
+  @override
+  String get rxCancelReasonRequired => 'اكتب سبب الإلغاء.';
+
+  @override
+  String get rxCancelConfirm => 'تأكيد الإلغاء';
+
+  @override
+  String get rxCancelBack => 'تراجع';
+
+  @override
+  String rxCancelDone(String number) {
+    return 'أُلغيت الوصفة رقم $number.';
+  }
+
+  @override
+  String get rxCancelFailed => 'تعذّر إلغاء الوصفة. حاول مجددًا.';
+
+  @override
+  String get rxReadOnly =>
+      'للعرض فقط: لا تملك صلاحية إصدار الوصفات أو إلغائها.';
+
+  @override
+  String rxMedicineN(String n) {
+    return 'الدواء $n';
+  }
+
+  @override
+  String get rxMedicineLabel => 'اسم الدواء';
+
+  @override
+  String get rxMedicineListTitle => 'أدوية سبق وصفها في عيادتك';
+
+  @override
+  String get rxMedicinePlaceholder => 'اكتب اسم الدواء أو اختره من القائمة';
+
+  @override
+  String get rxSuggestionsFailed =>
+      'تعذّر تحميل الأسماء المقترحة. اكتب اسم الدواء بنفسك.';
+
+  @override
+  String get rxAddMedicine => 'إضافة دواء';
+
+  @override
+  String get rxRemoveMedicine => 'حذف هذا الدواء';
+
+  @override
+  String rxMaxMedicines(String count) {
+    return 'وصلت إلى الحد الأعلى: $count دواءً في الوصفة.';
+  }
+
+  @override
+  String get rxLinkVisit => 'ربط بزيارة (اختياري)';
+
+  @override
+  String rxLinkedTo(String when) {
+    return 'مرتبطة بزيارة $when';
+  }
+
+  @override
+  String get rxLinkClear => 'إزالة الربط بالزيارة';
+
+  @override
+  String get rxChooseVisit => 'اختر الزيارة';
+
+  @override
+  String get rxNoLink => 'بدون ربط بزيارة';
+
+  @override
+  String get rxNoVisits => 'لا توجد زيارات مسجّلة لهذا المريض.';
+
+  @override
+  String get rxVisitsFailed => 'تعذّر تحميل الزيارات.';
+
+  @override
+  String get rxReview => 'مراجعة وإصدار';
+
+  @override
+  String get rxChecking => 'جارٍ فحص الحساسية…';
+
+  @override
+  String get rxNeedMedicine => 'أضف دواءً واحدًا على الأقل.';
+
+  @override
+  String rxMedicineMissing(String n) {
+    return 'الدواء $n: اكتب اسم الدواء أو احذف هذا السطر.';
+  }
+
+  @override
+  String get rxReviewTitle => 'مراجعة الوصفة';
+
+  @override
+  String rxReviewPatient(String name) {
+    return 'المريض: $name';
+  }
+
+  @override
+  String get rxBackToEdit => 'رجوع للتعديل';
+
+  @override
+  String get rxIssue => 'إصدار الوصفة';
+
+  @override
+  String get rxIssuing => 'جارٍ الإصدار…';
+
+  @override
+  String get rxFinalNotice =>
+      'بعد الإصدار لا يمكن تعديل الوصفة ولا حذفها. تصحيحها يكون بإلغائها وإصدار وصفة جديدة.';
+
+  @override
+  String get rxConfirmWarnings =>
+      'اطّلعتُ على التنبيهات وأريد إصدار الوصفة رغم ذلك';
+
+  @override
+  String get rxNoWarnings =>
+      'لم يظهر تنبيه حساسية. هذا لا يعني أن الأدوية آمنة، فالفحص مطابقة نصية فقط. راجع السجل الطبي.';
+
+  @override
+  String get rxCheckUnavailable =>
+      'تعذّر فحص الحساسية الآن. راجع السجل الطبي قبل الإصدار.';
+
+  @override
+  String get rxCheckUnavailableLine =>
+      'تعذّر فحص الحساسية لهذا الدواء. راجع السجل الطبي.';
+
+  @override
+  String get rxWarnTitle => 'تنبيه حساسية محتمل';
+
+  @override
+  String rxWarnNamed(String allergy) {
+    return 'اسم الدواء يطابق نصًّا حساسية مسجّلة: $allergy';
+  }
+
+  @override
+  String get rxWarnGeneric =>
+      'للمريض حساسية مسجّلة قد تتعلق بهذا الدواء. راجع السجل الطبي.';
+
+  @override
+  String get rxWarnCaveat =>
+      'هذا فحص مطابقة نصية فقط، وغياب التنبيه لا يعني أن الدواء آمن. القرار للطبيب.';
+
+  @override
+  String rxIssued(String number) {
+    return 'صدرت الوصفة رقم $number.';
+  }
+
+  @override
+  String get rxIssueFailed =>
+      'تعذّر إصدار الوصفة. ما كتبته ما زال هنا؛ حاول مجددًا.';
+
+  @override
+  String get rxIssueMaybe =>
+      'لم يصل رد الخادم، فقد تكون الوصفة صدرت. أعد المحاولة بأمان: الطلب نفسه لا يُنشئ وصفتين. ما كتبته ما زال هنا.';
+
+  @override
+  String get rxIdConflict =>
+      'تعذّر الإصدار: ربما صدرت هذه الوصفة فعلًا. افتح قائمة الوصفات وتحقق منها قبل أن تكتب غيرها.';
+
+  @override
+  String get rxInputKept => 'ما كتبته ما زال هنا.';
+
+  @override
+  String get rxNotSaved =>
+      'لم تُصدر هذه الوصفة بعد. إن خرجت الآن فسيضيع ما كتبته.';
+
+  @override
+  String get rxLateTitle => 'تنبيهات ظهرت عند الإصدار';
+
+  @override
+  String rxLateBody(String medicines) {
+    return 'صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: $medicines. راجع السجل الطبي.';
+  }
 }
