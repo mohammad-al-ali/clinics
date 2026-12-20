@@ -124,7 +124,9 @@ jobs:
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           [ -n "$apksigner" ] || { echo "apksigner was not found on the runner." >&2; exit 1; }
           "$apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt"
-          signed="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt")"
+          # The line's prefix differs between apksigner versions ("Signer #1 ..." or "Signer (minSdkVersion=...) ...").
+          grep -i 'certificate' "$RUNNER_TEMP/certs.txt" || true
+          signed="$(sed -n 's/^Signer.* certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)"
           # The certificate of the owner's key. A certificate is public; the key and its passwords are not printed.
           expected="$(keytool -exportcert -keystore "$RUNNER_TEMP/admin-release.jks" -storepass:env KEYSTORE_PASSWORD \
             -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
