@@ -13,7 +13,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 - CI is green at 0abe06f (pilot run 50678193637: 846 server tests, 283 Flutter tests, analyzer clean). Its Deploy job was skipped.
 - The pilot server runs an older build (last deploy 024d363; Flyway at V25). V26 to V30 are not applied there.
 - The public release `clinics-3` is promoted. Its APK calls `https://3-66-126-226.sslip.io`.
-- Pilot disk: replaced by an encrypted 12 GiB volume on 2026-12-20. `encrypted=true` is not yet read back from the console (OWNER).
+- Pilot disk: replaced by an encrypted 12 GiB volume on 2026-12-20; `Encrypted` read back in the console on 2026-12-22 (key `aws/ebs`, AWS-managed).
 - Nightly encrypted dump works; a restore drill measured 3 s on 26 rows. The private key lives only on the owner's PC.
 - Nothing has been run on a real phone against the real server.
 
@@ -21,7 +21,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 
 | # | Phase | Covers owner items | Status |
 |---|---|---|---|
-| 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence); one OWNER read-back open |
+| 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
 | 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | not started |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
@@ -73,3 +73,4 @@ unencrypted snapshot `snap-0db91cf130a231ba4` and the detached old volume `vol-0
   - Every doctor and admin session was ended by the restart (sessions are in memory).
   - **Open (OWNER):** read back `encrypted=true` of `vol-0f36ad68944f1cf72` in the AWS console (steps in the report to the owner). Old volume and snapshots stay until the owner approves deleting them.
   - Not tested yet: any sign-in from a phone or from the admin app against this deployed server (phase 7); the invite flow (phase 2).
+- 2026-12-22: the open owner item of phase 1 is closed. The AWS console shows `vol-0f36ad68944f1cf72` as Encrypted (AWS-managed key `aws/ebs`, no monthly key fee), status check OK, initialization completed (read by the infra session in the owner's logged-in console, nothing changed). The old unencrypted volume and its snapshot are still kept until the owner approves deleting them.
