@@ -22,7 +22,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 | # | Phase | Covers owner items | Status |
 |---|---|---|---|
 | 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
-| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | not started |
+| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **code written, partly open** (READ evidence only; see Phase 2) |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
 | 5 | Security checks: dependencies, secrets, vulnerabilities; isolation, permission and suspension tests for every route including diagnosis and treatment plan | 9, 12 | not started |
@@ -58,6 +58,36 @@ Rollback plan: before the deploy the jar `clinics.jar.previous` is kept by the p
 (Flyway has no undo, so a failed migration is repaired by restoring that dump into the database and starting the previous jar). The
 unencrypted snapshot `snap-0db91cf130a231ba4` and the detached old volume `vol-027f5eb96b39d7eb8` stay until the owner approves deleting them.
 
+## Phase 2: access (closed registration with invited doctors, administrator lock-out)
+
+Evidence so far is **READ** only: the code was written and the tests were written and **compile**, but **no test was run** (the
+owner's rule: tests run on GitHub only) and nothing was tried against the real server.
+
+Built:
+- **The owner cannot be locked out by an outsider.** The administrator's username is not a secret and `/admin/api` is public on
+  the host. Before, five wrong passwords from any address locked the name for 15 minutes for everybody, the owner included.
+  Now the throttle (`LoginThrottle`) keys an administrator's failures by the pair (name, client address): five failures lock
+  that name only at that address; the per-address limit (30) still applies to every address; a successful second-factor sign-in
+  clears that address's pair. Clinic doctors' keys are unchanged. No migration. Integration tests in
+  `AdminAuthIntegrationTest` (a to e: other address not locked, same address locked with 429, the address limit, the doctor
+  unchanged, success clears only that address) are written and compile; **not run**. The old test that expected a lock across
+  addresses was replaced because it asserted the behaviour the owner rejected.
+- **Residual risk (accepted, documented in the code and `backend/README.md`):** a guesser using many addresses is slowed by the
+  per-address limit, the 12-character password policy and the mandatory second factor, not stopped. The owner should read the
+  administrator audit log (`GET /admin/api/audit`) for sign-ins he did not make.
+- **Inviting a doctor without public registration.** `scripts/New-BetaClinic.ps1` signs in as the administrator, makes a random
+  8-digit PIN that satisfies `PinPolicy`, calls the existing `POST /admin/api/clinics` (TRIAL licence), prints the clinic, the
+  doctor's phone and the PIN once, and signs out. It supports `-WhatIf`. Command lines and the PIN rules are in
+  `deploy/pilot/README.md` ("Inviting a doctor (closed beta)"). It was checked by reading and by a PowerShell parse only.
+
+Not done yet:
+- **There is no administrator account on the pilot yet.** The owner and the infra session create the first one with the
+  bootstrap variables (`CLINICS_ADMIN_USERNAME`, `CLINICS_ADMIN_PASSWORD`, `CLINICS_SECRET_KEY`), then the owner enrols the
+  authenticator and keeps the recovery codes. Until then `New-BetaClinic.ps1` cannot be used.
+- **Remove `CLINICS_ADMIN_PASSWORD` from the host's `.env`** after the authenticator is enrolled (infra session and owner).
+- The server on the pilot does not contain the lock-out change until it is deployed from a commit that has it and CI is green.
+- **Nothing here is tested against the real server**: not the lock-out behaviour, not the script, not a doctor signing in with the
+  PIN it made. Critical criteria 3 and 4 stay open until those are checked on the host (SERVER) and the CI run is read.
 
 ## Log
 

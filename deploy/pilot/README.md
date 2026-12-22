@@ -198,6 +198,37 @@ Then `docker compose up -d --wait app` on the host. Check `/api/health` and the 
 24 migration rows restored in 3 s, then the scratch database was dropped. Everything written after the dump is lost, so take a
 fresh dump first whenever the database still works. The encrypted snapshot is a one-off copy of the disk from 2026-12-20; it keeps costing a little each month until the owner deletes it.
 
+## Inviting a doctor (closed beta)
+
+Registration is closed on the pilot (`CLINICS_REGISTRATION_ENABLED=false`), so a doctor only gets in when the owner creates
+the clinic and the doctor's account himself, through the tested administrator route `POST /admin/api/clinics` (no step-up
+is required for it; it records `CLINIC_CREATED` in the administrator audit). The admin app has no screen for it yet, so
+`scripts/New-BetaClinic.ps1` does it from the owner's Windows computer (Windows PowerShell 5.1, no modules).
+
+**Needs:** the administrator account with its authenticator already enrolled. On the pilot that account **does not exist yet**:
+the owner and the infra session create it first with the bootstrap variables and enrol the authenticator (see the first
+administrator in `backend/README.md`). **The script has not been run against any server**; it was only parsed and read.
+
+```powershell
+$env:CLINICS_PILOT_HOST = 'https://<host>'      # or pass -Server each time; anything that is not https is refused
+.\scripts\New-BetaClinic.ps1 -ClinicName 'عيادة التجربة' -DoctorName 'د. اسم تجريبي' -Phone '+963900000000'
+.\scripts\New-BetaClinic.ps1 -Server https://<host> -ClinicName '...' -DoctorName '...' -Phone '+9639XXXXXXXX' -Email 'a@b.test' -TrialDays 30
+.\scripts\New-BetaClinic.ps1 -ClinicName '...' -DoctorName '...' -Phone '+9639XXXXXXXX' -WhatIf   # prints the plan, calls nothing
+```
+
+It asks for the administrator username, the password (hidden) and the current authenticator code (six digits, or a recovery
+code). Without `-TrialDays` it reads the platform's trial length from `GET /admin/api/settings` and refuses to continue when
+that is 0 (pass `-TrialDays`). Only fictional data goes into a beta clinic.
+
+PIN rules:
+- The script makes a random 8-digit PIN that the server's `PinPolicy` accepts, and prints it **once**, with the clinic name and
+  the doctor's phone. Nothing else sensitive is printed; the password, the code, the tokens and the PIN are never written to a
+  file, a command line or a log.
+- Send the PIN to the doctor privately (a direct message to that doctor, not a group, not an email subject) and tell the doctor to
+  change it after signing in. If the screen was lost before the PIN was sent, do not guess: reset it with
+  `PUT /admin/api/clinics/{id}/doctor-pin` (needs a step-up) and send the new one.
+- A phone number already used by another account answers 409; a locked address answers 429 with the seconds to wait.
+
 ## Memory
 
 The limits in `compose.yaml` (server 512 MB with a 256 MB heap, MySQL 450 MB with a 128 MB buffer pool and
