@@ -23,7 +23,8 @@ import com.clinics.shared.ApiException;
  */
 @Service
 public class AdminSessions {
-    public enum Kind { PENDING_MFA, ENROLLING, FULL }
+    /** PASSWORD_CHANGE may only replace a temporary password (a new administrator's first step). */
+    public enum Kind { PENDING_MFA, ENROLLING, FULL, PASSWORD_CHANGE }
 
     /** Who the token belongs to and what it may do. {@code mfaAt} is when the second factor was last proven. */
     public record Principal(String adminId, String username, Kind kind, Instant mfaAt, String tokenHash) {}
@@ -49,7 +50,7 @@ public class AdminSessions {
         RANDOM.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         LocalDateTime now = now();
-        Duration life = switch (kind) { case PENDING_MFA -> CHALLENGE; case ENROLLING -> ENROLMENT; case FULL -> IDLE; };
+        Duration life = switch (kind) { case PENDING_MFA -> CHALLENGE; case ENROLLING, PASSWORD_CHANGE -> ENROLMENT; case FULL -> IDLE; };
         jdbc.sql("DELETE FROM admin_session WHERE expires_at < :now").param("now", now).update();
         jdbc.sql("""
                 INSERT INTO admin_session (token_hash, admin_id, kind, attempts, created_at, last_seen_at, expires_at, mfa_at)
@@ -106,7 +107,7 @@ public class AdminSessions {
     /** Answers 401 STEP_UP_REQUIRED unless the second factor was proven in the last five minutes. */
     public static void requireRecentSecondFactor(Principal principal) {
         if (principal.mfaAt() == null || principal.mfaAt().plus(STEP_UP_WINDOW).isBefore(Instant.now())) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "STEP_UP_REQUIRED", "Enter an authenticator code to continue.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "STEP_UP_REQUIRED", "Enter an authenticator code or confirm with the fingerprint to continue.");
         }
     }
 

@@ -1747,7 +1747,9 @@ paths:
       description: >-
         The administrator's password (docs/PLATFORM_READINESS.md, P3). The answer is never a session: it is a short-lived
         token that may only send the authenticator code (MFA_REQUIRED, 5 minutes) or, the first time, set the authenticator
-        up (ENROLMENT_REQUIRED, 15 minutes). Every /admin/api route takes its token as Authorization: Bearer; there is no
+        up (ENROLMENT_REQUIRED, 15 minutes). An administrator added by another one signs in first with a temporary password:
+        the token then only allows replacing it (PASSWORD_CHANGE_REQUIRED, 15 minutes; POST /admin/api/auth/password/initial).
+        A phone that was made trusted signs in without this route (POST /admin/api/auth/device/login). Every /admin/api route takes its token as Authorization: Bearer; there is no
         cookie, no servlet session, and no CSRF token. A wrong password and an unknown name answer alike, and failures
         count in the same durable throttle as clinic sign-ins, except that an administrator's name is counted together with
         the client address: five failures lock that name only for that address (429 TOO_MANY_ATTEMPTS for 15 minutes), so an
@@ -1773,7 +1775,7 @@ paths:
                 type: object
                 required: [state, token]
                 properties:
-                  state: {type: string, enum: [MFA_REQUIRED, ENROLMENT_REQUIRED]}
+                  state: {type: string, enum: [MFA_REQUIRED, ENROLMENT_REQUIRED, PASSWORD_CHANGE_REQUIRED]}
                   token: {type: string}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
@@ -1842,7 +1844,7 @@ paths:
       operationId: adminStepUp
       tags: [Administrator]
       security: [{adminToken: []}]
-      description: Proves the second factor again, so an action that answers STEP_UP_REQUIRED is allowed for the next five minutes.
+      description: Proves the second factor again with a code, so an action that answers STEP_UP_REQUIRED is allowed for the next five minutes. A trusted phone does the same with its fingerprint (POST /admin/api/auth/device/step-up).
       requestBody: {$ref: '#/components/requestBodies/AdminCode'}
       responses:
         '204': {description: Proven.}
@@ -2282,8 +2284,8 @@ paths:
       description: >-
         Changes the administrator's password. Needs the current one (400 INVALID_CURRENT_PASSWORD, counted like a failed
         sign-in) and the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). The new one meets the
-        long-password rule (WEAK_PASSWORD). Every token of the administrator ends, this one included: sign in again.
-        Recorded as ADMIN_PASSWORD_CHANGED.
+        long-password rule (WEAK_PASSWORD). Every token and every trusted phone of the administrator ends, this one included:
+        sign in again. Recorded as ADMIN_PASSWORD_CHANGED.
       requestBody:
         required: true
         content:
@@ -2307,7 +2309,7 @@ paths:
       security: [{adminToken: []}]
       description: >-
         Replaces every recovery code with new ones, shown once; the old ones stop working. Needs the second factor proven
-        in the last five minutes (401 STEP_UP_REQUIRED). Recorded as ADMIN_RECOVERY_CODES_RENEWED.
+        in the last five minutes (401 STEP_UP_REQUIRED). Every trusted phone is revoked too. Recorded as ADMIN_RECOVERY_CODES_RENEWED.
       responses:
         '200':
           description: The new recovery codes.
@@ -2315,6 +2317,265 @@ paths:
             application/json:
               schema: {type: array, items: {type: string}}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/auth/password/initial:
+    post:
+      operationId: adminReplaceTemporaryPassword
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        A new administrator's first step (D92). Needs the token that sign-in answered with PASSWORD_CHANGE_REQUIRED, which
+        opens nothing else. currentPassword is the temporary password (400 INVALID_CURRENT_PASSWORD when wrong; counted like
+        a failed sign-in; five wrong tries end the token). newPassword meets the long-password rule (WEAK_PASSWORD) and differs
+        from the temporary one. Every token of the administrator ends, and the answer is the token for the next step, the same
+        shape as a sign-in: ENROLMENT_REQUIRED for a new administrator. Recorded as ADMIN_PASSWORD_CHANGED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, maxLength: 72, format: password}
+                newPassword: {type: string, maxLength: 72, format: password}
+      responses:
+        '200':
+          description: Changed; the token allows only the next step.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, token]
+                properties:
+                  state: {type: string, enum: [MFA_REQUIRED, ENROLMENT_REQUIRED]}
+                  token: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/device/challenge:
+    post:
+      operationId: adminDeviceChallenge
+      tags: [Administrator]
+      security: []
+      description: >-
+        The first step of signing in, or of a step-up, with a trusted phone (D92, docs/ADMIN_ACCESS.md). No token. Returns a
+        random one-use challenge, valid for 60 seconds and kept on the server. The answer and the time taken are the same
+        whether or not the device exists. One client address may hold 20 live challenges (429 TOO_MANY_ATTEMPTS), and a locked
+        (device, address) pair answers 429 like a wrong password does. What the phone signs is described on the proof routes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId]
+              properties:
+                deviceId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The challenge.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminDeviceChallenge'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/device/login:
+    post:
+      operationId: adminDeviceLogin
+      tags: [Administrator]
+      security: []
+      description: >-
+        Signs in with a trusted phone's fingerprint: no password and no code. The phone signs, with SHA256withECDSA (the
+        signature in ASN.1 DER, sent as base64), the UTF-8 bytes of five lines joined by a line feed (0x0A) with no trailing
+        line feed: the text clinics-admin-device-v1; the word login; the device id; the administrator's id (as returned by
+        GET /admin/api/me and by the enrolment, lower-case); and the challenge exactly as issued. The challenge is consumed by
+        the first attempt, right or wrong. Every refusal (an unknown, revoked, or 90-days-unused device, a disabled
+        administrator, a used, expired, or foreign challenge, a wrong signature) answers the same 401 DEVICE_PROOF_REFUSED and
+        counts as a failure in the durable throttle, per (device, client address), so an outsider cannot lock the owner out at
+        another address. The answer is a full token whose second factor counts as proven, so every sensitive action is allowed
+        for five minutes. Recorded as ADMIN_DEVICE_LOGIN.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminDeviceProof'}
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresInSeconds]
+                properties:
+                  token: {type: string}
+                  expiresInSeconds: {type: integer, format: int64, description: The idle time; each request restarts it.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/auth/device/step-up:
+    post:
+      operationId: adminDeviceStepUp
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        The fingerprint as the second factor: proves it for the next five minutes exactly as POST /admin/api/auth/step-up does
+        with a code, so every action that answers STEP_UP_REQUIRED is then allowed. Needs a full token and the proof of one of
+        the caller's own phones, signed as described for the device login but with the word step-up on the second line. A
+        refusal answers 401 DEVICE_PROOF_REFUSED, counts like a wrong code, and five of them end the token. Recorded as
+        ADMIN_DEVICE_STEP_UP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminDeviceProof'}
+      responses:
+        '204': {description: Proven.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /admin/api/devices:
+    get:
+      operationId: adminListDevices
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: The caller's own trusted phones that are not revoked, newest first. A phone unused for 90 days is listed until removed, but cannot sign in. The key is never returned.
+      responses:
+        '200':
+          description: The phones.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminDevice'}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    post:
+      operationId: adminEnrolDevice
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Makes this phone trusted (D92). Needs a full token and the second factor proven in the last five minutes (401
+        STEP_UP_REQUIRED). publicKey is the base64 of the key's X.509 SubjectPublicKeyInfo encoding, an ECDSA P-256 key made on
+        the phone (400 when it is anything else). At most 5 phones are trusted at once (409 DEVICE_LIMIT_REACHED). Recorded
+        as ADMIN_DEVICE_ENROLLED. The phone keeps id and adminId for the sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label, publicKey]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 60, description: 'A name the administrator recognises, such as the phone model.'}
+                publicKey: {type: string, maxLength: 200, description: 'Base64 of the X.509 SubjectPublicKeyInfo of an ECDSA P-256 public key.'}
+      responses:
+        '201':
+          description: The phone is trusted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminDeviceEnrolled'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/devices/{id}:
+    delete:
+      operationId: adminRevokeDevice
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Revokes one of the caller's own phones; it can no longer sign in. Another administrator's phone answers 404, like one
+        that never existed; revoking one already revoked answers 204 again. Recorded as ADMIN_DEVICE_REVOKED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/api/admins:
+    get:
+      operationId: adminListAdmins
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: Every administrator, oldest first. Never a password, a hash, a secret, or a code. Every administrator has the same powers.
+      responses:
+        '200':
+          description: The administrators.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminSummary'}}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+    post:
+      operationId: adminCreateAdmin
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Adds an administrator (D92). Needs the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). The
+        username is 3 to 40 lower-case letters, digits, dots, dashes, or underscores (not case sensitive; 409 DATA_CONFLICT
+        when taken). The server makes a strong temporary password and returns it once in this answer (Cache-Control: no-store);
+        it is stored only as a hash and cannot be shown again. The new person signs in with it, is told
+        PASSWORD_CHANGE_REQUIRED, and must replace it before anything else. Recorded as ADMIN_CREATED with the creator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username]
+              properties:
+                username: {type: string, maxLength: 40}
+      responses:
+        '201':
+          description: Added.
+          headers:
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/admins/{id}/disable:
+    post:
+      operationId: adminDisableAdmin
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Disables an administrator, who is never deleted: every session and every trusted phone of theirs ends and they cannot
+        sign in. Needs the second factor proven in the last five minutes (401 STEP_UP_REQUIRED). Nobody disables themselves
+        (409 CANNOT_DISABLE_SELF), and the last active administrator cannot be disabled (409 LAST_ADMINISTRATOR). Disabling
+        one already disabled changes nothing. Recorded as ADMIN_DISABLED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: The administrator as now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSummary'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/admins/{id}/enable:
+    post:
+      operationId: adminEnableAdmin
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Lets a disabled administrator sign in again; their phones stay revoked. Needs the second factor proven in the last five
+        minutes (401 STEP_UP_REQUIRED). Enabling one already active changes nothing. Recorded as ADMIN_ENABLED.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200':
+          description: The administrator as now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSummary'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /admin/api/releases:
     get:
       operationId: adminListReleases
@@ -2548,7 +2809,7 @@ components:
   schemas:
     AdminAuditAction:
       type: string
-      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED, RELEASE_REGISTERED, RELEASE_PUBLISHED, RELEASE_PAUSED, RELEASE_RESUMED, RELEASE_REVOKED, RELEASE_REQUIREMENT_SET, APP_POLICY_CHANGED]
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED, RELEASE_REGISTERED, RELEASE_PUBLISHED, RELEASE_PAUSED, RELEASE_RESUMED, RELEASE_REVOKED, RELEASE_REQUIREMENT_SET, APP_POLICY_CHANGED, ADMIN_DISABLED, ADMIN_ENABLED, ADMIN_DEVICE_ENROLLED, ADMIN_DEVICE_REVOKED, ADMIN_DEVICE_LOGIN, ADMIN_DEVICE_STEP_UP]
     AppId:
       type: string
       enum: [DOCTOR, ADMIN]
@@ -2718,6 +2979,53 @@ components:
         policy: {$ref: '#/components/schemas/AdminAppPolicy'}
         impact: {$ref: '#/components/schemas/AdminReleaseImpact'}
         dryRun: {type: boolean}
+    AdminSummary:
+      type: object
+      required: [id, username, status, enrolled, createdAt, deviceCount]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string}
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+        enrolled: {type: boolean, description: Whether the authenticator is set up.}
+        createdAt: {type: string, format: date-time}
+        deviceCount: {type: integer, description: The trusted phones that can sign in now.}
+    AdminCreated:
+      allOf:
+        - $ref: '#/components/schemas/AdminSummary'
+        - type: object
+          required: [temporaryPassword]
+          properties:
+            temporaryPassword: {type: string, format: password, description: 'Shown once; the new administrator must replace it at the first sign-in.'}
+    AdminDevice:
+      type: object
+      required: [id, label, createdAt, lastUsedAt]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string}
+        createdAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time, nullable: true}
+    AdminDeviceEnrolled:
+      type: object
+      required: [id, adminId, label, createdAt]
+      properties:
+        id: {type: string, format: uuid, description: The device id; keep it for the sign-in.}
+        adminId: {type: string, format: uuid, description: The administrator's id; it is part of what the phone signs.}
+        label: {type: string}
+        createdAt: {type: string, format: date-time}
+    AdminDeviceChallenge:
+      type: object
+      required: [challenge, expiresInSeconds]
+      properties:
+        challenge: {type: string, description: 'Random, URL-safe base64 without padding. Sign it exactly as issued.'}
+        expiresInSeconds: {type: integer, description: 60.}
+    AdminDeviceProof:
+      type: object
+      additionalProperties: false
+      required: [deviceId, challenge, signature]
+      properties:
+        deviceId: {type: string, format: uuid}
+        challenge: {type: string, minLength: 16, maxLength: 64, description: The text the server issued.}
+        signature: {type: string, maxLength: 200, description: 'Base64 of the DER-encoded ECDSA signature (SHA256withECDSA) over the canonical message.'}
     AdminAuditEntry:
       type: object
       required: [seq, action, occurredAt]
@@ -4208,8 +4516,9 @@ components:
     AdminUnauthorized:
       description: >-
         No token, an unknown or expired one, or one of the wrong kind for the route (AUTHENTICATION_REQUIRED); a wrong
-        password (INVALID_CREDENTIALS); a wrong code (INVALID_CODE); or an action that needs the second factor proven
-        again (STEP_UP_REQUIRED).
+        password (INVALID_CREDENTIALS); a wrong code (INVALID_CODE); a refused fingerprint proof (DEVICE_PROOF_REFUSED, one
+        answer for every reason); or an action that needs the second factor proven again, by a code or a fingerprint
+        (STEP_UP_REQUIRED).
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     BadRequest:
       description: Invalid fields or format; rejected values are not returned.

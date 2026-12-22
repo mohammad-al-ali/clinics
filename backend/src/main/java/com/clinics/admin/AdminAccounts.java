@@ -35,7 +35,16 @@ public class AdminAccounts {
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     static final int RECOVERY_CODES = 8;
 
-    public record Admin(String id, String username, String passwordHash, boolean enrolled, boolean active) {}
+    public record Admin(String id, String username, String passwordHash, boolean enrolled, boolean active,
+                        boolean mustChangePassword) {}
+
+    /** A new administrator and the temporary password the server made for them; the password is shown once and never stored. */
+    public record Created(Admin admin, String temporaryPassword) {
+        @Override
+        public String toString() {
+            return "Created[]";
+        }
+    }
 
     private final JdbcClient jdbc;
     private final PasswordEncoder encoder;
@@ -58,8 +67,23 @@ public class AdminAccounts {
         return jdbc.sql("SELECT COUNT(*) FROM admin_user").query(Long.class).single();
     }
 
+    /** The first administrator (the bootstrap): the password is the one given and need not be changed. */
     @Transactional
     public Admin create(String rawUsername, String password) {
+        return insert(rawUsername, password, false);
+    }
+
+    /**
+     * An administrator added by another one: the server makes a strong temporary password, which the new person must
+     * replace at the first sign-in before anything else. The password is returned here once and is not kept in the clear.
+     */
+    @Transactional
+    public Created createWithTemporaryPassword(String rawUsername) {
+        String password = temporaryPassword();
+        return new Created(insert(rawUsername, password, true), password);
+    }
+
+    private Admin insert(String rawUsername, String password, boolean mustChangePassword) {
         String username = normalise(rawUsername);
         if (!USERNAME.matcher(username).matches()) {
             throw ApiException.invalid("The username is 3 to 40 letters, digits, dots, dashes or underscores.");
@@ -67,9 +91,10 @@ public class AdminAccounts {
         PasswordPolicy.require(username, password);
         String id = UUID.randomUUID().toString();
         try {
-            jdbc.sql("INSERT INTO admin_user (id, username, password_hash, status, created_at) VALUES (:id, :username, :hash, 'ACTIVE', :now)")
+            jdbc.sql("INSERT INTO admin_user (id, username, password_hash, status, must_change_password, created_at) "
+                            + "VALUES (:id, :username, :hash, 'ACTIVE', :must, :now)")
                     .param("id", id).param("username", username).param("hash", encoder.encode(password))
-                    .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+                    .param("must", mustChangePassword).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
         } catch (DuplicateKeyException taken) {
             throw ApiException.conflict("DATA_CONFLICT", "This username is taken.");
         }
@@ -77,10 +102,10 @@ public class AdminAccounts {
     }
 
     public Optional<Admin> find(String rawUsername) {
-        return jdbc.sql("SELECT id, username, password_hash, totp_confirmed_at IS NOT NULL AS enrolled, status = 'ACTIVE' AS active "
-                        + "FROM admin_user WHERE username = :username").param("username", normalise(rawUsername))
+        return jdbc.sql("SELECT id, username, password_hash, totp_confirmed_at IS NOT NULL AS enrolled, status = 'ACTIVE' AS active, "
+                        + "must_change_password FROM admin_user WHERE username = :username").param("username", normalise(rawUsername))
                 .query((rs, n) -> new Admin(rs.getString("id"), rs.getString("username"), rs.getString("password_hash"),
-                        rs.getBoolean("enrolled"), rs.getBoolean("active"))).optional();
+                        rs.getBoolean("enrolled"), rs.getBoolean("active"), rs.getBoolean("must_change_password"))).optional();
     }
 
     /** Always does one password comparison, whether or not the account exists or is active. */
@@ -141,7 +166,25 @@ public class AdminAccounts {
                 .query(String.class).optional().orElseThrow(ApiException::unauthenticated);
         if (!encoder.matches(current == null ? "" : current, hash)) return false;
         PasswordPolicy.require(username, next);
-        jdbc.sql("UPDATE admin_user SET password_hash = :hash WHERE id = :id").param("hash", encoder.encode(next))
+        jdbc.sql("UPDATE admin_user SET password_hash = :hash, must_change_password = 0 WHERE id = :id").param("hash", encoder.encode(next))
+                .param("id", adminId).update();
+        return true;
+    }
+
+    /**
+     * The new administrator's first step: replaces the temporary password. False when {@code temporary} is not the
+     * password; 409 when no change is pending; the new one meets the long-password rule and differs from the temporary one.
+     */
+    @Transactional
+    public boolean replaceTemporaryPassword(String adminId, String username, String temporary, String next) {
+        record Row(String hash, boolean must) {}
+        Row row = jdbc.sql("SELECT password_hash, must_change_password FROM admin_user WHERE id = :id FOR UPDATE").param("id", adminId)
+                .query((rs, n) -> new Row(rs.getString(1), rs.getBoolean(2))).optional().orElseThrow(ApiException::unauthenticated);
+        if (!encoder.matches(temporary == null ? "" : temporary, row.hash())) return false;
+        if (!row.must()) throw ApiException.conflict("PASSWORD_CHANGE_NOT_PENDING", "No password change is pending.");
+        PasswordPolicy.require(username, next);
+        if (next.equals(temporary)) throw ApiException.invalid("Choose a password different from the temporary one.");
+        jdbc.sql("UPDATE admin_user SET password_hash = :hash, must_change_password = 0 WHERE id = :id").param("hash", encoder.encode(next))
                 .param("id", adminId).update();
         return true;
     }
@@ -182,6 +225,16 @@ public class AdminAccounts {
             code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
         }
         return code.toString();
+    }
+
+    /** Four groups of five characters, such as K3M9P-X2QAT-7HRWB-4DNEC: 100 random bits, no look-alike characters. */
+    private static String temporaryPassword() {
+        StringBuilder password = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            if (i > 0 && i % 5 == 0) password.append('-');
+            password.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
+        }
+        return password.toString();
     }
 
     private static String digest(String value) {

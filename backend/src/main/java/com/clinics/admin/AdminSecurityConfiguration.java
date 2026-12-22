@@ -16,7 +16,8 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 /**
  * The administrator's own security chain, ahead of the clinics' one and matching only /admin. It keeps no servlet session
  * and sets no cookie, so there is nothing to forge across sites and no CSRF token to ask for: the caller proves itself
- * with a bearer token on every request. Each route names the kind of token it accepts.
+ * with a bearer token on every request. Each route names the kind of token it accepts. The exceptions are the login and
+ * the two device routes that sign in with a phone's signature, which take none.
  */
 @Configuration
 @EnableConfigurationProperties(AdminProperties.class)
@@ -35,6 +36,10 @@ class AdminSecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/admin/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/admin/api/auth/mfa").hasAuthority("PENDING_MFA")
                         .requestMatchers("/admin/api/auth/enrol/**").hasAuthority("ENROLLING")
+                        // A new administrator's temporary password opens only the step that replaces it.
+                        .requestMatchers(HttpMethod.POST, "/admin/api/auth/password/initial").hasAuthority("PASSWORD_CHANGE")
+                        // A phone proves itself with a signature, so these two take no token. Step-up needs a full one (below).
+                        .requestMatchers(HttpMethod.POST, "/admin/api/auth/device/challenge", "/admin/api/auth/device/login").permitAll()
                         .anyRequest().hasAuthority("FULL"))
                 .addFilterBefore(new AdminTokenFilter(sessions), AuthorizationFilter.class)
                 .exceptionHandling(errors -> errors

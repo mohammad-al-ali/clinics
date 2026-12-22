@@ -180,6 +180,33 @@ class ContractTest {
         assertThat(change.get("newPassword")).doesNotContainKey("minLength");
     }
 
+    /** D92: the administrators and trusted phones the admin app reads are exactly the records the server sends. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void administratorAndDeviceSchemasMatchTheJavaRecords() throws Exception {
+        Map<String, Object> specification;
+        try (InputStream input = Files.newInputStream(Path.of("openapi.yaml"))) {
+            specification = new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
+        }
+        var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) specification.get("components")).get("schemas");
+        assertThat(((Map<String, Object>) schemas.get("AdminSummary").get("properties")).keySet())
+                .containsExactlyInAnyOrder(components(com.clinics.admin.AdminUsers.Summary.class));
+        assertThat(((Map<String, Map<String, Object>>) schemas.get("AdminSummary").get("properties")).get("status").get("enum"))
+                .isEqualTo(List.of("ACTIVE", "DISABLED"));
+        assertThat(((Map<String, Object>) schemas.get("AdminDevice").get("properties")).keySet())
+                .containsExactlyInAnyOrder(components(com.clinics.admin.AdminDevices.Device.class));
+        assertThat(((Map<String, Object>) schemas.get("AdminDeviceChallenge").get("properties")).keySet())
+                .containsExactlyInAnyOrder(components(com.clinics.admin.AdminDevices.Challenge.class));
+        var paths = (Map<String, Map<String, Object>>) specification.get("paths");
+        assertThat(paths.keySet()).contains("/admin/api/admins", "/admin/api/admins/{id}/disable", "/admin/api/admins/{id}/enable",
+                "/admin/api/devices", "/admin/api/devices/{id}", "/admin/api/auth/device/challenge", "/admin/api/auth/device/login",
+                "/admin/api/auth/device/step-up", "/admin/api/auth/password/initial");
+        // The two routes that take no token are the only new ones that say so.
+        for (String open : List.of("/admin/api/auth/device/challenge", "/admin/api/auth/device/login")) {
+            assertThat((List<?>) ((Map<String, Object>) paths.get(open).get("post")).get("security")).as(open).isEmpty();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> jsonSchema(Map<String, Object> body) {
         var content = (Map<String, Map<String, Object>>) body.get("content");

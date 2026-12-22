@@ -53,7 +53,10 @@ class AdminAuthController {
         }
     }
 
-    /** MFA_REQUIRED or ENROLMENT_REQUIRED, with the short-lived token that may do only that next step. */
+    /**
+     * MFA_REQUIRED, ENROLMENT_REQUIRED, or PASSWORD_CHANGE_REQUIRED (a new administrator's temporary password), with the
+     * short-lived token that may do only that next step.
+     */
     record LoginResponse(String state, String token) {}
     record SessionResponse(String token, long expiresInSeconds) {}
     record MeResponse(String id, String username) {}
@@ -64,12 +67,15 @@ class AdminAuthController {
     private final AdminSessions sessions;
     private final AdminAuditLog audit;
     private final LoginThrottle throttle;
+    private final AdminDevices devices;
 
-    AdminAuthController(AdminAccounts accounts, AdminSessions sessions, AdminAuditLog audit, LoginThrottle throttle) {
+    AdminAuthController(AdminAccounts accounts, AdminSessions sessions, AdminAuditLog audit, LoginThrottle throttle,
+                        AdminDevices devices) {
         this.accounts = accounts;
         this.sessions = sessions;
         this.audit = audit;
         this.throttle = throttle;
+        this.devices = devices;
     }
 
     @PostMapping("/auth/login")
@@ -81,9 +87,38 @@ class AdminAuthController {
             throttle.recordFailure(identifier, http.getRemoteAddr());
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "The username or password is wrong.");
         }
-        boolean enrolled = admin.get().enrolled();
-        String token = sessions.issue(admin.get().id(), enrolled ? AdminSessions.Kind.PENDING_MFA : AdminSessions.Kind.ENROLLING, false);
+        if (admin.get().mustChangePassword()) {
+            // A temporary password opens nothing but the step that replaces it.
+            return new LoginResponse("PASSWORD_CHANGE_REQUIRED", sessions.issue(admin.get().id(), AdminSessions.Kind.PASSWORD_CHANGE, false));
+        }
+        return nextStep(admin.get().id(), admin.get().enrolled());
+    }
+
+    private LoginResponse nextStep(String adminId, boolean enrolled) {
+        String token = sessions.issue(adminId, enrolled ? AdminSessions.Kind.PENDING_MFA : AdminSessions.Kind.ENROLLING, false);
         return new LoginResponse(enrolled ? "MFA_REQUIRED" : "ENROLMENT_REQUIRED", token);
+    }
+
+    /**
+     * A new administrator's first step: replaces the temporary password. Needs the PASSWORD_CHANGE token. A wrong
+     * temporary password counts like a failed sign-in. Every token of the administrator ends; the answer is the token for
+     * the next step (setting up the authenticator), so the new password is not typed again.
+     */
+    @PostMapping("/auth/password/initial")
+    LoginResponse replaceTemporaryPassword(Authentication authentication, @Valid @RequestBody PasswordRequest request, HttpServletRequest http) {
+        var principal = principal(authentication);
+        String identifier = identifier(principal.username());
+        refuseWhileLocked(identifier, http.getRemoteAddr());
+        if (!accounts.replaceTemporaryPassword(principal.adminId(), principal.username(), request.currentPassword(), request.newPassword())) {
+            throttle.recordFailure(identifier, http.getRemoteAddr());
+            sessions.wrongCode(principal);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD", "The temporary password is wrong.");
+        }
+        throttle.clear(identifier, http.getRemoteAddr());
+        audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_PASSWORD_CHANGED, "admin", principal.adminId(), "first sign-in");
+        sessions.revokeAll(principal.adminId());
+        devices.revokeAll(principal.adminId());
+        return nextStep(principal.adminId(), accounts.find(principal.username()).map(AdminAccounts.Admin::enrolled).orElse(false));
     }
 
     @PostMapping("/auth/mfa")
@@ -150,7 +185,8 @@ class AdminAuthController {
 
     /**
      * Changes the administrator's password. It needs the current one and the second factor proven in the last five
-     * minutes, and it ends every token of the administrator, this one included: the next step is to sign in again.
+     * minutes, and it ends every token and revokes every trusted phone of the administrator, this one included: the next
+     * step is to sign in again.
      */
     @PostMapping("/auth/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -165,14 +201,16 @@ class AdminAuthController {
         }
         audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_PASSWORD_CHANGED, "admin", principal.adminId(), null);
         sessions.revokeAll(principal.adminId());
+        devices.revokeAll(principal.adminId()); // The fingerprint is enabled again on each phone after signing in.
     }
 
-    /** New recovery codes, shown once; the old ones stop working. Needs the second factor proven in the last five minutes. */
+    /** New recovery codes, shown once; the old ones stop working and every trusted phone is revoked. Needs the second factor proven in the last five minutes. */
     @PostMapping("/auth/recovery-codes")
     List<String> renewRecoveryCodes(Authentication authentication) {
         var principal = principal(authentication);
         AdminSessions.requireRecentSecondFactor(principal);
         List<String> codes = accounts.renewRecoveryCodes(principal.adminId());
+        devices.revokeAll(principal.adminId());
         audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_RECOVERY_CODES_RENEWED, "admin", principal.adminId(), null);
         return codes;
     }
