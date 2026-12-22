@@ -381,6 +381,17 @@ class _Demo {
         ]);
       case 'GET audit':
         return _json(audits);
+      case 'POST clinics':
+        if (clinics.any((row) => row['phone'] == body['phone'])) return _problem(409, 'DATA_CONFLICT');
+        final made = DateTime.now().toUtc().toIso8601String();
+        clinics.add({
+          'id': 'c${clinics.length + 1}', 'name': body['clinicName'], 'doctor': body['doctorName'],
+          'phone': body['phone'], 'members': 1, 'self': false, 'createdAt': made,
+          'stored': {...body['license'] as Map<String, dynamic>, 'updatedAt': made},
+          'events': [{'to': 'TRIAL', 'changedBy': 'owner', 'occurredAt': made}],
+        });
+        audit('CLINIC_CREATED', 'clinic=${body['clinicName']}');
+        return _json(_details(clinics.last), 201);
       case 'GET clinics':
         return _json(clinics.map(_clinic).toList());
       case 'GET plans':

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:clinics_admin/api.dart';
 import 'package:clinics_admin/main.dart';
+import 'package:clinics_admin/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glass_ui/glass_ui.dart';
 import 'package:http/http.dart' as http;
@@ -193,6 +194,8 @@ class _Server {
         });
       case ('GET', '/admin/api/clinics'):
         return _json([_clinic]);
+      case ('POST', '/admin/api/clinics'):
+        return _json(_details, 201);
       case ('GET', '/admin/api/clinics/c1'):
         return _json(_details);
       case ('GET', '/admin/api/plans'):
@@ -562,6 +565,75 @@ void main() {
         {'currentPassword': 'right-password', 'newPassword': 'a-new-long-password'});
     expect(find.text('تسجيل الدخول'), findsOneWidget);
     expect(server.api.signedIn, isFalse);
+  });
+
+  testWidgets('the owner makes a clinic for a doctor, on a trial, and it opens', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await tester.tap(find.text('العيادات').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-clinic')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-name')), 'عيادة الياسمين');
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-doctor')), 'د. ريم');
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-phone')), '0933');
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-pin')), '1234');
+    await tester.ensureVisible(find.byKey(const ValueKey('create-clinic')));
+    await tester.tap(find.byKey(const ValueKey('create-clinic')));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب رقم هاتف صحيحًا.'), findsOneWidget);
+    expect(find.text('الرمز ثمانية أرقام.'), findsOneWidget);
+    expect(server.requests.where((request) => request.method == 'POST' && request.url.path == '/admin/api/clinics'),
+        isEmpty);
+
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-phone')), '0933000222');
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-pin')), '40719358');
+    await tester.enterText(find.byKey(const ValueKey('new-clinic-days')), '30');
+    await tester.ensureVisible(find.byKey(const ValueKey('create-clinic')));
+    await tester.tap(find.byKey(const ValueKey('create-clinic')));
+    await tester.pumpAndSettle();
+
+    final sent = server.sent('POST', '/admin/api/clinics');
+    expect(sent['clinicName'], 'عيادة الياسمين');
+    expect(sent['doctorName'], 'د. ريم');
+    expect(sent['phone'], '0933000222');
+    expect(sent['pin'], '40719358');
+    expect(sent['timezone'], 'Asia/Damascus');
+    final license = sent['license'] as Map;
+    expect(license['status'], 'TRIAL');
+    final days = DateTime.parse(license['trialEndsAt'] as String).difference(DateTime.now()).inHours / 24;
+    expect(days, closeTo(30, 0.1));
+    // The form gives way to the new clinic's page.
+    expect(find.byKey(const ValueKey('create-clinic')), findsNothing);
+    expect(find.byKey(const ValueKey('activate')), findsOneWidget);
+  });
+
+  test('a WhatsApp link is made from a local or an international number, and not from a broken one', () {
+    expect(whatsappLink('0944 000 111').toString(), 'https://wa.me/963944000111');
+    expect(whatsappLink('+963 935 200 536').toString(), 'https://wa.me/963935200536');
+    expect(whatsappLink('00963935200536').toString(), 'https://wa.me/963935200536');
+    expect(whatsappLink('٠٩٤٤٠٠٠١١١').toString(), 'https://wa.me/963944000111');
+    expect(whatsappLink('123'), isNull);
+    expect(whatsappLink(''), isNull);
+  });
+
+  testWidgets("the clinic page opens the doctor's WhatsApp chat", (tester) async {
+    final opened = <Uri>[];
+    final before = openLink;
+    openLink = (url) async {
+      opened.add(url);
+      return true;
+    };
+    addTearDown(() => openLink = before);
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openClinic(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('whatsapp')));
+    await tester.tap(find.byKey(const ValueKey('whatsapp')));
+    await tester.pumpAndSettle();
+    expect(opened, hasLength(1));
+    expect(opened.single.toString(), 'https://wa.me/963944000111');
   });
 
   testWidgets('a plan and the settings are checked before they are sent', (tester) async {

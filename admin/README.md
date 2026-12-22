@@ -15,6 +15,14 @@ flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-
 
 The server needs `CLINICS_SECRET_KEY`, `CLINICS_ADMIN_USERNAME`, and `CLINICS_ADMIN_PASSWORD` (backend/README).
 
+## A clinic made by the owner, and WhatsApp
+
+«عيادة جديدة» at the top of the clinics list makes a clinic for a doctor who did not register himself
+(`POST /admin/api/clinics`): clinic name, doctor name, the phone he signs in with, his first eight-digit PIN, and the
+trial days (starting from the trial set in the settings). The owner sends the phone and PIN to the doctor himself.
+A clinic's page has a button that opens the doctor's WhatsApp chat (`url_launcher`, the same version as the clinic
+app); a number written the Syrian local way gets 963.
+
 ## Corrections
 
 On a clinic's page: free extension (days added with no payment), a new PIN for a doctor who forgot his (asks for a
