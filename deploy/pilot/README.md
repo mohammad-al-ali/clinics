@@ -168,7 +168,7 @@ or a smaller swap file is needed before the data grows.
 Kept before the 2026-12-22 deployment of 0abe06f, nothing deleted: `~/clinics/clinics.jar.previous` (the jar that ran before),
 `~/clinics/web.previous` (the web folder that ran before; the pipeline keeps only the jar, so this copy is made by hand before a
 deployment that changes the web client), the dumps in `~/clinics/backup/dumps` and `.local\backups` on the owner's computer,
-the old root volume `vol-027f5eb96b39d7eb8` (detached, unencrypted) and its snapshot `snap-0db91cf130a231ba4`.
+and, until 2026-12-22, the old unencrypted root volume `vol-027f5eb96b39d7eb8` and its snapshot `snap-0db91cf130a231ba4`. Both were deleted on 2026-12-22 on the owner's decision once the encrypted 12 GiB volume `vol-0f36ad68944f1cf72` (Encrypted, key `aws/ebs`) had been verified; the encrypted snapshot `snap-0b2bdc6e3c3c2257e` (the volume's source) remains. Rolling back to the old disk is therefore no longer possible: the dumps are the way back.
 
 **Server only (no database change needed, for example a failed start or a bad screen).** On the host:
 
@@ -196,8 +196,7 @@ rm -rf "$GNUPGHOME"
 Then `docker compose up -d --wait app` on the host. Check `/api/health` and the row count of `flyway_schema_history`
 (24 before the 2026-12-22 deployment). The same pipeline was run on 2026-12-22 against a scratch database: 30 tables and
 24 migration rows restored in 3 s, then the scratch database was dropped. Everything written after the dump is lost, so take a
-fresh dump first whenever the database still works. **Disk:** the old volume and snapshots cost a little each month; delete
-them only after the new volume has run a while and the owner agrees.
+fresh dump first whenever the database still works. The encrypted snapshot is a one-off copy of the disk from 2026-12-20; it keeps costing a little each month until the owner deletes it.
 
 ## Memory
 
