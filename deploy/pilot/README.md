@@ -100,6 +100,8 @@ touch it). Never print it or the output of `docker compose config` without `--qu
 needs to be tested. Set it to `false` in `.env` and run `docker compose up -d` when you are not testing.
 To create the first administrator, add `CLINICS_ADMIN_USERNAME` and `CLINICS_ADMIN_PASSWORD` once, restart,
 and remove the password from `.env`.
+`scripts/Pilot-Admin.ps1` does this without the password appearing anywhere (`-Action Enable`, then `-Action Disable`).
+Done on 2026-12-22: the first administrator was created and enrolled, and the bootstrap password was removed from the host `.env`.
 
 ## 4. Check it
 
