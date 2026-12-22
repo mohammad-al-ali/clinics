@@ -163,6 +163,42 @@ Not covered: loss of the private key (no dump can then be read), loss of the hos
 **The 8 GiB disk was 96% full on 2026-12-20** (the OS, Docker's images and the 2 GiB swap file): a larger volume
 or a smaller swap file is needed before the data grows.
 
+## Rollback of a deployment (fictional data only until the owner says otherwise)
+
+Kept before the 2026-12-22 deployment of 0abe06f, nothing deleted: `~/clinics/clinics.jar.previous` (the jar that ran before),
+`~/clinics/web.previous` (the web folder that ran before; the pipeline keeps only the jar, so this copy is made by hand before a
+deployment that changes the web client), the dumps in `~/clinics/backup/dumps` and `.local\backups` on the owner's computer,
+the old root volume `vol-027f5eb96b39d7eb8` (detached, unencrypted) and its snapshot `snap-0db91cf130a231ba4`.
+
+**Server only (no database change needed, for example a failed start or a bad screen).** On the host:
+
+```bash
+cd ~/clinics && docker compose stop app
+cp -f clinics.jar.previous clinics.jar && rm -rf web && cp -a web.previous web
+docker compose up -d --force-recreate --no-deps --wait app
+```
+
+**Database as well (a migration failed or damaged data).** A newer jar adds tables the dump does not know, so the database is
+dropped and recreated, not loaded over. Stop the server first, restore the previous jar and web as above (without the last
+line), then run this in Git Bash on the owner's computer from the repository root. It needs the private key and passphrase in
+`.local\backup-key`; neither is ever copied to the host. Replace `<dump>` with a file from `.local\backups`:
+
+```bash
+SSH="ssh -i $USERPROFILE/.ssh/clinics_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=build/known_hosts_pilot ubuntu@3.66.126.226"
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --pinentry-mode loopback --passphrase-file .local/backup-key/passphrase.txt --import .local/backup-key/backup-private.asc
+$SSH 'cd ~/clinics && docker compose exec -T db sh -c "mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e \"DROP DATABASE clinics; CREATE DATABASE clinics CHARACTER SET utf8mb4\""' </dev/null
+gpg --batch --pinentry-mode loopback --passphrase-file .local/backup-key/passphrase.txt --decrypt .local/backups/<dump> | gunzip \
+  | $SSH 'cd ~/clinics && docker compose exec -T db sh -c "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" clinics"'
+rm -rf "$GNUPGHOME"
+```
+
+Then `docker compose up -d --wait app` on the host. Check `/api/health` and the row count of `flyway_schema_history`
+(24 before the 2026-12-22 deployment). The same pipeline was run on 2026-12-22 against a scratch database: 30 tables and
+24 migration rows restored in 3 s, then the scratch database was dropped. Everything written after the dump is lost, so take a
+fresh dump first whenever the database still works. **Disk:** the old volume and snapshots cost a little each month; delete
+them only after the new volume has run a while and the owner agrees.
+
 ## Memory
 
 The limits in `compose.yaml` (server 512 MB with a 256 MB heap, MySQL 450 MB with a 128 MB buffer pool and
