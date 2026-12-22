@@ -21,7 +21,13 @@ import com.clinics.shared.ApiException;
 /**
  * Signing in as the administrator: password, then an authenticator code (or a recovery code). The first time, the
  * password alone only allows setting up the authenticator. Failures count in the same durable throttle as clinic sign-ins,
- * per username and per address, and a wrong code also ends the token after five tries.
+ * per (username, address) pair and per address, and a wrong code also ends the token after five tries.
+ *
+ * <p>The username is not a secret, so an outsider must not be able to lock the owner out: the throttle's key for an
+ * administrator includes the client address (see {@link LoginThrottle}). Every route below that counts a failure
+ * passes the request's address. The per-token wrong-code counter ({@code AdminSessions.wrongCode}) is not an outsider
+ * lock vector: it belongs to one token, and every token comes from a correct password (login), so it only ends the
+ * session of someone who already knows the password.
  */
 @RestController
 @RequestMapping("/admin/api")
@@ -92,7 +98,7 @@ class AdminAuthController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CODE", "The code is wrong.");
         }
         sessions.revoke(principal);
-        throttle.clear(identifier);
+        throttle.clear(identifier, http.getRemoteAddr()); // This address's pair only; see LoginThrottle.
         if (proof.get() == AdminAccounts.Proof.RECOVERY_CODE) {
             audit.record(principal.adminId(), AdminAuditLog.Action.ADMIN_RECOVERY_CODE_USED, "admin", principal.adminId(), null);
         }

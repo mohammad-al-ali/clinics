@@ -25,6 +25,18 @@ import org.springframework.transaction.support.TransactionTemplate;
  * one, so the 429 itself is the only difference an attacker sees. A successful sign-in clears the
  * identifier key. The table still calls that kind EMAIL, as it did before phones existed. Writes use their own transactions, so a failure is kept even when the request that
  * caused it is rolled back.
+ *
+ * <p><b>The administrator is different.</b> The admin routes are public on the same host, and the administrator's
+ * username is not a secret (the owner rejected relying on that). If failures were counted per username across all
+ * addresses, anyone who guessed it could lock the real owner out. So for an identifier that starts with {@code admin:}
+ * (see {@code AdminAuthController.identifier}) the EMAIL-kind key is a <em>pair</em> key, the digest of the identifier,
+ * {@code '|'} and the client address: an outsider's failures lock only (administrator, outsider's address) and never the
+ * owner at another address. The IP-kind per-address limit still applies to every address, and a clinic doctor's
+ * keys are exactly what they always were. The table and its two kinds do not change.
+ *
+ * <p>Residual risk: a guesser spread over many addresses is slowed (each address has its own five tries per window and
+ * the per-address limit), not stopped. What stops a guess from succeeding is the 12-character password policy and the
+ * mandatory second factor; the owner should watch the administrator audit log for sign-in activity he did not do.
  */
 @Component
 public class LoginThrottle {
@@ -49,7 +61,7 @@ public class LoginThrottle {
                 SELECT MAX(locked_until) FROM login_throttle
                 WHERE locked_until > :now AND ((kind = 'EMAIL' AND key_hash = :email) OR (kind = 'IP' AND key_hash = :ip))
                 """)
-                .param("now", now).param("email", identifierKey(identifier)).param("ip", digest(address))
+                .param("now", now).param("email", emailKey(identifier, address)).param("ip", digest(address))
                 .query(LocalDateTime.class).list().stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
         if (until == null) return OptionalLong.empty();
         return OptionalLong.of(Math.max(1, (long) Math.ceil(Duration.between(now, until).toMillis() / 1000.0)));
@@ -59,7 +71,7 @@ public class LoginThrottle {
     public void recordFailure(String identifier, String address) {
         own.executeWithoutResult(status -> {
             LocalDateTime now = now();
-            bump("EMAIL", identifierKey(identifier), properties.maxFailuresPerEmail(), now);
+            bump("EMAIL", emailKey(identifier, address), properties.maxFailuresPerEmail(), now);
             bump("IP", digest(address), properties.maxFailuresPerIp(), now);
         });
         purge();
@@ -69,6 +81,16 @@ public class LoginThrottle {
     public void clear(String identifier) {
         jdbc.sql("DELETE FROM login_throttle WHERE kind = 'EMAIL' AND key_hash = :key")
                 .param("key", identifierKey(identifier)).update();
+    }
+
+    /**
+     * Forgives the failures of this identifier at this address. For an administrator identifier that is the pair key,
+     * so signing in from one address never erases an outsider's count at another; for any other identifier it is the
+     * same key as {@link #clear(String)}.
+     */
+    public void clear(String identifier, String address) {
+        jdbc.sql("DELETE FROM login_throttle WHERE kind = 'EMAIL' AND key_hash = :key")
+                .param("key", emailKey(identifier, address)).update();
     }
 
     private void bump(String kind, String key, int limit, LocalDateTime now) {
@@ -111,6 +133,20 @@ public class LoginThrottle {
 
     private static LocalDateTime now() {
         return LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** Administrator identifiers are namespaced with this prefix by the admin controller; a clinic identifier never is. */
+    private static final String ADMIN_PREFIX = "admin:";
+
+    /**
+     * The EMAIL-kind key: the identifier alone for everyone except the administrator, whose key also names the
+     * client address (a text that merely looks like an administrator's, typed on a clinic route, gets the same
+     * pair treatment, which can only make it harder to lock anyone).
+     */
+    private static String emailKey(String identifier, String address) {
+        String key = SignInIdentifier.key(identifier);
+        if (key.startsWith(ADMIN_PREFIX)) return digest(key + "|" + (address == null ? "" : address));
+        return digest(key);
     }
 
     private static String identifierKey(String identifier) {

@@ -1749,7 +1749,10 @@ paths:
         token that may only send the authenticator code (MFA_REQUIRED, 5 minutes) or, the first time, set the authenticator
         up (ENROLMENT_REQUIRED, 15 minutes). Every /admin/api route takes its token as Authorization: Bearer; there is no
         cookie, no servlet session, and no CSRF token. A wrong password and an unknown name answer alike, and failures
-        count in the same durable throttle as clinic sign-ins.
+        count in the same durable throttle as clinic sign-ins, except that an administrator's name is counted together with
+        the client address: five failures lock that name only for that address (429 TOO_MANY_ATTEMPTS for 15 minutes), so an
+        outsider who knows the name cannot lock the owner out at another address. The per-address limit (30 failures in
+        15 minutes) applies to every name.
       requestBody:
         required: true
         content:

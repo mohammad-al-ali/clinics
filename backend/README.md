@@ -296,6 +296,16 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   authenticator, then remove the password from the environment. Keep the key: without it nobody can sign in.
 - **Sign-in:** `POST /admin/api/auth/login` (password), then `/auth/mfa` (authenticator or recovery code). The
   full token idles out after 15 minutes and ends after 12 hours.
+- **No outsider lock-out:** the administrator's username is not a secret and the routes are public on the same host, so the
+  throttle counts an administrator's failures per (username, client address) pair, not per username: five failures lock that
+  name only for that address, for 15 minutes, and the owner at another address is not affected. A successful second-factor
+  sign-in clears that address's pair. The per-address limit (30 failures) still applies to every address. Clinic accounts keep
+  one count per identifier across addresses, as before. **Residual risk:** a guesser using many addresses is slowed by the
+  per-address limit, the 12-character password policy and the mandatory second factor, not stopped; the owner should read
+  `GET /admin/api/audit` for sign-ins he did not make. The wrong-code counter of a token is not a lock vector: a token exists
+  only after a correct password. (Tests for this are written and compile; they were not run locally, only GitHub CI runs them.)
+- **Inviting a doctor (closed beta):** see "Inviting a doctor (closed beta)" in
+  [deploy/pilot/README](../deploy/pilot/README.md); it uses `POST /admin/api/clinics` through `scripts/New-BetaClinic.ps1`.
 - **Clinics and licences:** `GET /admin/api/clinics`, `GET /admin/api/clinics/{id}` (with the licence history),
   `POST /admin/api/clinics` (clinic, doctor, first PIN, and a TRIAL or ACTIVE licence in one transaction), and
   `PUT /admin/api/clinics/{id}/license` (activate, extend, trial, suspend, expire, revoke). A change applies to the

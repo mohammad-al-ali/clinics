@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.clinics.TestAccounts;
 import com.clinics.identity.RegistrationService;
+import com.clinics.identity.SecurityProperties;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -48,6 +49,11 @@ class AdminAuthIntegrationTest {
     @Autowired AdminAuditLog audit;
     @Autowired SecretBox box;
     @Autowired RegistrationService registrations;
+    @Autowired SecurityProperties security;
+
+    /** Two fixed client addresses for the lock-out tests; {@link #from()} hands out others that never repeat. */
+    private static final String OUTSIDER = "10.88.0.1";
+    private static final String OWNER = "10.88.0.2";
 
     private int address;
 
@@ -119,15 +125,77 @@ class AdminAuthIntegrationTest {
                 .isEqualTo(unknown.getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    // ---- The administrator cannot be locked out by an outsider (docs/LAUNCH_READINESS.md, phase 2) ----
+
     @Test
-    void repeatedFailuresLockTheNameWhateverTheAddress() throws Exception {
+    void anOutsidersFailuresDoNotLockTheOwnerAtAnotherAddress() throws Exception {
+        Enrolled enrolled = enrol();
         for (int attempt = 0; attempt < 5; attempt++) {
-            assertThat(mvc.perform(json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", "wrong-password-" + attempt)).with(from()))
-                    .andReturn().getResponse().getStatus()).isEqualTo(401);
+            assertThat(loginStatus("owner", "wrong-password-" + attempt, OUTSIDER)).isEqualTo(401);
         }
-        MvcResult locked = mvc.perform(json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", PASSWORD)).with(from())).andReturn();
-        assertThat(locked.getResponse().getStatus()).as("even the right password").isEqualTo(429);
+        // The owner, from another address, signs in all the way: password, then code.
+        JsonNode challenge = body(expect(200, json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", PASSWORD)).with(at(OWNER))));
+        assertThat(challenge.path("state").asString()).isEqualTo("MFA_REQUIRED");
+        JsonNode session = body(expect(200, codeAt("/admin/api/auth/mfa", six(enrolled.secret, enrolled.step + 1), OWNER).apply(challenge.path("token").asString())));
+        assertThat(body(expect(200, authed(get("/admin/api/me"), session.path("token").asString()))).path("username").asString()).isEqualTo("owner");
+    }
+
+    @Test
+    void fiveFailuresLockThatAddressForTheLockDurationButOnlyThatAddress() throws Exception {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThat(loginStatus("owner", "wrong-password-" + attempt, OUTSIDER)).isEqualTo(401);
+        }
+        MvcResult locked = mvc.perform(json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", PASSWORD)).with(at(OUTSIDER))).andReturn();
+        assertThat(locked.getResponse().getStatus()).as("even the right password, from the address that failed").isEqualTo(429);
+        assertThat(Long.parseLong(locked.getResponse().getHeader("Retry-After"))).isBetween(800L, 900L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM login_throttle WHERE kind = 'EMAIL' AND locked_until IS NOT NULL", Long.class))
+                .as("one locked pair, no lock on the name alone").isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM login_throttle WHERE kind = 'EMAIL' AND key_hash = ?", Long.class, sha256("admin:owner")))
+                .as("the key of the name alone is never written").isZero();
+        assertThat(loginStatus("owner", PASSWORD, OWNER)).as("the owner elsewhere").isEqualTo(200);
+    }
+
+    @Test
+    void theAddressLimitStillLocksAnAddressThatTriesManyNames() throws Exception {
+        int limit = security.maxFailuresPerIp();
+        for (int attempt = 0; attempt < limit; attempt++) {
+            assertThat(loginStatus("guess-" + attempt, "wrong-password-1", OUTSIDER)).isEqualTo(401);
+        }
+        MvcResult locked = mvc.perform(json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", PASSWORD)).with(at(OUTSIDER))).andReturn();
+        assertThat(locked.getResponse().getStatus()).as("a fresh name from the busy address").isEqualTo(429);
         assertThat(locked.getResponse().getHeader("Retry-After")).isNotNull();
+        assertThat(loginStatus("owner", PASSWORD, OWNER)).as("another address is not affected").isEqualTo(200);
+    }
+
+    @Test
+    void aClinicDoctorsFailuresStillLockTheDoctorAtEveryAddress() throws Exception {
+        String email = "doctor-throttle-" + System.nanoTime() + "@example.test";
+        registrations.register(new RegistrationService.Registration(email, TestAccounts.DOCTOR_PIN, "عيادة", "Asia/Damascus", "الدكتورة تجريبية"));
+        for (int attempt = 0; attempt < 5; attempt++) {
+            MvcResult wrong = mvc.perform(post("/api/auth/login").with(csrf()).with(at("10.88.2." + (attempt + 1)))
+                    .param("identifier", email).param("password", "1111000" + attempt)).andReturn();
+            assertThat(wrong.getResponse().getStatus()).isEqualTo(401);
+        }
+        MvcResult locked = mvc.perform(post("/api/auth/login").with(csrf()).with(at("10.88.2.200"))
+                .param("identifier", email).param("password", TestAccounts.DOCTOR_PIN)).andReturn();
+        assertThat(locked.getResponse().getStatus()).as("a clinic identifier is one key for all addresses").isEqualTo(429);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM login_throttle WHERE kind = 'EMAIL' AND key_hash = ?", Long.class, sha256(email)))
+                .as("the key is the identifier alone, as before").isOne();
+    }
+
+    @Test
+    void aSuccessfulSignInClearsThatAddressesPairOnly() throws Exception {
+        Enrolled enrolled = enrol();
+        for (int attempt = 0; attempt < 3; attempt++) assertThat(loginStatus("owner", "wrong-password-" + attempt, OWNER)).isEqualTo(401);
+        for (int attempt = 0; attempt < 2; attempt++) assertThat(loginStatus("owner", "wrong-password-" + attempt, OUTSIDER)).isEqualTo(401);
+        assertThat(pairFailures(OWNER)).isEqualTo(3);
+        assertThat(pairFailures(OUTSIDER)).isEqualTo(2);
+
+        String challenge = body(expect(200, json(post("/admin/api/auth/login"), Map.of("username", "owner", "password", PASSWORD)).with(at(OWNER))))
+                .path("token").asString();
+        expect(200, codeAt("/admin/api/auth/mfa", six(enrolled.secret, enrolled.step + 1), OWNER).apply(challenge));
+        assertThat(pairFailures(OWNER)).as("the owner's address is forgiven").isZero();
+        assertThat(pairFailures(OUTSIDER)).as("the outsider's count is not erased by the owner's sign-in").isEqualTo(2);
     }
 
     // ---- The second factor ----
@@ -142,7 +210,7 @@ class AdminAuthIntegrationTest {
         assertThat(status(codeRequest("/admin/api/auth/mfa", six(enrolled.secret, enrolled.step + 1)), challenge))
                 .as("the challenge died after five wrong codes").isEqualTo(401);
 
-        // A different person at a different address is not locked out by that, but the name is: wait out the lock by clearing it here.
+        // The five wrong codes came from five addresses, so no pair is locked; clear the counts anyway to keep the steps independent.
         jdbc.update("DELETE FROM login_throttle");
         String recovery = enrolled.codes.get(0);
         String second = login("owner", PASSWORD).path("token").asString();
@@ -298,6 +366,37 @@ class AdminAuthIntegrationTest {
             request.setRemoteAddr(ip);
             return request;
         };
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor at(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
+    }
+
+    private int loginStatus(String username, String password, String ip) throws Exception {
+        return mvc.perform(json(post("/admin/api/auth/login"), Map.of("username", username, "password", password)).with(at(ip)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private java.util.function.Function<String, MockHttpServletRequestBuilder> codeAt(String path, String code, String ip) {
+        return token -> authedBody(post(path), token, Map.of("code", code)).with(at(ip));
+    }
+
+    /** The failures counted for the administrator "owner" at one address (zero when there is no row). */
+    private long pairFailures(String ip) {
+        return jdbc.queryForList("SELECT failures FROM login_throttle WHERE kind = 'EMAIL' AND key_hash = ?", Long.class,
+                sha256("admin:owner|" + ip)).stream().findFirst().orElse(0L);
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, Object value) {
