@@ -257,7 +257,7 @@ Future<String?> askText(BuildContext context, {required String title, required S
     content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(hint),
       const SizedBox(height: 12),
-      TextField(key: const ValueKey('confirm-input'), controller: input, maxLength: maxLength,
+      TextField(key: const ValueKey('confirm-input'), controller: input, maxLength: maxLength, autofocus: true,
           textDirection: latin ? TextDirection.ltr : null, inputFormatters: latin ? [digitsFolded] : null,
           decoration: InputDecoration(labelText: label, counterText: '')),
     ])),

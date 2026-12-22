@@ -156,7 +156,7 @@ abstract class Strings {
   /// No description provided for @cancel.
   ///
   /// In ar, this message translates to:
-  /// **'إلغاء'**
+  /// **'تراجع'**
   String get cancel;
 
   /// No description provided for @done.
