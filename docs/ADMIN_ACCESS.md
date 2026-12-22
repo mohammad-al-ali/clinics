@@ -1,6 +1,6 @@
 # Administrators and trusted phones (D92)
 
-Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written and committed locally (not compiled, not run: nothing is pushed, so no CI has seen it); increments 2 and 3 are not built.** Work is on the branch `feature/device-trust-biometric`, not pushed
+Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written and committed locally (not compiled, not run: nothing is pushed, so no CI has seen it); increment 2 (the admin app screens and Dart client, a prototype on demo data with a demo fingerprint) is written and committed locally on the same terms; increment 3 (the Android native side) is not built.** Work is on the branch `feature/device-trust-biometric`, not pushed
 until the owner says so. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
 
 ## What the eight codes are
@@ -49,7 +49,17 @@ authenticator on the same phone could. The revoke list and the 90-day rule limit
    `login` or `step-up`, the device id in lower case, the admin id in lower case, the challenge exactly as issued. The purpose line stops a login
    signature being replayed as a step-up. Limits: five active phones per administrator, 20 live challenges per address, a challenge lives 60 seconds
    and is consumed by the first attempt; every refusal is the same 401 `DEVICE_PROOF_REFUSED`; the 90 days count from the last use.
-2. **Admin app (prototype on demo data, D53 and D59):** «المديرون» (list, add with the one-time password, disable), «الأجهزة الموثوقة»,
-   the fingerprint offer, and the fingerprint sign-in. Designs need the owner's approval before the real connection.
+2. **Admin app (written, unverified, owner review pending):** «المديرون» (list, add with the one-time password, disable and enable), «الأجهزة الموثوقة»
+   (list, revoke, a switch, the 90-day note), the one-time offer «تفعيل البصمة» after a full sign-in (remembered if declined), «الدخول بالبصمة» on the
+   sign-in screen with a clean fallback, the forced first password change, and the fingerprint as the proof in the existing guarded confirmations. One
+   trusted record per phone. Not yet on the fingerprint: the typed-code flows for a doctor's PIN reset, a licence revoke, a password change and new
+   recovery codes. The demo uses a simulated prompt. A trusted phone keeps a Keystore key plus a record of ids (no secret).
 3. **Android native signing:** a small Kotlin channel using BiometricPrompt and the Keystore (or a maintained package after checking its
    licence and maintenance), with the owner's approval before any download.
+
+## Native channel the Android side must implement (increment 3)
+MethodChannel `clinics_admin/device_keys`: `isAvailable` (bool, a strong biometric enrolled), `phoneModel` (String), `createKey` (after a BiometricPrompt, a new
+ECDSA P-256 key with user authentication required and invalidated by new biometrics; returns the base64 X.509 public key), `sign` ({message}; UTF-8, SHA256withECDSA
+through a CryptoObject-bound BiometricPrompt; returns the base64 DER signature), `deleteKey`, `readTrusted`/`saveTrusted`/`forgetTrusted` ({deviceId, adminId,
+username}, app-private storage), `offerDeclined`/`declineOffer`. Failures are a PlatformException with code `CANCELLED`, `KEY_INVALIDATED` or `UNAVAILABLE`.
+It needs `androidx.biometric` (Google, Apache-2.0): ask the owner before the download.
