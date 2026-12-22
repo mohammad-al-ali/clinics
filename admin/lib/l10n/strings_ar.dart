@@ -39,7 +39,7 @@ class StringsAr extends Strings {
   String get saved => 'تم الحفظ.';
 
   @override
-  String get cancel => 'إلغاء';
+  String get cancel => 'تراجع';
 
   @override
   String get done => 'تم';

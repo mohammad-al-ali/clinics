@@ -952,7 +952,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('confirm-go')), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'confirm $size dark=$dark');
-        await tester.tap(find.text('إلغاء'));
+        await tester.tap(find.text('تراجع'));
         await tester.pumpAndSettle();
         await _back(tester);
         await _back(tester);
