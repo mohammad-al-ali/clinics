@@ -22,7 +22,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 | # | Phase | Covers owner items | Status |
 |---|---|---|---|
 | 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
-| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **code written, partly open** (READ evidence only; see Phase 2) |
+| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **partly done**: admin account done and tested on the host; lock-out fix CI-green, not yet deployed; invite script not yet run (see Phase 2) |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
 | 5 | Security checks: dependencies, secrets, vulnerabilities; isolation, permission and suspension tests for every route including diagnosis and treatment plan | 9, 12 | not started |
@@ -60,8 +60,8 @@ unencrypted snapshot `snap-0db91cf130a231ba4` and the detached old volume `vol-0
 
 ## Phase 2: access (closed registration with invited doctors, administrator lock-out)
 
-Evidence so far is **READ** only: the code was written and the tests were written and **compile**, but **no test was run** (the
-owner's rule: tests run on GitHub only) and nothing was tried against the real server.
+Evidence: the lock-out tests and the whole suite are **CI-green** (pilot run 51131474531 on fc249b7, 2026-12-22). The first administrator was created and
+used on the real host with a real phone (see the log); the lock-out fix and the invite script were not yet tried against the real server.
 
 Built:
 - **The owner cannot be locked out by an outsider.** The administrator's username is not a secret and `/admin/api` is public on
@@ -80,8 +80,9 @@ Built:
   doctor's phone and the PIN once, and signs out. It supports `-WhatIf`. Command lines and the PIN rules are in
   `deploy/pilot/README.md` ("Inviting a doctor (closed beta)"). It was checked by reading and by a PowerShell parse only.
 
-Not done yet:
-- **There is no administrator account on the pilot yet.** The owner and the infra session create the first one with the
+Done since (see the log of 2026-12-22): the first administrator account exists and is enrolled; the bootstrap password was removed from the host.
+Historical note, now resolved:
+- **There was no administrator account on the pilot.** The owner and the infra session create the first one with the
   bootstrap variables (`CLINICS_ADMIN_USERNAME`, `CLINICS_ADMIN_PASSWORD`, `CLINICS_SECRET_KEY`), then the owner enrols the
   authenticator and keeps the recovery codes. Until then `New-BetaClinic.ps1` cannot be used.
 - **Remove `CLINICS_ADMIN_PASSWORD` from the host's `.env`** after the authenticator is enrolled (infra session and owner).
@@ -105,3 +106,5 @@ Not done yet:
   - Not tested yet: any sign-in from a phone or from the admin app against this deployed server (phase 7); the invite flow (phase 2).
 - 2026-12-22: the open owner item of phase 1 is closed. The AWS console shows `vol-0f36ad68944f1cf72` as Encrypted (AWS-managed key `aws/ebs`, no monthly key fee), status check OK, initialization completed (read by the infra session in the owner's logged-in console, nothing changed). The old unencrypted volume and its snapshot are still kept until the owner approves deleting them.
 - 2026-12-22: on the owner's explicit yes in the infra session's chat, the old unencrypted volume `vol-027f5eb96b39d7eb8` (it was Available, no attachment) and its snapshot `snap-0db91cf130a231ba4` were **deleted** in the AWS console. Remaining: `vol-0f36ad68944f1cf72` (12 GiB, encrypted) and the encrypted source snapshot `snap-0b2bdc6e3c3c2257e`. Rolling back to the old disk is no longer possible: the encrypted dumps on the owner's PC (10 at that time) are the way back, so the backup key custody of phase 4 matters more. The pilot README's rollback section was updated accordingly.
+- 2026-12-22, phase 2 (partly): GitHub run 51131474531 on fc249b7 is **green** (including the five lock-out tests and the full suite). The infra session created the first administrator `kara` with `scripts/Pilot-Admin.ps1` (the password only in a hidden local prompt). On the owner's phone the admin APK (`clinics-admin-apk`, run 50624580194) signed in, enrolment gave the key as copyable text, the authenticator was added, 8 recovery codes were issued (the owner says he saved them off the phone), and he signed out and in again with the 6-digit code: success. Admin audit rows 2 to 6 (ADMIN_CREATED, ADMIN_MFA_ENROLLED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_LOGIN) are in order; `admin_user`: 1 enrolled, 8 of 8 recovery codes unused. Then `-Action Disable` removed `CLINICS_ADMIN_PASSWORD` from the host `.env` (the username stays, harmless), recreated the app (health 200 on three checks); registration is still closed. The `.env` backup that held the password was deleted. This is the **first real run of the admin app on the real server (PHONE + SERVER evidence)**; the owner reported nothing odd. He asked whether the second factor could be switched off for development: no switch exists and none is planned (the owner's account must stay protected).
+- **Still open in phase 2:** (1) deploy the lock-out fix to the pilot (fresh dump first); (2) sign in once more after the Disable restart (the owner, asked by the infra session); (3) run `New-BetaClinic.ps1` once for a fictional clinic and sign in as that doctor on the phone; (4) check on the host that an outsider's failures from another address do not lock the owner.
