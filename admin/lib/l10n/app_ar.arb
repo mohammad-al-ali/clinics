@@ -171,7 +171,7 @@
   "auditPlanUpdated": "تعديل خطة",
   "auditClinicActivated": "تفعيل عيادة",
   "auditCodeCreated": "توليد رمز تنشيط",
-  "demoHint": "نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.",
+  "demoHint": "نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456. المدير الذي تضيفه من التطبيق يدخل باسمه وكلمة المرور المؤقتة التي ظهرت.",
   "extend": "تمديد مجاني",
   "extendQuestion": "تمديد مدة العيادة",
   "extendHint": "تُضاف الأيام إلى المدة الباقية دون تسجيل دفعة. إن كانت المدة منتهية فتبدأ من اليوم.",
@@ -444,5 +444,156 @@
   "createClinic": "إنشاء العيادة",
   "clinicCreated": "أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.",
   "whatsappDoctor": "مراسلة الطبيب على واتساب",
-  "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز."
+  "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز.",
+  "administrators": "المديرون",
+  "administratorsHint": "إضافة مدير وتعطيله",
+  "adminsAbout": "لكل مدير الصلاحيات نفسها. يُعطَّل المدير ولا يُحذف، فيبقى اسمه في السجل.",
+  "addAdmin": "إضافة مدير",
+  "addAdminAction": "إضافة",
+  "adminActive": "فعّال",
+  "adminDisabled": "معطّل",
+  "adminEnrolled": "أكمل إعداد المصادقة",
+  "adminNotEnrolled": "لم يكمل إعداد المصادقة",
+  "thisIsYou": "أنت",
+  "trustedPhonesCount": "الهواتف الموثوقة: {count}",
+  "@trustedPhonesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addedOnLine": "أُضيف في {date}",
+  "@addedOnLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "disableAdmin": "تعطيل",
+  "enableAdmin": "إعادة التفعيل",
+  "disableAdminQuestion": "تعطيل {name}؟",
+  "@disableAdminQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disableAdminEffect": "لن يستطيع {name} الدخول، وتنتهي كل جلساته ويُلغى ما وثق به من هواتف. لا يُحذف حسابه ويبقى اسمه في السجل، ويمكنك إعادة تفعيله لاحقًا.",
+  "@disableAdminEffect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "enableAdminQuestion": "إعادة تفعيل {name}؟",
+  "@enableAdminQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "enableAdminEffect": "سيستطيع {name} الدخول من جديد بكلمة المرور والرمز. هواتفه الموثوقة السابقة تبقى ملغاة، وعليه تفعيل البصمة من جديد.",
+  "@enableAdminEffect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminDisabledDone": "عُطّل المدير.",
+  "adminEnabledDone": "أُعيد تفعيل المدير.",
+  "newAdminAbout": "اكتب اسم مستخدم للمدير الجديد. يولّد الخادم كلمة مرور مؤقتة تظهر لك مرة واحدة، ويغيّرها المدير الجديد عند أول دخول ثم يربط تطبيق المصادقة.",
+  "adminUsernameHelper": "من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.",
+  "adminNameInvalid": "اسم المستخدم من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.",
+  "adminNameTaken": "اسم المستخدم هذا مستعمل. اختر اسمًا آخر.",
+  "addAdminEffect": "سيُضاف المدير {name} بالصلاحيات نفسها التي لديك، وتظهر لك كلمة مرور مؤقتة مرة واحدة فقط.",
+  "@addAdminEffect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tempPasswordTitle": "كلمة المرور المؤقتة",
+  "tempPasswordHint": "تمّت إضافة {name}. سلّم له هذه الكلمة مباشرة وبسرّية. يغيّرها عند أول دخول، ثم يربط تطبيق المصادقة ويحفظ رموز الاسترجاع.",
+  "@tempPasswordHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tempPasswordWarning": "تظهر هذه الكلمة الآن مرة واحدة فقط ولا يمكن عرضها لاحقًا. لا تتركها في رسالة عامة أو لقطة شاشة.",
+  "tempPasswordHanded": "سلّمتها، تم",
+  "trustedDevices": "الأجهزة الموثوقة",
+  "trustedDevicesHint": "الهواتف التي تدخل بالبصمة",
+  "trustedDevicesAbout": "الهاتف الموثوق يدخل بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد به الإجراءات الحساسة. تنتهي الثقة بالهاتف إن لم يُستعمل 90 يومًا، وعند تغيير كلمة المرور أو تجديد رموز الاسترجاع أو تعطيل المدير. الحد الأقصى خمسة هواتف. ألغِ الثقة بأي هاتف ضاع فورًا.",
+  "noTrustedDevices": "لا هواتف موثوقة بعد.",
+  "thisPhoneTag": "هذا الهاتف",
+  "deviceLastUsed": "آخر استعمال: {date}",
+  "@deviceLastUsed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceNeverUsed": "لم يُستعمل بعد",
+  "deviceIdle": "انتهت الثقة: لم يُستعمل منذ 90 يومًا. ألغِ الثقة به لإزالته من القائمة.",
+  "revokeDevice": "إلغاء الثقة",
+  "revokeDeviceQuestion": "إلغاء الثقة بهذا الهاتف؟",
+  "revokeDeviceHint": "لن يستطيع {label} الدخول بالبصمة بعد الآن. يمكن تفعيلها عليه من جديد لاحقًا.",
+  "@revokeDeviceHint": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceRevoked": "أُلغيت الثقة بالهاتف.",
+  "fingerprintSwitch": "الدخول بالبصمة على هذا الهاتف",
+  "fingerprintSwitchHint": "يدخل هذا الهاتف ويؤكد الإجراءات الحساسة بالبصمة.",
+  "fingerprintUnavailable": "هذا الهاتف لا يوفّر البصمة لهذا التطبيق، فالدخول بكلمة المرور والرمز.",
+  "phoneTakenByOther": "هذا الهاتف موثوق لمدير آخر ({name}) ولا يحمل أكثر من حساب.",
+  "@phoneTakenByOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountEndsTrustedPhones": "تغيير كلمة المرور أو تجديد الرموز يُلغي الثقة بكل الهواتف الموثوقة.",
+  "offerTitle": "تفعيل البصمة على هذا الهاتف؟",
+  "offerBody": "تدخل بعدها بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد بها الإجراءات الحساسة. يُنشأ مفتاح داخل الهاتف لا يخرج منه، ويتوقف إن أضفت بصمة جديدة إلى الهاتف. يمكنك إلغاؤها في أي وقت من «الأجهزة الموثوقة».",
+  "offerEnable": "تفعيل",
+  "offerLater": "ليس الآن",
+  "phoneNameField": "اسم الهاتف",
+  "phoneNameHelper": "اسم تتعرف عليه في قائمة الهواتف.",
+  "defaultPhoneName": "هذا الهاتف",
+  "fingerprintEnabled": "تم تفعيل البصمة على هذا الهاتف.",
+  "enableFingerprintTitle": "تفعيل البصمة",
+  "enableFingerprintEffect": "تفعيل البصمة على هذا الهاتف يحتاج إلى تأكيد الهوية من جديد.",
+  "signInWithFingerprint": "الدخول بالبصمة",
+  "orPassword": "أو بكلمة المرور",
+  "fingerprintRemoved": "أُزيلت الثقة بهذا الهاتف. بعد الدخول بكلمة المرور والرمز يمكنك تفعيل البصمة من جديد.",
+  "proveWithFingerprint": "التأكيد بالبصمة",
+  "orTypeCode": "أو أدخل رمزًا من تطبيق المصادقة.",
+  "newPasswordTitle": "كلمة مرور جديدة",
+  "newPasswordHint": "دخلت بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك لا يعرفها غيرك، ثم تُعدّ تطبيق المصادقة.",
+  "passwordSameAsTemporary": "اختر كلمة مختلفة عن المؤقتة.",
+  "savePasswordNext": "حفظ ومتابعة",
+  "auditAdminDisabled": "تعطيل مدير",
+  "auditAdminEnabled": "إعادة تفعيل مدير",
+  "auditDeviceEnrolled": "تفعيل البصمة على هاتف",
+  "auditDeviceRevoked": "إلغاء الثقة بهاتف",
+  "auditDeviceLogin": "دخول بالبصمة",
+  "auditDeviceStepUp": "تأكيد بالبصمة",
+  "demoFingerprintTitle": "البصمة (محاكاة)",
+  "demoFingerprintBody": "في الهاتف الحقيقي يظهر هنا نظام البصمة. هذه نسخة للمراجعة: اضغط «بصمتي مطابقة» لمحاكاة بصمة صحيحة.",
+  "demoFingerprintMatch": "بصمتي مطابقة"
 }

@@ -936,7 +936,7 @@ abstract class Strings {
   /// No description provided for @demoHint.
   ///
   /// In ar, this message translates to:
-  /// **'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.'**
+  /// **'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456. المدير الذي تضيفه من التطبيق يدخل باسمه وكلمة المرور المؤقتة التي ظهرت.'**
   String get demoHint;
 
   /// No description provided for @extend.
@@ -2054,6 +2054,450 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تعذّر فتح واتساب على هذا الجهاز.'**
   String get cannotOpenWhatsapp;
+
+  /// No description provided for @administrators.
+  ///
+  /// In ar, this message translates to:
+  /// **'المديرون'**
+  String get administrators;
+
+  /// No description provided for @administratorsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مدير وتعطيله'**
+  String get administratorsHint;
+
+  /// No description provided for @adminsAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'لكل مدير الصلاحيات نفسها. يُعطَّل المدير ولا يُحذف، فيبقى اسمه في السجل.'**
+  String get adminsAbout;
+
+  /// No description provided for @addAdmin.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مدير'**
+  String get addAdmin;
+
+  /// No description provided for @addAdminAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة'**
+  String get addAdminAction;
+
+  /// No description provided for @adminActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'فعّال'**
+  String get adminActive;
+
+  /// No description provided for @adminDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'معطّل'**
+  String get adminDisabled;
+
+  /// No description provided for @adminEnrolled.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكمل إعداد المصادقة'**
+  String get adminEnrolled;
+
+  /// No description provided for @adminNotEnrolled.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يكمل إعداد المصادقة'**
+  String get adminNotEnrolled;
+
+  /// No description provided for @thisIsYou.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنت'**
+  String get thisIsYou;
+
+  /// No description provided for @trustedPhonesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهواتف الموثوقة: {count}'**
+  String trustedPhonesCount(int count);
+
+  /// No description provided for @addedOnLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف في {date}'**
+  String addedOnLine(String date);
+
+  /// No description provided for @disableAdmin.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعطيل'**
+  String get disableAdmin;
+
+  /// No description provided for @enableAdmin.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة التفعيل'**
+  String get enableAdmin;
+
+  /// No description provided for @disableAdminQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعطيل {name}؟'**
+  String disableAdminQuestion(String name);
+
+  /// No description provided for @disableAdminEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يستطيع {name} الدخول، وتنتهي كل جلساته ويُلغى ما وثق به من هواتف. لا يُحذف حسابه ويبقى اسمه في السجل، ويمكنك إعادة تفعيله لاحقًا.'**
+  String disableAdminEffect(String name);
+
+  /// No description provided for @enableAdminQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تفعيل {name}؟'**
+  String enableAdminQuestion(String name);
+
+  /// No description provided for @enableAdminEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيستطيع {name} الدخول من جديد بكلمة المرور والرمز. هواتفه الموثوقة السابقة تبقى ملغاة، وعليه تفعيل البصمة من جديد.'**
+  String enableAdminEffect(String name);
+
+  /// No description provided for @adminDisabledDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'عُطّل المدير.'**
+  String get adminDisabledDone;
+
+  /// No description provided for @adminEnabledDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُعيد تفعيل المدير.'**
+  String get adminEnabledDone;
+
+  /// No description provided for @newAdminAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب اسم مستخدم للمدير الجديد. يولّد الخادم كلمة مرور مؤقتة تظهر لك مرة واحدة، ويغيّرها المدير الجديد عند أول دخول ثم يربط تطبيق المصادقة.'**
+  String get newAdminAbout;
+
+  /// No description provided for @adminUsernameHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.'**
+  String get adminUsernameHelper;
+
+  /// No description provided for @adminNameInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.'**
+  String get adminNameInvalid;
+
+  /// No description provided for @adminNameTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم هذا مستعمل. اختر اسمًا آخر.'**
+  String get adminNameTaken;
+
+  /// No description provided for @addAdminEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُضاف المدير {name} بالصلاحيات نفسها التي لديك، وتظهر لك كلمة مرور مؤقتة مرة واحدة فقط.'**
+  String addAdminEffect(String name);
+
+  /// No description provided for @tempPasswordTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور المؤقتة'**
+  String get tempPasswordTitle;
+
+  /// No description provided for @tempPasswordHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمّت إضافة {name}. سلّم له هذه الكلمة مباشرة وبسرّية. يغيّرها عند أول دخول، ثم يربط تطبيق المصادقة ويحفظ رموز الاسترجاع.'**
+  String tempPasswordHint(String name);
+
+  /// No description provided for @tempPasswordWarning.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر هذه الكلمة الآن مرة واحدة فقط ولا يمكن عرضها لاحقًا. لا تتركها في رسالة عامة أو لقطة شاشة.'**
+  String get tempPasswordWarning;
+
+  /// No description provided for @tempPasswordHanded.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلّمتها، تم'**
+  String get tempPasswordHanded;
+
+  /// No description provided for @trustedDevices.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأجهزة الموثوقة'**
+  String get trustedDevices;
+
+  /// No description provided for @trustedDevicesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهواتف التي تدخل بالبصمة'**
+  String get trustedDevicesHint;
+
+  /// No description provided for @trustedDevicesAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهاتف الموثوق يدخل بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد به الإجراءات الحساسة. تنتهي الثقة بالهاتف إن لم يُستعمل 90 يومًا، وعند تغيير كلمة المرور أو تجديد رموز الاسترجاع أو تعطيل المدير. الحد الأقصى خمسة هواتف. ألغِ الثقة بأي هاتف ضاع فورًا.'**
+  String get trustedDevicesAbout;
+
+  /// No description provided for @noTrustedDevices.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا هواتف موثوقة بعد.'**
+  String get noTrustedDevices;
+
+  /// No description provided for @thisPhoneTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الهاتف'**
+  String get thisPhoneTag;
+
+  /// No description provided for @deviceLastUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر استعمال: {date}'**
+  String deviceLastUsed(String date);
+
+  /// No description provided for @deviceNeverUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُستعمل بعد'**
+  String get deviceNeverUsed;
+
+  /// No description provided for @deviceIdle.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الثقة: لم يُستعمل منذ 90 يومًا. ألغِ الثقة به لإزالته من القائمة.'**
+  String get deviceIdle;
+
+  /// No description provided for @revokeDevice.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الثقة'**
+  String get revokeDevice;
+
+  /// No description provided for @revokeDeviceQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الثقة بهذا الهاتف؟'**
+  String get revokeDeviceQuestion;
+
+  /// No description provided for @revokeDeviceHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يستطيع {label} الدخول بالبصمة بعد الآن. يمكن تفعيلها عليه من جديد لاحقًا.'**
+  String revokeDeviceHint(String label);
+
+  /// No description provided for @deviceRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغيت الثقة بالهاتف.'**
+  String get deviceRevoked;
+
+  /// No description provided for @fingerprintSwitch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول بالبصمة على هذا الهاتف'**
+  String get fingerprintSwitch;
+
+  /// No description provided for @fingerprintSwitchHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يدخل هذا الهاتف ويؤكد الإجراءات الحساسة بالبصمة.'**
+  String get fingerprintSwitchHint;
+
+  /// No description provided for @fingerprintUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الهاتف لا يوفّر البصمة لهذا التطبيق، فالدخول بكلمة المرور والرمز.'**
+  String get fingerprintUnavailable;
+
+  /// No description provided for @phoneTakenByOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الهاتف موثوق لمدير آخر ({name}) ولا يحمل أكثر من حساب.'**
+  String phoneTakenByOther(String name);
+
+  /// No description provided for @accountEndsTrustedPhones.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير كلمة المرور أو تجديد الرموز يُلغي الثقة بكل الهواتف الموثوقة.'**
+  String get accountEndsTrustedPhones;
+
+  /// No description provided for @offerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل البصمة على هذا الهاتف؟'**
+  String get offerTitle;
+
+  /// No description provided for @offerBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'تدخل بعدها بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد بها الإجراءات الحساسة. يُنشأ مفتاح داخل الهاتف لا يخرج منه، ويتوقف إن أضفت بصمة جديدة إلى الهاتف. يمكنك إلغاؤها في أي وقت من «الأجهزة الموثوقة».'**
+  String get offerBody;
+
+  /// No description provided for @offerEnable.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل'**
+  String get offerEnable;
+
+  /// No description provided for @offerLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليس الآن'**
+  String get offerLater;
+
+  /// No description provided for @phoneNameField.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الهاتف'**
+  String get phoneNameField;
+
+  /// No description provided for @phoneNameHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم تتعرف عليه في قائمة الهواتف.'**
+  String get phoneNameHelper;
+
+  /// No description provided for @defaultPhoneName.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الهاتف'**
+  String get defaultPhoneName;
+
+  /// No description provided for @fingerprintEnabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تفعيل البصمة على هذا الهاتف.'**
+  String get fingerprintEnabled;
+
+  /// No description provided for @enableFingerprintTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل البصمة'**
+  String get enableFingerprintTitle;
+
+  /// No description provided for @enableFingerprintEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل البصمة على هذا الهاتف يحتاج إلى تأكيد الهوية من جديد.'**
+  String get enableFingerprintEffect;
+
+  /// No description provided for @signInWithFingerprint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول بالبصمة'**
+  String get signInWithFingerprint;
+
+  /// No description provided for @orPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو بكلمة المرور'**
+  String get orPassword;
+
+  /// No description provided for @fingerprintRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُزيلت الثقة بهذا الهاتف. بعد الدخول بكلمة المرور والرمز يمكنك تفعيل البصمة من جديد.'**
+  String get fingerprintRemoved;
+
+  /// No description provided for @proveWithFingerprint.
+  ///
+  /// In ar, this message translates to:
+  /// **'التأكيد بالبصمة'**
+  String get proveWithFingerprint;
+
+  /// No description provided for @orTypeCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو أدخل رمزًا من تطبيق المصادقة.'**
+  String get orTypeCode;
+
+  /// No description provided for @newPasswordTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة مرور جديدة'**
+  String get newPasswordTitle;
+
+  /// No description provided for @newPasswordHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخلت بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك لا يعرفها غيرك، ثم تُعدّ تطبيق المصادقة.'**
+  String get newPasswordHint;
+
+  /// No description provided for @passwordSameAsTemporary.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر كلمة مختلفة عن المؤقتة.'**
+  String get passwordSameAsTemporary;
+
+  /// No description provided for @savePasswordNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ ومتابعة'**
+  String get savePasswordNext;
+
+  /// No description provided for @auditAdminDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعطيل مدير'**
+  String get auditAdminDisabled;
+
+  /// No description provided for @auditAdminEnabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تفعيل مدير'**
+  String get auditAdminEnabled;
+
+  /// No description provided for @auditDeviceEnrolled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل البصمة على هاتف'**
+  String get auditDeviceEnrolled;
+
+  /// No description provided for @auditDeviceRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الثقة بهاتف'**
+  String get auditDeviceRevoked;
+
+  /// No description provided for @auditDeviceLogin.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخول بالبصمة'**
+  String get auditDeviceLogin;
+
+  /// No description provided for @auditDeviceStepUp.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد بالبصمة'**
+  String get auditDeviceStepUp;
+
+  /// No description provided for @demoFingerprintTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'البصمة (محاكاة)'**
+  String get demoFingerprintTitle;
+
+  /// No description provided for @demoFingerprintBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'في الهاتف الحقيقي يظهر هنا نظام البصمة. هذه نسخة للمراجعة: اضغط «بصمتي مطابقة» لمحاكاة بصمة صحيحة.'**
+  String get demoFingerprintBody;
+
+  /// No description provided for @demoFingerprintMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمتي مطابقة'**
+  String get demoFingerprintMatch;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

@@ -3,13 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'demo.dart';
+import 'device_keys.dart';
 import 'models.dart';
 import 'widgets.dart';
 
-enum _Stage { password, code, enrol, recovery }
+enum _Stage { password, newPassword, code, enrol, recovery }
 
-/// The password, then the authenticator code. The first sign-in sets the authenticator up and shows the
-/// recovery codes once, then asks to sign in again, as the server requires.
+/// The password, then the authenticator code; or, on a phone that was made trusted, the fingerprint alone. An
+/// administrator added by another one first replaces the temporary password. The first sign-in sets the authenticator
+/// up and shows the recovery codes once, then asks to sign in again, as the server requires.
 class SignIn extends StatefulWidget {
   const SignIn({super.key, required this.api, required this.onSignedIn, this.notice});
   final AdminApi api;
@@ -25,8 +27,16 @@ class _SignInState extends State<SignIn> {
   final username = TextEditingController();
   final password = TextEditingController();
   final code = TextEditingController();
+  final newPassword = TextEditingController();
+  final repeatPassword = TextEditingController();
   _Stage stage = _Stage.password;
   LoginStep? step;
+
+  /// The temporary password just typed, kept in memory until it is replaced (the server asks for it again).
+  String? temporary;
+
+  /// Set while this phone is trusted and has a fingerprint: the sign-in then offers it first.
+  TrustedPhone? trusted;
   Enrolment? enrolment;
   List<String> recovery = const [];
   bool busy = false;
@@ -34,10 +44,25 @@ class _SignInState extends State<SignIn> {
   late String? message = widget.notice;
 
   @override
+  void initState() {
+    super.initState();
+    _loadTrusted();
+  }
+
+  Future<void> _loadTrusted() async {
+    final keys = widget.api.keys;
+    final phone = await keys.trusted();
+    final usable = phone != null && await keys.isAvailable();
+    if (mounted && usable) setState(() => trusted = phone);
+  }
+
+  @override
   void dispose() {
     username.dispose();
     password.dispose();
     code.dispose();
+    newPassword.dispose();
+    repeatPassword.dispose();
     super.dispose();
   }
 
@@ -45,10 +70,52 @@ class _SignInState extends State<SignIn> {
     stage = next;
     form = GlobalKey<FormState>();
     code.clear();
+    newPassword.clear();
+    repeatPassword.clear();
     busy = failed = false;
     message = notice;
-    if (next == _Stage.password) { password.clear(); step = null; enrolment = null; recovery = const []; }
+    if (next == _Stage.password) {
+      password.clear();
+      step = null;
+      enrolment = null;
+      recovery = const [];
+      temporary = null;
+    }
   });
+
+  /// The step after a password has been accepted: the authenticator's setup, or its code.
+  Future<void> _next(LoginStep next) async {
+    step = next;
+    temporary = null;
+    if (next.enrolment) {
+      enrolment = await widget.api.startEnrolment(next);
+      if (mounted) _show(_Stage.enrol);
+    } else if (mounted) {
+      _show(_Stage.code);
+    }
+  }
+
+  Future<void> _fingerprint() async {
+    if (busy) return;
+    final t = context.t;
+    setState(() { busy = true; message = null; failed = false; });
+    try {
+      await widget.api.signInWithDevice();
+      widget.onSignedIn();
+    } on AdminFailure catch (failure) {
+      if (!mounted) return;
+      // A refusal (a revoked phone, 90 days unused) or a key the phone invalidated removes the record: the password and
+      // code form below is then the only way, and the button goes.
+      final phone = await widget.api.keys.trusted();
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        failed = true;
+        message = phone == null && trusted != null ? '${failure.message}\n${t.fingerprintRemoved}' : failure.message;
+        if (phone == null) trusted = null;
+      });
+    }
+  }
 
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
@@ -57,15 +124,18 @@ class _SignInState extends State<SignIn> {
     try {
       switch (stage) {
         case _Stage.password:
-          final next = await widget.api.login(username.text, password.text);
+          final typed = password.text;
+          final next = await widget.api.login(username.text, typed);
           password.clear();
-          step = next;
-          if (next.enrolment) {
-            enrolment = await widget.api.startEnrolment(next);
-            if (mounted) _show(_Stage.enrol);
-          } else if (mounted) {
-            _show(_Stage.code);
+          if (next.passwordChange) {
+            step = next;
+            temporary = typed;
+            if (mounted) _show(_Stage.newPassword);
+          } else {
+            await _next(next);
           }
+        case _Stage.newPassword:
+          await _next(await widget.api.replaceTemporaryPassword(step!, temporary!, newPassword.text));
         case _Stage.code:
           await widget.api.secondFactor(step!, code.text);
           widget.onSignedIn();
@@ -101,6 +171,20 @@ class _SignInState extends State<SignIn> {
               maxLength: 72, enabled: !busy, validator: _required, onSubmit: submit,
               autofill: const [AutofillHints.password]),
         ];
+      case _Stage.newPassword:
+        return [
+          Text(t.newPasswordHint, style: TextStyle(color: g.ink2, height: 1.6)),
+          const SizedBox(height: 12),
+          Field(id: 'first-password-new', label: t.newPassword, controller: newPassword, latin: true, obscure: true,
+              maxLength: 72, enabled: !busy, helper: t.passwordRule, autofill: const [AutofillHints.newPassword],
+              validator: (value) {
+                if (value == null || value.length < 12) return t.passwordRule;
+                return value == temporary ? t.passwordSameAsTemporary : null;
+              }),
+          Field(id: 'first-password-repeat', label: t.repeatPassword, controller: repeatPassword, latin: true,
+              obscure: true, maxLength: 72, enabled: !busy, onSubmit: submit,
+              validator: (value) => value == newPassword.text ? null : t.passwordsDiffer),
+        ];
       case _Stage.code:
         return [
           Text(t.codeHint, style: TextStyle(color: g.ink2, height: 1.6)),
@@ -127,18 +211,35 @@ class _SignInState extends State<SignIn> {
     }
   }
 
+  /// The fingerprint first, on a phone that was made trusted; the password form stays below it.
+  List<Widget> _fingerprintOffer(BuildContext context, TrustedPhone phone) {
+    final t = context.t;
+    final g = context.glass;
+    return [
+      FilledButton.icon(key: const ValueKey('fingerprint-sign-in'), onPressed: busy ? null : _fingerprint,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          icon: const Icon(Icons.fingerprint_rounded, size: 28), label: Text(busy ? t.wait : t.signInWithFingerprint)),
+      Padding(padding: const EdgeInsets.only(top: 6), child: Text(phone.username, textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center, style: TextStyle(color: g.ink2, fontSize: 14))),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(t.orPassword, textAlign: TextAlign.center,
+          style: TextStyle(color: g.ink2))),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final g = context.glass;
     final title = switch (stage) {
       _Stage.password => t.signIn,
+      _Stage.newPassword => t.newPasswordTitle,
       _Stage.code => t.secondStep,
       _Stage.enrol => t.enrolTitle,
       _Stage.recovery => t.recoveryTitle,
     };
     final action = switch (stage) {
       _Stage.password => t.next,
+      _Stage.newPassword => t.savePasswordNext,
       _Stage.code => t.enter,
       _Stage.enrol => t.confirm,
       _Stage.recovery => t.savedThem,
@@ -157,10 +258,11 @@ class _SignInState extends State<SignIn> {
               style: TextStyle(color: g.ink, fontSize: 19, fontWeight: FontWeight.w700))),
           const SizedBox(height: 14),
           if (demoMode) Problem(t.demoHint, error: false),
+          if (stage == _Stage.password && trusted != null) ..._fingerprintOffer(context, trusted!),
           ..._fields(context),
           if (message case final text?) Problem(text, error: failed),
           FilledButton(onPressed: busy ? null : submit, child: Text(busy ? t.wait : action)),
-          if (stage == _Stage.code || stage == _Stage.enrol) TextButton(
+          if (stage == _Stage.newPassword || stage == _Stage.code || stage == _Stage.enrol) TextButton(
               onPressed: busy ? null : () => _show(_Stage.password), child: Text(t.startOver)),
         ]),
       ))),

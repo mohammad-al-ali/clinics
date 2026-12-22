@@ -7,11 +7,76 @@ DateTime? _time(Object? value) => value is String ? DateTime.parse(value).toLoca
 double _amount(Object? value) => (value as num).toDouble();
 
 class LoginStep {
-  const LoginStep({required this.enrolment, required this.token});
+  const LoginStep({required this.enrolment, required this.token, this.passwordChange = false});
 
   /// The first sign-in: the authenticator must be set up before anything else.
   final bool enrolment;
   final String token;
+
+  /// An administrator added by another one signs in with a temporary password that opens only its replacement.
+  final bool passwordChange;
+}
+
+/// The signed-in administrator (GET /admin/api/me).
+class Me {
+  const Me({required this.id, required this.username});
+  factory Me.fromJson(Map input) => Me(id: input['id'] as String, username: input['username'] as String);
+  final String id, username;
+}
+
+/// One administrator as the list shows them. Never a password or a secret.
+class AdminAccount {
+  const AdminAccount({required this.id, required this.username, required this.active, required this.enrolled,
+    required this.createdAt, required this.deviceCount});
+
+  factory AdminAccount.fromJson(Map input) => AdminAccount(
+    id: input['id'] as String, username: input['username'] as String, active: input['status'] == 'ACTIVE',
+    enrolled: input['enrolled'] == true, createdAt: _time(input['createdAt'])!, deviceCount: input['deviceCount'] as int? ?? 0);
+
+  final String id, username;
+
+  /// ACTIVE; a disabled administrator cannot sign in and is never deleted.
+  final bool active;
+
+  /// Whether the authenticator is set up.
+  final bool enrolled;
+  final DateTime createdAt;
+
+  /// The trusted phones that can sign in now.
+  final int deviceCount;
+}
+
+/// The answer to adding an administrator: the temporary password is in it once and is never returned again.
+class CreatedAdmin {
+  const CreatedAdmin(this.admin, this.temporaryPassword);
+  factory CreatedAdmin.fromJson(Map input) =>
+      CreatedAdmin(AdminAccount.fromJson(input), input['temporaryPassword'] as String);
+  final AdminAccount admin;
+  final String temporaryPassword;
+}
+
+/// One of the signed-in administrator's trusted phones. The key is never returned.
+class TrustedDevice {
+  const TrustedDevice({required this.id, required this.label, required this.createdAt, this.lastUsedAt});
+
+  factory TrustedDevice.fromJson(Map input) => TrustedDevice(id: input['id'] as String, label: input['label'] as String,
+      createdAt: _time(input['createdAt'])!, lastUsedAt: _time(input['lastUsedAt']));
+
+  final String id, label;
+  final DateTime createdAt;
+  final DateTime? lastUsedAt;
+
+  /// A phone unused for 90 days is still listed, so it can be removed, but the server no longer lets it sign in.
+  bool idle(DateTime now) => now.difference(lastUsedAt ?? createdAt).inDays >= 90;
+}
+
+/// The answer to making a phone trusted. [id] and [adminId] are kept on the phone for the sign-in.
+class DeviceEnrolled {
+  const DeviceEnrolled({required this.id, required this.adminId, required this.label});
+  factory DeviceEnrolled.fromJson(Map input) => DeviceEnrolled(
+      id: (input['id'] as String).toLowerCase(), adminId: (input['adminId'] as String).toLowerCase(),
+      label: input['label'] as String);
+  final String id, adminId, label;
 }
 
 class Enrolment {

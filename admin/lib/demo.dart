@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'device_keys.dart';
 
 /// True only in a build made with --dart-define=ADMIN_DEMO=true: the app then talks to [demoClient] instead of a
 /// server, so its screens can be reviewed without one. A normal build contains no way to switch it on.
@@ -9,8 +12,9 @@ const demoMode = bool.fromEnvironment('ADMIN_DEMO');
 
 final demoOrigin = Uri.parse('https://demo.invalid/');
 
-/// A stand-in for `/admin/api` with invented clinics, kept in memory. Any password is accepted and the code
-/// is 123456. It follows the server's rules closely enough to try every screen; it is not the server.
+/// A stand-in for `/admin/api` with invented clinics and administrators, kept in memory. Any password is accepted and the
+/// code is 123456; an administrator added from the app signs in with the temporary password it showed. It follows the
+/// server's rules closely enough to try every screen; it is not the server.
 http.Client demoClient() => MockClient(_Demo().answer);
 
 class _Demo {
@@ -56,7 +60,38 @@ class _Demo {
     paid('c1', 'p1', 25, 'USD', 25);
     paid('c3', 'p3', 350000, 'SYP', 6, source: 'CODE');
     audit('ADMIN_LOGIN', null);
+    // Three administrators, one of them disabled, and phones for the first two. Invented.
+    void admin(String number, String username, String status, int age, {bool enrolled = true}) => admins.add({
+      'id': _fixedId(number), 'username': username, 'status': status, 'enrolled': enrolled,
+      'createdAt': now.subtract(Duration(days: age)).toIso8601String(), 'mustChange': false,
+    });
+    admin('1', 'owner', 'ACTIVE', 210);
+    admin('2', 'rana', 'ACTIVE', 45);
+    admin('3', 'karim', 'DISABLED', 80);
+    meId = admins.first['id'] as String;
+    void trustedPhone(String number, String adminNumber, String label, int added, int? used) => devices.add({
+      'id': _fixedId(number), 'adminId': _fixedId(adminNumber), 'label': label, 'publicKey': 'seed-$number',
+      'createdAt': now.subtract(Duration(days: added)).toIso8601String(),
+      'lastUsedAt': used == null ? null : now.subtract(Duration(days: used)).toIso8601String(), 'revoked': false,
+    });
+    trustedPhone('a1', '1', 'هاتف المكتب', 30, 2);
+    trustedPhone('a2', '1', 'هاتف قديم', 160, 120);
+    trustedPhone('a3', '2', 'هاتف رنا', 12, 1);
   }
+
+  static String _fixedId(String number) => '00000000-0000-4000-8000-${number.padLeft(12, '0')}';
+
+  final admins = <Map<String, dynamic>>[];
+  final devices = <Map<String, dynamic>>[];
+  final challenges = <String, Map<String, dynamic>>{};
+  final _random = Random();
+
+  /// The administrator the current session belongs to, and the one whose sign-in is half done.
+  late String meId;
+  String? pendingId;
+
+  /// When the second factor was last proven, by a code or a fingerprint: the server accepts it for five minutes.
+  DateTime? provenAt;
 
   final clinics = <Map<String, dynamic>>[];
   final payments = <Map<String, dynamic>>[];
@@ -213,6 +248,117 @@ class _Demo {
     return _json({'policy': _policyView(), 'impact': impact, 'dryRun': false});
   }
 
+  Map<String, dynamic>? _adminById(String? id) => admins.where((row) => row['id'] == id).firstOrNull;
+
+  /// A phone counts while it is not revoked and was used (or enrolled) within the last 90 days.
+  bool _usable(Map<String, dynamic> device) {
+    if (device['revoked'] == true) return false;
+    final last = DateTime.parse((device['lastUsedAt'] ?? device['createdAt']) as String);
+    return DateTime.now().toUtc().difference(last).inDays < 90;
+  }
+
+  /// A new password, new recovery codes, and a disabled administrator all end every trusted phone of that person.
+  void _revokeAllPhones(String adminId) {
+    for (final device in devices.where((device) => device['adminId'] == adminId)) {
+      device['revoked'] = true;
+    }
+  }
+
+  Map<String, dynamic> _adminView(Map<String, dynamic> row) => {
+    'id': row['id'], 'username': row['username'], 'status': row['status'], 'enrolled': row['enrolled'],
+    'createdAt': row['createdAt'],
+    'deviceCount': devices.where((device) => device['adminId'] == row['id'] && _usable(device)).length,
+  };
+
+  bool get _recentlyProven => provenAt != null && DateTime.now().difference(provenAt!) < const Duration(minutes: 5);
+
+  String _uuid() {
+    String hex(int count) => [for (var i = 0; i < count; i++) _random.nextInt(16).toRadixString(16)].join();
+    return '${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}';
+  }
+
+  String _temporaryPassword() {
+    const letters = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return [for (var i = 0; i < 16; i++) letters[_random.nextInt(letters.length)]].join();
+  }
+
+  /// The phone's signature over the canonical message, as the server checks it: the challenge is spent by the first
+  /// attempt, and one answer covers every reason to refuse. Returns the phone, or null.
+  Map<String, dynamic>? _proof(String purpose, Map<String, dynamic> body, {String? onlyAdmin}) {
+    final challenge = body['challenge'] as String? ?? '';
+    final issued = challenges.remove(challenge);
+    final deviceId = (body['deviceId'] as String? ?? '').toLowerCase();
+    if (issued == null || issued['deviceId'] != deviceId || (issued['expires'] as DateTime).isBefore(DateTime.now())) return null;
+    final device = devices.where((row) => row['id'] == deviceId).firstOrNull;
+    if (device == null || !_usable(device)) return null;
+    final admin = _adminById(device['adminId'] as String?);
+    if (admin == null || admin['status'] != 'ACTIVE' || admin['mustChange'] == true) return null;
+    if (onlyAdmin != null && admin['id'] != onlyAdmin) return null;
+    final message = deviceProofMessage(purpose: purpose, deviceId: deviceId, adminId: admin['id'] as String, challenge: challenge);
+    return body['signature'] == DemoDeviceKeys.signatureFor(device['publicKey'] as String, message) ? device : null;
+  }
+
+  http.Response _adminRoute(http.Request request, List<String> parts, Map<String, dynamic> body) {
+    if (parts.length == 1) {
+      if (request.method == 'GET') return _json([for (final row in admins) _adminView(row)]);
+      if (!_recentlyProven) return _problem(401, 'STEP_UP_REQUIRED');
+      final name = (body['username'] as String? ?? '').trim().toLowerCase();
+      if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(name)) return _problem(400, 'VALIDATION_FAILED');
+      if (admins.any((row) => row['username'] == name)) return _problem(409, 'DATA_CONFLICT');
+      final temporary = _temporaryPassword();
+      admins.add({'id': _uuid(), 'username': name, 'status': 'ACTIVE', 'enrolled': false,
+        'createdAt': DateTime.now().toUtc().toIso8601String(), 'mustChange': true, 'temporary': temporary});
+      audit('ADMIN_CREATED', 'admin=$name');
+      return _json({..._adminView(admins.last), 'temporaryPassword': temporary}, 201);
+    }
+    if (!_recentlyProven) return _problem(401, 'STEP_UP_REQUIRED');
+    final target = _adminById(parts[1].toLowerCase());
+    if (target == null) return _problem(404, 'NOT_FOUND');
+    if (parts[2] == 'disable') {
+      if (target['id'] == meId) return _problem(409, 'CANNOT_DISABLE_SELF');
+      if (target['status'] != 'DISABLED') {
+        if (admins.where((row) => row['status'] == 'ACTIVE').length <= 1) return _problem(409, 'LAST_ADMINISTRATOR');
+        target['status'] = 'DISABLED';
+        _revokeAllPhones(target['id'] as String);
+        audit('ADMIN_DISABLED', 'admin=${target['username']}');
+      }
+    } else if (target['status'] != 'ACTIVE') {
+      target['status'] = 'ACTIVE';
+      audit('ADMIN_ENABLED', 'admin=${target['username']}');
+    }
+    return _json(_adminView(target));
+  }
+
+  http.Response _deviceRoute(http.Request request, List<String> parts, Map<String, dynamic> body) {
+    if (request.method == 'DELETE') {
+      final device = devices.where((row) => row['id'] == parts[1].toLowerCase() && row['adminId'] == meId).firstOrNull;
+      if (device == null) return _problem(404, 'NOT_FOUND');
+      if (device['revoked'] != true) {
+        device['revoked'] = true;
+        audit('ADMIN_DEVICE_REVOKED', 'device=${device['label']}');
+      }
+      return http.Response('', 204);
+    }
+    if (request.method == 'GET') {
+      final mine = devices.where((row) => row['adminId'] == meId && row['revoked'] != true).toList();
+      return _json([
+        for (final device in mine.reversed)
+          {'id': device['id'], 'label': device['label'], 'createdAt': device['createdAt'], 'lastUsedAt': device['lastUsedAt']},
+      ]);
+    }
+    if (!_recentlyProven) return _problem(401, 'STEP_UP_REQUIRED');
+    final label = (body['label'] as String? ?? '').trim();
+    final key = body['publicKey'] as String? ?? '';
+    if (label.isEmpty || label.length > 60 || key.isEmpty || key.length > 200) return _problem(400, 'VALIDATION_FAILED');
+    if (devices.where((row) => row['adminId'] == meId && _usable(row)).length >= 5) return _problem(409, 'DEVICE_LIMIT_REACHED');
+    final now = DateTime.now().toUtc().toIso8601String();
+    final made = {'id': _uuid(), 'adminId': meId, 'label': label, 'publicKey': key, 'createdAt': now, 'lastUsedAt': null,
+      'revoked': false};
+    devices.add(made);
+    audit('ADMIN_DEVICE_ENROLLED', 'device=$label');
+    return _json({'id': made['id'], 'adminId': meId, 'label': label, 'createdAt': now}, 201);
+  }
+
   void audit(String action, String? details) => audits.insert(0, {'seq': audits.length + 1, 'action': action,
     'details': ?details, 'occurredAt': DateTime.now().toUtc().toIso8601String()});
 
@@ -353,20 +499,78 @@ class _Demo {
     final route = '${request.method} ${parts.join('/')}';
     switch (route) {
       case 'POST auth/login':
-        return _json({'state': 'MFA_REQUIRED', 'token': 'demo-step'});
+        final typedName = '${body['username']}'.trim().toLowerCase();
+        final known = admins.where((row) => row['username'] == typedName).firstOrNull;
+        // Any other name signs in as the first administrator; a disabled one, or a wrong temporary password, is refused.
+        if (known != null && (known['status'] != 'ACTIVE' || (known['mustChange'] == true && body['password'] != known['temporary']))) {
+          return _problem(401, 'INVALID_CREDENTIALS');
+        }
+        pendingId = known == null ? admins.first['id'] as String : known['id'] as String;
+        if (known != null && known['mustChange'] == true) {
+          return _json({'state': 'PASSWORD_CHANGE_REQUIRED', 'token': 'demo-change'});
+        }
+        return _json({'state': known != null && known['enrolled'] != true ? 'ENROLMENT_REQUIRED' : 'MFA_REQUIRED',
+          'token': 'demo-step'});
+      case 'POST auth/password/initial':
+        final changing = _adminById(pendingId);
+        if (changing == null || changing['mustChange'] != true) return _problem(409, 'PASSWORD_CHANGE_NOT_PENDING');
+        if (body['currentPassword'] != changing['temporary']) return _problem(400, 'INVALID_CURRENT_PASSWORD');
+        final next = body['newPassword'] as String? ?? '';
+        if (next.length < 12) return _problem(400, 'WEAK_PASSWORD');
+        if (next == changing['temporary']) return _problem(400, 'VALIDATION_FAILED');
+        changing..['mustChange'] = false..remove('temporary');
+        audit('ADMIN_PASSWORD_CHANGED', 'first sign-in');
+        return _json({'state': changing['enrolled'] == true ? 'MFA_REQUIRED' : 'ENROLMENT_REQUIRED', 'token': 'demo-step'});
+      case 'POST auth/enrol/start':
+        return _json({'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/demo?secret=JBSWY3DPEHPK3PXP'});
+      case 'POST auth/enrol/confirm':
+        if (body['code'] != '123456') return _problem(401, 'INVALID_CODE');
+        _adminById(pendingId)?['enrolled'] = true;
+        audit('ADMIN_MFA_ENROLLED', null);
+        return _json(['K3M9P-X2QAT', 'B7WNE-4HDRV', 'T5GYC-9LQ2M', 'R8ZPA-6JKXD', 'N2VHT-3BCWE', 'Q4DMS-7FYGU',
+          'H6XKL-5RNPB', 'W9CJE-2TAVM']);
       case 'POST auth/mfa':
-        return body['code'] == '123456' ? _json({'token': 'demo', 'expiresInSeconds': 900}) : _problem(401, 'INVALID_CODE');
+        if (body['code'] != '123456') return _problem(401, 'INVALID_CODE');
+        meId = pendingId ?? meId;
+        provenAt = DateTime.now();
+        return _json({'token': 'demo', 'expiresInSeconds': 900});
       case 'POST auth/step-up':
         if (body['code'] != '123456') return _problem(401, 'INVALID_CODE');
         steppedUp = true;
+        provenAt = DateTime.now();
+        return http.Response('', 204);
+      case 'GET me':
+        return _json({'id': meId, 'username': _adminById(meId)?['username']});
+      case 'POST auth/device/challenge':
+        final text = base64Url.encode([for (var i = 0; i < 32; i++) _random.nextInt(256)]).replaceAll('=', '');
+        challenges[text] = {'deviceId': '${body['deviceId']}'.toLowerCase(),
+          'expires': DateTime.now().add(const Duration(seconds: 60))};
+        return _json({'challenge': text, 'expiresInSeconds': 60});
+      case 'POST auth/device/login':
+        final signedIn = _proof('login', body);
+        if (signedIn == null) return _problem(401, 'DEVICE_PROOF_REFUSED');
+        signedIn['lastUsedAt'] = DateTime.now().toUtc().toIso8601String();
+        meId = signedIn['adminId'] as String;
+        provenAt = DateTime.now();
+        audit('ADMIN_DEVICE_LOGIN', 'device=${signedIn['label']}');
+        return _json({'token': 'demo', 'expiresInSeconds': 900});
+      case 'POST auth/device/step-up':
+        final proven = _proof('step-up', body, onlyAdmin: meId);
+        if (proven == null) return _problem(401, 'DEVICE_PROOF_REFUSED');
+        proven['lastUsedAt'] = DateTime.now().toUtc().toIso8601String();
+        steppedUp = true;
+        provenAt = DateTime.now();
+        audit('ADMIN_DEVICE_STEP_UP', 'device=${proven['label']}');
         return http.Response('', 204);
       case 'POST auth/password':
         if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
         if ((body['newPassword'] as String).length < 12) return _problem(400, 'WEAK_PASSWORD');
+        _revokeAllPhones(meId);
         audit('ADMIN_PASSWORD_CHANGED', null);
         return http.Response('', 204);
       case 'POST auth/recovery-codes':
         if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+        _revokeAllPhones(meId);
         audit('ADMIN_RECOVERY_CODES_RENEWED', null);
         return _json(['K3M9P-X2QAT', 'B7WNE-4HDRV', 'T5GYC-9LQ2M', 'R8ZPA-6JKXD', 'N2VHT-3BCWE', 'Q4DMS-7FYGU',
           'H6XKL-5RNPB', 'W9CJE-2TAVM']);
@@ -421,6 +625,12 @@ class _Demo {
         settings = body;
         audit('SETTINGS_CHANGED', 'trialDays=${body['trialDays']}');
         return _json(settings);
+    }
+    final adminsRoute = parts.isNotEmpty && parts[0] == 'admins' && (parts.length == 1 ||
+        parts.length == 3 && request.method == 'POST' && (parts[2] == 'disable' || parts[2] == 'enable'));
+    if (adminsRoute) return _adminRoute(request, parts, body);
+    if (parts.isNotEmpty && parts[0] == 'devices' && parts.length == (request.method == 'DELETE' ? 2 : 1)) {
+      return _deviceRoute(request, parts, body);
     }
     if (parts.length == 4 && parts[0] == 'releases' && request.method == 'POST') return _releaseRoute(request, parts, body);
     if (parts.length == 4 && parts[0] == 'releases' && parts[3] == 'requirement' && request.method == 'PUT') {

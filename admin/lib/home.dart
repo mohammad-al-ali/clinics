@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'clinics.dart';
 import 'dashboard.dart';
+import 'devices.dart';
 import 'more.dart';
 import 'plans.dart';
 import 'releases.dart';
@@ -20,6 +21,21 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerFingerprint());
+  }
+
+  /// After a full sign-in with the password and the code, a phone that has a fingerprint and is not trusted yet is offered
+  /// the fingerprint once (D92). Without the native side nothing is offered.
+  Future<void> _offerFingerprint() async {
+    final keys = widget.api.keys;
+    if (!await keys.isAvailable() || await keys.trusted() != null || await keys.offerDeclined()) return;
+    if (!mounted) return;
+    await showFingerprintOffer(context, widget.api);
+  }
 
   @override
   Widget build(BuildContext context) {

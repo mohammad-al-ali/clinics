@@ -4,7 +4,8 @@ The owner's Android app (D79, D81): sign in with a password and an authenticator
 activate or stop them, issue activation codes, define plans, set the trial length and the support number, and
 read the revenue. It talks only to `/admin/api` (see `backend/openapi.yaml`).
 
-- It holds no secret. The session token stays in memory: closing the app signs out.
+- It holds no secret. The session token stays in memory: closing the app signs out. (A trusted phone also keeps a
+  fingerprint-protected key in the phone's key store and a record of ids; neither can sign in without the fingerprint.)
 - It is not on the public download page; the owner installs the APK from a private link.
 - Texts are in `lib/l10n/app_ar.arb` (`flutter gen-l10n`).
 
@@ -31,6 +32,19 @@ by mistake (it stays listed, struck through, and leaves revenue; the licence is 
 revocation (the clinic becomes expired and needs activating). Under More, «حسابي» changes the owner's password (which
 signs him out everywhere) and issues new recovery codes.
 
+## Administrators and trusted phones (D92, a prototype on invented data)
+
+Under More: «المديرون» (add an administrator, who gets a temporary password shown once, disable and enable one) and
+«الأجهزة الموثوقة» (the phones that sign in with the fingerprint, and the switch for this phone). After a full sign-in a
+phone that has a fingerprint is offered it once («تفعيل البصمة على هذا الهاتف؟»); later sign-ins and sensitive actions
+can use the fingerprint instead of the password and the code (`docs/ADMIN_ACCESS.md`). A new administrator replaces the
+temporary password at the first sign-in.
+
+The fingerprint key and the small record of the trusted phone (device id, administrator id, username: no secret) are
+behind `DeviceKeys` (`lib/device_keys.dart`). `PlatformDeviceKeys` calls the channel `clinics_admin/device_keys`, which
+the Android side must implement (increment 3); until it exists the app reports no fingerprint and shows no option. The
+review build and the tests use `DemoDeviceKeys`, which keeps everything in memory.
+
 ## Releases and the update policy
 
 The «الإصدارات» tab lists the builds of the doctors' app and decides which update is optional or mandatory (server
@@ -41,7 +55,8 @@ sent only with a fresh authenticator code.
 ## Reviewing the screens without a server
 
 A build made with `--dart-define=ADMIN_DEMO=true` talks to an in-memory stand-in with invented clinics
-(`lib/demo.dart`): any name and password, code 123456. A normal build has no way to switch this on.
+(`lib/demo.dart`): any name and password, code 123456; an administrator added in the app signs in with the temporary
+password it showed, and a pretend fingerprint window stands for the system's. A normal build has no way to switch this on.
 
 ```
 flutter build web --release --no-web-resources-cdn --dart-define=ADMIN_DEMO=true --output=build/web-demo

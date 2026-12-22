@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'device_keys.dart';
 import 'models.dart';
 
 /// The owner-facing message for a server error code, or null for a code without its own.
@@ -25,6 +26,11 @@ String? adminMessage(String code) => switch (code) {
   'INVALID_RELEASE_STATE' => 'هذا الإجراء لا يناسب حالة الإصدار الآن. أعدنا تحميله، راجع حالته ثم أعد المحاولة.',
   'MIN_BUILD_ABOVE_PUBLISHED' => 'الحد الأدنى أعلى من أحدث إصدار منشور، فيُجبر الأطباء على نسخة غير موجودة. انشر الإصدار أولًا أو اخفض الحد.',
   'STALE_VERSION' => 'تغيّر هذا السجل منذ فتحته (من جهاز آخر أو بإجراء سابق). أعدنا تحميله، راجعه ثم أعد المحاولة.',
+  'DEVICE_PROOF_REFUSED' => 'لم تُقبل البصمة. سجّل الدخول بكلمة المرور والرمز.',
+  'LAST_ADMINISTRATOR' => 'هذا آخر مدير فعّال، فلا يمكن تعطيله.',
+  'CANNOT_DISABLE_SELF' => 'لا يمكنك تعطيل حسابك بنفسك. يعطّله مدير آخر.',
+  'DEVICE_LIMIT_REACHED' => 'بلغت الحد الأقصى: خمسة هواتف موثوقة. ألغِ الثقة بأحدها أولًا.',
+  'PASSWORD_CHANGE_NOT_PENDING' => 'لا يوجد تغيير لكلمة المرور مطلوب. سجّل الدخول من جديد.',
   _ => null,
 };
 
@@ -39,9 +45,11 @@ class AdminFailure implements Exception {
 /// The administrator's routes (`/admin/api`, D79). The token lives in this object only: it is never written
 /// to the device, so closing the app signs out.
 class AdminApi {
-  AdminApi({http.Client? client, Uri? origin})
+  /// [keys] is the phone's fingerprint-protected key (D92). Without the native side it reports itself unavailable.
+  AdminApi({http.Client? client, Uri? origin, DeviceKeys? keys})
       : client = client ?? http.Client(),
-        origin = origin ?? _buildOrigin();
+        origin = origin ?? _buildOrigin(),
+        keys = keys ?? PlatformDeviceKeys();
 
   /// Set at build time with --dart-define=CLINICS_API_BASE=https://host[:port].
   static Uri? _buildOrigin() {
@@ -51,6 +59,7 @@ class AdminApi {
 
   final http.Client client;
   final Uri? origin;
+  final DeviceKeys keys;
   String? _token;
 
   /// Called when the server no longer accepts the full token.
@@ -102,11 +111,20 @@ class AdminApi {
   // ---- sign-in ----
 
   /// The password step. The answer's token allows only the next step.
-  Future<LoginStep> login(String username, String password) async {
-    final answer = await _send('POST', '/admin/api/auth/login',
-        body: {'username': username.trim(), 'password': password}, token: '') as Map;
-    return LoginStep(enrolment: answer['state'] == 'ENROLMENT_REQUIRED', token: answer['token'] as String);
+  Future<LoginStep> login(String username, String password) async => _step(await _send('POST', '/admin/api/auth/login',
+      body: {'username': username.trim(), 'password': password}, token: '') as Map);
+
+  static LoginStep _step(Map answer) {
+    final state = answer['state'];
+    return LoginStep(enrolment: state == 'ENROLMENT_REQUIRED', passwordChange: state == 'PASSWORD_CHANGE_REQUIRED',
+        token: answer['token'] as String);
   }
+
+  /// A new administrator's first step: [temporary] is the password they were given, [next] replaces it. The answer is
+  /// the token for the next step, as after a password.
+  Future<LoginStep> replaceTemporaryPassword(LoginStep step, String temporary, String next) async =>
+      _step(await _send('POST', '/admin/api/auth/password/initial',
+          body: {'currentPassword': temporary, 'newPassword': next}, token: step.token) as Map);
 
   /// The authenticator's code, or a recovery code. Signs in.
   Future<void> secondFactor(LoginStep step, String code) async {
@@ -127,15 +145,20 @@ class AdminApi {
 
   Future<void> stepUp(String code) => _send('POST', '/admin/api/auth/step-up', body: {'code': code.trim()});
 
-  /// Needs [stepUp] first. Every token ends with it, so the app goes back to sign-in.
+  /// Needs [stepUp] first. Every token ends with it, so the app goes back to sign-in. Every trusted phone is revoked
+  /// by the server too, so this phone forgets its own record.
   Future<void> changePassword(String current, String next) async {
     await _send('POST', '/admin/api/auth/password', body: {'currentPassword': current, 'newPassword': next});
     _token = null;
+    await keys.forget();
   }
 
-  /// Needs [stepUp] first. The old codes stop working.
-  Future<List<String>> renewRecoveryCodes() async =>
-      [for (final item in await _send('POST', '/admin/api/auth/recovery-codes') as List) item as String];
+  /// Needs [stepUp] first. The old codes stop working and every trusted phone is revoked.
+  Future<List<String>> renewRecoveryCodes() async {
+    final codes = [for (final item in await _send('POST', '/admin/api/auth/recovery-codes') as List) item as String];
+    await keys.forget();
+    return codes;
+  }
 
   Future<void> logout() async {
     try {
@@ -143,6 +166,138 @@ class AdminApi {
     } finally {
       _token = null;
     }
+  }
+
+  // ---- administrators ----
+
+  Future<Me> me() async => Me.fromJson(await _send('GET', '/admin/api/me') as Map);
+
+  Future<List<AdminAccount>> admins() async =>
+      [for (final item in await _send('GET', '/admin/api/admins') as List) AdminAccount.fromJson(item as Map)];
+
+  /// Needs a second factor proven just before ([stepUp] or [stepUpWithDevice]). The answer holds the temporary password,
+  /// which the server shows once.
+  Future<CreatedAdmin> createAdmin(String username) async => CreatedAdmin.fromJson(
+      await _send('POST', '/admin/api/admins', body: {'username': username.trim().toLowerCase()}) as Map);
+
+  /// Needs a second factor proven just before. Refused for oneself (CANNOT_DISABLE_SELF) and for the last active
+  /// administrator (LAST_ADMINISTRATOR).
+  Future<AdminAccount> disableAdmin(String id) async =>
+      AdminAccount.fromJson(await _send('POST', '/admin/api/admins/$id/disable') as Map);
+
+  /// Needs a second factor proven just before.
+  Future<AdminAccount> enableAdmin(String id) async =>
+      AdminAccount.fromJson(await _send('POST', '/admin/api/admins/$id/enable') as Map);
+
+  // ---- trusted phones and the fingerprint (D92) ----
+
+  Future<List<TrustedDevice>> devices() async =>
+      [for (final item in await _send('GET', '/admin/api/devices') as List) TrustedDevice.fromJson(item as Map)];
+
+  /// Revokes one of this administrator's phones; when it is this phone, the key and the record go too.
+  Future<void> revokeDevice(String id) async {
+    await _send('DELETE', '/admin/api/devices/$id');
+    final phone = await keys.trusted();
+    if (phone != null && phone.deviceId.toLowerCase() == id.toLowerCase()) await keys.forget();
+  }
+
+  /// This phone's record when the fingerprint can be used for the signed-in administrator now, else null: the phone has
+  /// no fingerprint to offer, no record, or the record belongs to another administrator.
+  Future<TrustedPhone?> trustedForSession() async {
+    final phone = await keys.trusted();
+    if (phone == null || !await keys.isAvailable()) return null;
+    try {
+      return (await me()).id.toLowerCase() == phone.adminId.toLowerCase() ? phone : null;
+    } on AdminFailure {
+      return null;
+    }
+  }
+
+  AdminFailure _failureOf(DeviceKeyException failure) => switch (failure.reason) {
+    DeviceKeyFailure.cancelled => const AdminFailure('FINGERPRINT_CANCELLED', 'لم يكتمل التحقق بالبصمة.'),
+    DeviceKeyFailure.invalidated => const AdminFailure('FINGERPRINT_INVALIDATED',
+        'تغيّرت بصمات هذا الهاتف فتوقفت البصمة في التطبيق. سجّل الدخول بكلمة المرور والرمز ثم فعّلها من جديد.'),
+    DeviceKeyFailure.unavailable => const AdminFailure('FINGERPRINT_UNAVAILABLE', 'البصمة غير متاحة على هذا الهاتف.'),
+    DeviceKeyFailure.failed => const AdminFailure('FINGERPRINT_FAILED', 'تعذّر التحقق بالبصمة. حاول مجددًا.'),
+  };
+
+  /// Makes this phone trusted: a key made after a fingerprint check, enrolled with a [label], and the record kept.
+  /// The server needs a second factor proven in the last five minutes; when it answers STEP_UP_REQUIRED, [prove] is
+  /// asked to prove it (false when the owner cancelled) and the enrolment is sent again with the same key.
+  Future<DeviceEnrolled> enrolThisPhone(String label, {Future<bool> Function()? prove}) async {
+    final who = await me();
+    final String publicKey;
+    try {
+      publicKey = await keys.createKey();
+    } on DeviceKeyException catch (failure) {
+      throw _failureOf(failure);
+    }
+    try {
+      Future<DeviceEnrolled> send() async => DeviceEnrolled.fromJson(await _send('POST', '/admin/api/devices',
+          body: {'label': label.trim(), 'publicKey': publicKey}) as Map);
+      DeviceEnrolled made;
+      try {
+        made = await send();
+      } on AdminFailure catch (failure) {
+        if (failure.code != 'STEP_UP_REQUIRED' || prove == null) rethrow;
+        if (!await prove()) throw const AdminFailure('CANCELLED', '');
+        made = await send();
+      }
+      try {
+        await keys.saveTrusted(TrustedPhone(deviceId: made.id, adminId: made.adminId, username: who.username));
+      } on DeviceKeyException catch (failure) {
+        throw _failureOf(failure);
+      }
+      return made;
+    } catch (_) {
+      // No trusted phone without a record, and no key without a trusted phone.
+      await keys.deleteKey();
+      rethrow;
+    }
+  }
+
+  /// One signature for the server: a challenge it issued (no token), and this phone's signature over the canonical
+  /// message for [purpose]. Nothing of it is logged.
+  Future<Map<String, String>> _deviceProof(TrustedPhone phone, String purpose) async {
+    final issued = await _send('POST', '/admin/api/auth/device/challenge', body: {'deviceId': phone.deviceId}, token: '') as Map;
+    final challenge = issued['challenge'] as String;
+    try {
+      final signature = await keys.sign(deviceProofMessage(purpose: purpose, deviceId: phone.deviceId,
+          adminId: phone.adminId, challenge: challenge));
+      return {'deviceId': phone.deviceId, 'challenge': challenge, 'signature': signature};
+    } on DeviceKeyException catch (failure) {
+      // A key the phone invalidated can never sign again: forget it so the password path is the only one left.
+      if (failure.reason == DeviceKeyFailure.invalidated) await keys.forget();
+      throw _failureOf(failure);
+    }
+  }
+
+  /// The server refuses a proof in one way for every reason (a revoked phone, 90 days unused, a disabled administrator),
+  /// so a refusal means this record is stale: remove it.
+  Future<dynamic> _proofSent(Future<dynamic> Function() send) async {
+    try {
+      return await send();
+    } on AdminFailure catch (failure) {
+      if (failure.code == 'DEVICE_PROOF_REFUSED') await keys.forget();
+      rethrow;
+    }
+  }
+
+  /// Signs in with this phone's fingerprint: no password and no code.
+  Future<void> signInWithDevice() async {
+    final phone = await keys.trusted();
+    if (phone == null) throw const AdminFailure('NO_TRUSTED_PHONE', 'هذا الهاتف غير موثوق بعد.');
+    final proof = await _deviceProof(phone, 'login');
+    final answer = await _proofSent(() => _send('POST', '/admin/api/auth/device/login', body: proof, token: '')) as Map;
+    _token = answer['token'] as String;
+  }
+
+  /// The fingerprint as the second factor for the next five minutes, in place of [stepUp].
+  Future<void> stepUpWithDevice() async {
+    final phone = await keys.trusted();
+    if (phone == null) throw const AdminFailure('NO_TRUSTED_PHONE', 'هذا الهاتف غير موثوق بعد.');
+    final proof = await _deviceProof(phone, 'step-up');
+    await _proofSent(() => _send('POST', '/admin/api/auth/device/step-up', body: proof));
   }
 
   // ---- overview ----

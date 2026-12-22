@@ -1,8 +1,10 @@
 import 'package:glass_ui/glass_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'administrators.dart';
 import 'api.dart';
 import 'clinics.dart' show PaymentLine;
+import 'devices.dart';
 import 'models.dart';
 import 'widgets.dart';
 
@@ -27,6 +29,12 @@ class MorePage extends StatelessWidget {
         ListTile(key: const ValueKey('open-account'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.shield_rounded), title: Text(t.account), subtitle: Text(t.accountHint),
             onTap: () => open(AccountPage(api: api, onSignOut: onSignOut))),
+        ListTile(key: const ValueKey('open-admins'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.group_rounded), title: Text(t.administrators), subtitle: Text(t.administratorsHint),
+            onTap: () => open(AdministratorsPage(api: api))),
+        ListTile(key: const ValueKey('open-devices'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.fingerprint_rounded), title: Text(t.trustedDevices),
+            subtitle: Text(t.trustedDevicesHint), onTap: () => open(TrustedDevicesPage(api: api))),
         ListTile(key: const ValueKey('open-audit'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history_rounded), title: Text(t.audit), subtitle: Text(t.auditHint),
             onTap: () => open(AuditPage(api: api))),
@@ -225,6 +233,8 @@ class _AccountPageState extends State<AccountPage> {
         ])),
         Panel(title: t.recoveryTitle, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(t.renewCodesAbout, style: TextStyle(color: context.glass.ink2, height: 1.6)),
+          const SizedBox(height: 6),
+          Text(t.accountEndsTrustedPhones, style: TextStyle(color: context.glass.ink2, height: 1.6)),
           const SizedBox(height: 10),
           OutlinedButton(key: const ValueKey('renew-codes'), onPressed: busy ? null : _renewCodes, child: Text(t.renewCodes)),
         ])),
@@ -243,6 +253,12 @@ class AuditPage extends StatelessWidget {
       'ADMIN_LOGIN' => t.auditLogin,
       'ADMIN_LOGOUT' => t.auditLogout,
       'ADMIN_CREATED' => t.auditAdminCreated,
+      'ADMIN_DISABLED' => t.auditAdminDisabled,
+      'ADMIN_ENABLED' => t.auditAdminEnabled,
+      'ADMIN_DEVICE_ENROLLED' => t.auditDeviceEnrolled,
+      'ADMIN_DEVICE_REVOKED' => t.auditDeviceRevoked,
+      'ADMIN_DEVICE_LOGIN' => t.auditDeviceLogin,
+      'ADMIN_DEVICE_STEP_UP' => t.auditDeviceStepUp,
       'ADMIN_MFA_ENROLLED' => t.auditEnrolled,
       'ADMIN_STEP_UP' => t.auditStepUp,
       'ADMIN_RECOVERY_CODE_USED' => t.auditRecoveryUsed,

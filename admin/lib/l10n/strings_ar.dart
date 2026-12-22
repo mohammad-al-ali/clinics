@@ -449,7 +449,7 @@ class StringsAr extends Strings {
 
   @override
   String get demoHint =>
-      'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456.';
+      'نسخة للمراجعة ببيانات وهمية، لا تتصل بأي خادم. اكتب أي اسم وأي كلمة مرور، والرمز 123456. المدير الذي تضيفه من التطبيق يدخل باسمه وكلمة المرور المؤقتة التي ظهرت.';
 
   @override
   String get extend => 'تمديد مجاني';
@@ -1063,4 +1063,263 @@ class StringsAr extends Strings {
 
   @override
   String get cannotOpenWhatsapp => 'تعذّر فتح واتساب على هذا الجهاز.';
+
+  @override
+  String get administrators => 'المديرون';
+
+  @override
+  String get administratorsHint => 'إضافة مدير وتعطيله';
+
+  @override
+  String get adminsAbout =>
+      'لكل مدير الصلاحيات نفسها. يُعطَّل المدير ولا يُحذف، فيبقى اسمه في السجل.';
+
+  @override
+  String get addAdmin => 'إضافة مدير';
+
+  @override
+  String get addAdminAction => 'إضافة';
+
+  @override
+  String get adminActive => 'فعّال';
+
+  @override
+  String get adminDisabled => 'معطّل';
+
+  @override
+  String get adminEnrolled => 'أكمل إعداد المصادقة';
+
+  @override
+  String get adminNotEnrolled => 'لم يكمل إعداد المصادقة';
+
+  @override
+  String get thisIsYou => 'أنت';
+
+  @override
+  String trustedPhonesCount(int count) {
+    return 'الهواتف الموثوقة: $count';
+  }
+
+  @override
+  String addedOnLine(String date) {
+    return 'أُضيف في $date';
+  }
+
+  @override
+  String get disableAdmin => 'تعطيل';
+
+  @override
+  String get enableAdmin => 'إعادة التفعيل';
+
+  @override
+  String disableAdminQuestion(String name) {
+    return 'تعطيل $name؟';
+  }
+
+  @override
+  String disableAdminEffect(String name) {
+    return 'لن يستطيع $name الدخول، وتنتهي كل جلساته ويُلغى ما وثق به من هواتف. لا يُحذف حسابه ويبقى اسمه في السجل، ويمكنك إعادة تفعيله لاحقًا.';
+  }
+
+  @override
+  String enableAdminQuestion(String name) {
+    return 'إعادة تفعيل $name؟';
+  }
+
+  @override
+  String enableAdminEffect(String name) {
+    return 'سيستطيع $name الدخول من جديد بكلمة المرور والرمز. هواتفه الموثوقة السابقة تبقى ملغاة، وعليه تفعيل البصمة من جديد.';
+  }
+
+  @override
+  String get adminDisabledDone => 'عُطّل المدير.';
+
+  @override
+  String get adminEnabledDone => 'أُعيد تفعيل المدير.';
+
+  @override
+  String get newAdminAbout =>
+      'اكتب اسم مستخدم للمدير الجديد. يولّد الخادم كلمة مرور مؤقتة تظهر لك مرة واحدة، ويغيّرها المدير الجديد عند أول دخول ثم يربط تطبيق المصادقة.';
+
+  @override
+  String get adminUsernameHelper =>
+      'من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.';
+
+  @override
+  String get adminNameInvalid =>
+      'اسم المستخدم من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.';
+
+  @override
+  String get adminNameTaken => 'اسم المستخدم هذا مستعمل. اختر اسمًا آخر.';
+
+  @override
+  String addAdminEffect(String name) {
+    return 'سيُضاف المدير $name بالصلاحيات نفسها التي لديك، وتظهر لك كلمة مرور مؤقتة مرة واحدة فقط.';
+  }
+
+  @override
+  String get tempPasswordTitle => 'كلمة المرور المؤقتة';
+
+  @override
+  String tempPasswordHint(String name) {
+    return 'تمّت إضافة $name. سلّم له هذه الكلمة مباشرة وبسرّية. يغيّرها عند أول دخول، ثم يربط تطبيق المصادقة ويحفظ رموز الاسترجاع.';
+  }
+
+  @override
+  String get tempPasswordWarning =>
+      'تظهر هذه الكلمة الآن مرة واحدة فقط ولا يمكن عرضها لاحقًا. لا تتركها في رسالة عامة أو لقطة شاشة.';
+
+  @override
+  String get tempPasswordHanded => 'سلّمتها، تم';
+
+  @override
+  String get trustedDevices => 'الأجهزة الموثوقة';
+
+  @override
+  String get trustedDevicesHint => 'الهواتف التي تدخل بالبصمة';
+
+  @override
+  String get trustedDevicesAbout =>
+      'الهاتف الموثوق يدخل بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد به الإجراءات الحساسة. تنتهي الثقة بالهاتف إن لم يُستعمل 90 يومًا، وعند تغيير كلمة المرور أو تجديد رموز الاسترجاع أو تعطيل المدير. الحد الأقصى خمسة هواتف. ألغِ الثقة بأي هاتف ضاع فورًا.';
+
+  @override
+  String get noTrustedDevices => 'لا هواتف موثوقة بعد.';
+
+  @override
+  String get thisPhoneTag => 'هذا الهاتف';
+
+  @override
+  String deviceLastUsed(String date) {
+    return 'آخر استعمال: $date';
+  }
+
+  @override
+  String get deviceNeverUsed => 'لم يُستعمل بعد';
+
+  @override
+  String get deviceIdle =>
+      'انتهت الثقة: لم يُستعمل منذ 90 يومًا. ألغِ الثقة به لإزالته من القائمة.';
+
+  @override
+  String get revokeDevice => 'إلغاء الثقة';
+
+  @override
+  String get revokeDeviceQuestion => 'إلغاء الثقة بهذا الهاتف؟';
+
+  @override
+  String revokeDeviceHint(String label) {
+    return 'لن يستطيع $label الدخول بالبصمة بعد الآن. يمكن تفعيلها عليه من جديد لاحقًا.';
+  }
+
+  @override
+  String get deviceRevoked => 'أُلغيت الثقة بالهاتف.';
+
+  @override
+  String get fingerprintSwitch => 'الدخول بالبصمة على هذا الهاتف';
+
+  @override
+  String get fingerprintSwitchHint =>
+      'يدخل هذا الهاتف ويؤكد الإجراءات الحساسة بالبصمة.';
+
+  @override
+  String get fingerprintUnavailable =>
+      'هذا الهاتف لا يوفّر البصمة لهذا التطبيق، فالدخول بكلمة المرور والرمز.';
+
+  @override
+  String phoneTakenByOther(String name) {
+    return 'هذا الهاتف موثوق لمدير آخر ($name) ولا يحمل أكثر من حساب.';
+  }
+
+  @override
+  String get accountEndsTrustedPhones =>
+      'تغيير كلمة المرور أو تجديد الرموز يُلغي الثقة بكل الهواتف الموثوقة.';
+
+  @override
+  String get offerTitle => 'تفعيل البصمة على هذا الهاتف؟';
+
+  @override
+  String get offerBody =>
+      'تدخل بعدها بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد بها الإجراءات الحساسة. يُنشأ مفتاح داخل الهاتف لا يخرج منه، ويتوقف إن أضفت بصمة جديدة إلى الهاتف. يمكنك إلغاؤها في أي وقت من «الأجهزة الموثوقة».';
+
+  @override
+  String get offerEnable => 'تفعيل';
+
+  @override
+  String get offerLater => 'ليس الآن';
+
+  @override
+  String get phoneNameField => 'اسم الهاتف';
+
+  @override
+  String get phoneNameHelper => 'اسم تتعرف عليه في قائمة الهواتف.';
+
+  @override
+  String get defaultPhoneName => 'هذا الهاتف';
+
+  @override
+  String get fingerprintEnabled => 'تم تفعيل البصمة على هذا الهاتف.';
+
+  @override
+  String get enableFingerprintTitle => 'تفعيل البصمة';
+
+  @override
+  String get enableFingerprintEffect =>
+      'تفعيل البصمة على هذا الهاتف يحتاج إلى تأكيد الهوية من جديد.';
+
+  @override
+  String get signInWithFingerprint => 'الدخول بالبصمة';
+
+  @override
+  String get orPassword => 'أو بكلمة المرور';
+
+  @override
+  String get fingerprintRemoved =>
+      'أُزيلت الثقة بهذا الهاتف. بعد الدخول بكلمة المرور والرمز يمكنك تفعيل البصمة من جديد.';
+
+  @override
+  String get proveWithFingerprint => 'التأكيد بالبصمة';
+
+  @override
+  String get orTypeCode => 'أو أدخل رمزًا من تطبيق المصادقة.';
+
+  @override
+  String get newPasswordTitle => 'كلمة مرور جديدة';
+
+  @override
+  String get newPasswordHint =>
+      'دخلت بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك لا يعرفها غيرك، ثم تُعدّ تطبيق المصادقة.';
+
+  @override
+  String get passwordSameAsTemporary => 'اختر كلمة مختلفة عن المؤقتة.';
+
+  @override
+  String get savePasswordNext => 'حفظ ومتابعة';
+
+  @override
+  String get auditAdminDisabled => 'تعطيل مدير';
+
+  @override
+  String get auditAdminEnabled => 'إعادة تفعيل مدير';
+
+  @override
+  String get auditDeviceEnrolled => 'تفعيل البصمة على هاتف';
+
+  @override
+  String get auditDeviceRevoked => 'إلغاء الثقة بهاتف';
+
+  @override
+  String get auditDeviceLogin => 'دخول بالبصمة';
+
+  @override
+  String get auditDeviceStepUp => 'تأكيد بالبصمة';
+
+  @override
+  String get demoFingerprintTitle => 'البصمة (محاكاة)';
+
+  @override
+  String get demoFingerprintBody =>
+      'في الهاتف الحقيقي يظهر هنا نظام البصمة. هذه نسخة للمراجعة: اضغط «بصمتي مطابقة» لمحاكاة بصمة صحيحة.';
+
+  @override
+  String get demoFingerprintMatch => 'بصمتي مطابقة';
 }

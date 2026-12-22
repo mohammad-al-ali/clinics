@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clinics_admin/api.dart';
+import 'package:clinics_admin/device_keys.dart';
 import 'package:clinics_admin/main.dart';
 import 'package:clinics_admin/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +128,9 @@ class _Server {
     return _json({'release': _releaseView(row), 'impact': _impact, 'dryRun': dryRun});
   }
 
-  late final api = AdminApi(client: MockClient(_answer), origin: Uri.parse('https://server.example.test/'));
+  /// These tests are about the clinics' screens: the phone has no fingerprint, and no platform channel is touched.
+  late final api = AdminApi(client: MockClient(_answer), origin: Uri.parse('https://server.example.test/'),
+      keys: DemoDeviceKeys(available: false));
 
   http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status,
       headers: {'content-type': 'application/json'});

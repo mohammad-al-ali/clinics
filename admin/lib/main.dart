@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'demo.dart';
+import 'device_keys.dart';
 import 'home.dart';
 import 'l10n/strings.dart';
 import 'sign_in.dart';
@@ -40,8 +41,25 @@ class Gate extends StatefulWidget {
 }
 
 class _GateState extends State<Gate> {
-  late final AdminApi api = (widget.api ?? (demoMode ? AdminApi(client: demoClient(), origin: demoOrigin) : AdminApi()))..onExpired = _expired;
+  late final AdminApi api = (widget.api ?? (demoMode
+      ? AdminApi(client: demoClient(), origin: demoOrigin, keys: DemoDeviceKeys(prompt: _demoFingerprint))
+      : AdminApi()))..onExpired = _expired;
   bool expired = false;
+
+  /// The review build has no phone key store: this window stands for the system's fingerprint prompt.
+  Future<bool> _demoFingerprint(String purpose) async {
+    if (!mounted) return false;
+    final t = Strings.of(context);
+    return await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: Text(t.demoFingerprintTitle),
+      content: Text(t.demoFingerprintBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(t.cancel)),
+        FilledButton(key: const ValueKey('demo-fingerprint-ok'), onPressed: () => Navigator.pop(dialog, true),
+            child: Text(t.demoFingerprintMatch)),
+      ],
+    )) ?? false;
+  }
 
   void _expired() {
     if (!mounted) return;
