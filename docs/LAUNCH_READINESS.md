@@ -21,7 +21,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 
 | # | Phase | Covers owner items | Status |
 |---|---|---|---|
-| 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | in progress |
+| 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence); one OWNER read-back open |
 | 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | not started |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
@@ -31,9 +31,9 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 
 ## Critical readiness criteria (all must pass before any doctor gets the build)
 
-1. Server at V30 on the pilot, health 200, Flyway rows all successful, anonymous `/api/auth/me` answers 401, `GET /api/app/policy` answers a valid policy. (SERVER)
-2. A backup taken immediately before the update, pulled off the host, its checksum verified, and a restore drill from that very dump succeeded. A written rollback plan exists. (SERVER)
-3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER)
+1. Server at V30 on the pilot, health 200, Flyway rows all successful, anonymous `/api/auth/me` answers 401, `GET /api/app/policy` answers a valid policy. (SERVER) **PASSED 2026-12-22**
+2. A backup taken immediately before the update, pulled off the host, its checksum verified, and a restore drill from that very dump succeeded. A written rollback plan exists. (SERVER) **PASSED 2026-12-22**
+3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER) **half: closed on the host since 2026-12-22; the invitation mechanism is phase 2**
 4. The admin account has an enrolled second factor, its bootstrap password is removed from the host's `.env`, and an outsider cannot lock the owner out. (SERVER)
 5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE)
 6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER)
@@ -58,8 +58,18 @@ Rollback plan: before the deploy the jar `clinics.jar.previous` is kept by the p
 (Flyway has no undo, so a failed migration is repaired by restoring that dump into the database and starting the previous jar). The
 unencrypted snapshot `snap-0db91cf130a231ba4` and the detached old volume `vol-027f5eb96b39d7eb8` stay until the owner approves deleting them.
 
-Status log of Phase 1 is below and is filled as each step finishes.
 
 ## Log
 
 - 2026-12-22: file created; Phase 1 started (owner approval D91). Nothing deployed yet.
+- 2026-12-22, phase 1 done (report of the infra session, SERVER evidence unless marked):
+  - Dump `clinics-20261222T093212Z` (6,332 bytes), pulled to the owner's PC, checksum verified. Restore drill from that dump: 30 tables, 26 rows, 0 differences, 3.5 s; the PC-side restore pipeline (decrypt on the PC, stream into the host's MySQL) also worked on a scratch database (30 tables, 24 migration rows, 3 s). Scratch databases dropped.
+  - Rollback section added to `deploy/pilot/README.md` (commit f1d9df9). Kept: `clinics.jar.previous`, a new `web.previous` (the pipeline keeps only the jar), the dumps, the old volume `vol-027f5eb96b39d7eb8` and `snap-0db91cf130a231ba4`. Nothing deleted.
+  - Host `.env`: `CLINICS_REGISTRATION_ENABLED` changed from true to **false**; the release-token hash is present. Pilot workflow run 51023476824 (0abe06f, deploy=true): Build and Deploy succeeded; downtime about 10 to 15 s.
+  - Flyway: V26 to V30 applied in about 0.6 s, 29 history rows all `success`. The app started in 9.2 s with 0 ERROR or WARN lines in its log. Health 200, anonymous `/api/auth/me` 401, `GET /api/app/policy` for DOCTOR build 3 answered JSON 200.
+  - Memory at idle after the deploy: app 176 MiB of 512, database 80 of 450, proxy 26 of 96; disk 62 %. This is idle, not a load test (phase 6).
+  - Build `clinics-3` registered on the server: 201 STAGED, policy still `latest=null` (not published). The public asset size matches 20,262,526 bytes.
+  - A final dump (9,849 bytes) was taken and pulled.
+  - Every doctor and admin session was ended by the restart (sessions are in memory).
+  - **Open (OWNER):** read back `encrypted=true` of `vol-0f36ad68944f1cf72` in the AWS console (steps in the report to the owner). Old volume and snapshots stay until the owner approves deleting them.
+  - Not tested yet: any sign-in from a phone or from the admin app against this deployed server (phase 7); the invite flow (phase 2).
