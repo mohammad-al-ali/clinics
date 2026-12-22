@@ -1016,4 +1016,51 @@ class StringsAr extends Strings {
 
   @override
   String get makeOptionalQuestion => 'جعل التحديث اختياريًا؟';
+
+  @override
+  String get newClinic => 'عيادة جديدة';
+
+  @override
+  String get newClinicAbout =>
+      'لطبيب لم يسجّل بنفسه. يدخل الطبيب برقم هاتفه والرمز الذي تكتبه هنا، وتبدأ عيادته بفترة تجريبية.';
+
+  @override
+  String get clinicNameField => 'اسم العيادة';
+
+  @override
+  String get doctorNameField => 'اسم الطبيب';
+
+  @override
+  String get doctorPhoneField => 'هاتف الطبيب';
+
+  @override
+  String get doctorPhoneHint => 'يسجّل الطبيب الدخول بهذا الرقم.';
+
+  @override
+  String get phoneInvalid => 'اكتب رقم هاتف صحيحًا.';
+
+  @override
+  String get firstPin => 'رمز الدخول الأول (8 أرقام)';
+
+  @override
+  String get firstPinHint => 'أرسله للطبيب، ويغيّره بعد أول دخول.';
+
+  @override
+  String get trialDaysNew => 'أيام التجربة';
+
+  @override
+  String get newTrialDaysInvalid => 'من يوم واحد إلى 3660 يومًا.';
+
+  @override
+  String get createClinic => 'إنشاء العيادة';
+
+  @override
+  String get clinicCreated =>
+      'أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.';
+
+  @override
+  String get whatsappDoctor => 'مراسلة الطبيب على واتساب';
+
+  @override
+  String get cannotOpenWhatsapp => 'تعذّر فتح واتساب على هذا الجهاز.';
 }

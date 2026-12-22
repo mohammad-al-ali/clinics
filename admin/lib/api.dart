@@ -163,6 +163,15 @@ class AdminApi {
   Future<List<Clinic>> clinics() async =>
       [for (final item in await _send('GET', '/admin/api/clinics') as List) Clinic.fromJson(item as Map)];
 
+  /// Creates a clinic with its doctor, who signs in with [phone] and [pin], on a trial of [trialDays].
+  Future<ClinicDetails> createClinic({required String clinicName, required String doctorName, required String phone,
+    required String pin, required int trialDays}) async => ClinicDetails.fromJson(await _send('POST', '/admin/api/clinics',
+      body: {
+        'clinicName': clinicName, 'timezone': 'Asia/Damascus', 'doctorName': doctorName, 'phone': phone, 'pin': pin,
+        'license': {'status': 'TRIAL',
+          'trialEndsAt': DateTime.now().toUtc().add(Duration(days: trialDays)).toIso8601String()},
+      }) as Map);
+
   Future<ClinicDetails> clinic(String id) async =>
       ClinicDetails.fromJson(await _send('GET', '/admin/api/clinics/$id') as Map);
 

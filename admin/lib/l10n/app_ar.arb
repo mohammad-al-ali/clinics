@@ -429,5 +429,20 @@
   "reasonRequired": "السبب (مطلوب)",
   "reasonRequiredHint": "اكتب سبب السحب أولًا.",
   "makeMandatoryQuestion": "جعل التحديث إلزاميًا؟",
-  "makeOptionalQuestion": "جعل التحديث اختياريًا؟"
+  "makeOptionalQuestion": "جعل التحديث اختياريًا؟",
+  "newClinic": "عيادة جديدة",
+  "newClinicAbout": "لطبيب لم يسجّل بنفسه. يدخل الطبيب برقم هاتفه والرمز الذي تكتبه هنا، وتبدأ عيادته بفترة تجريبية.",
+  "clinicNameField": "اسم العيادة",
+  "doctorNameField": "اسم الطبيب",
+  "doctorPhoneField": "هاتف الطبيب",
+  "doctorPhoneHint": "يسجّل الطبيب الدخول بهذا الرقم.",
+  "phoneInvalid": "اكتب رقم هاتف صحيحًا.",
+  "firstPin": "رمز الدخول الأول (8 أرقام)",
+  "firstPinHint": "أرسله للطبيب، ويغيّره بعد أول دخول.",
+  "trialDaysNew": "أيام التجربة",
+  "newTrialDaysInvalid": "من يوم واحد إلى 3660 يومًا.",
+  "createClinic": "إنشاء العيادة",
+  "clinicCreated": "أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.",
+  "whatsappDoctor": "مراسلة الطبيب على واتساب",
+  "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز."
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:glass_ui/glass_ui.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'l10n/strings.dart';
@@ -279,3 +280,21 @@ Future<void> showOnce(BuildContext context, {required String title, required Str
     ])),
     actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.t.done))],
   ));
+
+/// Opens a link in the app that owns it. Replaced in tests.
+Future<bool> Function(Uri) openLink = (url) => launchUrl(url, mode: LaunchMode.externalApplication);
+
+/// The WhatsApp chat of a phone number, or null when the number cannot be one. A Syrian number written the local way
+/// (0944 000 111) gets the country code; a number with + or 00 is taken as it is.
+Uri? whatsappLink(String phone) {
+  var digits = latinDigits(phone).replaceAll(RegExp(r'[^0-9+]'), '');
+  if (digits.startsWith('+')) {
+    digits = digits.substring(1);
+  } else if (digits.startsWith('00')) {
+    digits = digits.substring(2);
+  } else if (digits.startsWith('0')) {
+    digits = '963${digits.substring(1)}';
+  }
+  digits = digits.replaceAll('+', '');
+  return digits.length < 8 || digits.length > 15 ? null : Uri.parse('https://wa.me/$digits');
+}

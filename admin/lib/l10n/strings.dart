@@ -1964,6 +1964,96 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'جعل التحديث اختياريًا؟'**
   String get makeOptionalQuestion;
+
+  /// No description provided for @newClinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيادة جديدة'**
+  String get newClinic;
+
+  /// No description provided for @newClinicAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'لطبيب لم يسجّل بنفسه. يدخل الطبيب برقم هاتفه والرمز الذي تكتبه هنا، وتبدأ عيادته بفترة تجريبية.'**
+  String get newClinicAbout;
+
+  /// No description provided for @clinicNameField.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم العيادة'**
+  String get clinicNameField;
+
+  /// No description provided for @doctorNameField.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الطبيب'**
+  String get doctorNameField;
+
+  /// No description provided for @doctorPhoneField.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف الطبيب'**
+  String get doctorPhoneField;
+
+  /// No description provided for @doctorPhoneHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يسجّل الطبيب الدخول بهذا الرقم.'**
+  String get doctorPhoneHint;
+
+  /// No description provided for @phoneInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رقم هاتف صحيحًا.'**
+  String get phoneInvalid;
+
+  /// No description provided for @firstPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز الدخول الأول (8 أرقام)'**
+  String get firstPin;
+
+  /// No description provided for @firstPinHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسله للطبيب، ويغيّره بعد أول دخول.'**
+  String get firstPinHint;
+
+  /// No description provided for @trialDaysNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'أيام التجربة'**
+  String get trialDaysNew;
+
+  /// No description provided for @newTrialDaysInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'من يوم واحد إلى 3660 يومًا.'**
+  String get newTrialDaysInvalid;
+
+  /// No description provided for @createClinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء العيادة'**
+  String get createClinic;
+
+  /// No description provided for @clinicCreated.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.'**
+  String get clinicCreated;
+
+  /// No description provided for @whatsappDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراسلة الطبيب على واتساب'**
+  String get whatsappDoctor;
+
+  /// No description provided for @cannotOpenWhatsapp.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح واتساب على هذا الجهاز.'**
+  String get cannotOpenWhatsapp;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

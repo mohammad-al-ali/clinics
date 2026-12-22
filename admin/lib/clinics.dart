@@ -41,6 +41,12 @@ class _ClinicsPageState extends State<ClinicsPage> {
       builder: (context, all, reload) {
         final shown = all.where(_matches).toList();
         return ListView(padding: const EdgeInsets.all(16), children: [
+          FilledButton.icon(key: const ValueKey('new-clinic'), icon: const Icon(Icons.add_rounded),
+              label: Text(t.newClinic), onPressed: () async {
+                await Navigator.of(context).push(GlassPageRoute<void>(builder: (_) => NewClinicPage(api: widget.api)));
+                await reload();
+              }),
+          const SizedBox(height: 12),
           TextField(
             key: const ValueKey('clinic-search'), controller: search, onChanged: (_) => setState(() {}),
             decoration: InputDecoration(hintText: t.searchClinics, prefixIcon: const Icon(Icons.search_rounded)),
@@ -76,6 +82,93 @@ class _ClinicsPageState extends State<ClinicsPage> {
           ),
         ]);
       },
+    );
+  }
+}
+
+/// A clinic the owner makes himself, for a doctor who did not register: the doctor signs in with the phone and the
+/// first PIN, and starts on a trial.
+class NewClinicPage extends StatefulWidget {
+  const NewClinicPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  State<NewClinicPage> createState() => _NewClinicPageState();
+}
+
+class _NewClinicPageState extends State<NewClinicPage> {
+  final form = GlobalKey<FormState>();
+  final name = TextEditingController();
+  final doctor = TextEditingController();
+  final phone = TextEditingController();
+  final pin = TextEditingController();
+  final days = TextEditingController(text: '14');
+  bool busy = false;
+  String? problem;
+
+  @override
+  void initState() {
+    super.initState();
+    // The trial the owner set for doctors who register themselves is the starting value here too.
+    widget.api.settings().then((settings) {
+      if (mounted && settings.trialDays > 0 && days.text == '14') days.text = '${settings.trialDays}';
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [name, doctor, phone, pin, days]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() { busy = true; problem = null; });
+    final t = context.t;
+    try {
+      final created = await widget.api.createClinic(clinicName: name.text.trim(), doctorName: doctor.text.trim(),
+          phone: phone.text.trim(), pin: pin.text.trim(), trialDays: int.parse(days.text.trim()));
+      if (!mounted) return;
+      showDone(context, t.clinicCreated);
+      await Navigator.of(context).pushReplacement(GlassPageRoute<void>(
+          builder: (_) => ClinicPage(api: widget.api, clinicId: created.clinic.id)));
+    } on AdminFailure catch (failure) {
+      if (mounted) setState(() { busy = false; problem = failure.message; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    String? required(String? value) => value == null || value.trim().isEmpty ? t.required : null;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.newClinic)),
+      body: SafeArea(child: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+        Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t.newClinicAbout, style: TextStyle(color: context.glass.ink2, height: 1.6)),
+          const SizedBox(height: 12),
+          Field(id: 'new-clinic-name', label: t.clinicNameField, controller: name, maxLength: 160, enabled: !busy,
+              validator: required),
+          Field(id: 'new-clinic-doctor', label: t.doctorNameField, controller: doctor, maxLength: 80, enabled: !busy,
+              validator: required),
+          Field(id: 'new-clinic-phone', label: t.doctorPhoneField, controller: phone, latin: true, maxLength: 40,
+              enabled: !busy, helper: t.doctorPhoneHint,
+              validator: (value) => RegExp(r'^\+?[0-9 ]{8,20}$').hasMatch(value!.trim()) ? null : t.phoneInvalid),
+          Field(id: 'new-clinic-pin', label: t.firstPin, controller: pin, latin: true, maxLength: 8, enabled: !busy,
+              helper: t.firstPinHint,
+              validator: (value) => RegExp(r'^\d{8}$').hasMatch(value!.trim()) ? null : t.pinInvalid),
+          Field(id: 'new-clinic-days', label: t.trialDaysNew, controller: days, number: true, maxLength: 4,
+              enabled: !busy, validator: (value) {
+                final count = int.tryParse(value!.trim());
+                return count == null || count < 1 || count > 3660 ? t.newTrialDaysInvalid : null;
+              }),
+          if (problem case final text?) Problem(text),
+          FilledButton(key: const ValueKey('create-clinic'), onPressed: busy ? null : _create,
+              child: Text(busy ? t.wait : t.createClinic)),
+        ])),
+      ]))),
     );
   }
 }
@@ -219,6 +312,17 @@ class _ClinicPageState extends State<ClinicPage> {
     await _run(() => widget.api.voidPayment(payment.id, reason: reason), done: t.paymentVoided);
   }
 
+  Future<void> _whatsapp(Uri link) async {
+    final t = context.t;
+    var opened = false;
+    try {
+      opened = await openLink(link);
+    } catch (_) {
+      // No app answers the link.
+    }
+    if (!opened && mounted) showDone(context, t.cannotOpenWhatsapp);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -246,6 +350,11 @@ class _ClinicPageState extends State<ClinicPage> {
               Fact(t.accounts, '${clinic.activeMembers}', latin: true),
               if (clinic.createdAt case final created?) Fact(t.registeredOn, day(created), latin: true),
               Fact(t.createdBy, clinic.selfRegistered ? t.byDoctor : t.byOwner),
+              if (whatsappLink(clinic.doctorPhone ?? '') case final link?) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(key: const ValueKey('whatsapp'), onPressed: () => _whatsapp(link),
+                    icon: const Icon(Icons.chat_rounded), label: Text(t.whatsappDoctor)),
+              ],
             ])),
             if (license.status != 'REVOKED') ...[
               FilledButton.icon(
