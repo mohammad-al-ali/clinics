@@ -1,6 +1,6 @@
 # Administrators and trusted phones (D92)
 
-Status: **decided by the owner on 2026-12-22; nothing here is built yet.** Work is on the branch `feature/device-trust-biometric`, not pushed
+Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written and committed locally (not compiled, not run: nothing is pushed, so no CI has seen it); increments 2 and 3 are not built.** Work is on the branch `feature/device-trust-biometric`, not pushed
 until the owner says so. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
 
 ## What the eight codes are
@@ -41,8 +41,14 @@ tied to the biometrics enrolled when it was created), but a stolen phone with th
 authenticator on the same phone could. The revoke list and the 90-day rule limit a lost phone; the owner should still revoke it at once.
 
 ## Increments
-1. **Server:** migration V31 `admin_device` and a status on `admin_user`, endpoints to add, list, disable administrators and to enrol, list,
-   revoke devices, challenge, sign in by signature, and step up by signature; tests; openapi.
+1. **Server (written, unverified):** migration V31 (`admin_device`, `admin_device_challenge`, `admin_user.must_change_password`, a
+   `PASSWORD_CHANGE` session kind; the status ACTIVE or DISABLED already existed). Under `/admin/api`: `POST/GET /admins`, `POST /admins/{id}/disable|enable`;
+   `POST /auth/password/initial` (the forced first password change: login answers `PASSWORD_CHANGE_REQUIRED`, then enrolment as before);
+   `POST/GET /devices`, `DELETE /devices/{id}`; `POST /auth/device/challenge`, `/auth/device/login`, `/auth/device/step-up`. Tests and openapi done.
+   **What the phone signs** (UTF-8, five lines joined by `\n`, no trailing newline, SHA256withECDSA, DER signature, base64): `clinics-admin-device-v1`,
+   `login` or `step-up`, the device id in lower case, the admin id in lower case, the challenge exactly as issued. The purpose line stops a login
+   signature being replayed as a step-up. Limits: five active phones per administrator, 20 live challenges per address, a challenge lives 60 seconds
+   and is consumed by the first attempt; every refusal is the same 401 `DEVICE_PROOF_REFUSED`; the 90 days count from the last use.
 2. **Admin app (prototype on demo data, D53 and D59):** «المديرون» (list, add with the one-time password, disable), «الأجهزة الموثوقة»,
    the fingerprint offer, and the fingerprint sign-in. Designs need the owner's approval before the real connection.
 3. **Android native signing:** a small Kotlin channel using BiometricPrompt and the Keystore (or a maintained package after checking its
