@@ -306,16 +306,18 @@ try {
     $mfa = $null
 
     # ---- 4. Trial length ----
+    # A separate variable: $TrialDays carries [ValidateRange(1, 365)], so assigning 0 to it would throw.
+    $trialLength = $TrialDays
     if (-not $trialGiven) {
         $settings = Invoke-Api -Method 'GET' -Path '/admin/api/settings' -Token $script:Token
         Assert-Answer -Answer $settings -Step 'settings'
-        $TrialDays = 0
-        if ($null -ne $settings.Json -and $settings.Json.PSObject.Properties['trialDays']) { $TrialDays = [int]$settings.Json.trialDays }
-        if ($TrialDays -lt 1) {
+        $trialLength = 0
+        if ($null -ne $settings.Json -and $settings.Json.PSObject.Properties['trialDays']) { $trialLength = [int]$settings.Json.trialDays }
+        if ($trialLength -lt 1) {
             Stop-Script 'The platform trial length is 0 days. Run again with -TrialDays N (1 to 365).'
         }
     }
-    $trialEndsAt = (Get-Date).ToUniversalTime().AddDays($TrialDays).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
+    $trialEndsAt = (Get-Date).ToUniversalTime().AddDays($trialLength).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
 
     # ---- 5. Create the clinic (a PIN the server refuses as weak is replaced, up to five times) ----
     $created = $null
@@ -349,7 +351,7 @@ try {
     Write-Host 'The clinic was created.' -ForegroundColor Green
     Write-Host ('  Clinic        : ' + $clinicShown)
     Write-Host ('  Doctor phone  : ' + $phoneShown + '   (the sign-in name)')
-    Write-Host ('  Trial         : ' + $TrialDays + ' days')
+    Write-Host ('  Trial         : ' + $trialLength + ' days')
     Write-Host ('  Initial PIN   : ' + $pin) -ForegroundColor Yellow
     Write-Host ''
     Write-Host 'This PIN is shown ONCE and is not saved anywhere.' -ForegroundColor Yellow
