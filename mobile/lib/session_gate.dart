@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'assistant/assistant_client.dart';
 import 'assistant/assistant_controller.dart';
+import 'beta.dart';
 import 'clinic.dart' show pinProblem;
 import 'floating.dart';
 import 'kit.dart';
@@ -102,10 +103,11 @@ class _SessionGateState extends State<SessionGate> {
     try {
       final clinic = await api.current();
       if (!mounted) return;
-      final signedIn = ApiClinicStore(api, clinic);
+      final found = ClinicLicense.of(clinic);
+      final signedIn = ApiClinicStore(api, clinic)..trialEndsAt = found.trialEndsAt;
       setState(() {
         store = signedIn; loading = false; expired = false; browsing = false;
-        license = ClinicLicense.of(clinic);
+        license = found;
         supportWhatsapp = clinic['supportWhatsapp'] as String?;
       });
       if (!license.needsActivation) _attachAssistant();
@@ -217,12 +219,13 @@ class _BrandPage extends StatelessWidget {
 
 /// What the server says of the clinic's licence in `/api/auth/me` (D81). An answer without one needs nothing.
 class ClinicLicense {
-  const ClinicLicense(this.status, this.enforcement);
+  const ClinicLicense(this.status, this.enforcement, [this.endsAt]);
 
   factory ClinicLicense.of(Map clinic) {
     final license = clinic['license'];
     return license is Map
-        ? ClinicLicense(license['status'] as String? ?? '', license['enforcement'] as String?)
+        ? ClinicLicense(license['status'] as String? ?? '', license['enforcement'] as String?,
+            DateTime.tryParse(license['endsAt'] as String? ?? ''))
         : const ClinicLicense('', null);
   }
 
@@ -230,6 +233,12 @@ class ClinicLicense {
 
   /// Null while the clinic may work; READ_ONLY or BLOCK otherwise.
   final String? enforcement;
+
+  /// When the current period ends or ended; null without one, and from an older server.
+  final DateTime? endsAt;
+
+  /// The end of a running trial, which the app counts down to; null for every other licence.
+  DateTime? get trialEndsAt => status == 'TRIAL' && enforcement == null ? endsAt : null;
 
   bool get needsActivation => enforcement != null;
   bool get readOnly => enforcement == 'READ_ONLY';
@@ -465,6 +474,7 @@ class _AuthFormState extends State<AuthForm> {
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
       child: AutofillGroup(child: Form(key: form, child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          const BetaWarning(padding: EdgeInsets.only(bottom: 14)),
           Semantics(header: true, child: Text(registration ? strings.createDoctorAccount : strings.signIn,
               style: TextStyle(color: g.ink, fontSize: 20, fontWeight: FontWeight.w700))),
           const SizedBox(height: 14),

@@ -237,6 +237,9 @@ class ApiClinicStore implements ClinicStore {
   final String clinicName;
   final String timezone;
 
+  /// When the clinic's running trial ends, as `/api/auth/me` said at sign-in (D81); null otherwise.
+  DateTime? trialEndsAt;
+
   @override
   final Account me;
   bool _hasPhoto;

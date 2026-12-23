@@ -150,7 +150,7 @@ jobs:
           # Native builds have no same-origin fallback, so the server address is baked in (lib/transport_native.dart).
           # What to update to is asked of the server's update policy (GET /api/app/policy), not of a file.
           defines="--dart-define=CLINICS_BUILD=$BUILD_NUMBER --dart-define=CLINICS_VERSION=$VERSION_BASE"
-          defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_API_BASE=https://$PILOT_HOST"
+          defines="$defines --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_BETA=true --dart-define=CLINICS_API_BASE=https://$PILOT_HOST"
           # Obfuscation deters casual reverse engineering. The symbol files read a crash trace of this build;
           # they hold no secret and are kept as an artifact.
           # shellcheck disable=SC2086

@@ -3350,6 +3350,42 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'الأدوية'**
   String get rxMedicinesTitle;
+
+  /// No description provided for @betaWarning.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين'**
+  String get betaWarning;
+
+  /// No description provided for @trialDaysOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ يوم واحد من الفترة التجريبية'**
+  String get trialDaysOne;
+
+  /// No description provided for @trialDaysTwo.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ يومان من الفترة التجريبية'**
+  String get trialDaysTwo;
+
+  /// No description provided for @trialDaysFew.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ {count} أيام من الفترة التجريبية'**
+  String trialDaysFew(String count);
+
+  /// No description provided for @trialDaysMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ {count} يومًا من الفترة التجريبية'**
+  String trialDaysMany(String count);
+
+  /// No description provided for @trialContact.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل مع مزوّد الخدمة للتفعيل'**
+  String get trialContact;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

@@ -1835,4 +1835,27 @@ class StringsAr extends Strings {
 
   @override
   String get rxMedicinesTitle => 'الأدوية';
+
+  @override
+  String get betaWarning =>
+      'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين';
+
+  @override
+  String get trialDaysOne => 'متبقٍّ يوم واحد من الفترة التجريبية';
+
+  @override
+  String get trialDaysTwo => 'متبقٍّ يومان من الفترة التجريبية';
+
+  @override
+  String trialDaysFew(String count) {
+    return 'متبقٍّ $count أيام من الفترة التجريبية';
+  }
+
+  @override
+  String trialDaysMany(String count) {
+    return 'متبقٍّ $count يومًا من الفترة التجريبية';
+  }
+
+  @override
+  String get trialContact => 'تواصل مع مزوّد الخدمة للتفعيل';
 }

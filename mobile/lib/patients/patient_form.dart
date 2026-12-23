@@ -6,6 +6,7 @@ import '../api.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
+import '../beta.dart';
 import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
@@ -421,6 +422,9 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               header: HeaderBar(title: title, leading: HeaderButton(icon: Icons.arrow_back_rounded,
                   tooltip: context.strings.back, onTap: () => Navigator.maybePop(context))),
               children: [
+                // Only where a new patient is typed (D91).
+                if (screen == AssistantScreen.patientCreate)
+                  const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
                 fields(afterName: afterName, nameFocus: nameFocus),
                 if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
                 const SizedBox(height: 24),

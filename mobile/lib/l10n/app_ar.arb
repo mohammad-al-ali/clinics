@@ -608,5 +608,13 @@
   "rxLateTitle": "تنبيهات ظهرت عند الإصدار",
   "rxLateBody": "صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: {medicines}. راجع السجل الطبي.",
   "@rxLateBody": {"placeholders": {"medicines": {"type": "String"}}},
-  "rxMedicinesTitle": "الأدوية"
+  "rxMedicinesTitle": "الأدوية",
+  "betaWarning": "هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين",
+  "trialDaysOne": "متبقٍّ يوم واحد من الفترة التجريبية",
+  "trialDaysTwo": "متبقٍّ يومان من الفترة التجريبية",
+  "trialDaysFew": "متبقٍّ {count} أيام من الفترة التجريبية",
+  "@trialDaysFew": {"placeholders": {"count": {"type": "String"}}},
+  "trialDaysMany": "متبقٍّ {count} يومًا من الفترة التجريبية",
+  "@trialDaysMany": {"placeholders": {"count": {"type": "String"}}},
+  "trialContact": "تواصل مع مزوّد الخدمة للتفعيل"
 }

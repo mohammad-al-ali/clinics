@@ -5,6 +5,7 @@ import 'api.dart';
 import 'appointments.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
+import 'beta.dart';
 import 'booking.dart';
 import 'clinic.dart';
 import 'codes.dart';
@@ -298,6 +299,7 @@ class _HomePageState extends State<HomePage> {
         return RefreshIndicator(onRefresh: _reload, child: HeaderPage(
           maxWidth: 820,
           header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const BetaWarning(padding: EdgeInsets.only(bottom: 10)),
             HeaderBar(
               leading: const AccountButton(),
               overline: today.hour < 12 ? strings.goodMorning : strings.goodEvening,
@@ -313,7 +315,11 @@ class _HomePageState extends State<HomePage> {
             ]),
           ]),
           overlap: _seesDay ? _tiles(data) : null,
-          children: [if (_seesDay) const SizedBox(height: 14), ..._body(data, error)],
+          children: [
+            if (_seesDay) const SizedBox(height: 14),
+            TrialDaysLeft(store, padding: const EdgeInsets.only(bottom: 14)),
+            ..._body(data, error),
+          ],
         ));
       })),
     );

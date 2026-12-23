@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'beta.dart';
 import 'clinic.dart';
 import 'floating.dart';
 import 'kit.dart';
@@ -117,6 +118,7 @@ class AccountPage extends StatelessWidget {
             style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5)),
       ]),
       children: [
+        TrialDaysLeft(store, padding: const EdgeInsets.only(bottom: 14)),
         Container(decoration: floating(g), padding: const EdgeInsets.all(16), child: const BrandColorPicker()),
         const SizedBox(height: 14),
         SettingCard(children: [

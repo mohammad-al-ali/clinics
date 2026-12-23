@@ -13,6 +13,10 @@ const appVersion = String.fromEnvironment('CLINICS_VERSION', defaultValue: '0.1.
 /// sign-in. A build without the define is the connected app, so a forgotten flag can never ship the demo.
 const isDemoBuild = bool.fromEnvironment('CLINICS_DEMO');
 
+/// True for a build of the closed beta (--dart-define=CLINICS_BETA=true, D91): it warns against real patient data.
+/// Not const, so tests can set it.
+bool isBetaBuild = const bool.fromEnvironment('CLINICS_BETA');
+
 /// The build the app reports to the server. The web always loads the newest build, so it reports none (0), and
 /// the server never refuses a request that carries no build.
 const reportedBuild = kIsWeb ? 0 : appBuild;
