@@ -107,8 +107,12 @@ echo "public keys in the keyring: $(gpg --homedir gnupg --list-keys --with-colon
 if gpg --homedir gnupg --list-secret-keys --with-colons | grep -q '^sec'; then echo 'ERROR: a private key is on this host' >&2; exit 1; fi
 echo 'no private key on this host: ok'
 line='30 2 * * * /bin/bash $HOME/clinics/backup/backup.sh >> $HOME/clinics/backup/backup.log 2>&1'
-( crontab -l 2>/dev/null | grep -v 'clinics/backup/backup.sh' || true; echo "$line" ) | crontab -
-echo "cron entries: $(crontab -l | grep -c 'clinics/backup/backup.sh' || true)"
+# With alerts installed (scripts/Pilot-Alerts.ps1) the nightly line runs through alerts.sh; keep it that way.
+if crontab -l 2>/dev/null | grep -q 'clinics/backup/alerts\.sh backup'; then
+  line='30 2 * * * /bin/bash $HOME/clinics/backup/alerts.sh backup >> $HOME/clinics/backup/backup.log 2>&1'
+fi
+( crontab -l 2>/dev/null | grep -v -E 'clinics/backup/(backup\.sh|alerts\.sh backup)' || true; echo "$line" ) | crontab -
+echo "cron entries: $(crontab -l | grep -c -E 'clinics/backup/(backup\.sh|alerts\.sh backup)' || true)"
 '@
         # The here-string has Windows line endings; a carriage return inside the cron line would break it.
         ($remote -replace "`r", '') | & ssh @options "$User@$HostName" 'bash -s'

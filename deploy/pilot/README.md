@@ -165,6 +165,50 @@ Not covered: loss of the private key (no dump can then be read), loss of the hos
 **The 8 GiB disk was 96% full on 2026-12-20** (the OS, Docker's images and the 2 GiB swap file): a larger volume
 or a smaller swap file is needed before the data grows.
 
+## Alerts
+
+The owner gets an e-mail when the pilot stops answering or the nightly backup fails. It uses the free plan of
+[Healthchecks.io](https://healthchecks.io), a dead man's switch: the host pings a secret URL, and the service sends the
+e-mail when a failure ping arrives or the pings stop. A ping is a plain request with no body and no data; the service sees
+the host's address and the time.
+
+Create two checks there, with the e-mail integration enabled on both:
+
+| Check | Pinged by | Period | Grace |
+|---|---|---|---|
+| Server | `alerts.sh alive`, every 5 minutes, after `https://<PILOT_HOST>/api/health` answered 200 | 5 minutes | 10 minutes |
+| Backup | `alerts.sh backup`, the nightly 02:30 UTC line that runs `backup.sh` | 1 day | 2 hours |
+
+Then, from the owner's computer (after the backup setup above):
+
+```powershell
+scripts/Pilot-Alerts.ps1 -Action Setup  -SshKey $env:USERPROFILE\.ssh\clinics_deploy   # asks for the two ping URLs, hidden
+scripts/Pilot-Alerts.ps1 -Action Test   -SshKey $env:USERPROFILE\.ssh\clinics_deploy   # a "DOWN" e-mail, then "UP"
+scripts/Pilot-Alerts.ps1 -Action Status -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+scripts/Pilot-Alerts.ps1 -Action Remove -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+```
+
+The URLs are secrets (anyone holding one can fake or hide an alert). They are typed at a hidden prompt, travel over SSH on
+standard input and are kept only in `~/clinics/backup/ping-urls` (mode 600) on the host. Setup takes one backup, so the
+first ping of the backup check is a real result. A later `Pilot-Backup.ps1 -Action Setup` keeps the alerting line.
+
+**What an alert means, and first steps** (run `-Action Status` first):
+
+- **Server, failure:** the host is running but health did not answer 200 in three tries. On the host:
+  `cd ~/clinics && docker compose ps`, `docker compose logs --tail 100 app proxy db`, `free -m`, `df -h /`. Read logs on the
+  host; do not paste them elsewhere without checking them for private data. A long deployment or restart can cause one.
+- **Server, no ping:** the host, its network or cron is down. Check the instance's state and the plan's credits in the AWS
+  console, then try `https://<host>/api/health` and SSH.
+- **Backup, failure or no ping:** read the end of `~/clinics/backup/backup.log` (exit 2: under 100 MB free; exit 3: not set
+  up). Fix the cause, then `scripts/Pilot-Backup.ps1 -Action Run`. A manual run does not ping, so the check stays red until
+  the next nightly run or another `Pilot-Alerts.ps1 -Action Setup`.
+
+**Limits.** The server check runs **on** the host: it detects a dead host or a broken stack, but not every problem of the
+network outside it (a user's provider, a block, some DNS faults). It does not watch disk space, memory or certificate
+expiry until they break a request or a backup. A successful backup ping says a valid encrypted file was made, not that it
+was pulled off the host or can be restored. An alert that is not read helps nobody, and free-plan terms can change: check
+them before relying on the service.
+
 ## Rollback of a deployment (fictional data only until the owner says otherwise)
 
 Kept before the 2026-12-22 deployment of 0abe06f, nothing deleted: `~/clinics/clinics.jar.previous` (the jar that ran before),
