@@ -1,0 +1,7 @@
+# Reviewed false positives and knowingly accepted findings of OSV-Scanner (.github/workflows/security.yml).
+# Every entry needs a reason; give an expiry date so an accepted risk is looked at again.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-01
+# reason = "why this does not affect the product, and who accepted it"

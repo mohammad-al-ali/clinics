@@ -1,0 +1,9 @@
+# Reviewed false positives and knowingly accepted findings of Grype (.github/workflows/security.yml):
+# the server jar and the pilot's images. Every rule needs a reason.
+#
+# ignore:
+#   - vulnerability: CVE-0000-00000
+#     package:
+#       name: example
+#     reason: why this does not affect the product, who accepted it, and when to look again
+ignore: []

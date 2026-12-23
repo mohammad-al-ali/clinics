@@ -1,0 +1,185 @@
+# Security checks (docs/LAUNCH_READINESS.md, criterion 7): committed secrets in the whole history, and known
+# vulnerabilities in what ships (server jar, Flutter lock files, the pilot's container images).
+#
+# - Runs when a pom.xml, pubspec.lock, compose.yaml or this check changes, every week, and by hand. GitHub runs the
+#   weekly schedule only from the default branch, so it starts once this file is on main.
+# - Fails on any secret and on any HIGH or CRITICAL vulnerability. The full list is in the run's summary page.
+# - A reviewed false positive or a knowingly accepted finding goes into .github/security/ with its reason.
+# - No secrets and no artifacts. The scanners send nothing but package names and versions (OSV-Scanner to
+#   api.osv.dev; Grype and gitleaks match on the runner).
+# - Scanners are release binaries pinned by version and SHA-256 (.github/security/install.sh), not third-party
+#   actions. To update one, change its version AND hash together, from the project's release page.
+#   Trivy is deliberately not used: its releases and actions were compromised in March 2026.
+# - Actions are pinned to a commit. Only GitHub-owned actions are used.
+# - Not covered: the Android (Gradle) libraries inside the APKs, and the Flutter SDK itself.
+name: security
+
+on:
+  push:
+    paths:
+      - '**/pom.xml'
+      - '**/pubspec.lock'
+      - '**/compose.yaml'
+      - '.github/workflows/security.yml'
+      - '.github/security/**'
+  schedule:
+    - cron: '17 4 * * 1' # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+# Three separate jobs, so that a red one never hides the result of another.
+jobs:
+  secrets:
+    name: Secrets in history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every branch and tag, not only the last commit
+          persist-credentials: false
+
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/gitleaks"
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          bash .github/security/install.sh "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}" \
+            "$asset" "$GITLEAKS_SHA256" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" "$dir"
+          tar --extract --gzip --file "$dir/$asset" --directory "$dir" --no-same-owner gitleaks
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Scan the whole history
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse --is-shallow-repository)" = "false" ] || { echo "The clone is shallow." >&2; exit 1; }
+          report="$RUNNER_TEMP/gitleaks.json"
+          # --redact keeps every value out of the log and the report. Exit 10 means "found", 1 means "scan failed".
+          code=0
+          gitleaks git --redact=100 --no-banner --exit-code 10 --report-format json --report-path "$report" \
+            --gitleaks-ignore-path .github/security/gitleaksignore . || code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 10 ]; then
+            echo "gitleaks failed with exit code $code." >&2; exit 1
+          fi
+          python3 -I .github/security/report.py secrets "$report"
+          [ "$code" -eq 0 ]
+
+  dependencies:
+    name: Server and app dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OSV_SCANNER_VERSION: '2.8.1'
+      OSV_SCANNER_SHA256: '57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f'
+      GRYPE_VERSION: '0.124.0'
+      GRYPE_SHA256: 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe'
+      GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the server jar and list what it contains
+        run: |
+          set -euo pipefail
+          mvn --batch-mode --no-transfer-progress -Dstyle.color=never -f backend/pom.xml -DskipTests \
+            package dependency:list -DincludeScope=runtime -DoutputFile="$RUNNER_TEMP/maven-dependencies.txt"
+          jar="$(find backend/target -maxdepth 1 -name 'clinics-backend-*.jar' ! -name '*.original')"
+          [ "$(printf '%s\n' "$jar" | grep -c .)" -eq 1 ] || { echo "Expected exactly one server jar, got: $jar" >&2; exit 1; }
+          echo "SERVER_JAR=$jar" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/maven"
+          python3 -I .github/security/report.py maven "$RUNNER_TEMP/maven-dependencies.txt" "$jar" \
+            "$RUNNER_TEMP/maven/osv-scanner.json"
+
+      - name: Install OSV-Scanner and Grype
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/osv-scanner"
+          bash .github/security/install.sh "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}" \
+            osv-scanner_linux_amd64 "$OSV_SCANNER_SHA256" osv-scanner_SHA256SUMS "$dir"
+          mv "$dir/osv-scanner_linux_amd64" "$dir/osv-scanner"
+          chmod +x "$dir/osv-scanner"
+          echo "$dir" >> "$GITHUB_PATH"
+          dir="$RUNNER_TEMP/grype"
+          asset="grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          bash .github/security/install.sh "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}" \
+            "$asset" "$GRYPE_SHA256" "grype_${GRYPE_VERSION}_checksums.txt" "$dir"
+          tar --extract --gzip --file "$dir/$asset" --directory "$dir" --no-same-owner grype
+          echo "$dir" >> "$GITHUB_PATH"
+
+      # The lock files of both apps also hold everything packages/glass_ui depends on.
+      - name: OSV-Scanner (Maven coordinates and Flutter lock files)
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/osv.json"
+          code=0
+          osv-scanner scan source --config=.github/security/osv-scanner.toml --all-packages \
+            --format=json --output-file="$report" \
+            --lockfile=mobile/pubspec.lock --lockfile=admin/pubspec.lock \
+            --lockfile="osv-scanner:$RUNNER_TEMP/maven/osv-scanner.json" || code=$?
+          # 0: nothing found, 1: findings (judged below), anything else: the scan itself failed.
+          [ "$code" -le 1 ] || { echo "OSV-Scanner failed with exit code $code." >&2; exit 1; }
+          python3 -I .github/security/report.py osv "$report" \
+            mobile/pubspec.lock admin/pubspec.lock maven/osv-scanner.json
+
+      # A second look at the jar itself, including what the Spring Boot plugin adds to it.
+      - name: Grype (the server jar as shipped)
+        if: ${{ !cancelled() && env.SERVER_JAR != '' }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/grype-jar.json"
+          grype "file:$SERVER_JAR" --config .github/security/grype.yaml --output json --file "$report"
+          python3 -I .github/security/report.py grype "Server jar" "$report"
+
+  images:
+    name: Pilot container images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GRYPE_VERSION: '0.124.0'
+      GRYPE_SHA256: 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe'
+      GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Grype
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/grype"
+          asset="grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          bash .github/security/install.sh "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}" \
+            "$asset" "$GRYPE_SHA256" "grype_${GRYPE_VERSION}_checksums.txt" "$dir"
+          tar --extract --gzip --file "$dir/$asset" --directory "$dir" --no-same-owner grype
+          echo "$dir" >> "$GITHUB_PATH"
+
+      # This scans what the tags point to today. The server keeps the copy it pulled until somebody pulls again.
+      - name: Scan every image in deploy/pilot/compose.yaml
+        run: |
+          set -euo pipefail
+          images="$(sed -nE 's/^[[:space:]]+image:[[:space:]]*([^[:space:]#]+).*/\1/p' deploy/pilot/compose.yaml | tr -d "\"'" | sort -u)"
+          [ -n "$images" ] || { echo "No images found in deploy/pilot/compose.yaml." >&2; exit 1; }
+          status=0
+          for image in $images; do
+            docker pull --quiet "$image"
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            report="$RUNNER_TEMP/grype-$(printf '%s' "$image" | tr '/:@' '___').json"
+            grype "docker:$image" --config .github/security/grype.yaml --output json --file "$report"
+            python3 -I .github/security/report.py grype "Image $image ($digest)" "$report" || status=1
+          done
+          exit "$status"
