@@ -209,6 +209,14 @@ expiry until they break a request or a backup. A successful backup ping says a v
 was pulled off the host or can be restored. An alert that is not read helps nobody, and free-plan terms can change: check
 them before relying on the service.
 
+## Second copy of the secrets
+
+`scripts/Pilot-SecondCopy.ps1` puts the dump key and its passphrase, the Android signing keys, the release token, the server SSH
+key and the host `.env` into one file encrypted with a passphrase the owner chooses (gpg, AES-256), then opens it again to
+check it. Copy the file off the owner's computer and keep the passphrase apart from it (on paper). Run it again after any of
+those secrets changes. The dumps themselves are in `.local\backups` and are copied separately (they are already encrypted).
+To open the file (Git Bash): `gpg --decrypt <file> | tar -xzf -`.
+
 ## Rollback of a deployment (fictional data only until the owner says otherwise)
 
 Kept before the 2026-12-22 deployment of 0abe06f, nothing deleted: `~/clinics/clinics.jar.previous` (the jar that ran before),
