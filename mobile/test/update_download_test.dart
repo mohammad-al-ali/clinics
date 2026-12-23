@@ -254,7 +254,12 @@ void main() {
 
       body.add(content.sublist(5));
       unawaited(body.close());
-      await deliver(tester);
+      // The end of a stream can need a turn of the real event loop, which pump() does not give.
+      for (var turn = 0; turn < 100 && download.stage != DownloadStage.ready; turn++) {
+        await tester.runAsync(settle);
+        await tester.pump();
+      }
+      await tester.pump();
       expect(download.stage, DownloadStage.ready);
       expect(phone.installed, isEmpty, reason: 'nothing pops up over the work of a doctor who put the card away');
       expect(find.text('يتوفر إصدار جديد 0.2.0'), findsOneWidget);
