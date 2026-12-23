@@ -22,7 +22,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 | # | Phase | Covers owner items | Status |
 |---|---|---|---|
 | 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
-| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **partly done**: admin account done and tested on the host; lock-out fix CI-green, not yet deployed; invite script not yet run (see Phase 2) |
+| 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **done** (SERVER + PHONE evidence); see the log |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
 | 5 | Security checks: dependencies, secrets, vulnerabilities; isolation, permission and suspension tests for every route including diagnosis and treatment plan | 9, 12 | not started |
@@ -33,7 +33,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 
 1. Server at V30 on the pilot, health 200, Flyway rows all successful, anonymous `/api/auth/me` answers 401, `GET /api/app/policy` answers a valid policy. (SERVER) **PASSED 2026-12-22**
 2. A backup taken immediately before the update, pulled off the host, its checksum verified, and a restore drill from that very dump succeeded. A written rollback plan exists. (SERVER) **PASSED 2026-12-22**
-3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER) **half: closed on the host since 2026-12-22; the invitation mechanism is phase 2**
+3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER) **PASSED 2026-12-23** (closed on the host; a doctor invited by the owner signed in on a phone)
 4. The admin account has an enrolled second factor, its bootstrap password is removed from the host's `.env`, and an outsider cannot lock the owner out. (SERVER) **PASSED 2026-12-22**
 5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE)
 6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER)
@@ -113,3 +113,4 @@ Historical note, now resolved:
 - 2026-12-22, lock-out check with the real administrator name (infra session, after the owner's yes in its chat): from the host's own address, wrong passwords for `kara`: the first five refused as usual, the sixth and seventh answered 429 (the right password was never typed; the lock expires after about 15 minutes). **Not yet recorded:** the owner signing in from his phone while that lock was active, which is what proves another address is not affected. If he signed in only after it expired, the check has to be repeated.
 - 2026-12-23: the first run of `New-BetaClinic.ps1` on the owner's PC signed in to the real server (name, password, code accepted) and then failed on a script bug (the trial length assigned to a validated parameter). Fixed in commit 3766011; the owner has not re-run it yet.
 - 2026-12-23: the owner confirms that he signed in from his phone successfully **while the lock on `kara` from the host's address was active**. With the host-side result (429 on the sixth and seventh wrong passwords), criterion 4 is passed: the lock is per name and address, so an outsider's failures do not lock the owner. **Phase 2 has one item left:** a successful run of the invite script (or the admin app's new screen, once verified) and a sign-in as that doctor on a phone.
+- 2026-12-23, **phase 2 done**: the owner ran `scripts/New-BetaClinic.ps1` against the pilot and then signed in to the doctors' app on his phone as the invited fictional doctor (phone and the PIN the script printed): success (PHONE + SERVER evidence, reported by the owner). This is also the **first sign-in of the doctors' app (`clinics-3`) against the real server from a real phone**. The rest of that app's flows are not yet tried (phase 7). The fictional clinic stays on the pilot.
