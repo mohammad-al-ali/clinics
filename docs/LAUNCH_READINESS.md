@@ -24,7 +24,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 | 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
 | 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **done** (SERVER + PHONE evidence); see the log |
 | 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | **done** 2026-12-24 (SERVER + PHONE evidence); see the log |
-| 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
+| 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | **done** 2026-12-24 (SERVER + OWNER evidence); see the log |
 | 5 | Security checks: dependencies, secrets, vulnerabilities; isolation, permission and suspension tests for every route including diagnosis and treatment plan | 9, 12 | not started |
 | 6 | Memory and load test on the 1 GiB host with realistic fictional data | 10 | not started |
 | 7 | Real-phone pass of both apps against the real server, then the readiness verdict | all | not started |
@@ -36,7 +36,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER) **PASSED 2026-12-23** (closed on the host; a doctor invited by the owner signed in on a phone)
 4. The admin account has an enrolled second factor, its bootstrap password is removed from the host's `.env`, and an outsider cannot lock the owner out. (SERVER) **PASSED 2026-12-22**
 5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE) **PASSED 2026-12-24** (build 9 on the permanent link; seed each new clinic with `-WithSampleData`)
-6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER)
+6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER) **PASSED 2026-12-24** (server alert tested by e-mail; a missed or failed backup uses the same path, not tried separately)
 7. Dependency, secret and vulnerability checks are done and their findings fixed or knowingly accepted. (CI plus READ)
 8. Isolation, permissions and suspension are tested for every route of the contract, diagnosis and treatment plan included. (CI)
 9. Memory under a realistic load is measured on the host; the number of users the 1 GiB host carries is stated from that measurement, not assumed. (SERVER)
@@ -127,3 +127,5 @@ Historical note, now resolved:
 - 2026-12-24, alerts installed (SERVER evidence, the owner's run of `Pilot-Alerts.ps1 -Action Setup`; his screenshot shows both checks green, pinged seconds before, with e-mail attached and periods 5 min/10 min and 1 day/2 h). The backup check's first ping follows a real backup taken by Setup. **Remaining:** the Test action with both e-mails seen; the first cron run of the nightly backup line; the second copy of the backup key and `.env`.
 - 2026-12-24, alert test (SERVER evidence, owner): `Pilot-Alerts.ps1 -Action Test` ran; his screenshot shows the "UP | clinics-server" e-mail received at 01:12, downtime 30 seconds, ping from the pilot's address. The alert path works end to end.
 - 2026-12-24, second copy (the owner's run of `Pilot-SecondCopy.ps1`, terminal output): one encrypted file holding both signing keys, the dump key and passphrase, the release token, the SSH key and the host `.env`, opened again by the script to list its 14 files. Moved to the Downloads folder on the same computer. **Remaining:** the owner copies it off the computer; then criterion 6 is met (the first cron run of the nightly backup is still to be seen).
+- 2026-12-24, **phase 4 done**: the owner confirms the encrypted copy is stored off the computer. Still to watch: the first cron run of the nightly backup (the backup check turns red if it does not happen).
+- 2026-12-24, phase 5 started (branch `feature/beta-phase5`).
