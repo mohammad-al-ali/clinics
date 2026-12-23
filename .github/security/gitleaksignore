@@ -11,3 +11,4 @@
 9b57bd8069039348555df8a3c505b63499ee1a2a:admin/test/admin_access_test.dart:generic-api-key:880
 bf3eefec8ef6a65ec70aea90bdd1a6452f3f2bef:backend/src/test/java/com/clinics/admin/AdminCorrectionsIntegrationTest.java:generic-api-key:40
 e53a5d80d02965cbe7b5a657192a8391b869c4d2:backend/src/test/java/com/clinics/admin/ReleaseTestBase.java:generic-api-key:37
+76dcfd041a1dbc3509fea232a79b5a92cbd61d7a:backend/src/test/java/com/clinics/RouteIsolationIntegrationTest.java:generic-api-key:70

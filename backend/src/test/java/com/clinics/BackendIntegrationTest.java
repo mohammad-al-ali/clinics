@@ -866,7 +866,8 @@ class BackendIntegrationTest {
                 .isEqualTo(1);
 
         // Statistics: new patients, and payments collected per currency net of the reversal (50000 paid, then reversed).
-        String today = LocalDate.now().toString();
+        // The clinic's own date: from 21:00 UTC it is already tomorrow there.
+        String today = LocalDate.now(java.time.ZoneId.of("Asia/Baghdad")).toString();
         ledger(doctor, patient, "/payments", UUID.randomUUID().toString(), Map.of("amount", "30000", "currency", "SYP"))
                 .andExpect(status().isCreated());
         ledger(doctor, patient, "/payments", UUID.randomUUID().toString(), Map.of("amount", "10", "currency", "USD"))
