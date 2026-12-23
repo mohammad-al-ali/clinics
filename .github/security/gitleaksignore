@@ -1,3 +1,13 @@
 # Reviewed false positives of the history secret scan (.github/workflows/security.yml).
 # One fingerprint per line, as printed in the run's summary, with a comment line above it giving the reason.
 # Never list a real secret here: revoke and replace it instead.
+# Keys and passwords written as literals into tests (throwaway values for the test server; the real ones are
+# random and live only in the host's .env). Reviewed 2026-12-24.
+110badd4b7f30b75053a00f286423d2388c506ca:backend/src/test/java/com/clinics/admin/AdminClinicsIntegrationTest.java:generic-api-key:38
+26ad1d51b7305613af893969c4d517d116dee329:backend/src/test/java/com/clinics/admin/AdminDashboardIntegrationTest.java:generic-api-key:38
+684c4447fc51b90c3520797fd76f5375ebdac658:backend/src/test/java/com/clinics/admin/AdminBillingIntegrationTest.java:generic-api-key:38
+69a4d06cab42c1141839141fedde7baa8b7cd43c:backend/src/test/java/com/clinics/admin/AdminAccessTestBase.java:generic-api-key:40
+965bd1ad824a4813efd687d8613152d801136984:backend/src/test/java/com/clinics/admin/AdminAuthIntegrationTest.java:generic-api-key:37
+9b57bd8069039348555df8a3c505b63499ee1a2a:admin/test/admin_access_test.dart:generic-api-key:880
+bf3eefec8ef6a65ec70aea90bdd1a6452f3f2bef:backend/src/test/java/com/clinics/admin/AdminCorrectionsIntegrationTest.java:generic-api-key:40
+e53a5d80d02965cbe7b5a657192a8391b869c4d2:backend/src/test/java/com/clinics/admin/ReleaseTestBase.java:generic-api-key:37
