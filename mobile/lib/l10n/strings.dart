@@ -2097,6 +2097,108 @@ abstract class Strings {
   /// **'ما زالت الصيانة مستمرة.'**
   String get maintenanceStill;
 
+  /// No description provided for @updateInAppHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُنزَّل التحديث داخل التطبيق، وإن انقطع الاتصال يكمل من حيث توقف.'**
+  String get updateInAppHint;
+
+  /// No description provided for @updateProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'{done} من {total} ميغابايت'**
+  String updateProgress(String done, String total);
+
+  /// No description provided for @updateResumeNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُزّل {done} من {total} ميغابايت، ويكمل التنزيل من حيث توقف.'**
+  String updateResumeNote(String done, String total);
+
+  /// No description provided for @updateHide.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء'**
+  String get updateHide;
+
+  /// No description provided for @updateStop.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء التنزيل'**
+  String get updateStop;
+
+  /// No description provided for @updateRetryNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول الآن'**
+  String get updateRetryNow;
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In ar, this message translates to:
+  /// **'تثبيت'**
+  String get updateInstall;
+
+  /// No description provided for @updateWaitingConnection.
+  ///
+  /// In ar, this message translates to:
+  /// **'انقطع الاتصال. ما نُزّل محفوظ، وسيكمل التنزيل تلقائيًا.'**
+  String get updateWaitingConnection;
+
+  /// No description provided for @updateWaitingServer.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التنزيل الآن. ما نُزّل محفوظ، وسنحاول مجددًا تلقائيًا.'**
+  String get updateWaitingServer;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق من الملف…'**
+  String get updateVerifying;
+
+  /// No description provided for @updateReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتمل التنزيل. اضغط «تثبيت» ثم وافق على التثبيت.'**
+  String get updateReady;
+
+  /// No description provided for @updateAllowInstall.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمح لهذا التطبيق بتثبيت التحديثات، ثم ارجع واضغط «تثبيت». لن يُعاد التنزيل.'**
+  String get updateAllowInstall;
+
+  /// No description provided for @updateServerFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنزيل الملف من الخادم. حاول لاحقًا أو نزّله من المتصفح.'**
+  String get updateServerFailed;
+
+  /// No description provided for @updateStorageFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الملف على الهاتف. أفرغ بعض المساحة ثم حاول مجددًا.'**
+  String get updateStorageFailed;
+
+  /// No description provided for @updateMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملف المنزَّل غير سليم فحذفناه. حاول مجددًا أو نزّله من المتصفح.'**
+  String get updateMismatch;
+
+  /// No description provided for @updateInstallFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح المثبّت. حاول مجددًا أو نزّل من المتصفح.'**
+  String get updateInstallFailed;
+
+  /// No description provided for @updateFromBrowser.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل من المتصفح'**
+  String get updateFromBrowser;
+
   /// No description provided for @assistantAlsoAsked.
   ///
   /// In ar, this message translates to:

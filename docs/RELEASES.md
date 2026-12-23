@@ -174,10 +174,38 @@ and follows the answer. This replaces `version.json` and `mobile/update-policy.j
 `install.txt`) on **every** `/api` request, and the policy check sends the same. The web and build 0 send none.
 
 **Limits to know**
-- Without Google Play the app cannot install itself silently. «تحديث» opens the APK link in the browser; the doctor taps the downloaded file and Android asks to confirm. The first install also asks to allow installs from the browser. The screen says so. The in-app resumable installer is a later stage.
-- The app does **not** verify `sha256` yet; it keeps it from the policy for that installer.
+- Without Google Play the app cannot install itself silently: Android always asks the user to confirm. On Android, «تحديث» downloads inside the app (see "In-app download" below); elsewhere, and as the fallback, it opens the APK link.
 - A mandatory update blocks the app screen, but the server is the real gate: it refuses builds that must update (see "Update policy" below), for builds that send `X-Clinics-Build`.
 - arm64 phones only (nearly all current Android phones). A 32-bit phone needs another build.
+
+## In-app download and install (D94, 2026-12-23)
+Android only (`mobile/lib/update_download_native.dart`, `UpdateChannel.kt`, `UpdateFileProvider.kt`; no new package). The
+web and any offer without a SHA-256 keep opening the link.
+
+**Resume.** Bytes go to `updates/update-<build>-<sha256>.part` in the app's private files. Every attempt asks the policy's
+`apkUrl` again (GitHub redirects to a signed address that expires), follows redirects to https only, and sends
+`Range: bytes=<kept length>-`.
+- `206` is appended only when `Content-Range` starts at that offset (and names the expected size).
+- `200` starts over, unless it is evidently not the file (an HTML page, or another length while bytes are kept).
+- `416` drops the part and starts over.
+- A lost connection, 60 seconds without a byte, 408, 429 or 5xx keep the bytes and retry after 2, 5, 10, 20, 30, then 60
+  seconds, at once when the app returns to the screen, or by «حاول الآن». Other 4xx stop. There is no total time limit.
+- Cancelling, closing the app or restarting the phone keeps the part; the card then says how much is there.
+- A complete file is checked by size and SHA-256 (streamed). A wrong one is deleted and reported.
+- Files of other builds, and of builds the app has reached, are deleted after the next successful policy check.
+
+**What Android asks.** Once: allow this app to install unknown apps (the app opens that screen; the user returns and
+presses «تثبيت», without downloading again). Each time: confirm the install. Play Protect may add its own warning. If the
+card was hidden during the download, nothing pops up: the card returns with «تثبيت». «تنزيل من المتصفح» is always on the
+blocking screen, and on the card whenever the download stops, fails or waits to be installed.
+
+The download runs while the app's process lives. There is no background service or notification, so Android may pause or
+stop it when the user leaves the app; it continues from the kept bytes.
+
+**Needs a phone test** (CI compiles and runs the Dart tests with a fake server and a fake phone only): the permission
+screen and return; the installer opening and updating over the installed build with data kept; resume after airplane mode,
+after swiping the app away and after a restart; a real GitHub download with its redirect; reachability from Syria; Android
+7 (no per-app permission) and recent Android; vendor installers (Xiaomi, Samsung).
 
 ## Update policy (server, stage B1, 2026-12-20)
 The owner now decides, per build number, which builds are optional or mandatory, from the admin API, and **the server enforces

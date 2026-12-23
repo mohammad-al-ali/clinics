@@ -1092,6 +1092,69 @@ class StringsAr extends Strings {
   String get maintenanceStill => 'ما زالت الصيانة مستمرة.';
 
   @override
+  String get updateInAppHint =>
+      'يُنزَّل التحديث داخل التطبيق، وإن انقطع الاتصال يكمل من حيث توقف.';
+
+  @override
+  String updateProgress(String done, String total) {
+    return '$done من $total ميغابايت';
+  }
+
+  @override
+  String updateResumeNote(String done, String total) {
+    return 'نُزّل $done من $total ميغابايت، ويكمل التنزيل من حيث توقف.';
+  }
+
+  @override
+  String get updateHide => 'إخفاء';
+
+  @override
+  String get updateStop => 'إلغاء التنزيل';
+
+  @override
+  String get updateRetryNow => 'حاول الآن';
+
+  @override
+  String get updateInstall => 'تثبيت';
+
+  @override
+  String get updateWaitingConnection =>
+      'انقطع الاتصال. ما نُزّل محفوظ، وسيكمل التنزيل تلقائيًا.';
+
+  @override
+  String get updateWaitingServer =>
+      'تعذّر التنزيل الآن. ما نُزّل محفوظ، وسنحاول مجددًا تلقائيًا.';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من الملف…';
+
+  @override
+  String get updateReady => 'اكتمل التنزيل. اضغط «تثبيت» ثم وافق على التثبيت.';
+
+  @override
+  String get updateAllowInstall =>
+      'اسمح لهذا التطبيق بتثبيت التحديثات، ثم ارجع واضغط «تثبيت». لن يُعاد التنزيل.';
+
+  @override
+  String get updateServerFailed =>
+      'تعذّر تنزيل الملف من الخادم. حاول لاحقًا أو نزّله من المتصفح.';
+
+  @override
+  String get updateStorageFailed =>
+      'تعذّر حفظ الملف على الهاتف. أفرغ بعض المساحة ثم حاول مجددًا.';
+
+  @override
+  String get updateMismatch =>
+      'الملف المنزَّل غير سليم فحذفناه. حاول مجددًا أو نزّله من المتصفح.';
+
+  @override
+  String get updateInstallFailed =>
+      'تعذّر فتح المثبّت. حاول مجددًا أو نزّل من المتصفح.';
+
+  @override
+  String get updateFromBrowser => 'تنزيل من المتصفح';
+
+  @override
   String get assistantAlsoAsked => 'وطلبتَ أيضًا:';
 
   @override

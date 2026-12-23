@@ -72,11 +72,18 @@ class _UpdateRow extends StatelessWidget {
   final UpdateService service;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: service, builder: (context, _) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: Listenable.merge([service, service.downloader]), builder: (context, _) {
     final offer = service.offer;
     final newer = offer != null && (service.status == UpdateStatus.optional || service.status == UpdateStatus.mandatory);
     final strings = context.strings;
-    final subtitle = service.checking ? strings.updateChecking
+    final download = service.inApp ? service.downloader : null;
+    final total = download?.total;
+    // A hidden download is still followed here; a tap on the row brings the card back.
+    final subtitle = download != null && download.busy && total != null
+        ? strings.updateProgress((download.received / (1024 * 1024)).toStringAsFixed(1),
+            (total / (1024 * 1024)).toStringAsFixed(1))
+        : service.checking ? strings.updateChecking
         : newer ? strings.updateAvailable(offer.versionName)
         : service.failed ? strings.updateCheckFailed
         : service.status == UpdateStatus.current ? strings.updateCurrent : strings.updateTapToCheck;

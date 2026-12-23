@@ -24,6 +24,8 @@ class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var active: Capture? = null
+    private var updates: UpdateChannel? = null
+    private var onScreen = false
     private var permissionPending = false
     private var language = "ar-SA"
     private val timeout = Runnable { cancel("no_speech") }
@@ -36,6 +38,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The in-app update (D94) has its own channel and file, UpdateChannel.kt.
+        updates = UpdateChannel(this, flutterEngine.dartExecutor.binaryMessenger) { onScreen }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clinics/speech")
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -186,6 +190,16 @@ class MainActivity : FlutterActivity() {
         cancel(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "permission_granted" else "permission_denied")
     }
 
+    override fun onResume() {
+        super.onResume()
+        onScreen = true
+    }
+
+    override fun onPause() {
+        onScreen = false
+        super.onPause()
+    }
+
     override fun onStop() {
         if (!permissionPending) cancel("cancelled")
         super.onStop()
@@ -195,6 +209,8 @@ class MainActivity : FlutterActivity() {
         cancel("cancelled")
         channel?.setMethodCallHandler(null)
         channel = null
+        updates?.close()
+        updates = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

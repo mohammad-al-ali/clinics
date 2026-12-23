@@ -52,7 +52,7 @@ class UpdateOffer {
   final String? notesAr;
   final Uri apkUrl;
 
-  /// Kept for the in-app installer of a later stage; nothing verifies it yet.
+  /// What the in-app download (D94) checks the file against; without it the link only opens in the browser.
   final String? sha256;
   final int? sizeBytes;
 }

@@ -22,6 +22,7 @@ import 'ui.dart';
 import 'finance.dart';
 import 'statistics.dart';
 import 'update.dart';
+import 'update_download_native.dart' if (dart.library.js_interop) 'update_download_web.dart';
 import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
@@ -53,7 +54,8 @@ Future<void> main() async {
     connected: !isDemoBuild,
     // The server's update policy and maintenance window. The browser always loads the newest build and a local
     // build is build 0, so those never check or prompt; they still hear of maintenance (503). The demo has no server.
-    updates: isDemoBuild ? null : UpdateService(source: HttpUpdateSource())));
+    // On Android «تحديث» downloads inside the app (D94); elsewhere there is no downloader and it opens the link.
+    updates: isDemoBuild ? null : UpdateService(source: HttpUpdateSource(), downloader: deviceDownloader())));
 }
 
 /// Bumped after every save, so lists underneath refresh when they are shown again.
