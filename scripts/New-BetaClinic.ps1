@@ -23,7 +23,10 @@
 
     -WhatIf prints what would be sent (password and PIN masked) and calls nothing: no prompt, no network.
 
-    Exit code 0 on success, 1 on any failure.
+    With -WithSampleData, after the PIN is printed it runs Add-BetaSampleData.ps1 (same folder), which signs in as the new
+    doctor and adds fictional sample data. The PIN is handed over in memory as a SecureString.
+
+    Exit code 0 on success, 1 on any failure, 2 when the clinic was created (the PIN is printed) but the sample data failed.
 
 .PARAMETER Server
     https address of the server, for example https://example.test. When omitted, the environment variable CLINICS_PILOT_HOST is
@@ -47,6 +50,10 @@
 .PARAMETER TimeZone
     IANA time zone of the clinic. Default Asia/Damascus.
 
+.PARAMETER WithSampleData
+    Also add fictional sample data to the new clinic (see Add-BetaSampleData.ps1). The data cannot be deleted afterwards
+    (the API has no such route), so use it only for a clinic meant for fictional data.
+
 .EXAMPLE
     $env:CLINICS_PILOT_HOST = 'https://example.test'
     .\scripts\New-BetaClinic.ps1 -ClinicName 'Test clinic' -DoctorName 'Test doctor' -Phone '+963900000000'
@@ -62,7 +69,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Phone,
     [string]$Email,
     [ValidateRange(1, 365)][int]$TrialDays,
-    [string]$TimeZone = 'Asia/Damascus'
+    [string]$TimeZone = 'Asia/Damascus',
+    [switch]$WithSampleData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -228,6 +236,8 @@ function New-Pin {
 $exitCode = 0
 $securePassword = $null
 $plainPassword = $null
+$seedPin = $null
+$seeder = Join-Path $PSScriptRoot 'Add-BetaSampleData.ps1'
 try {
     # ---- 1. Arguments (checked before anything is asked or sent) ----
     $ClinicName = $ClinicName.Trim()
@@ -244,6 +254,9 @@ try {
     }
     if ([string]::IsNullOrWhiteSpace($TimeZone) -or $TimeZone.Length -gt 80) { Stop-Script '-TimeZone must be an IANA time zone such as Asia/Damascus.' }
     $script:Base = Resolve-ServerBase -Value $Server
+    if ($WithSampleData -and -not (Test-Path -LiteralPath $seeder -PathType Leaf)) {
+        Stop-Script '-WithSampleData needs Add-BetaSampleData.ps1 next to this script. Nothing was created.'
+    }
     $trialGiven = $PSBoundParameters.ContainsKey('TrialDays')
 
     # ---- -WhatIf: show the plan, call nothing ----
@@ -264,6 +277,7 @@ try {
         Write-Host ('       pin        : ******** (a random 8-digit PIN, shown once after success)')
         Write-Host ('       license    : TRIAL for ' + $days)
         Write-Host '  5. POST /admin/api/auth/logout'
+        if ($WithSampleData) { Write-Host '  6. run Add-BetaSampleData.ps1 as the new doctor (fictional sample data)' }
         return
     }
 
@@ -358,6 +372,11 @@ try {
     Write-Host '  - Send it to the doctor privately (a direct message to that doctor only, never a group).'
     Write-Host '  - Tell the doctor to change it after signing in.'
     Write-Host '  - If it is lost before it reaches the doctor, reset it with PUT /admin/api/clinics/{id}/doctor-pin and send the new one.'
+    if ($WithSampleData) {
+        $seedPin = New-Object System.Security.SecureString
+        foreach ($character in $pin.ToCharArray()) { $seedPin.AppendChar($character) }
+        $seedPin.MakeReadOnly()
+    }
     $pin = $null
     $created = $null
 } catch {
@@ -373,6 +392,29 @@ try {
         # Best effort: end the administrator session; a failure here changes nothing.
         $null = Invoke-Api -Method 'POST' -Path '/admin/api/auth/logout' -Token $script:Token
         $script:Token = $null
+    }
+}
+
+# ---- 7. Sample data, only after the PIN is on screen and the administrator has signed out ----
+if ($null -ne $seedPin -and $exitCode -eq 0) {
+    Write-Host ''
+    Write-Host 'Adding the fictional sample data (signing in as the new doctor)...'
+    $seeded = $false
+    try {
+        & $seeder -Server $script:Base -Phone $Phone -Pin $seedPin
+        $seeded = ($LASTEXITCODE -eq 0)
+    } catch {
+        Write-Host ('Sample data failed: ' + $_.Exception.Message) -ForegroundColor Red
+    } finally {
+        $seedPin.Dispose()
+    }
+    Write-Host ''
+    if ($seeded) {
+        Write-Host 'The initial PIN is printed above.'
+    } else {
+        $exitCode = 2
+        Write-Host 'The clinic WAS created and its PIN is printed above; only the sample data is incomplete.' -ForegroundColor Yellow
+        Write-Host ('To finish it: .\scripts\Add-BetaSampleData.ps1 -Server ' + $script:Base + ' -Phone ' + $Phone + '   (it asks for the PIN)')
     }
 }
 exit $exitCode

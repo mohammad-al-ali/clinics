@@ -207,9 +207,9 @@ the clinic and the doctor's account himself, through the tested administrator ro
 is required for it; it records `CLINIC_CREATED` in the administrator audit). The admin app has no screen for it yet, so
 `scripts/New-BetaClinic.ps1` does it from the owner's Windows computer (Windows PowerShell 5.1, no modules).
 
-**Needs:** the administrator account with its authenticator already enrolled. On the pilot that account **does not exist yet**:
-the owner and the infra session create it first with the bootstrap variables and enrol the authenticator (see the first
-administrator in `backend/README.md`). **The script has not been run against any server**; it was only parsed and read.
+**Needs:** the administrator account with its authenticator already enrolled (created once with the bootstrap variables; see
+the first administrator in `backend/README.md`). The owner has run the invitation script against the pilot
+(`docs/LAUNCH_READINESS.md`); the sample-data option described below has **not been run against any server**.
 
 ```powershell
 $env:CLINICS_PILOT_HOST = 'https://<host>'      # or pass -Server each time; anything that is not https is refused
@@ -230,6 +230,31 @@ PIN rules:
   change it after signing in. If the screen was lost before the PIN was sent, do not guess: reset it with
   `PUT /admin/api/clinics/{id}/doctor-pin` (needs a step-up) and send the new one.
 - A phone number already used by another account answers 409; a locked address answers 429 with the seconds to wait.
+
+### Fictional sample data
+
+`scripts/Add-BetaSampleData.ps1` signs in **as the doctor** (session cookie and CSRF token, like the app) and adds a small
+fictional set: 12 patients (names ending in «تجريبي», phones `+963900000xxx`), 4 medical histories (one penicillin allergy),
+10 appointments today and over the next 5 days, 4 visits, 6 teeth, 4 charges, 3 payments and 2 prescriptions (one raises the
+allergy warning).
+
+```powershell
+# Invite and fill in one go (the new PIN is printed first and passed on in memory)
+.\scripts\New-BetaClinic.ps1 -ClinicName '...' -DoctorName '...' -Phone '+9639XXXXXXXX' -WithSampleData
+
+# Or fill an existing clinic later (asks for the doctor's PIN, hidden)
+.\scripts\Add-BetaSampleData.ps1 -Phone '+9639XXXXXXXX'
+.\scripts\Add-BetaSampleData.ps1 -Server https://<host> -Phone '+9639XXXXXXXX' -WhatIf   # prints the plan, calls nothing
+```
+
+- **The data stays:** the API has no route that deletes a patient. Use it only for a clinic meant for fictional data, never one
+  where a doctor will keep real records.
+- Running it again adds only what is missing and changes nothing that is there; dates stay those of the first run.
+- It stops at the first unexpected answer and names the step. It needs a licence that allows writing, the doctor's account
+  (not a staff member's) and a clinic time zone it knows (`Asia/Damascus` and other all-year UTC+3 zones).
+- With `-WithSampleData`, exit code 2 means the clinic was created but the sample data is incomplete: run
+  `Add-BetaSampleData.ps1` with the printed PIN.
+- The script holds Arabic text; keep it saved as UTF-8 with a byte order mark.
 
 ## Memory
 
