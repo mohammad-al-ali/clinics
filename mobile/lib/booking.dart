@@ -6,6 +6,7 @@ import 'api.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
+import 'beta.dart';
 import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
@@ -382,6 +383,8 @@ class _BookingPageState extends State<BookingPage> {
             ),
             if (selected == null && typedName.isNotEmpty) ...[
               const SizedBox(height: 16),
+              // A booking can also create a patient (D91).
+              const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
               FieldBlock(label: strings.newPatientPhone, below: suggested(AssistantField.phone),
                 child: Semantics(label: strings.newPatientPhone, child: TextField(
                   key: const ValueKey('new-patient-phone'),

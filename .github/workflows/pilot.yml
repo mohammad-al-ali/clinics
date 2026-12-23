@@ -93,7 +93,7 @@ jobs:
           flutter analyze
           flutter test --reporter expanded
           # Connected mode, same origin as the server: no API address is baked in (deploy/pilot/README.md).
-          flutter build web --release --dart-define=CLINICS_DEMO=false --output=build/web-connected \
+          flutter build web --release --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_BETA=true --output=build/web-connected \
             --no-web-resources-cdn --no-wasm-dry-run --no-pub
 
       - name: Pack the release
