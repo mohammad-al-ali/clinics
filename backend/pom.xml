@@ -6,6 +6,8 @@
   <name>Clinics backend</name>
   <properties>
     <java.version>21</java.version>
+    <!-- Above the Spring Boot managed version: 11.0.27 has critical advisories (security workflow, 2026-12-24). -->
+    <tomcat.version>11.0.30</tomcat.version>
     <!-- Real-model evaluation needs an API key; run it only with -Pmodel-eval. -->
     <surefire.excludedGroups>model-eval</surefire.excludedGroups>
   </properties>
