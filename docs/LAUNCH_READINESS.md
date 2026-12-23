@@ -23,7 +23,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 |---|---|---|---|
 | 1 | Safe server update: backup verified, restore proven, rollback plan, deploy, verification | 2 | **done** (SERVER evidence) |
 | 2 | Access: closed registration with invited doctors, admin account hardening and lock-out | 3, 11 | **done** (SERVER + PHONE evidence); see the log |
-| 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | not started |
+| 3 | Beta content: fictional data per trial clinic, warning text, days left in the trial | 4, 6, 7 | **done** 2026-12-24 (SERVER + PHONE evidence); see the log |
 | 4 | Backup completion: key and `.env` custody, failure alert; external monitoring and alerts | 5, 8 | not started |
 | 5 | Security checks: dependencies, secrets, vulnerabilities; isolation, permission and suspension tests for every route including diagnosis and treatment plan | 9, 12 | not started |
 | 6 | Memory and load test on the 1 GiB host with realistic fictional data | 10 | not started |
@@ -35,7 +35,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 2. A backup taken immediately before the update, pulled off the host, its checksum verified, and a restore drill from that very dump succeeded. A written rollback plan exists. (SERVER) **PASSED 2026-12-22**
 3. Registration is closed to the public; only invited doctors can create a clinic. (SERVER) **PASSED 2026-12-23** (closed on the host; a doctor invited by the owner signed in on a phone)
 4. The admin account has an enrolled second factor, its bootstrap password is removed from the host's `.env`, and an outsider cannot lock the owner out. (SERVER) **PASSED 2026-12-22**
-5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE)
+5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE) **PASSED 2026-12-24** (build 9 on the permanent link; seed each new clinic with `-WithSampleData`)
 6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER)
 7. Dependency, secret and vulnerability checks are done and their findings fixed or knowingly accepted. (CI plus READ)
 8. Isolation, permissions and suspension are tested for every route of the contract, diagnosis and treatment plan included. (CI)
@@ -122,3 +122,4 @@ Historical note, now resolved:
 - 2026-12-23: the owner installed build 7 over the app on his phone (PHONE, reported by the owner). The in-app update itself is not tried yet: it needs a newer build published.
 - 2026-12-24, D94 test release (owner approved): `android-release` run 51435162683 built 0.1.9 (versionCode 9), created the public pre-release `clinics-9` and registered it on the server as STAGED (offered to nobody). The permanent download link still serves `clinics-3`. **Next:** the owner publishes build 9 as optional from the admin app, then updates from build 7 on his phone with the connection cut once.
 - 2026-12-24, D94 on a phone (PHONE evidence, reported by the owner): build 9 was published as optional from the admin app, build 7 downloaded it inside the app, continued after the connection was cut, and installed it. **Not yet tried on a phone:** the mandatory screen, resume after the app is swiped away or the phone restarts, and a download over a Syrian connection if this one was not. **Next:** promote `clinics-9` to the permanent link (owner's approval).
+- 2026-12-24, **phase 3 done**: with the owner's approval, `clinics-9` was promoted to the permanent link (`promote` run 51447464900). Checked without a login: the link serves build 9, version 0.1.9, 20,344,642 bytes. The server's update policy was not changed by this step.
