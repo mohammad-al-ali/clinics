@@ -190,10 +190,17 @@ jobs:
           sha256sum --check clinics-pilot-release.tgz.sha256
           # Keep the previous jar for a manual rollback, then replace the release. .env and the data volumes stay.
           [ -f ~/clinics/clinics.jar ] && cp -f ~/clinics/clinics.jar ~/clinics/clinics.jar.previous
+          # The previous web client too, for the same rollback (deploy/pilot/README.md).
+          rm -rf ~/clinics/web.previous
+          [ -d ~/clinics/web ] && cp -a ~/clinics/web ~/clinics/web.previous
           rm -rf ~/clinics/web
           tar -xzf clinics-pilot-release.tgz -C ~/clinics
           cd ~/clinics
           docker compose config --quiet
+          # The image tags move and `up` never pulls, so the images are updated here. The digests that ran before are
+          # printed for a rollback by digest.
+          docker compose images --format json || true
+          docker compose pull --quiet
           docker compose up -d --wait --wait-timeout 300
           # The jar and the web folder are bind-mounted, so compose sees no change: recreate the server explicitly.
           docker compose up -d --force-recreate --no-deps --wait --wait-timeout 300 app
