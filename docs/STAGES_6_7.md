@@ -5,6 +5,8 @@ The last two phases before invited dentists get the app (D91). Status and eviden
 
 ## Before phase 6: close phase 5
 
+**Done 2026-12-24** (deployed, findings accepted), except the optional non-root app container.
+
 1. The owner starts the pilot instance in the AWS console.
 2. Fresh backup, pulled to the owner's computer, and a restore drill (`scripts/Pilot-Backup.ps1`).
 3. Deploy `feature/beta-phase5` (Tomcat 11.0.30) with the owner's approval; check health, Flyway, sign-in, and that
