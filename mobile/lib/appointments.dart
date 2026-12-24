@@ -276,8 +276,10 @@ Future<Arrival?> showReschedule(BuildContext context, ClinicStore store, Arrival
     {AssistantDraft? draft}) async {
   final moved = await showDialog<Arrival>(context: context, barrierDismissible: false,
       builder: (_) => RescheduleDialog(store: store, arrival: arrival, draft: draft));
-  if (moved == null || !context.mounted) return moved;
+  if (moved == null) return null;
+  // Before the mounted check: the menu that opened this window may be gone, and the lists must still reload.
   clinicDataRevision.value++;
+  if (!context.mounted) return moved;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(
@@ -620,7 +622,11 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
           TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
         ]);
       }
-      final (upcoming, past) = snapshot.data!;
+      // A cancelled appointment is not one the patient is coming to, so it is listed with the earlier ones.
+      final (ahead, earlier) = snapshot.data!;
+      final upcoming = [for (final arrival in ahead) if (arrival.status != ArrivalStatus.cancelled) arrival];
+      final past = [for (final arrival in ahead.reversed) if (arrival.status == ArrivalStatus.cancelled) arrival,
+          ...earlier];
       final shownPast = allPast ? past : past.take(_pastShown).toList();
       final g = context.glass;
       final label = TextStyle(color: g.ink2, fontSize: 13, fontWeight: FontWeight.w700);

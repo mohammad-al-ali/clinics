@@ -41,12 +41,16 @@ class BetaWarning extends StatelessWidget {
 /// The days left while the signed-in clinic's trial runs, and nothing otherwise. The device's clock is enough
 /// here: only the server enforces the end.
 class TrialDaysLeft extends StatelessWidget {
-  const TrialDaysLeft(this.store, {super.key, this.now, this.padding = EdgeInsets.zero});
+  const TrialDaysLeft(this.store, {super.key, this.now, this.onlySoon = false,
+      this.padding = EdgeInsets.zero});
 
   final ClinicStore store;
 
   /// Replaces the device's clock in tests.
   final DateTime? now;
+
+  /// Shows nothing until the last few days, for a screen that should stay quiet.
+  final bool onlySoon;
 
   /// Around the line, only when it shows.
   final EdgeInsets padding;
@@ -55,9 +59,9 @@ class TrialDaysLeft extends StatelessWidget {
   Widget build(BuildContext context) {
     if (store case ApiClinicStore(:final trialEndsAt?)) {
       final days = trialDaysLeft(trialEndsAt, now ?? DateTime.now());
-      if (days > 0) {
+      final soon = days <= _trialSoonDays;
+      if (days > 0 && (soon || !onlySoon)) {
         final strings = context.strings;
-        final soon = days <= _trialSoonDays;
         return Padding(padding: padding, child: _Note(icon: Icons.hourglass_bottom_rounded,
             text: trialDaysText(strings, days), detail: soon ? strings.trialContact : null, amber: soon));
       }
@@ -79,6 +83,22 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final tone = g.tone(amber ? GlassTone.warn : GlassTone.brand);
+    // The warning is on several screens, so it is one thin line; the trial line keeps the roomier card.
+    if (amber && detail == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: Color.alphaBlend(tone.background, g.surface),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: tone.foreground.withValues(alpha: 0.5))),
+        child: Row(children: [
+          Icon(icon, size: 16, color: tone.foreground),
+          const SizedBox(width: 8),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+              child: Text(text, maxLines: 1,
+                  style: TextStyle(color: g.ink, fontSize: 13, fontWeight: FontWeight.w700, height: 1.4)))),
+        ]),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       // Opaque, so it also reads on the brand header.

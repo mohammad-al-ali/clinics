@@ -889,6 +889,71 @@ class BackendIntegrationTest {
                 + "('PAYMENT_RECORDED', 'CHARGE_ADDED', 'LEDGER_ENTRY_REVERSED')", Long.class)).isEqualTo(7);
     }
 
+    @Test
+    void refundsHandMoneyBackAndTheClinicSeesWhoOwesWhom() throws Exception {
+        Doctor doctor = doctor("refund-one@example.test");
+        Doctor other = doctor("refund-two@example.test");
+        String owing = patient(doctor, "Synthetic Owing", "001").path("id").asString();
+        String ahead = patient(doctor, "Synthetic Ahead", "002").path("id").asString();
+        String today = LocalDate.now(java.time.ZoneId.of("Asia/Baghdad")).toString();
+
+        // One patient owes, the other paid ahead: each is on its own side of the list, with a total per currency.
+        ledger(doctor, owing, "/charges", UUID.randomUUID().toString(), Map.of("amount", "70", "currency", "USD"))
+                .andExpect(status().isCreated());
+        ledger(doctor, ahead, "/payments", UUID.randomUUID().toString(), Map.of("amount", "50000", "currency", "SYP"))
+                .andExpect(status().isCreated());
+        balance(doctor, ahead, "-50000.00", "0.00");
+        mvc.perform(get("/api/finance/balances").session(doctor.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.patients.length()").value(1))
+                .andExpect(jsonPath("$.patients[0].patientId").value(owing))
+                .andExpect(jsonPath("$.patients[0].amount").value("70.00"))
+                .andExpect(jsonPath("$.patients[0].lastEntry").value(today))
+                .andExpect(jsonPath("$.totals[?(@.currency=='USD')].amount").value("70.00"))
+                .andExpect(jsonPath("$.totals[?(@.currency=='SYP')].amount").value("0.00"));
+        mvc.perform(get("/api/finance/balances").session(doctor.session()).param("side", "CREDIT"))
+                .andExpect(jsonPath("$.patients.length()").value(1))
+                .andExpect(jsonPath("$.patients[0].patientId").value(ahead))
+                .andExpect(jsonPath("$.patients[0].amount").value("-50000.00"))
+                .andExpect(jsonPath("$.totals[?(@.currency=='SYP')].amount").value("-50000.00"));
+        mvc.perform(get("/api/finance/balances").session(doctor.session()).param("currency", "SYP"))
+                .andExpect(jsonPath("$.patients.length()").value(0));
+        mvc.perform(get("/api/finance/balances").session(other.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.patients.length()").value(0));
+
+        // A refund needs a reason and a positive amount; a refused one stores nothing.
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(
+                Map.of("amount", "5", "currency", "SYP"),
+                Map.of("amount", "5", "currency", "SYP", "reason", "  "),
+                Map.of("amount", "0", "currency", "SYP", "reason", "x"))) {
+            ledger(doctor, ahead, "/refunds", UUID.randomUUID().toString(), bad).andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entries", Long.class)).isEqualTo(2);
+
+        // It hands money back: the credit shrinks and what was collected goes down. A retry is the same entry.
+        String key = UUID.randomUUID().toString();
+        Map<String, Object> refund = Map.of("amount", "20000", "currency", "SYP", "reason", "إرجاع");
+        String refunded = body(ledger(doctor, ahead, "/refunds", key, refund)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("REFUND"))
+                .andExpect(jsonPath("$.note").value("إرجاع"))
+                .andExpect(jsonPath("$.method").value("CASH")).andReturn()).path("id").asString();
+        ledger(doctor, ahead, "/refunds", key, refund).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(refunded));
+        balance(doctor, ahead, "-30000.00", "0.00");
+        mvc.perform(get("/api/statistics/activity").session(doctor.session()).param("from", today).param("to", today))
+                .andExpect(jsonPath("$.collected[?(@.currency=='SYP')].amount").value("30000.00"))
+                .andExpect(jsonPath("$.collected[?(@.currency=='USD')].amount").value("0.00"));
+
+        // A refund is undone like any entry, by a reversal.
+        ledger(doctor, ahead, "/ledger/" + refunded + "/reversal", null, Map.of("reason", "خطأ"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("REFUND"));
+        balance(doctor, ahead, "-50000.00", "0.00");
+
+        // Another clinic cannot refund on this account.
+        ledger(other, ahead, "/refunds", UUID.randomUUID().toString(), refund).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action = 'REFUND_PAID'", Long.class))
+                .isEqualTo(1);
+    }
+
     private static final Map<String, Object> FORM = Map.of("name", "مريض تجريبي", "phone", "000000",
             "sex", "FEMALE", "birthDate", "1990-01-15");
 

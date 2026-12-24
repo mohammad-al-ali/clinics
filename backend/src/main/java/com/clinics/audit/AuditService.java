@@ -35,7 +35,9 @@ public class AuditService {
         // none) or cancelled (the target is its id, the version 0). Never the medicines or the reason.
         PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED,
         // A treatment plan item was saved: the target is the patient, the version the item's new one. Never its wording or estimate.
-        TREATMENT_PLAN_SAVED }
+        TREATMENT_PLAN_SAVED,
+        // Money was handed back to a patient (D95): the target is the entry. Never the amount or the reason.
+        REFUND_PAID }
 
     public static final int MAX_PAGE = 100;
 

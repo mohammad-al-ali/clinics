@@ -99,6 +99,7 @@ class _TodayPageState extends State<TodayPage> {
     final shell = this.shell;
     if (shell != null) {
       shell.go(ShellTab.patients);
+      patientSearchFocus.value++;
       return;
     }
     await open<void>(context, PatientSearch(store: widget.store));

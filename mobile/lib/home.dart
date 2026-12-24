@@ -16,6 +16,7 @@ import 'main.dart' show clinicDataRevision;
 import 'money.dart';
 import 'patients/medical.dart';
 import 'patients/profile.dart';
+import 'patients/search.dart';
 import 'quick_actions.dart';
 import 'shell.dart';
 import 'statistics.dart';
@@ -252,7 +253,8 @@ class _HomePageState extends State<HomePage> {
     ));
   }
 
-  /// The next patient, then the quick actions, then the rest of the day.
+  /// The next patient, then the rest of the day, then the quick actions: the day comes first, and «+» in the bar
+  /// offers the same actions from any tab.
   List<Widget> _body(_Day? data, Object? error) {
     final strings = context.strings;
     final shell = ShellScope.maybeOf(context);
@@ -270,15 +272,15 @@ class _HomePageState extends State<HomePage> {
             hint: store.can('APPOINTMENTS_WRITE') ? strings.noAppointmentsTodayHint : null)
         else StateCard(icon: Icons.task_alt_rounded, tone: GlassTone.ok, title: strings.allSeenToday,
             hint: strings.allSeenTodayHint),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
       ],
-      _quick(),
       if (rest.isNotEmpty) ...[
-        const SizedBox(height: 10),
         SectionTitle(strings.todayAppointments, action: strings.showAll,
             onAction: () => shell?.showDay(widget.now())),
         for (final arrival in rest.take(5)) _row(arrival),
       ],
+      const SizedBox(height: 8),
+      _quick(),
     ];
   }
 
@@ -305,7 +307,10 @@ class _HomePageState extends State<HomePage> {
               overline: today.hour < 12 ? strings.goodMorning : strings.goodEvening,
               title: store.me.name,
               actions: [if (store.can('PATIENTS_READ')) HeaderButton(icon: Icons.search_rounded,
-                  tooltip: strings.searchPatient, onTap: () => shell?.go(ShellTab.patients))],
+                  tooltip: strings.searchPatient, onTap: () {
+                    shell?.go(ShellTab.patients);
+                    patientSearchFocus.value++;
+                  })],
             ),
             const SizedBox(height: 10),
             Row(children: [
@@ -317,7 +322,8 @@ class _HomePageState extends State<HomePage> {
           overlap: _seesDay ? _tiles(data) : null,
           children: [
             if (_seesDay) const SizedBox(height: 14),
-            TrialDaysLeft(store, padding: const EdgeInsets.only(bottom: 14)),
+            // Only when the end is near; the count is always on the account page.
+            TrialDaysLeft(store, onlySoon: true, padding: const EdgeInsets.only(bottom: 14)),
             ..._body(data, error),
           ],
         ));

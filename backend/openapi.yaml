@@ -1294,6 +1294,62 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/refunds:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: refundPatient
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_REFUND, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key. Records money
+        handed back to the patient in cash (D95): the entry raises the balance and comes off what was collected. The
+        reason is required and is stored as the entry's note. Retries behave as for recordPayment. A refund is undone
+        with a reversal, which then also needs FINANCE_REFUND.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RefundInput'}
+            example: {amount: '25000', currency: SYP, reason: دفع زيادة}
+      responses:
+        '201':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/finance/balances:
+    get:
+      operationId: listOutstandingBalances
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ and PATIENTS_READ. The patients of the caller's clinic whose balance is not zero, largest
+        first (D95): side OWES lists those who owe the clinic, CREDIT those who paid ahead. A patient with a balance
+        in both currencies appears once per currency; nothing is converted. The totals cover every patient on that
+        side, whatever the page or the currency filter.
+      parameters:
+        - {in: query, name: side, schema: {type: string, enum: [OWES, CREDIT], default: OWES}}
+        - {in: query, name: currency, schema: {$ref: '#/components/schemas/Currency'}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: The totals per currency and one page of patients.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Outstanding'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/statistics/activity:
     get:
       operationId: getClinicActivity
@@ -2948,7 +3004,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -3010,6 +3066,7 @@ components:
         procedures: {type: array, nullable: true, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
         fee: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Optional. Adds a charge to the patient account in the same transaction (D28).'}
         feeEntryId: {type: string, format: uuid, nullable: true, description: 'Optional id for the fee charge, so a device that recorded the visit offline can refer to the charge before it hears back. Part of the compared request.'}
+        planItemId: {type: string, format: uuid, nullable: true, description: 'Optional (D97). The treatment plan item of the same patient this visit is a session of; another patient''s or clinic''s item is a 404. The plan then counts the visit and its fee.'}
     DentalVisit:
       type: object
       required: [id, occurredAt, createdAt, notes, procedures]
@@ -3227,10 +3284,11 @@ components:
         sortOrder: {type: integer, minimum: 0, maximum: 1000000, description: 'Items are shown by this number, then by when they were created.'}
         visitId: {type: string, format: uuid, nullable: true, description: 'A visit of the same patient in the same clinic, the one that did the work.'}
         version: {type: integer, format: int64, minimum: 0, description: '0 for a new item, then the version last read.'}
+        plannedVisits: {type: integer, nullable: true, minimum: 1, maximum: 50, description: 'How many visits the item is expected to take (D97). Left out, it stays as stored: 1 for a new item. The doctor raises or lowers it freely; the estimate does not change with it.'}
     TreatmentPlanItem:
       type: object
-      description: Null fields are absent. estimate is absent for a caller without FINANCE_READ, and also when the item has none.
-      required: [id, description, status, sortOrder, version, createdAt, updatedAt]
+      description: Null fields are absent. estimate, charged and nextShare are absent for a caller without FINANCE_READ, and also when the item has no estimate.
+      required: [id, description, status, sortOrder, version, createdAt, updatedAt, plannedVisits, visitsDone]
       properties:
         id: {type: string, format: uuid}
         tooth: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}
@@ -3244,6 +3302,10 @@ components:
         version: {type: integer, format: int64, minimum: 1}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        plannedVisits: {type: integer, minimum: 1, maximum: 50, description: 'How many visits the item is expected to take (D97).'}
+        visitsDone: {type: integer, minimum: 0, description: 'The visits recorded as sessions of the item (planItemId of recordVisit). It may pass plannedVisits.'}
+        charged: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Financial (D33). What the fees of those visits add up to in the estimate''s currency; a reversed fee does not count.'}
+        nextShare: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Financial (D33). A suggestion for the next session''s fee: the rest of the estimate spread evenly over the sessions left, and all of it once the planned sessions are used up. Syrian pounds are whole. Absent when nothing is left.'}
     TreatmentPlanCurrencyTotal:
       type: object
       required: [currency, remaining, done]
@@ -3446,7 +3508,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
-        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        kind: {type: string, enum: [CHARGE, PAYMENT, REFUND]}
         amount: {type: string}
         currency: {type: string, enum: [SYP, USD]}
         date: {type: string, format: date}
@@ -3521,10 +3583,10 @@ components:
         medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. PRESCRIPTIONS_READ: read a
         patient's prescriptions. PRESCRIPTIONS_WRITE: issue and cancel prescriptions and read the medicine suggestions. FILES_READ: list
         and open attachments. FILES_WRITE: upload attachments. FINANCE_READ: fees, balances, the ledger, and money
-        in statistics. FINANCE_WRITE: record payments, charges, and reversals. STATISTICS_READ: counts of
+        in statistics. FINANCE_WRITE: record payments, charges, and reversals. FINANCE_REFUND: hand money back to a patient. STATISTICS_READ: counts of
         appointments, visits, and patients. ASSISTANT_USE: use the assistant, whose answers obey the other keys.
         STAFF_MANAGE: add staff and edit their permissions.
-      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
+      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, FINANCE_REFUND, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
     Role:
       type: string
       description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.
@@ -3956,12 +4018,37 @@ components:
       additionalProperties: false
       properties:
         reason: {type: string, maxLength: 200}
+    RefundInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, reason]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date, description: Not after the clinic-local today. Defaults to today.}
+        reason: {type: string, minLength: 1, maxLength: 200}
+    Outstanding:
+      type: object
+      required: [totals, patients]
+      properties:
+        totals: {type: array, items: {$ref: '#/components/schemas/Balance'}}
+        patients: {type: array, items: {$ref: '#/components/schemas/PatientBalance'}}
+    PatientBalance:
+      type: object
+      required: [patientId, name, currency, amount, lastEntry]
+      properties:
+        patientId: {type: string, format: uuid}
+        name: {type: string}
+        phone: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: string, description: Signed as in Balance.}
+        lastEntry: {type: string, format: date, description: The date of the newest entry in that currency.}
     LedgerEntry:
       type: object
       required: [id, kind, amount, currency, date, reversed, createdAt]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        kind: {type: string, enum: [CHARGE, PAYMENT, REFUND]}
         amount: {type: string}
         currency: {$ref: '#/components/schemas/Currency'}
         date: {type: string, format: date}

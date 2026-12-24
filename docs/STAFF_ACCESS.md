@@ -62,6 +62,7 @@ owner confirms them (DECISIONS, pending 13). The server side is built; see
 | `FILES_WRITE` | Upload attachments |
 | `FINANCE_READ` | See fees, balances, the ledger, and money in statistics |
 | `FINANCE_WRITE` | Record payments, charges, and reversals |
+| `FINANCE_REFUND` | Hand money back to a patient (D95), and undo a refund. In no template |
 | `STATISTICS_READ` | See counts of appointments, visits, and patients |
 | `ASSISTANT_USE` | Use the assistant; its answers still obey the other keys |
 | `STAFF_MANAGE` | Add staff and edit their permissions |
@@ -80,7 +81,7 @@ The clinic's doctor holds every key. A new secretary starts with:
 | `MEDICAL_READ`, `VISITS_READ`, `FILES_READ` | yes |
 | `MEDICAL_WRITE`, `VISITS_WRITE`, `FILES_WRITE` | no |
 | `PRESCRIPTIONS_READ`, `PRESCRIPTIONS_WRITE` | no (the NURSE template holds `PRESCRIPTIONS_READ`; the doctor grants more per person, C4) |
-| `FINANCE_READ`, `FINANCE_WRITE` | no |
+| `FINANCE_READ`, `FINANCE_WRITE`, `FINANCE_REFUND` | no |
 | `STATISTICS_READ`, `ASSISTANT_USE` | yes |
 | `STAFF_MANAGE` | no |
 

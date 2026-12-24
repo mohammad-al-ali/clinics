@@ -29,6 +29,10 @@ class PatientSearch extends StatefulWidget {
   State<PatientSearch> createState() => _PatientSearchState();
 }
 
+/// Raised by a search button on another tab, after it switches to المرضى: the search field takes the focus.
+final patientSearchFocus = ValueNotifier<int>(0);
+int _focusSeen = 0;
+
 class _PatientSearchState extends State<PatientSearch> {
   late final queryField = TextEditingController(text: widget.initialQuery);
   late String query = widget.initialQuery;
@@ -45,6 +49,16 @@ class _PatientSearchState extends State<PatientSearch> {
     super.initState();
     load();
     focus.addListener(() { if (mounted) setState(() {}); });
+    patientSearchFocus.addListener(_takeFocus);
+    // The tab may be built only now, after the button that asked for the focus was pressed.
+    if (patientSearchFocus.value != _focusSeen) _takeFocus();
+  }
+
+  /// The search buttons of the other tabs put the cursor in the field, so the doctor types at once.
+  void _takeFocus() {
+    if (!widget.asTab || !mounted) return;
+    _focusSeen = patientSearchFocus.value;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) focus.requestFocus(); });
   }
 
   void load() { results = Future.sync(() => widget.store.search(query, page: page)); }
@@ -56,7 +70,13 @@ class _PatientSearchState extends State<PatientSearch> {
   }
 
   @override
-  void dispose() { debounce?.cancel(); queryField.dispose(); focus.dispose(); super.dispose(); }
+  void dispose() {
+    patientSearchFocus.removeListener(_takeFocus);
+    debounce?.cancel();
+    queryField.dispose();
+    focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

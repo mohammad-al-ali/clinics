@@ -926,6 +926,83 @@ class StringsAr extends Strings {
   String get tagReversed => 'معكوس';
 
   @override
+  String get accountAdjust => 'تعديل الحساب';
+
+  @override
+  String get adjustChargeHint => 'مبلغ إضافي على المريض';
+
+  @override
+  String get adjustRefundHint => 'إعادة نقود إلى المريض';
+
+  @override
+  String payFullRemaining(String amount) {
+    return 'كامل المتبقي: $amount';
+  }
+
+  @override
+  String get visitPaidNow => 'المدفوع الآن (اختياري)';
+
+  @override
+  String get visitPaidFee => 'دفع الأجر كاملًا';
+
+  @override
+  String get visitPaidInvalid =>
+      'المدفوع: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String confirmVisitPaid(String amount) {
+    return 'وستُسجَّل دفعة $amount.';
+  }
+
+  @override
+  String get visitPaymentFailed =>
+      'حُفظت الزيارة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.';
+
+  @override
+  String get refundAction => 'إرجاع مبلغ';
+
+  @override
+  String get refundAdded => 'سُجّل إرجاع المبلغ';
+
+  @override
+  String get refundReason => 'السبب (مطلوب)';
+
+  @override
+  String get refundReasonRequired => 'اكتب سبب إرجاع المبلغ.';
+
+  @override
+  String get confirmRefundTitle => 'تأكيد إرجاع المبلغ؟';
+
+  @override
+  String get balancesTitle => 'الأرصدة';
+
+  @override
+  String get balancesRowHint => 'من عليه مال للعيادة ومن له رصيد عندها';
+
+  @override
+  String get balancesOwes => 'عليهم';
+
+  @override
+  String get balancesCredit => 'لهم رصيد';
+
+  @override
+  String get balancesNoneOwes => 'لا أحد عليه مال';
+
+  @override
+  String get balancesNoneCredit => 'لا أحد له رصيد';
+
+  @override
+  String get balancesLoadFailed => 'تعذّر تحميل الأرصدة.';
+
+  @override
+  String get balancesTotal => 'الإجمالي';
+
+  @override
+  String balancesLastEntry(String date) {
+    return 'آخر قيد: $date';
+  }
+
+  @override
   String get tagVisitFee => 'أجر زيارة';
 
   @override
@@ -1552,7 +1629,7 @@ class StringsAr extends Strings {
 
   @override
   String diagSuggestRow(String code, String proposed, String current) {
-    return 'السن $code: $proposed ← الحالة الحالية: $current';
+    return 'السن $code: $proposed (الحالة الحالية: $current)';
   }
 
   @override
@@ -1900,8 +1977,7 @@ class StringsAr extends Strings {
   String get rxMedicinesTitle => 'الأدوية';
 
   @override
-  String get betaWarning =>
-      'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين';
+  String get betaWarning => 'نسخة تجريبية: لا تُدخل بيانات مرضى حقيقيين';
 
   @override
   String get trialDaysOne => 'متبقٍّ يوم واحد من الفترة التجريبية';

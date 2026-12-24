@@ -19,10 +19,12 @@ import 'ui.dart';
 /// Opens the visit form: a dialog on wide windows, a page on phones. Refreshes lists after a save.
 ///
 /// With a [tooth] (FDI code), as from the tooth chart, the procedures added in the form start on that tooth.
+/// With a [session], the visit is a session of that treatment of the plan (D97).
 Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Patient patient,
-    {AssistantDraft? draft, String? tooth}) async {
+    {AssistantDraft? draft, String? tooth, PlanItem? session}) async {
   final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
-  final page = VisitPage(store: store, patient: patient, draft: draft, tooth: tooth, inDialog: wide);
+  final page = VisitPage(store: store, patient: patient, draft: draft, tooth: tooth ?? session?.tooth,
+      session: session, inDialog: wide);
   final saved = wide
       ? await showDialog<DentalVisit>(context: context, barrierDismissible: false, builder: (_) => Dialog(
           clipBehavior: Clip.antiAlias,
@@ -43,8 +45,11 @@ class _Row {
 }
 
 class VisitPage extends StatefulWidget {
-  const VisitPage({super.key, required this.store, required this.patient, this.draft, this.tooth,
+  const VisitPage({super.key, required this.store, required this.patient, this.draft, this.tooth, this.session,
     this.inDialog = false});
+
+  /// The treatment of the plan this visit is a session of: its work and its share of the cost are filled in.
+  final PlanItem? session;
 
   final ClinicStore store;
   final Patient patient;
@@ -65,6 +70,9 @@ class _VisitPageState extends State<VisitPage> {
   final notes = TextEditingController();
   final custom = TextEditingController();
   final fee = TextEditingController();
+
+  /// What the patient paid in this visit, in the fee's currency: saved as a payment right after the visit.
+  final paid = TextEditingController();
   Currency feeCurrency = lastCurrency;
   final suggestions = SuggestedFields();
   late DateTime day = DateUtils.dateOnly(clinicNow(widget.store));
@@ -73,18 +81,78 @@ class _VisitPageState extends State<VisitPage> {
   bool uncertain = false;
   String? error;
 
+  /// True once the doctor typed the paid amount or cleared it: the form then stops following the fee.
+  bool paidTouched = false;
+
+  /// The patient's balances before this visit, when this account may read money: a credit lowers what is asked.
+  Map<Currency, String>? balances;
+
+  bool get _takesMoney => widget.store.can('FINANCE_WRITE');
+
   @override
   void initState() {
     super.initState();
+    final session = widget.session;
+    if (session != null) {
+      rows.add(_Row(session.description, session.tooth));
+      final share = session.nextShare;
+      if (share != null && _takesMoney) {
+        fee.text = share.amount.endsWith('.00') ? share.amount.substring(0, share.amount.length - 3) : share.amount;
+        feeCurrency = share.currency;
+      }
+    }
     final draft = widget.draft;
     if (draft != null) _fill(draft);
+    _followFee();
+    if (_takesMoney && widget.store.can('FINANCE_READ')) _loadBalances();
   }
+
+  Future<void> _loadBalances() async {
+    try {
+      final loaded = await widget.store.balances(widget.patient.id);
+      if (mounted) setState(() { balances = loaded; _followFee(); });
+    } on Exception {
+      // The form works without them: the paid amount then follows the fee alone.
+    }
+  }
+
+  /// What the patient owes before this visit in the fee's currency, in cents; negative when in credit.
+  int get _before => toCents(balances?[feeCurrency] ?? '0.00');
+
+  /// What most patients pay (D97): this visit's fee, less any credit they already have.
+  int? get _usual {
+    final amount = parseAmount(fee.text);
+    if (amount == null) return null;
+    final due = toCents(amount) + (_before < 0 ? _before : 0);
+    return due > 0 ? due : 0;
+  }
+
+  /// Everything the patient would owe after this visit, with the rest of the treatment when it is a session.
+  int? get _everything {
+    final amount = parseAmount(fee.text);
+    if (amount == null) return null;
+    final session = widget.session;
+    final later = session?.estimate?.currency == feeCurrency ? session!.restCents - toCents(amount) : 0;
+    final all = _before + toCents(amount) + (later > 0 ? later : 0);
+    return all > 0 ? all : 0;
+  }
+
+  /// Until the doctor touches it, «المدفوع الآن» is what most patients pay.
+  void _followFee() {
+    if (paidTouched || !_takesMoney) return;
+    final usual = _usual;
+    paid.text = usual == null || usual == 0 ? '' : _plain(fromCents(usual));
+  }
+
+  static String _plain(String amount) =>
+      amount.endsWith('.00') ? amount.substring(0, amount.length - 3) : amount;
 
   @override
   void dispose() {
     notes.dispose();
     custom.dispose();
     fee.dispose();
+    paid.dispose();
     super.dispose();
   }
 
@@ -159,6 +227,11 @@ class _VisitPageState extends State<VisitPage> {
       setState(() => error = context.strings.visitFeeInvalid);
       return;
     }
+    final paidAmount = paid.text.trim().isEmpty ? null : parseAmount(paid.text);
+    if (paid.text.trim().isNotEmpty && paidAmount == null) {
+      setState(() => error = context.strings.visitPaidInvalid);
+      return;
+    }
     final DateTime at;
     try {
       at = store is ApiClinicStore ? store.arrival(day, time.hour, time.minute)
@@ -170,7 +243,8 @@ class _VisitPageState extends State<VisitPage> {
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: Text(dialog.strings.confirmVisitTitle),
       content: Text(dialog.strings.confirmVisitBody
-          + (feeAmount == null ? '' : '\n${dialog.strings.confirmVisitFee(formatMoney(feeAmount, feeCurrency))}')),
+          + (feeAmount == null ? '' : '\n${dialog.strings.confirmVisitFee(formatMoney(feeAmount, feeCurrency))}')
+          + (paidAmount == null ? '' : '\n${dialog.strings.confirmVisitPaid(formatMoney(paidAmount, feeCurrency))}')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.reviewAction)),
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.saveVisit)),
@@ -181,8 +255,18 @@ class _VisitPageState extends State<VisitPage> {
     try {
       final saved = await store.recordVisit(widget.patient.id, occurredAt: at, notes: notes.text,
           procedures: [for (final row in rows) VisitItem(row.description, row.tooth)],
-          fee: feeAmount == null ? null : Money(feeAmount, feeCurrency));
-      if (feeAmount != null) lastCurrency = feeCurrency;
+          fee: feeAmount == null ? null : Money(feeAmount, feeCurrency), planItemId: widget.session?.id);
+      if (feeAmount != null || paidAmount != null) lastCurrency = feeCurrency;
+      if (paidAmount != null) {
+        // The visit is saved whatever happens next: a payment that fails is said, and recorded from the record.
+        final messenger = mounted ? ScaffoldMessenger.of(context) : null;
+        final failed = mounted ? context.strings.visitPaymentFailed : null;
+        try {
+          await store.recordPayment(widget.patient.id, amount: paidAmount, currency: feeCurrency, date: day);
+        } on Exception {
+          if (failed != null) messenger?.showSnackBar(SnackBar(content: Text(failed)));
+        }
+      }
       if (mounted) Navigator.pop(context, saved);
     } on Exception catch (failure) {
       if (!mounted) return;
@@ -219,6 +303,20 @@ class _VisitPageState extends State<VisitPage> {
               leading: HeaderButton(icon: widget.inDialog ? Icons.close_rounded : Icons.arrow_back_rounded,
                   tooltip: widget.inDialog ? strings.close : strings.back, onTap: () => Navigator.maybePop(context))),
           children: [
+            if (widget.session case final session?) Padding(padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                decoration: floating(g, radius: 18, color: g.brandSoft),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(children: [
+                  Icon(Icons.fact_check_rounded, size: 20, color: g.brandStrong),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(
+                      'المراجعة ${session.visitsDone + 1} من '
+                      '${session.plannedVisits > session.visitsDone ? session.plannedVisits : session.visitsDone + 1}'
+                      ' · ${session.description}${session.tooth == null ? '' : ' · السن ${session.tooth}'}',
+                      style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.4))),
+                ]),
+              )),
             Row(children: [
               Expanded(flex: 3, child: _WhenPill(icon: Icons.calendar_today_rounded, text: fullDate(day),
                   onTap: saving ? null : pickDay)),
@@ -280,10 +378,40 @@ class _VisitPageState extends State<VisitPage> {
               const SizedBox(height: 16),
               TextField(controller: fee, enabled: !saving, textDirection: TextDirection.ltr,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(_followFee),
                   decoration: InputDecoration(labelText: strings.visitFee, suffixText: feeCurrency.symbol)),
               if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
               const SizedBox(height: 10),
-              CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() => feeCurrency = value)),
+              CurrencyChoice(value: feeCurrency, enabled: !saving, onChanged: (value) => setState(() { feeCurrency = value; _followFee(); })),
+              if (widget.store.can('FINANCE_WRITE')) ...[
+                const SizedBox(height: 16),
+                TextField(controller: paid, enabled: !saving, textDirection: TextDirection.ltr,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() => paidTouched = true),
+                    decoration: InputDecoration(labelText: strings.visitPaidNow, suffixText: feeCurrency.symbol)),
+                // The usual payment is already filled in; these cover the patient who pays it all or nothing now.
+                Wrap(spacing: 4, children: [
+                  if (_usual case final usual? when usual > 0 && toCents(parseAmount(paid.text) ?? '0.00') != usual)
+                    TextButton.icon(icon: const Icon(Icons.done_rounded, size: 18),
+                        label: Text('حصة المراجعة: ${formatMoney(fromCents(usual), feeCurrency)}'),
+                        onPressed: saving ? null : () => setState(() {
+                          paidTouched = true; paid.text = _plain(fromCents(usual));
+                        })),
+                  if (_everything case final all? when all > (_usual ?? 0)
+                      && toCents(parseAmount(paid.text) ?? '0.00') != all)
+                    TextButton.icon(icon: const Icon(Icons.done_all_rounded, size: 18),
+                        label: Text('كامل المتبقي: ${formatMoney(fromCents(all), feeCurrency)}'),
+                        onPressed: saving ? null : () => setState(() {
+                          paidTouched = true; paid.text = _plain(fromCents(all));
+                        })),
+                  if (paid.text.trim().isNotEmpty) TextButton.icon(icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('لم يدفع الآن'),
+                      onPressed: saving ? null : () => setState(() { paidTouched = true; paid.clear(); })),
+                ]),
+                if (_usual == 0 && parseAmount(fee.text) != null && paid.text.trim().isEmpty && !paidTouched)
+                  Padding(padding: const EdgeInsetsDirectional.only(start: 12, bottom: 4),
+                      child: Text('مسدَّد من رصيد المريض السابق.', style: TextStyle(color: g.ink2, fontSize: 14))),
+              ],
             ]),
             const SizedBox(height: 12),
           ],

@@ -8,6 +8,7 @@ import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'money.dart';
 import 'pickers.dart';
@@ -19,9 +20,10 @@ Currency lastCurrency = Currency.syp;
 
 /// Opens the payment form (or the «إضافة مستحق» form): a dialog on wide windows, a page on phones.
 Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Patient patient,
-    {bool charge = false, AssistantDraft? draft}) async {
+    {bool charge = false, bool refund = false, AssistantDraft? draft}) async {
   final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
-  final page = PaymentPage(store: store, patient: patient, charge: charge, draft: draft, inDialog: wide);
+  final page = PaymentPage(store: store, patient: patient, charge: charge, refund: refund, draft: draft,
+      inDialog: wide);
   final saved = wide
       ? await showDialog<LedgerEntry>(context: context, barrierDismissible: false, builder: (_) => Dialog(
           clipBehavior: Clip.antiAlias,
@@ -32,7 +34,8 @@ Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Pa
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(charge ? context.strings.chargeAdded : context.strings.paymentAdded)));
+      content: Text(refund ? context.strings.refundAdded
+          : charge ? context.strings.chargeAdded : context.strings.paymentAdded)));
   return saved;
 }
 
@@ -58,14 +61,17 @@ class CurrencyChoice extends StatelessWidget {
 }
 
 class PaymentPage extends StatefulWidget {
-  const PaymentPage({super.key, required this.store, required this.patient, this.charge = false, this.draft,
-    this.inDialog = false});
+  const PaymentPage({super.key, required this.store, required this.patient, this.charge = false, this.refund = false,
+    this.draft, this.inDialog = false});
 
   final ClinicStore store;
   final Patient patient;
 
   /// «إضافة مستحق»: an amount the patient owes, with no payment method.
   final bool charge;
+
+  /// «إرجاع مبلغ» (D95): money handed back in cash, with no method to choose and a required reason.
+  final bool refund;
   final AssistantDraft? draft;
   final bool inDialog;
 
@@ -140,12 +146,25 @@ class _PaymentPageState extends State<PaymentPage> {
 
   String? get parsed => parseAmount(amount.text);
 
+  /// What the patient still owes in the chosen currency, for a payment only; null when nothing is owed.
+  String? get _remaining {
+    if (widget.charge || widget.refund) return null;
+    final owed = balances[currency];
+    return owed != null && toCents(owed) > 0 ? owed : null;
+  }
+
+  /// The entry raises what the patient owes: a charge, or money handed back.
+  bool get _raises => widget.charge || widget.refund;
+
+  String _title(Strings strings) => widget.refund ? strings.refundAction
+      : widget.charge ? strings.addChargeAction : strings.recordPayment;
+
   /// «الرصيد بعد الدفعة» in the chosen currency, from the balance loaded with the form.
   String? get afterText {
     final value = parsed;
     final before = balances[currency];
     if (value == null || before == null) return null;
-    final after = toCents(before) + (widget.charge ? 1 : -1) * toCents(value);
+    final after = toCents(before) + (_raises ? 1 : -1) * toCents(value);
     return balanceText(fromCents(after), currency);
   }
 
@@ -161,9 +180,14 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() => error = context.strings.amountInvalid);
       return;
     }
+    if (widget.refund && note.text.trim().isEmpty) {
+      setState(() => error = context.strings.refundReasonRequired);
+      return;
+    }
     final label = formatMoney(value, currency);
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(widget.charge ? dialog.strings.confirmChargeTitle : dialog.strings.confirmPaymentTitle),
+      title: Text(widget.refund ? dialog.strings.confirmRefundTitle
+          : widget.charge ? dialog.strings.confirmChargeTitle : dialog.strings.confirmPaymentTitle),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.patient.name),
         Text(label, textDirection: TextDirection.ltr,
@@ -180,7 +204,10 @@ class _PaymentPageState extends State<PaymentPage> {
     if (confirm != true || !mounted) return;
     setState(() { saving = true; error = null; });
     try {
-      final saved = widget.charge
+      final saved = widget.refund
+          ? await widget.store.refundPatient(widget.patient.id, amount: value, currency: currency, date: day,
+              reason: note.text)
+          : widget.charge
           ? await widget.store.addCharge(widget.patient.id, amount: value, currency: currency, date: day, note: note.text)
           : await widget.store.recordPayment(widget.patient.id, amount: value, currency: currency, method: method,
               date: day, note: note.text);
@@ -222,7 +249,7 @@ class _PaymentPageState extends State<PaymentPage> {
         body: HeaderPage(
           maxWidth: 560,
           header: HeaderBar(
-            title: widget.charge ? strings.addChargeAction : strings.recordPayment, subtitle: widget.patient.name,
+            title: _title(strings), subtitle: widget.patient.name,
             leading: HeaderButton(icon: widget.inDialog ? Icons.close_rounded : Icons.arrow_back_rounded,
                 tooltip: widget.inDialog ? strings.close : strings.back, onTap: () => Navigator.maybePop(context)),
           ),
@@ -243,12 +270,21 @@ class _PaymentPageState extends State<PaymentPage> {
                 suggestions.edited(AssistantField.currency);
               })),
               if (suggestions.hint(AssistantField.currency) case final hint?) SuggestionHint(hint),
+              // A payment is usually the whole of what is left: one tap fills it.
+              if (_remaining case final remaining? when amount.text.trim().isEmpty) Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: PillButton(strings.payFullRemaining(formatMoney(remaining, currency)),
+                    icon: Icons.done_all_rounded, height: 48,
+                    onTap: saving ? null : () => setState(() => amount.text = remaining.endsWith('.00')
+                        ? remaining.substring(0, remaining.length - 3) : remaining)),
+              ),
               if (after != null) Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Notice(widget.charge ? strings.balanceAfterCharge(after) : strings.balanceAfterPayment(after)),
+                child: Notice(widget.refund ? strings.balanceAfterThat(after)
+                    : widget.charge ? strings.balanceAfterCharge(after) : strings.balanceAfterPayment(after)),
               ),
             ]),
-            if (!widget.charge) ...[
+            if (!widget.charge && !widget.refund) ...[
               const SizedBox(height: 12),
               card([
                 heading(strings.paymentMethodLabel),
@@ -274,7 +310,9 @@ class _PaymentPageState extends State<PaymentPage> {
               )),
               const SizedBox(height: 12),
               TextField(controller: note, enabled: !saving, maxLength: 200,
-                  decoration: InputDecoration(labelText: strings.paymentNoteOptional)),
+                  onChanged: (_) { if (error != null) setState(() => error = null); },
+                  decoration: InputDecoration(labelText: widget.refund
+                      ? strings.refundReason : strings.paymentNoteOptional)),
             ]),
             const SizedBox(height: 12),
           ],
@@ -340,7 +378,8 @@ class _AccountCardState extends State<AccountCard> {
   Future<void> reverse(LedgerEntry entry) async {
     final reason = TextEditingController();
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(entry.isPayment ? dialog.strings.reversePaymentTitle : dialog.strings.reverseChargeTitle),
+      title: Text(entry.kind == LedgerKind.refund ? dialog.strings.reverseEntry
+          : entry.isPayment ? dialog.strings.reversePaymentTitle : dialog.strings.reverseChargeTitle),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -368,18 +407,42 @@ class _AccountCardState extends State<AccountCard> {
     clinicDataRevision.value++;
   }
 
+  /// The rarer changes to an account, each with a line saying what it does.
+  Future<void> adjust() async {
+    final store = widget.store;
+    final pick = await showModalBottomSheet<bool>(context: context, showDragHandle: true,
+        builder: (sheet) => SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(sheet.strings.accountAdjust,
+                style: TextStyle(color: sheet.glass.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+            if (store.can('FINANCE_WRITE')) SettingRow(icon: Icons.add_rounded, tone: GlassTone.warn,
+                title: sheet.strings.addChargeAction, subtitle: sheet.strings.adjustChargeHint,
+                onTap: () => Navigator.pop(sheet, false)),
+            if (store.can('FINANCE_REFUND')) SettingRow(icon: Icons.reply_rounded,
+                title: sheet.strings.refundAction, subtitle: sheet.strings.adjustRefundHint,
+                onTap: () => Navigator.pop(sheet, true)),
+          ]),
+        )));
+    if (pick == null || !mounted) return;
+    await openPaymentForm(context, store, widget.patient, charge: !pick, refund: pick);
+  }
+
   Widget row(LedgerEntry entry) {
     final g = context.glass;
     final strings = context.strings;
     final settled = entry.reversed || entry.isReversal;
-    final color = entry.isPayment ? g.ok : g.ink;
+    final lowers = entry.kind.lowers;
+    final color = lowers ? g.ok : g.ink;
+    final mayReverse = widget.store.can('FINANCE_WRITE') &&
+        (entry.kind != LedgerKind.refund || widget.store.can('FINANCE_REFUND'));
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Container(
         decoration: floating(g, radius: 22), padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
         child: Row(children: [
-          IconBubble(entry.isPayment ? Icons.south_west_rounded : Icons.north_east_rounded, size: 40,
-              tone: settled ? GlassTone.neutral : entry.isPayment ? GlassTone.ok : GlassTone.warn),
+          IconBubble(entry.kind == LedgerKind.refund ? Icons.reply_rounded
+              : lowers ? Icons.south_west_rounded : Icons.north_east_rounded, size: 40, tone: settled ? GlassTone.neutral : lowers ? GlassTone.ok : GlassTone.warn),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -395,7 +458,7 @@ class _AccountCardState extends State<AccountCard> {
           Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: settled ? g.ink2 : color,
                   decoration: entry.reversed ? TextDecoration.lineThrough : null)),
-          if (widget.store.can('FINANCE_WRITE') && !entry.isReversal && !entry.reversed) IconButton(
+          if (mayReverse && !entry.isReversal && !entry.reversed) IconButton(
             tooltip: strings.reverseEntry, icon: Icon(Icons.undo_rounded, size: 20, color: g.ink2),
             onPressed: () => reverse(entry))
           else const SizedBox(width: 48),
@@ -426,9 +489,12 @@ class _AccountCardState extends State<AccountCard> {
               Expanded(child: _BalanceTile(currency: currency, amount: balances[currency] ?? '0.00')),
             ],
           ]),
-          if (widget.store.can('FINANCE_WRITE')) Padding(padding: const EdgeInsets.only(top: 12),
-            child: PillButton(strings.addChargeAction, icon: Icons.add_rounded, height: 50,
-                onTap: () => openPaymentForm(context, widget.store, widget.patient, charge: true))),
+          // The record's header already has the one clear action, «تسجيل دفعة»; everything rarer sits behind
+          // «تعديل الحساب».
+          if (widget.store.can('FINANCE_WRITE') || widget.store.can('FINANCE_REFUND')) Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(onPressed: adjust, icon: const Icon(Icons.tune_rounded, size: 18),
+                label: Text(strings.accountAdjust))),
           if (entries.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
               child: StateCard(icon: Icons.receipt_long_rounded, title: strings.noEntriesYet)),
           for (final entry in shown) row(entry),

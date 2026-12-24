@@ -285,14 +285,108 @@ class Money {
   Map<String, Object> toJson() => {'amount': amount, 'currency': currency.wire};
 }
 
+/// Where a treatment of the plan stands. A finished or cancelled one is closed and leaves the open list.
+enum PlanStatus {
+  proposed('PROPOSED', 'مقترح'),
+  accepted('ACCEPTED', 'متفق عليه'),
+  inProgress('IN_PROGRESS', 'جارٍ'),
+  done('DONE', 'انتهى'),
+  declined('DECLINED', 'ملغى');
+
+  const PlanStatus(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  bool get open => this != done && this != declined;
+
+  static PlanStatus parse(Object? wire) =>
+      values.firstWhere((status) => status.wire == wire, orElse: () => proposed);
+}
+
+/// One treatment of a patient's plan (D97): what is done, the agreed cost, and how many sessions («مراجعات») it is
+/// expected to take. The sessions done and the amounts are worked out by the server from the visits recorded as
+/// sessions of it; the money fields are null for an account that may not read money.
+class PlanItem {
+  const PlanItem({required this.id, required this.description, this.tooth, this.procedure,
+    this.status = PlanStatus.accepted, this.estimate, this.note, this.sortOrder = 0, this.visitId, this.version = 0,
+    this.plannedVisits = 1, this.visitsDone = 0, this.charged, this.nextShare});
+
+  factory PlanItem.fromJson(Map<dynamic, dynamic> item) {
+    Money? money(Object? value) => value is Map
+        ? Money(value['amount'] as String, Currency.parse(value['currency']) ?? Currency.syp) : null;
+    return PlanItem(id: item['id'] as String, description: item['description'] as String,
+        tooth: item['tooth'] as String?, procedure: item['procedure'] as String?,
+        status: PlanStatus.parse(item['status']), estimate: money(item['estimate']), note: item['note'] as String?,
+        sortOrder: item['sortOrder'] as int? ?? 0, visitId: item['visitId'] as String?,
+        version: item['version'] as int? ?? 0, plannedVisits: item['plannedVisits'] as int? ?? 1,
+        visitsDone: item['visitsDone'] as int? ?? 0, charged: money(item['charged']),
+        nextShare: money(item['nextShare']));
+  }
+
+  final String id;
+  final String description;
+  final String? tooth;
+
+  /// The procedure's code as the server has it, kept so a save does not clear it.
+  final String? procedure;
+  final PlanStatus status;
+
+  /// The agreed cost of the whole treatment.
+  final Money? estimate;
+  final String? note;
+  final int sortOrder;
+  final String? visitId;
+
+  /// 0 for an item the server does not have yet, then the version last read.
+  final int version;
+  final int plannedVisits;
+  final int visitsDone;
+
+  /// What the sessions so far charged.
+  final Money? charged;
+
+  /// What the next session would charge to spread the rest evenly; null when nothing is left.
+  final Money? nextShare;
+
+  /// The cost not charged yet, in cents; 0 without a cost.
+  int get restCents {
+    if (estimate == null) return 0;
+    final rest = toCents(estimate!.amount) - toCents(charged?.amount ?? '0.00');
+    return rest > 0 ? rest : 0;
+  }
+
+  PlanItem copyWith({String? description, String? tooth, PlanStatus? status, Money? estimate, bool clearEstimate = false,
+      int? plannedVisits}) => PlanItem(id: id, description: description ?? this.description,
+      tooth: tooth ?? this.tooth, procedure: procedure, status: status ?? this.status,
+      estimate: clearEstimate ? null : estimate ?? this.estimate, note: note, sortOrder: sortOrder, visitId: visitId,
+      version: version, plannedVisits: plannedVisits ?? this.plannedVisits, visitsDone: visitsDone, charged: charged,
+      nextShare: nextShare);
+
+  /// The whole item, which a save replaces.
+  Map<String, Object?> toJson() => {
+    if (tooth != null) 'tooth': tooth,
+    if (procedure != null) 'procedure': procedure,
+    'description': description,
+    'status': status.wire,
+    if (estimate != null) 'estimate': estimate!.toJson(),
+    if (note != null) 'note': note,
+    'sortOrder': sortOrder,
+    if (visitId != null) 'visitId': visitId,
+    'version': version,
+    'plannedVisits': plannedVisits,
+  };
+}
+
 /// One line of a patient's account. Entries are append-only: a mistake is corrected by a reversal.
 class LedgerEntry {
-  const LedgerEntry({required this.id, required this.isPayment, required this.amount, required this.currency,
-    required this.date, this.method, this.visitId, this.reversesId, this.reversed = false, this.note});
+  const LedgerEntry({required this.id, required bool isPayment, LedgerKind? kind, required this.amount,
+    required this.currency, required this.date, this.method, this.visitId, this.reversesId, this.reversed = false,
+    this.note}) : kind = kind ?? (isPayment ? LedgerKind.payment : LedgerKind.charge);
 
   factory LedgerEntry.fromJson(Map json) => LedgerEntry(
     id: json['id'] as String,
     isPayment: json['kind'] == 'PAYMENT',
+    kind: LedgerKind.parse(json['kind']),
     amount: json['amount'] as String,
     currency: Currency.parse(json['currency']) ?? Currency.syp,
     date: DateTime.parse(json['date'] as String),
@@ -304,7 +398,10 @@ class LedgerEntry {
   );
 
   final String id;
-  final bool isPayment;
+  final LedgerKind kind;
+
+  /// Money the patient paid.
+  bool get isPayment => kind == LedgerKind.payment;
   final String amount;
   final Currency currency;
   final DateTime date;
@@ -320,13 +417,62 @@ class LedgerEntry {
 
   bool get isReversal => reversesId != null;
 
-  /// What it does to the balance: charges and reversed payments add, payments and reversed charges subtract.
-  int get effectCents => (isPayment ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
+  /// What it does to the balance: a charge and a refund add, a payment subtracts, and a reversal
+  /// does the opposite of the entry it reverses.
+  int get effectCents => (kind.lowers ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
 
-  String get title => isReversal ? 'عكس ${isPayment ? 'دفعة' : 'مستحق'}' : isPayment ? 'دفعة' : 'مستحق';
+  String get title => isReversal ? 'عكس ${kind.label}' : kind.label;
 
-  LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, amount: amount, currency: currency,
-      date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true, note: note);
+  LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, kind: kind, amount: amount,
+      currency: currency, date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true,
+      note: note);
+}
+
+/// The kinds of account entry. A refund is money handed back (D95): it needs a written reason.
+enum LedgerKind {
+  charge('CHARGE', 'مستحق', lowers: false),
+  payment('PAYMENT', 'دفعة', lowers: true),
+  refund('REFUND', 'إرجاع مبلغ', lowers: false);
+
+  const LedgerKind(this.wire, this.label, {required this.lowers});
+  final String wire;
+  final String label;
+
+  /// It lowers what the patient owes.
+  final bool lowers;
+
+  /// A kind this version does not know is read as a charge, as before.
+  static LedgerKind parse(Object? wire) =>
+      values.firstWhere((kind) => kind.wire == wire, orElse: () => LedgerKind.charge);
+}
+
+/// One patient's balance in one currency, in the list of who owes whom. The amount is signed: positive owes.
+class PatientBalance {
+  const PatientBalance({required this.patientId, required this.name, this.phone, required this.currency,
+    required this.amount, required this.lastEntry});
+
+  factory PatientBalance.fromJson(Map json) => PatientBalance(
+    patientId: json['patientId'] as String,
+    name: json['name'] as String,
+    phone: json['phone'] as String?,
+    currency: Currency.parse(json['currency']) ?? Currency.syp,
+    amount: json['amount'] as String,
+    lastEntry: DateTime.parse(json['lastEntry'] as String),
+  );
+
+  final String patientId;
+  final String name;
+  final String? phone;
+  final Currency currency;
+  final String amount;
+  final DateTime lastEntry;
+}
+
+/// The totals of one side per currency, and the patients behind them, largest first.
+class Outstanding {
+  const Outstanding({required this.totals, required this.patients});
+  final Map<Currency, String> totals;
+  final List<PatientBalance> patients;
 }
 
 /// One performed procedure: what was done and, optionally, the FDI tooth.
@@ -439,7 +585,8 @@ class ToothChange {
 /// doctor's own and never granted.
 const grantablePermissions = [
   'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ', 'MEDICAL_WRITE',
-  'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ',
+  'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'FINANCE_REFUND',
+  'STATISTICS_READ',
   'ASSISTANT_USE',
 ];
 
@@ -626,7 +773,7 @@ abstract interface class ClinicStore {
   /// Saves a completed visit. Never retried automatically: another call records another visit.
   /// A [fee] adds a charge to the account in the same save.
   FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes, Money? fee});
+      List<VisitItem> procedures = const [], String? notes, Money? fee, String? planItemId});
 
   /// Counts over [from]..[to], inclusive clinic-local days, at most 93.
   FutureOr<ClinicActivity> activity(DateTime from, DateTime to);
@@ -641,6 +788,12 @@ abstract interface class ClinicStore {
   /// Owed minus paid for each currency, as the server's amount text. Positive: the patient owes.
   FutureOr<Map<Currency, String>> balances(String patientId);
 
+  /// The patient's treatment plan in order (D97). Needs VISITS_READ; the amounts come only with FINANCE_READ.
+  FutureOr<List<PlanItem>> treatmentPlan(String patientId);
+
+  /// Creates the item (version 0) or replaces it. Needs VISITS_WRITE; the cost needs FINANCE_WRITE.
+  FutureOr<PlanItem> savePlanItem(String patientId, PlanItem item);
+
   /// Newest first, reversals included.
   FutureOr<List<LedgerEntry>> ledger(String patientId, {int page = 0});
 
@@ -650,6 +803,13 @@ abstract interface class ClinicStore {
   FutureOr<LedgerEntry> addCharge(String patientId, {required String amount, required Currency currency,
       DateTime? date, String? note});
   FutureOr<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason});
+
+  /// Money handed back to the patient in cash (D95). The reason is required.
+  FutureOr<LedgerEntry> refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason});
+
+  /// Who owes the clinic, or with [credit] whom the clinic owes, largest first.
+  FutureOr<Outstanding> outstanding({bool credit = false});
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
@@ -1202,8 +1362,10 @@ class DemoClinicStore implements ClinicStore {
     final collected = {for (final currency in Currency.values) currency: 0};
     for (final entries in _ledgers.values) {
       for (final entry in entries) {
-        if (entry.isPayment && within(entry.date)) {
-          collected[entry.currency] = collected[entry.currency]! + (entry.isReversal ? -1 : 1) * toCents(entry.amount);
+        // Money that changed hands: payments in, refunds out.
+        if ((entry.isPayment || entry.kind == LedgerKind.refund) && within(entry.date)) {
+          collected[entry.currency] = collected[entry.currency]! +
+              (entry.isPayment ? 1 : -1) * (entry.isReversal ? -1 : 1) * toCents(entry.amount);
         }
       }
     }
@@ -1291,16 +1453,101 @@ class DemoClinicStore implements ClinicStore {
     if (original.isReversal) throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
     if (original.reversed) throw ApiFailure('ALREADY_REVERSED', apiMessage('ALREADY_REVERSED')!);
     entries[index] = original.markReversed();
-    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: original.isPayment, amount: original.amount,
-        currency: original.currency, date: _now, method: original.method, reversesId: original.id,
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: original.isPayment, kind: original.kind,
+        amount: original.amount, currency: original.currency, date: _now, method: original.method,
+        reversesId: original.id, note: _clean(reason)));
+  }
+
+  @override
+  LedgerEntry refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason}) {
+    _checkMoney(amount, date);
+    if (_clean(reason) == null) {
+      throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    }
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: false, kind: LedgerKind.refund,
+        amount: amount, currency: currency, date: date ?? _now, method: PaymentMethod.cash,
         note: _clean(reason)));
+  }
+
+  @override
+  Outstanding outstanding({bool credit = false}) {
+    final totals = {for (final currency in Currency.values) currency: 0};
+    final rows = <PatientBalance>[];
+    for (final patient in _patients) {
+      final entries = _ledgers[patient.id] ?? const <LedgerEntry>[];
+      for (final currency in Currency.values) {
+        final mine = entries.where((entry) => entry.currency == currency).toList();
+        final cents = mine.fold(0, (sum, entry) => sum + entry.effectCents);
+        if (credit ? cents >= 0 : cents <= 0) continue;
+        totals[currency] = totals[currency]! + cents;
+        rows.add(PatientBalance(patientId: patient.id, name: patient.name, phone: patient.phone, currency: currency,
+            amount: fromCents(cents), lastEntry: mine.map((entry) => entry.date).reduce((a, b) => a.isAfter(b) ? a : b)));
+      }
+    }
+    rows.sort((a, b) => toCents(b.amount).abs().compareTo(toCents(a.amount).abs()));
+    return Outstanding(totals: {for (final entry in totals.entries) entry.key: fromCents(entry.value)}, patients: rows);
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();
 
   @override
+  final _plans = <String, List<PlanItem>>{};
+  int _planIds = 0;
+
+  /// The id for a new plan item.
+  String newPlanItemId() => 'plan${++_planIds}';
+
+  @override
+  List<PlanItem> treatmentPlan(String patientId) => List.unmodifiable(_plans[patientId] ?? const <PlanItem>[]);
+
+  @override
+  PlanItem savePlanItem(String patientId, PlanItem item) {
+    final items = _plans[patientId] ??= [];
+    final index = items.indexWhere((stored) => stored.id == item.id);
+    if (index >= 0 && items[index].version != item.version) _refuse('STALE_VERSION');
+    final saved = _priced(PlanItem(id: item.id, description: item.description.trim(), tooth: item.tooth,
+        procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
+        sortOrder: item.sortOrder, visitId: item.visitId, version: item.version + 1,
+        plannedVisits: item.plannedVisits, visitsDone: index >= 0 ? items[index].visitsDone : 0,
+        charged: index >= 0 ? items[index].charged : null));
+    if (index >= 0) { items[index] = saved; } else { items.add(saved); }
+    return saved;
+  }
+
+  /// The item with its next share, worked out as the server does.
+  PlanItem _priced(PlanItem item) {
+    final estimate = item.estimate;
+    if (estimate == null) return item;
+    final charged = toCents(item.charged?.amount ?? '0.00');
+    final rest = toCents(estimate.amount) - charged;
+    final left = (item.plannedVisits - item.visitsDone).clamp(1, 50);
+    final unit = estimate.currency == Currency.syp ? 100 : 1;
+    var share = rest <= 0 ? 0 : (rest / left / unit).round() * unit;
+    if (share <= 0 || share > rest) share = rest;
+    return PlanItem(id: item.id, description: item.description, tooth: item.tooth, procedure: item.procedure,
+        status: item.status, estimate: estimate, note: item.note, sortOrder: item.sortOrder, visitId: item.visitId,
+        version: item.version, plannedVisits: item.plannedVisits, visitsDone: item.visitsDone,
+        charged: Money(fromCents(charged), estimate.currency),
+        nextShare: rest <= 0 ? null : Money(fromCents(share), estimate.currency));
+  }
+
+  @override
   DentalVisit recordVisit(String patientId, {required DateTime occurredAt, List<VisitItem> procedures = const [],
-      String? notes, Money? fee}) {
+      String? notes, Money? fee, String? planItemId}) {
+    if (planItemId != null) {
+      final items = _plans[patientId] ?? [];
+      final index = items.indexWhere((stored) => stored.id == planItemId);
+      if (index < 0) _refuse('HTTP_404');
+      final item = items[index];
+      final same = fee != null && fee.currency == item.estimate?.currency;
+      items[index] = _priced(PlanItem(id: item.id, description: item.description, tooth: item.tooth,
+          procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
+          sortOrder: item.sortOrder, visitId: item.visitId, version: item.version,
+          plannedVisits: item.plannedVisits, visitsDone: item.visitsDone + 1,
+          charged: item.estimate == null ? null : Money(fromCents(toCents(item.charged?.amount ?? '0.00')
+              + (same ? toCents(fee.amount) : 0)), item.estimate!.currency)));
+    }
     final cleanNotes = notes?.trim();
     final items = [for (final item in procedures) if (item.description.trim().isNotEmpty) item];
     if ((cleanNotes == null || cleanNotes.isEmpty) && items.isEmpty) {

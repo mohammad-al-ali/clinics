@@ -509,13 +509,24 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   Future<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes, Money? fee}) async =>
+      List<VisitItem> procedures = const [], String? notes, Money? fee, String? planItemId}) async =>
       DentalVisit.fromJson(await api.request('POST', '/api/patients/$patientId/visits', body: {
+        if (planItemId != null) 'planItemId': planItemId,
         'occurredAt': occurredAt.toUtc().toIso8601String(),
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         if (procedures.isNotEmpty) 'procedures': [for (final item in procedures) item.toJson()],
         if (fee != null) 'fee': fee.toJson(),
       }) as Map, local);
+
+  @override
+  Future<List<PlanItem>> treatmentPlan(String patientId) async {
+    final plan = await api.request('GET', '/api/patients/$patientId/treatment-plan') as Map;
+    return [for (final item in plan['items'] as List) PlanItem.fromJson(item as Map)];
+  }
+
+  @override
+  Future<PlanItem> savePlanItem(String patientId, PlanItem item) async => PlanItem.fromJson(
+      await api.request('PUT', '/api/patients/$patientId/treatment-plan/items/${item.id}', body: item.toJson()) as Map);
 
   @override
   Future<Map<Currency, String>> balances(String patientId) async {
@@ -571,6 +582,28 @@ class ApiClinicStore implements ClinicStore {
         if (date != null) 'date': _day(date),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       });
+
+  @override
+  Future<LedgerEntry> refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason}) =>
+      _entry('/api/patients/$patientId/refunds', {
+        'amount': amount, 'currency': currency.wire,
+        if (date != null) 'date': _day(date),
+        'reason': reason.trim(),
+      });
+
+  @override
+  Future<Outstanding> outstanding({bool credit = false}) async {
+    final body = await api.request('GET', '/api/finance/balances?side=${credit ? 'CREDIT' : 'OWES'}&size=100') as Map;
+    return Outstanding(
+      totals: {
+        for (final currency in Currency.values) currency: '0.00',
+        for (final row in body['totals'] as List)
+          if (Currency.parse((row as Map)['currency']) case final currency?) currency: row['amount'] as String,
+      },
+      patients: [for (final row in body['patients'] as List) PatientBalance.fromJson(row as Map)],
+    );
+  }
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>

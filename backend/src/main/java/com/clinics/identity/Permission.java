@@ -37,6 +37,8 @@ public enum Permission {
     FINANCE_READ,
     /** Record payments, charges, and reversals. */
     FINANCE_WRITE,
+    /** Hand money back to a patient (D95), and undo a refund. In no template: the doctor grants it. */
+    FINANCE_REFUND,
     /** See counts of appointments, visits, and patients. */
     STATISTICS_READ,
     /** Use the assistant; its answers still obey the other keys. */

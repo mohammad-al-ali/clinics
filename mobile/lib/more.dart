@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
+import 'balances.dart';
 import 'kit.dart';
 import 'shell.dart';
 import 'staff.dart';
@@ -30,6 +31,10 @@ class MorePage extends StatelessWidget {
           SettingCard(children: [
             if (store.can('STAFF_MANAGE')) SettingRow(icon: Icons.groups_rounded, title: context.strings.staffTitle,
                 subtitle: context.strings.staffRowHint, onTap: () => open<void>(context, StaffPage(store: store))),
+            if (store.can('FINANCE_READ') && store.can('PATIENTS_READ')) SettingRow(
+                icon: Icons.account_balance_wallet_rounded, tone: GlassTone.warn, title: context.strings.balancesTitle,
+                subtitle: context.strings.balancesRowHint,
+                onTap: () => open<void>(context, BalancesPage(store: store))),
             SettingRow(icon: Icons.bar_chart_rounded, tone: GlassTone.ok, title: context.strings.statsTitle,
                 subtitle: context.strings.statsRowHint,
                 onTap: () => open<void>(context, StatisticsPage(store: store))),

@@ -264,6 +264,17 @@ final class RouteTable {
                 (w, a) -> get_("/api/prescriptions/medicines")));
 
         // ---- Money (D33: never a secretary) ----
+        routes.add(member("POST", "/api/patients/{id}/refunds", 201, DOCTOR, Reach.OBJECT, (w, a) -> {
+            String key = UUID.randomUUID().toString();
+            return () -> {
+                var call = w.json(post("/api/patients/" + w.patient + "/refunds"), Map.of(
+                        "amount", "1", "currency", "USD", "reason", MARK + " reason"));
+                call.header("Idempotency-Key", key);
+                return call;
+            };
+        }));
+        routes.add(member("GET", "/api/finance/balances", 200, D_ACC, Reach.OWN_DATA,
+                (w, a) -> get_("/api/finance/balances")));
         routes.add(member("POST", "/api/patients/{id}/payments", 201, D_ACC, Reach.OBJECT, (w, a) -> money(w, "payments")));
         routes.add(member("POST", "/api/patients/{id}/charges", 201, D_ACC, Reach.OBJECT, (w, a) -> money(w, "charges")));
         routes.add(member("GET", "/api/patients/{id}/ledger", 200, D_ACC, Reach.OBJECT,

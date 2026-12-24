@@ -1803,6 +1803,144 @@ abstract class Strings {
   /// **'معكوس'**
   String get tagReversed;
 
+  /// No description provided for @accountAdjust.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الحساب'**
+  String get accountAdjust;
+
+  /// No description provided for @adjustChargeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبلغ إضافي على المريض'**
+  String get adjustChargeHint;
+
+  /// No description provided for @adjustRefundHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة نقود إلى المريض'**
+  String get adjustRefundHint;
+
+  /// No description provided for @payFullRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'كامل المتبقي: {amount}'**
+  String payFullRemaining(String amount);
+
+  /// No description provided for @visitPaidNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدفوع الآن (اختياري)'**
+  String get visitPaidNow;
+
+  /// No description provided for @visitPaidFee.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفع الأجر كاملًا'**
+  String get visitPaidFee;
+
+  /// No description provided for @visitPaidInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدفوع: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String get visitPaidInvalid;
+
+  /// No description provided for @confirmVisitPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'وستُسجَّل دفعة {amount}.'**
+  String confirmVisitPaid(String amount);
+
+  /// No description provided for @visitPaymentFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت الزيارة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.'**
+  String get visitPaymentFailed;
+
+  /// No description provided for @refundAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع مبلغ'**
+  String get refundAction;
+
+  /// No description provided for @refundAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّل إرجاع المبلغ'**
+  String get refundAdded;
+
+  /// No description provided for @refundReason.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب (مطلوب)'**
+  String get refundReason;
+
+  /// No description provided for @refundReasonRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب سبب إرجاع المبلغ.'**
+  String get refundReasonRequired;
+
+  /// No description provided for @confirmRefundTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد إرجاع المبلغ؟'**
+  String get confirmRefundTitle;
+
+  /// No description provided for @balancesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأرصدة'**
+  String get balancesTitle;
+
+  /// No description provided for @balancesRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'من عليه مال للعيادة ومن له رصيد عندها'**
+  String get balancesRowHint;
+
+  /// No description provided for @balancesOwes.
+  ///
+  /// In ar, this message translates to:
+  /// **'عليهم'**
+  String get balancesOwes;
+
+  /// No description provided for @balancesCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'لهم رصيد'**
+  String get balancesCredit;
+
+  /// No description provided for @balancesNoneOwes.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أحد عليه مال'**
+  String get balancesNoneOwes;
+
+  /// No description provided for @balancesNoneCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أحد له رصيد'**
+  String get balancesNoneCredit;
+
+  /// No description provided for @balancesLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الأرصدة.'**
+  String get balancesLoadFailed;
+
+  /// No description provided for @balancesTotal.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجمالي'**
+  String get balancesTotal;
+
+  /// No description provided for @balancesLastEntry.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر قيد: {date}'**
+  String balancesLastEntry(String date);
+
   /// No description provided for @tagVisitFee.
   ///
   /// In ar, this message translates to:
@@ -2892,7 +3030,7 @@ abstract class Strings {
   /// No description provided for @diagSuggestRow.
   ///
   /// In ar, this message translates to:
-  /// **'السن {code}: {proposed} ← الحالة الحالية: {current}'**
+  /// **'السن {code}: {proposed} (الحالة الحالية: {current})'**
   String diagSuggestRow(String code, String proposed, String current);
 
   /// No description provided for @diagSuggestFrom.
@@ -3456,7 +3594,7 @@ abstract class Strings {
   /// No description provided for @betaWarning.
   ///
   /// In ar, this message translates to:
-  /// **'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين'**
+  /// **'نسخة تجريبية: لا تُدخل بيانات مرضى حقيقيين'**
   String get betaWarning;
 
   /// No description provided for @trialDaysOne.
