@@ -38,7 +38,7 @@ real phone by a person), **READ** (code reading only), **OWNER** (an action only
 5. Each trial clinic has ready fictional data; the registration card shows the warning «هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين»; the doctor sees the days left in the trial. (PHONE) **PASSED 2026-12-24** (build 9 on the permanent link; seed each new clinic with `-WithSampleData`)
 6. A backup failure and a server outage each send the owner an alert that carries no sensitive data; the private backup key and the `.env` exist in a second place. (SERVER, OWNER) **PASSED 2026-12-24** (server alert tested by e-mail; a missed or failed backup uses the same path, not tried separately)
 7. Dependency, secret and vulnerability checks are done and their findings fixed or knowingly accepted. (CI plus READ)
-8. Isolation, permissions and suspension are tested for every route of the contract, diagnosis and treatment plan included. (CI)
+8. Isolation, permissions and suspension are tested for every route of the contract, diagnosis and treatment plan included. (CI) **PASSED 2026-12-24** (`RouteIsolationIntegrationTest`, `pilot` run 51456909159; a route missing from its table fails the build)
 9. Memory under a realistic load is measured on the host; the number of users the 1 GiB host carries is stated from that measurement, not assumed. (SERVER)
 10. Both apps pass a manual run on a real phone against the real server: register or invited sign-up, patient, appointment, visit, payment, tooth chart, diagnosis, prescription, a secretary without finance permission, admin suspend, extend, activate by code, release dry run. (PHONE)
 
