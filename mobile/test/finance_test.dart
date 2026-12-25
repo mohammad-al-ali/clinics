@@ -105,7 +105,9 @@ void main() {
     final store = await pumpApp(tester);
     await openRecord(tester);
     await openMoneyTab(tester);
-    await scrollTo(tester, find.text('إضافة مستحق'));
+    await scrollTo(tester, find.text('تعديل الحساب'));
+    await tester.tap(find.text('تعديل الحساب'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة مستحق'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '1.234');

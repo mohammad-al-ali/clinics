@@ -1491,7 +1491,6 @@ class DemoClinicStore implements ClinicStore {
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();
 
-  @override
   final _plans = <String, List<PlanItem>>{};
   int _planIds = 0;
 
