@@ -19,13 +19,19 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   return store;
 }
 
+/// The page's own scroll: on a narrow record the row of tabs scrolls too, sideways.
+final pageScroll = find.byWidgetPredicate(
+    (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down).first;
+
 Future<void> scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(finder, 200, scrollable: pageScroll);
   await tester.pumpAndSettle();
 }
 
 /// The record shows its parts as tabs; the accounts are on «المال».
 Future<void> openMoneyTab(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('المال'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('المال'));
   await tester.pumpAndSettle();
 }

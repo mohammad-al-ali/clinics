@@ -23,12 +23,18 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   return store;
 }
 
+/// The page's own scroll: on a narrow record the row of tabs scrolls too, sideways.
+final pageScroll = find.byWidgetPredicate(
+    (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down).first;
+
 Future<void> openAddSheet(WidgetTester tester) async {
   await tester.tap(find.text('نور سالم'));
   await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('الملفات'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('الملفات'));
   await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(find.text('إضافة ملف'), 200, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(find.text('إضافة ملف'), 200, scrollable: pageScroll);
   await tester.tap(find.text('إضافة ملف'));
   await tester.pumpAndSettle();
 }
@@ -56,12 +62,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.attachments('1').single.filename, 'أشعة.png');
     expect(store.attachments('1').single.mediaType, 'image/png');
-    await tester.scrollUntilVisible(find.text('أشعة.png'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('أشعة.png'), 200, scrollable: pageScroll);
     expect(find.text('أشعة.png'), findsOneWidget);
 
     attachmentPicker = (source) async => (name: 'ملف.exe', bytes: Uint8List.fromList([1, 2, 3, 4]));
     await tester.ensureVisible(find.text('إضافة ملف'));
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await tester.drag(pageScroll, const Offset(0, -150));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة ملف'));
     await tester.pumpAndSettle();
