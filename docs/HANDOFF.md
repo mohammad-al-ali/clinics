@@ -31,14 +31,17 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
   owner's go-ahead. Also open: the app container runs as root.
 - D93 (archive/delete patients, delete appointments and visits) is for after the beta starts.
 
-## Work of the second session (2026-12-24 and 25): committed, green, not deployed
+## Work of the second session (2026-12-24 and 25): deployed
 
-The owner reviewed the running app and set the next scope by voice (D95, D96). Committed and pushed (a9c3b5f to ed48abd); the `pilot` run 51792101035 is green (server and app tests, analyzer, web
-build), its Deploy job skipped. **Not deployed**: the pilot server still runs the build before this work, and V31 and
-V32 are not applied there. The owner decided on 2026-12-25 that the doctors' trial gets this work; the deploy needs
-the owner's approval, a fresh backup and a restore drill first. Some lines below still say "never run": they describe
-the state before that run. Built on
-`feature/beta-phase5`'s working tree:
+The owner reviewed the running app and set the next scope by voice (D95, D96). Deployed to the pilot server on
+2026-12-25 by the manual `pilot` run 51810282101 (6bac62e, deploy ticked), on the owner's instruction **without a new
+backup or restore drill**. After it: health 200, anonymous `/api/auth/me` 401, app policy 200, and the served web
+client contains the new screens' routes. **Not checked:** the Flyway rows on the host (V31, V32), a sign-in, the
+monitoring check, and a phone. The Android build was not rebuilt: phones still run the previous APK.
+
+The same day the owner asked for the repository to be **public** (GitHub refused to start workflows on the private one:
+billing or spending limit). No key or password was found by a pattern scan of all branches and history first. Lines
+below that say "never run" describe the state before the first green run. Built:
 
 - Refunds: the `REFUND` ledger entry, migration `V31`, the permission `FINANCE_REFUND`,
   `POST /api/patients/{id}/refunds`, and «إرجاع مبلغ» behind «تعديل الحساب» in the record's money tab. A discount entry
