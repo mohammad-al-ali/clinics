@@ -31,9 +31,13 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
   owner's go-ahead. Also open: the app container runs as root.
 - D93 (archive/delete patients, delete appointments and visits) is for after the beta starts.
 
-## Uncommitted work on this computer (2026-12-24, second session)
+## Work of the second session (2026-12-24 and 25): committed, green, not deployed
 
-The owner reviewed the running app and set the next scope by voice (D95, D96). Built and **not committed**, on
+The owner reviewed the running app and set the next scope by voice (D95, D96). Committed and pushed (a9c3b5f to ed48abd); the `pilot` run 51792101035 is green (server and app tests, analyzer, web
+build), its Deploy job skipped. **Not deployed**: the pilot server still runs the build before this work, and V31 and
+V32 are not applied there. The owner decided on 2026-12-25 that the doctors' trial gets this work; the deploy needs
+the owner's approval, a fresh backup and a restore drill first. Some lines below still say "never run": they describe
+the state before that run. Built on
 `feature/beta-phase5`'s working tree:
 
 - Refunds: the `REFUND` ledger entry, migration `V31`, the permission `FINANCE_REFUND`,
