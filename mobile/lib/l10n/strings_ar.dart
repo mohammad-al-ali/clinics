@@ -1977,7 +1977,7 @@ class StringsAr extends Strings {
   String get rxMedicinesTitle => 'الأدوية';
 
   @override
-  String get betaWarning => 'نسخة تجريبية: لا تُدخل بيانات مرضى حقيقيين';
+  String get betaWarning => 'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين';
 
   @override
   String get trialDaysOne => 'متبقٍّ يوم واحد من الفترة التجريبية';

@@ -654,7 +654,7 @@
   "rxLateBody": "صدرت الوصفة، وظهر تنبيه حساسية محتمل للأدوية: {medicines}. راجع السجل الطبي.",
   "@rxLateBody": {"placeholders": {"medicines": {"type": "String"}}},
   "rxMedicinesTitle": "الأدوية",
-  "betaWarning": "نسخة تجريبية: لا تُدخل بيانات مرضى حقيقيين",
+  "betaWarning": "هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين",
   "trialDaysOne": "متبقٍّ يوم واحد من الفترة التجريبية",
   "trialDaysTwo": "متبقٍّ يومان من الفترة التجريبية",
   "trialDaysFew": "متبقٍّ {count} أيام من الفترة التجريبية",

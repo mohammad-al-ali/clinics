@@ -735,8 +735,8 @@ void main() {
     testWidgets('lists what differs from the chart, all ticked, and changes nothing before a tap', (tester) async {
       final store = await completeDraft(tester);
       expect(find.text('تحديث مخطط الأسنان؟'), findsOneWidget);
-      expect(find.text('السن 12: نخر ← الحالة الحالية: لم يُفحص'), findsOneWidget);
-      expect(find.text('السن 16: مكسور ← الحالة الحالية: محشو'), findsOneWidget);
+      expect(find.text('السن 12: نخر (الحالة الحالية: لم يُفحص)'), findsOneWidget);
+      expect(find.text('السن 16: مكسور (الحالة الحالية: محشو)'), findsOneWidget);
       expect(find.textContaining('السن 36:'), findsNothing, reason: 'Tooth 36 is caries in the chart already');
       expect(find.text('تطبيق المحدد (٢)'), findsOneWidget);
       expect(store.toothSaves, isEmpty);
@@ -746,7 +746,7 @@ void main() {
 
     testWidgets('applies only the ticked teeth, each with the version read, and says what worked', (tester) async {
       final store = await completeDraft(tester);
-      await tapText(tester, 'السن 16: مكسور ← الحالة الحالية: محشو');
+      await tapText(tester, 'السن 16: مكسور (الحالة الحالية: محشو)');
       expect(find.text('تطبيق المحدد (١)'), findsOneWidget);
       await tapText(tester, 'تطبيق المحدد (١)');
       expect(store.toothSaves.map((save) => (save.tooth, save.state, save.version)), [('12', ToothState.caries, 0)]);

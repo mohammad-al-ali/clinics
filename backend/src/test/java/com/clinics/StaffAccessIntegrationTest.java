@@ -319,6 +319,13 @@ class StaffAccessIntegrationTest {
                         Map.of("reason", "خطأ"))));
         matrix.put("GET /api/patients/{id}/balance", new Operation(200, WITH_FINANCE,
                 f -> get("/api/patients/" + f.patient() + "/balance").session(f.caller().session())));
+        // Handing money back is the doctor's alone: FINANCE_REFUND is in no template (D95).
+        matrix.put("POST /api/patients/{id}/refunds", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/patients/" + f.patient() + "/refunds"), f,
+                        Map.of("amount", "5", "currency", "USD", "reason", "إرجاع"))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("GET /api/finance/balances", new Operation(200, WITH_FINANCE,
+                f -> get("/api/finance/balances").session(f.caller().session())));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));
