@@ -92,6 +92,7 @@ void main() {
     // The confirmation of the payment floats over the bottom of the page until it times out.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.byTooltip('عكس القيد'));
     await tester.tap(find.byTooltip('عكس القيد'));
     await tester.pumpAndSettle();
     expect(find.textContaining('لن يُحذف شيء'), findsOneWidget);
@@ -182,6 +183,11 @@ void main() {
     await tester.enterText(fee, '75');
     await tester.tap(find.text('دولار'));
     await tester.pumpAndSettle();
+    // The fee is taken as paid now unless the doctor says otherwise (D97).
+    expect(find.widgetWithText(TextField, '75'), findsNWidgets(2), reason: 'the fee and «المدفوع الآن»');
+    await tester.ensureVisible(find.text('لم يدفع الآن'));
+    await tester.tap(find.text('لم يدفع الآن'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ الزيارة'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'سيُضاف أجر 75 $'), findsOneWidget);
@@ -189,5 +195,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.balances('1')[Currency.usd], '75.00');
     expect(store.ledger('1').single.visitId, store.visits('1').single.id);
+  });
+
+  testWidgets('a visit fee is paid in the same visit unless the doctor says otherwise', (tester) async {
+    final store = await pumpApp(tester);
+    await openRecord(tester);
+    await scrollTo(tester, find.text('تسجيل زيارة'));
+    await tester.tap(find.text('تسجيل زيارة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فحص'));
+    await tester.pumpAndSettle();
+    final fee = find.widgetWithText(TextField, 'أجر الزيارة (اختياري)');
+    await tester.ensureVisible(fee);
+    await tester.enterText(fee, '75');
+    await tester.tap(find.text('دولار'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ الزيارة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'وستُسجَّل دفعة 75 $'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.pumpAndSettle();
+    expect(store.balances('1')[Currency.usd], '0.00');
+    expect(store.ledger('1').map((entry) => entry.kind), unorderedEquals([LedgerKind.charge, LedgerKind.payment]));
   });
 }

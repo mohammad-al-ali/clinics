@@ -3594,7 +3594,7 @@ abstract class Strings {
   /// No description provided for @betaWarning.
   ///
   /// In ar, this message translates to:
-  /// **'نسخة تجريبية: لا تُدخل بيانات مرضى حقيقيين'**
+  /// **'هذه نسخة تجريبية، يُمنع إدخال بيانات مرضى حقيقيين'**
   String get betaWarning;
 
   /// No description provided for @trialDaysOne.

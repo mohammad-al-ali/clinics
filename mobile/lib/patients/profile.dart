@@ -228,11 +228,15 @@ class _PatientPageState extends State<PatientPage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(current.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: g.onBrand, fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
-            Text.rich(TextSpan(children: [
-              if (summary.isNotEmpty) TextSpan(text: '$summary · '),
-              // Isolated left to right, so the digits keep their order inside the Arabic line.
-              TextSpan(text: current.phone.isEmpty ? strings.noPhone : '\u2066${current.phone}\u2069'),
-            ]), style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5, height: 1.4)),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5, height: 1.4),
+              child: Wrap(children: [
+                if (summary.isNotEmpty) Text(summary),
+                if (summary.isNotEmpty) const Text(' · '),
+                // Isolated left to right, so the digits keep their order inside the Arabic line.
+                Text(current.phone.isEmpty ? strings.noPhone : '\u2066${current.phone}\u2069'),
+              ]),
+            ),
           ])),
         ]),
       ]),
@@ -434,6 +438,22 @@ class _PartTabsState extends State<_PartTabs> {
         final fits = parts.length * _tabWidth <= box.maxWidth;
         final inView = (box.maxWidth / _tabWidth).floor().clamp(2, parts.length) + 0.5;
         width = fits ? box.maxWidth / parts.length : box.maxWidth / inView;
+        final row = Row(children: [
+          for (final (part, label) in parts) Pressable(
+            radius: 19, selected: part == widget.current, onTap: () => widget.onSelect(part),
+            child: Container(
+              width: width, height: 44, alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: part == widget.current ? g.brand : null,
+                  borderRadius: BorderRadius.circular(19)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
+                  color: part == widget.current ? g.onBrand : g.ink2, fontSize: 15,
+                  fontWeight: FontWeight.w700))),
+            ),
+          ),
+        ]);
+        // Nothing scrolls when every part fits.
+        if (fits) return row;
         // A mouse drags the row too, as a finger does: the web app is also used at phone width.
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false,
@@ -441,21 +461,8 @@ class _PartTabsState extends State<_PartTabs> {
           child: SingleChildScrollView(
             controller: scroll,
             scrollDirection: Axis.horizontal,
-            physics: fits ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
-            child: Row(children: [
-              for (final (part, label) in parts) Pressable(
-                radius: 19, selected: part == widget.current, onTap: () => widget.onSelect(part),
-                child: Container(
-                  width: width, height: 44, alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(color: part == widget.current ? g.brand : null,
-                      borderRadius: BorderRadius.circular(19)),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
-                      color: part == widget.current ? g.onBrand : g.ink2, fontSize: 15,
-                      fontWeight: FontWeight.w700))),
-                ),
-              ),
-            ]),
+            physics: const BouncingScrollPhysics(),
+            child: row,
           ),
         );
       }),

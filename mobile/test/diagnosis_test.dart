@@ -877,17 +877,32 @@ void main() {
       expect(find.text('التشخيص'), findsNothing);
     });
 
-    testWidgets('six tabs stay in one row, all inside the screen, on a phone and on a wide window',
-        (tester) async {
+    testWidgets('the tabs stay in one row: all inside a wide window, and on a phone a row that scrolls and brings '
+        'the chosen tab into view', (tester) async {
       for (final size in const [Size(360, 640), Size(390, 844), Size(1280, 720)]) {
         await openRecord(tester, DemoClinicStore(day), size);
         final labels = ['نظرة عامة', 'الزيارات', 'الأسنان', 'التشخيص', 'المال', 'الملفات'];
         final tops = <double>{};
         for (final label in labels) {
           final box = tester.getRect(find.widgetWithText(Pressable, label).first);
-          expect(box.left, greaterThanOrEqualTo(0), reason: '$label at $size');
-          expect(box.right, lessThanOrEqualTo(size.width), reason: '$label at $size');
+          if (size.width >= 1000) {
+            expect(box.left, greaterThanOrEqualTo(0), reason: '$label at $size');
+            expect(box.right, lessThanOrEqualTo(size.width), reason: '$label at $size');
+          }
           tops.add(box.top.roundToDouble());
+        }
+        if (size.width < 1000) {
+          // The row is wider than the phone, so the last tab in view is cut: that says there are more.
+          final inside = [for (final label in labels) tester.getRect(find.widgetWithText(Pressable, label).first)]
+              .where((box) => box.left >= 0 && box.right <= size.width);
+          expect(inside.length, lessThan(labels.length), reason: 'the row scrolls at $size');
+          await tester.ensureVisible(find.widgetWithText(Pressable, 'التشخيص').first);
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(Pressable, 'التشخيص').first);
+          await tester.pumpAndSettle();
+          final chosen = tester.getRect(find.widgetWithText(Pressable, 'التشخيص').first);
+          expect(chosen.left, greaterThanOrEqualTo(0), reason: 'the chosen tab at $size');
+          expect(chosen.right, lessThanOrEqualTo(size.width), reason: 'the chosen tab at $size');
         }
         expect(tops, hasLength(1), reason: 'one row at $size');
         expect(tester.takeException(), isNull, reason: '$size');
