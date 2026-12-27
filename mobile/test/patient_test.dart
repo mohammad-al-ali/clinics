@@ -152,17 +152,20 @@ void main() {
     await tapText(tester, 'أعرف العمر فقط');
     await tester.enterText(find.widgetWithText(TextFormField, 'العمر بالسنوات'), '34');
     await tapText(tester, 'بيانات إضافية (اختيارية)');
-    await tester.enterText(find.widgetWithText(TextFormField, 'المدينة أو المنطقة'), 'المزة');
+    // The governorate starts as الحسكة; the area is typed, or picked from its list.
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('patient-area')),
+        matching: find.byType(EditableText)), 'المزة');
     await tapText(tester, 'حفظ المريض');
 
     final saved = store.search('سلمى').single;
     expect(saved.sex, Sex.female);
     expect(saved.birthDateEstimated, isTrue);
-    expect(saved.address, 'المزة');
+    expect(saved.address, 'الحسكة، المزة');
+    expect(store.clinicList(ListKind.area), ['المزة'], reason: 'A typed area is offered next time');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('34 سنة تقريبًا · أنثى'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('المزة'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('المزة'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('الحسكة، المزة'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('الحسكة، المزة'), findsOneWidget);
   });
 
   testWidgets('a patient is saved with a name alone', (tester) async {

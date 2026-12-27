@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'clinics.dart' show PaymentLine;
+import 'legal.dart';
 import 'models.dart';
 import 'widgets.dart';
 
@@ -21,6 +22,9 @@ class MorePage extends StatelessWidget {
         ListTile(key: const ValueKey('open-settings'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.tune_rounded), title: Text(t.settings), subtitle: Text(t.settingsHint),
             onTap: () => open(SettingsPage(api: api))),
+        ListTile(key: const ValueKey('open-legal'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.gavel_rounded), title: Text(t.legal), subtitle: Text(t.legalHint),
+            onTap: () => open(LegalPage(api: api))),
         ListTile(key: const ValueKey('open-payments'), contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.payments_rounded), title: Text(t.payments), subtitle: Text(t.paymentsHint),
             onTap: () => open(PaymentsPage(api: api))),
@@ -265,6 +269,7 @@ class AuditPage extends StatelessWidget {
       'RELEASE_REVOKED' => t.auditReleaseRevoked,
       'RELEASE_REQUIREMENT_SET' => t.auditReleaseRequirement,
       'APP_POLICY_CHANGED' => t.auditPolicyChanged,
+      'LEGAL_PUBLISHED' => t.auditLegalPublished,
       _ => action,
     };
   }

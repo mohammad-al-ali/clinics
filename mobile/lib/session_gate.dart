@@ -8,10 +8,16 @@ import 'api.dart';
 import 'assistant/assistant_client.dart';
 import 'assistant/assistant_controller.dart';
 import 'beta.dart';
-import 'clinic.dart' show pinProblem;
+import 'brand_mark.dart';
+import 'clinic.dart' show normalizePhone, pinProblem;
+import 'dial_codes.dart';
+import 'dial_picker.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'legal.dart';
+import 'l10n/strings.dart';
 import 'pickers.dart';
+import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'update.dart';
 
@@ -98,15 +104,20 @@ class _SessionGateState extends State<SessionGate> {
     if (signedIn != null) unawaited(AssistantHost.maybeOf(context)?.attach(ApiAssistantClient(api), signedIn));
   }
 
+  /// What the signed-in account still has to accept.
+  LegalDocuments pendingLegal = LegalDocuments.none;
+
   Future<void> restore() async {
     setState(() { loading = true; error = null; });
     try {
       final clinic = await api.current();
+      final pending = await api.pendingLegal();
       if (!mounted) return;
       final found = ClinicLicense.of(clinic);
       final signedIn = ApiClinicStore(api, clinic)..trialEndsAt = found.trialEndsAt;
       setState(() {
         store = signedIn; loading = false; expired = false; browsing = false;
+        pendingLegal = pending;
         license = found;
         supportWhatsapp = clinic['supportWhatsapp'] as String?;
       });
@@ -144,6 +155,18 @@ class _SessionGateState extends State<SessionGate> {
   Widget build(BuildContext context) {
     if (loading) return const _Connecting();
     if (store case final signedIn?) {
+      // The current terms come before anything else of the app (D103).
+      if (!pendingLegal.isEmpty) {
+        return LegalAcceptance(documents: pendingLegal, onSignOut: logout, onAccept: () async {
+          try {
+            await api.acceptLegal(pendingLegal);
+          } on ApiFailure catch (failure) {
+            // A newer version was published meanwhile: show it.
+            if (failure.code != 'LEGAL_VERSION_STALE') rethrow;
+          }
+          await restore();
+        });
+      }
       if (!license.needsActivation || browsing) return widget.builder(signedIn, logout);
       return ActivationScreen(api: api, license: license, supportWhatsapp: supportWhatsapp,
           isDoctor: signedIn.me.isClinicDoctor, onActivated: restore, onSignOut: logout,
@@ -166,7 +189,7 @@ class _Logo extends StatelessWidget {
     return Container(width: 76, height: 76,
       decoration: BoxDecoration(color: g.onBrand.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(26),
           border: Border.all(color: g.onBrand.withValues(alpha: 0.85), width: 2)),
-      child: Icon(Icons.medical_services_rounded, size: 40, color: g.onBrand));
+      child: const Center(child: BrandMark(size: 52)));
   }
 }
 
@@ -384,10 +407,30 @@ class _AuthFormState extends State<AuthForm> {
   final password = TextEditingController();
   final clinic = TextEditingController();
   final name = TextEditingController();
+  final confirm = TextEditingController();
+  /// The country part of the phone, as in WhatsApp (D101). It also sets the clinic's time zone.
+  DialCode dial = syriaDialCode;
+  late bool byEmail = false;
+  /// The support number of a closed registration, shown with its message.
+  String? support;
+  /// The documents a new doctor agrees to (D103); empty until loaded, or when none is published.
+  LegalDocuments legal = LegalDocuments.none;
+  bool agreed = false;
   bool registration = false;
   bool busy = false;
   bool show = false;
-  String timezone = 'Asia/Damascus';
+  String get timezone => byEmail ? 'Asia/Damascus' : dial.zone;
+
+  /// What the server is sent: the typed email, or the number behind its country code. A number typed with its
+  /// own code is taken as it is.
+  String get account {
+    final text = identifier.text.trim();
+    if (!registration || byEmail) return text;
+    final digits = foldArabic(text).replaceAll(RegExp(r'[\s\-().]'), '');
+    if (digits.startsWith('+') || digits.startsWith('00')) return digits;
+    return '+${dial.code}${digits.startsWith('0') ? digits.substring(1) : digits}';
+  }
+
   late String? message = widget.notice;
   bool failed = false;
 
@@ -397,6 +440,7 @@ class _AuthFormState extends State<AuthForm> {
     password.dispose();
     clinic.dispose();
     name.dispose();
+    confirm.dispose();
     super.dispose();
   }
 
@@ -405,23 +449,44 @@ class _AuthFormState extends State<AuthForm> {
     registration = !registration;
     form = GlobalKey<FormState>();
     password.clear();
+    confirm.clear();
+    byEmail = registration && identifier.text.contains('@');
+    agreed = false;
+    if (registration) unawaited(_loadLegal());
     show = busy = failed = false;
+    support = null;
     message = notice;
   });
 
+  Future<void> _loadLegal() async {
+    try {
+      final found = await widget.api.legal();
+      if (mounted) setState(() => legal = found);
+    } on Exception {
+      // The server asks again when the account is created.
+    }
+  }
+
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
+    if (registration && !legal.isEmpty && !agreed) {
+      setState(() { failed = true; message = context.strings.legalMustAgree; });
+      return;
+    }
     final created = context.strings.accountCreated;
-    setState(() { busy = true; message = null; });
+    setState(() { busy = true; message = null; support = null; });
     try {
       if (registration) {
-        await widget.api.register(identifier.text, password.text, clinic.text, timezone, name: name.text);
+        final id = account;
+        await widget.api.register(id, password.text, clinic.text, timezone, name: name.text,
+            acceptedTerms: legal.terms?.version, acceptedPrivacy: legal.privacy?.version);
         // Straight in, so the code just chosen is not typed again (D100).
         try {
-          await widget.api.login(identifier.text, password.text);
+          await widget.api.login(id, password.text);
           password.clear();
           await widget.onLogin();
         } on ApiFailure {
+          identifier.text = id;
           if (mounted) _switch(notice: created);
         }
       } else {
@@ -430,8 +495,32 @@ class _AuthFormState extends State<AuthForm> {
         await widget.onLogin();
       }
     } on ApiFailure catch (failure) {
-      if (mounted) setState(() { busy = false; failed = true; message = failure.message; });
+      if (mounted) setState(() { busy = false; failed = true; message = failure.message; support = failure.supportWhatsapp; });
+      // The documents were published or changed since the form opened.
+      if (failure.code == 'LEGAL_ACCEPTANCE_REQUIRED' && mounted) {
+        setState(() => agreed = false);
+        unawaited(_loadLegal());
+      }
     }
+  }
+
+  /// A suggested PIN goes into both fields once the doctor took it from the window that shows it.
+  Future<void> _suggestPin() async {
+    final pin = await askSuggestedPin(context,
+        phoneDigits: foldArabic(account).replaceAll(RegExp('[^0-9]'), ''));
+    if (pin != null && mounted) setState(() => password.text = confirm.text = pin);
+  }
+
+  Future<void> _chooseDial() async {
+    final chosen = await askForDialCode(context, selected: dial);
+    if (chosen != null && mounted) setState(() => dial = chosen);
+  }
+
+  Future<void> _askSupport(String number) async {
+    final failedText = context.strings.cannotOpenApp;
+    final opened = await launchUrl(Uri.parse('https://wa.me/${number.replaceAll(RegExp('[^0-9]'), '')}'),
+        mode: LaunchMode.externalApplication);
+    if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failedText)));
   }
 
   void _forgotPin() => showDialog<void>(context: context, builder: (dialog) => AlertDialog(
@@ -452,8 +541,13 @@ class _AuthFormState extends State<AuthForm> {
   String? _pinProblem(String? value) {
     if (value == null || value.isEmpty) return context.strings.pinRequired;
     if (!registration) return null;
-    return pinProblem(value, foldArabic(identifier.text).replaceAll(RegExp('[^0-9]'), ''));
+    return pinProblem(value, foldArabic(account).replaceAll(RegExp('[^0-9]'), ''));
   }
+
+  Widget _phoneField(Strings strings) => _field('auth-identifier', strings.phoneNumber, identifier,
+      icon: Icons.call_rounded, maxLength: 20, hint: switch (dial.code) { '963' => '944 000 000', '964' => '770 000 0000', _ => null },
+      latin: true, keyboard: TextInputType.phone, autofill: const [AutofillHints.telephoneNumber],
+      validator: (value) => normalizePhone(account) == null ? strings.phoneNumberInvalid : null);
 
   Widget _field(String key, String label, TextEditingController controller, {required IconData icon,
     required FormFieldValidator<String> validator, int? maxLength, String? hint, String? helper, Widget? suffix,
@@ -467,7 +561,8 @@ class _AuthFormState extends State<AuthForm> {
         textInputAction: last ? TextInputAction.done : TextInputAction.next,
         onFieldSubmitted: last ? (_) => submit() : null,
         style: const TextStyle(fontSize: 17),
-        decoration: InputDecoration(counterText: '', hintText: hint, helperText: helper, helperMaxLines: 2,
+        decoration: InputDecoration(counterText: '', hintText: hint,
+            hintTextDirection: latin ? TextDirection.ltr : null, helperText: helper, helperMaxLines: 2,
             errorMaxLines: 2, prefixIcon: Icon(icon, color: context.glass.brandStrong), suffixIcon: suffix),
         validator: validator,
       ))),
@@ -492,23 +587,35 @@ class _AuthFormState extends State<AuthForm> {
                 validator: (value) => value!.trim().isEmpty ? strings.yourNameRequired : null),
             _field('auth-clinic', strings.clinicName, clinic, icon: Icons.local_hospital_rounded, maxLength: 160,
                 validator: (value) => value!.trim().isEmpty ? strings.clinicNameRequired : null),
-            // The country sets the clinic's time zone.
-            Padding(padding: const EdgeInsets.only(bottom: 14), child: FieldBlock(label: strings.clinicCountry,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: 'Asia/Damascus', label: Text(strings.syria)),
-                  ButtonSegment(value: 'Asia/Baghdad', label: Text(strings.iraq)),
-                ],
-                selected: {timezone},
-                onSelectionChanged: busy ? null : (choice) => setState(() => timezone = choice.first),
-              ))),
           ],
-          // One field for both identifiers (D60): the server reads an `@` as an email, else a phone.
-          _field('auth-identifier', strings.phoneOrEmail, identifier, icon: Icons.call_rounded, maxLength: 254,
-              hint: '0944 000 000', latin: true, keyboard: TextInputType.emailAddress,
-              autofill: const [AutofillHints.username], validator: _identifierProblem),
-          _field('auth-pin', strings.pin, password, icon: Icons.lock_rounded, latin: true, obscure: !show, last: true,
+          if (registration && !byEmail)
+            // Left to right: the code, then the number, as the phone is read.
+            Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 116, child: Padding(padding: const EdgeInsets.only(bottom: 14),
+                child: FieldBlock(label: strings.dialCode, child: InkWell(
+                  key: const ValueKey('auth-dial'), borderRadius: BorderRadius.circular(16),
+                  onTap: busy ? null : _chooseDial,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(suffixIcon: Icon(Icons.arrow_drop_down_rounded)),
+                    child: Text('+${dial.code}', textDirection: TextDirection.ltr, maxLines: 1,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                )))),
+              const SizedBox(width: 8),
+              Expanded(child: _phoneField(strings)),
+            ])
+          else
+            // One field for both identifiers (D60): the server reads an `@` as an email, else a phone.
+            _field('auth-identifier', registration ? strings.emailAddress : strings.phoneOrEmail, identifier,
+                icon: registration ? Icons.mail_rounded : Icons.call_rounded, maxLength: 254,
+                hint: registration ? 'name@example.com' : '0944 000 000', latin: true,
+                keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.username],
+                validator: _identifierProblem),
+          if (registration) Align(alignment: AlignmentDirectional.centerStart, child: TextButton(
+              onPressed: busy ? null : () => setState(() { byEmail = !byEmail; identifier.clear(); }),
+              child: Text(byEmail ? strings.usePhone : strings.useEmail))),
+          _field('auth-pin', strings.pin, password, icon: Icons.lock_rounded, latin: true, obscure: !show,
+              last: !registration,
               helper: registration ? strings.pinRules : null,
               keyboard: registration ? TextInputType.number : TextInputType.visiblePassword,
               formatters: registration
@@ -518,8 +625,29 @@ class _AuthFormState extends State<AuthForm> {
                   onPressed: () => setState(() => show = !show),
                   icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 22)),
               validator: _pinProblem),
+          if (registration) ...[
+            _field('auth-pin-confirm', strings.pinConfirm, confirm, icon: Icons.lock_rounded, latin: true,
+                obscure: !show, last: true, keyboard: TextInputType.number,
+                formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+                autofill: const [AutofillHints.newPassword],
+                validator: (value) => value != password.text ? strings.pinMismatch : null),
+            Align(alignment: AlignmentDirectional.centerStart, child: TextButton(
+                key: const ValueKey('auth-pin-suggest'),
+                onPressed: busy ? null : _suggestPin, child: Text(strings.suggestPin))),
+          ],
+          if (registration && !legal.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10),
+              child: LegalAgreement(documents: legal, agreed: agreed,
+                  onChanged: busy ? null : (value) => setState(() => agreed = value))),
           if (message case final text?) Padding(padding: const EdgeInsets.only(bottom: 14),
               child: Notice(text, error: failed)),
+          if (support case final number?) Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                PillButton(strings.activationSupport, icon: Icons.chat_rounded, onTap: () => _askSupport(number)),
+                const SizedBox(height: 6),
+                // A phone number reads left to right inside Arabic text.
+                Text(number, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
+                    style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w600)),
+              ])),
           PillButton(busy ? strings.connecting : registration ? strings.createTheAccount : strings.enter,
               filled: true, onTap: busy ? null : submit),
           if (!registration) Padding(padding: const EdgeInsets.only(top: 6),

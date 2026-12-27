@@ -69,7 +69,7 @@ void main() {
   testWidgets('books a new patient by name alone at an occupied arrival time and opens their record', (tester) async {
     final store = await pumpBooking(tester);
     expect(Directionality.of(tester.element(find.byType(BookingPage))), TextDirection.rtl);
-    expect(phoneField, findsNothing, reason: 'Only a new patient needs a phone');
+    expect(phoneField, findsOneWidget, reason: 'The number is there from the start, and optional');
     await type(tester, patientField, 'مريض تجريبي');
     expect(find.text('مريض جديد: سيُحفظ بهذا الاسم'), findsOneWidget);
     expect(phoneField, findsOneWidget);

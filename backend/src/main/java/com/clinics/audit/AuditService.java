@@ -37,7 +37,10 @@ public class AuditService {
         // A treatment plan item was saved: the target is the patient, the version the item's new one. Never its wording or estimate.
         TREATMENT_PLAN_SAVED,
         // Money was handed back to a patient (D95): the target is the entry. Never the amount or the reason.
-        REFUND_PAID }
+        REFUND_PAID,
+        // A person changed their own display name (the target is the account), or the clinic's doctor the clinic's
+        // name (the target is the clinic). Never the old or the new name.
+        ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED }
 
     public static final int MAX_PAGE = 100;
 

@@ -133,7 +133,10 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
   /// the dose stays the doctor's (D100).
   static const commonMedicines = ['Amoxicillin 500 mg', 'Amoxicillin + Clavulanic acid 1 g', 'Metronidazole 500 mg',
     'Clindamycin 300 mg', 'Azithromycin 500 mg', 'Ibuprofen 400 mg', 'Paracetamol 500 mg', 'Diclofenac 50 mg',
-    'Chlorhexidine 0.12% غسول فم'];
+    'Chlorhexidine 0.12% غسول فم', 'Amoxicillin 250 mg', 'Cefalexin 500 mg',
+    'Doxycycline 100 mg', 'Naproxen 500 mg', 'Mefenamic acid 500 mg', 'Paracetamol 1 g', 'Prednisolone 5 mg',
+    'Tranexamic acid 500 mg', 'Nystatin معلق فموي', 'Miconazole جل فموي', 'Acyclovir 5% كريم', 'Lidocaine جل موضعي',
+    'Benzydamine غسول فم', 'Fluoride غسول فم'];
 
   Future<List<String>> medicineNames(String typed) async {
     final own = await widget.store.medicineSuggestions(query: typed);

@@ -29,14 +29,28 @@ class PhoneNumbersTest {
         assertThat(PhoneNumbers.normalise(raw)).contains(expected);
     }
 
+    @ParameterizedTest(name = "Iraqi {0} is read as {1}")
+    @CsvSource({"07701234567,+9647701234567", "7501234567,+9647501234567", "+9647801234567,+9647801234567",
+            "009647901234567,+9647901234567"})
+    void iraqiMobileNumbersAreRead(String raw, String expected) {
+        assertThat(PhoneNumbers.normalise(raw)).contains(expected);
+    }
+
+    @ParameterizedTest(name = "another country's mobile {0} is read as {1}")
+    @CsvSource({"+966512345678,+966512345678", "+90 532 123 45 67,+905321234567", "00905321234567,+905321234567",
+            "+12025550123,+12025550123", "+44 7911 123456,+447911123456", "٠٠٢٠١٠٠١٢٣٤٥٦٧,+201001234567"})
+    void mobileNumbersOfOtherCountriesAreRead(String raw, String expected) {
+        assertThat(PhoneNumbers.normalise(raw)).contains(expected);
+    }
+
     @ParameterizedTest(name = "[{0}] is refused")
     @NullAndEmptySource
     @ValueSource(strings = {
             " ", "abc", "09440001", "09440001011", "94400010", "9440001011",
             // A landline (Damascus 011), and numbers that do not start with a 9 after the country code.
             "0112345678", "112345678", "+963112345678", "00963112345678",
-            // Another country, with and without a plus.
-            "+966512345678", "+905321234567", "00905321234567", "+12025550123", "5321234567",
+            // Another country without its code, another country's landline, and a number too short for its country.
+            "5321234567", "+33142685300", "+966112345678", "0033142685300", "+94400010",
             // The country code without a plus, or with the national zero kept after it.
             "963944000101", "+9630944000101", "0963944000101",
             // Extra text, a second number, and an email.

@@ -171,7 +171,7 @@ class StaffAccessIntegrationTest {
         for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments",
                 "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
                 "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
-                "accounts", "login_throttle")) {
+                "accounts", "login_throttle", "legal_acceptances", "legal_documents")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);
@@ -203,6 +203,10 @@ class StaffAccessIntegrationTest {
         matrix.put("POST /api/auth/logout", new Operation(204, EVERYONE,
                 f -> post("/api/auth/logout").session(login(f.caller())).with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
+        // Everyone's own display name, sent as it already is so the rest of the matrix sees the same people. The clinic's
+        // name, which only the clinic's doctor changes, is in OwnProfileIntegrationTest.
+        matrix.put("PATCH /api/auth/me", new Operation(200, EVERYONE, f -> write(patch("/api/auth/me"), f,
+                Map.of("name", f.caller().kind().equals(DOCTOR) ? DOCTOR_NAME : "سكرتيرة تجريبية"))));
         // The new password is the same text, so the later requests of the matrix can still sign in. The caller's own
         // session survives the change; only the account's other sessions end. A doctor's is a PIN like a secretary's (D61).
         matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
@@ -218,6 +222,13 @@ class StaffAccessIntegrationTest {
         matrix.put("POST /api/auth/license/activate", new Operation(200, DOCTOR_ONLY, f -> write(post("/api/auth/license/activate"), f,
                 Map.of("code", f.caller().kind().equals(DOCTOR) ? activationCode(f.patient()) : "AAAA-BBBB-CCCC"))));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
+        // The terms and the privacy policy (D103): everyone reads and accepts for their own account. Nothing is published
+        // here, so there is no current version to accept and the answer is the refusal of a stale one, for everybody alike.
+        matrix.put("GET /api/app/legal", new Operation(200, EVERYONE, f -> get("/api/app/legal").session(f.caller().session())));
+        matrix.put("GET /api/legal/pending", new Operation(200, EVERYONE,
+                f -> get("/api/legal/pending").session(f.caller().session())));
+        matrix.put("POST /api/legal/acceptances", new Operation(409, EVERYONE,
+                f -> write(post("/api/legal/acceptances"), f, Map.of("terms", 1))));
         matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
         matrix.put("GET /api/patients", new Operation(200, EVERYONE, f -> get("/api/patients").session(f.caller().session())));
@@ -245,6 +256,15 @@ class StaffAccessIntegrationTest {
                 f -> get("/api/clinic-lists/allergies").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/allergies"), f, Map.of("name", "بند"))));
+        // The patient form's lists go with PATIENTS_WRITE, which the secretary's preset has.
+        matrix.put("GET /api/clinic-lists/areas", new Operation(200, EVERYONE,
+                f -> get("/api/clinic-lists/areas").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/areas", new Operation(200, EVERYONE,
+                f -> write(post("/api/clinic-lists/areas"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/occupations", new Operation(200, EVERYONE,
+                f -> get("/api/clinic-lists/occupations").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/occupations", new Operation(200, EVERYONE,
+                f -> write(post("/api/clinic-lists/occupations"), f, Map.of("name", "بند"))));
 
         matrix.put("GET /api/appointments", new Operation(200, EVERYONE,
                 f -> get("/api/appointments").param("date", day).session(f.caller().session())));
@@ -1169,7 +1189,7 @@ class StaffAccessIntegrationTest {
         }
         problem(400, "WEAK_PASSWORD", write(post("/api/staff"), doctor, Map.of("name", "ن", "phone", "0933123456",
                 "pin", "33123456")));
-        for (String phone : List.of("0112345678", "+966512345678", "12345", "abc")) {
+        for (String phone : List.of("0112345678", "+966112345678", "12345", "abc")) {
             problem(400, "INVALID_PHONE", write(post("/api/staff"), doctor, newStaff("phone", "phone", phone)));
         }
         problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("long", "pin", "x".repeat(73))));

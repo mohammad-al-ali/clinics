@@ -78,7 +78,7 @@ class RouteIsolationIntegrationTest {
             + "patient_attachments, dental_visits, dental_visit_procedures, tooth_states, tooth_state_history, "
             + "diagnosis_templates, diagnosis_forms, diagnosis_form_history, treatment_plan_items, "
             + "treatment_plan_item_history, prescriptions, prescription_lines, prescription_counters, ledger_entries, "
-            + "sync_log";
+            + "sync_log, legal_documents, legal_acceptances";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -109,7 +109,8 @@ class RouteIsolationIntegrationTest {
         for (String table : List.of("sync_log", "login_throttle", "ledger_entries", "appointments", "audit_events",
                 "patient_attachments", "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
                 "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
-                "accounts", "admin_audit")) {
+                // No terms are published here (D103), so registering asks no acceptance and no version is current.
+                "accounts", "legal_acceptances", "legal_documents", "admin_audit")) {
             jdbc.update("DELETE FROM " + table);
         }
         jdbc.update("UPDATE admin_audit_head SET hash = ?", "0".repeat(64));

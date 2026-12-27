@@ -4,6 +4,7 @@ import static com.clinics.identity.Permission.*;
 
 import java.util.Arrays;
 import jakarta.servlet.http.HttpServletResponse;
+import com.clinics.licensing.PlatformSettings;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.core.Ordered;
 import org.springframework.context.annotation.Bean;
@@ -68,7 +69,7 @@ public class SecurityConfiguration {
             """;
 
     /**
-     * Finds the account by the identifier typed at sign-in: an email, or a Syrian mobile number in
+     * Finds the account by the identifier typed at sign-in: an email, or a mobile number in
      * any spelling {@link PhoneNumbers} reads. Only an account with exactly one active clinic
      * membership can sign in, as {@link ClinicContext} resolves it. A disabled or removed member, an
      * unknown identifier, and text that is neither an email nor a phone all get the same
@@ -103,7 +104,7 @@ public class SecurityConfiguration {
     SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, SessionStamp stamps, LoginThrottle throttle,
                                  AuditService audit, SecurityProperties security,
                                  RegistrationProperties registration, LicenseService licenses,
-                                 BuildReports buildReports) throws Exception {
+                                 BuildReports buildReports, PlatformSettings platform) throws Exception {
         http.headers(headers -> headers
                     // On every response. Strict-Transport-Security is written by Spring Security only when
                     // the request is secure, which behind a proxy comes from X-Forwarded-Proto.
@@ -119,7 +120,8 @@ public class SecurityConfiguration {
                             "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
                             "/version.json").permitAll()
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/health", "/error").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/app/policy").permitAll()
+                    // /api/app/legal: the terms and the privacy policy, read before an account exists (D103).
+                    .requestMatchers(HttpMethod.GET, "/api/app/policy", "/api/app/legal").permitAll()
                     .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
                     .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
                     .requestMatchers("/api/staff", "/api/staff/**", "/api/audit").access(anyOf(clinics, STAFF_MANAGE))
@@ -148,6 +150,8 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/clinic-lists/procedures").access(anyOf(clinics, VISITS_WRITE))
                     .requestMatchers("/api/clinic-lists/diseases", "/api/clinic-lists/allergies")
                         .access(anyOf(clinics, MEDICAL_WRITE))
+                    .requestMatchers("/api/clinic-lists/areas", "/api/clinic-lists/occupations")
+                        .access(anyOf(clinics, PATIENTS_WRITE))
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
                 .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
@@ -156,7 +160,7 @@ public class SecurityConfiguration {
                 // After the caller is known to be a current member: the clinic's licence (P2 of docs/PLATFORM_READINESS.md).
                 .addFilterAfter(new LicenseFilter(clinics, licenses), ActiveMembershipFilter.class)
                 // A closed registration answers before anything else, even before the CSRF check.
-                .addFilterBefore(new RegistrationGate(registration), CsrfFilter.class)
+                .addFilterBefore(new RegistrationGate(registration, platform), CsrfFilter.class)
                 // A locked identifier or address answers 429 before the password is looked at.
                 .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
                 // LoginThrottleFilter makes "identifier" the form's one name (the old "email" is read when it is absent).
@@ -206,8 +210,14 @@ public class SecurityConfiguration {
     }
 
     static void error(HttpServletResponse response, int status, String code) throws java.io.IOException {
+        error(response, status, code, null);
+    }
+
+    /** { extra} is one more JSON member of the problem, already written, or null. */
+    static void error(HttpServletResponse response, int status, String code, String extra) throws java.io.IOException {
         response.setStatus(status);
         response.setContentType("application/problem+json");
-        response.getWriter().write("{\"type\":\"about:blank\",\"status\":" + status + ",\"code\":\"" + code + "\"}");
+        response.getWriter().write("{\"type\":\"about:blank\",\"status\":" + status + ",\"code\":\"" + code + "\""
+                + (extra == null ? "" : "," + extra) + "}");
     }
 }

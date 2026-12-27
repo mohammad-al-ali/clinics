@@ -1,5 +1,3 @@
-import 'dart:math' show Random;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +5,7 @@ import 'api.dart' show ApiFailure;
 import 'clinic.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -330,14 +329,10 @@ class _MemberSheetState extends State<MemberSheet> {
     chosen = templateOf(keys, widget.templates)?.id ?? _custom.id;
   });
 
-  void _generate() {
-    final random = Random.secure();
-    String next() => List.generate(8, (_) => random.nextInt(10)).join();
-    var s = next();
-    while (pinProblem(s, _phone) != null) {
-      s = next();
-    }
-    setState(() { pin.text = s; show = true; });
+  /// The suggested PIN is shown in a window to copy, and goes into the field once it is taken (D101).
+  Future<void> _generate() async {
+    final s = await askSuggestedPin(context, phoneDigits: _phone);
+    if (s != null && mounted) setState(() => pin.text = s);
   }
 
   Future<void> _run(Future<void> Function() action) async {

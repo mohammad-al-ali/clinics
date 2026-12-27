@@ -381,16 +381,17 @@ class _BookingPageState extends State<BookingPage> {
                 suggested(AssistantField.name),
               ]),
             ),
-            if (selected == null && typedName.isNotEmpty) ...[
+            // The patient's number is always there to fill, and never required; a known patient shows theirs above.
+            if (selected == null) ...[
               const SizedBox(height: 16),
               // A booking can also create a patient (D91).
-              const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
+              if (typedName.isNotEmpty) const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
               FieldBlock(label: strings.newPatientPhone, below: suggested(AssistantField.phone),
                 child: Semantics(label: strings.newPatientPhone, child: TextField(
                   key: const ValueKey('new-patient-phone'),
                   controller: phone, enabled: !locked, maxLength: 40, keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 17),
-                  decoration: InputDecoration(counterText: '', hintText: '09xx xxx xxx',
+                  decoration: InputDecoration(counterText: '', hintText: strings.optionalHint, hintTextDirection: TextDirection.rtl,
                       prefixIcon: Icon(Icons.call_rounded, color: g.brandStrong)),
                   onChanged: (_) => _edited(AssistantField.phone),
                 ))),

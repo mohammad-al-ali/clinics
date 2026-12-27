@@ -14,7 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Ends the open session of a member who was disabled or removed, or whose password the doctor
  * replaced since the session was opened: the next API request of that session answers 401 and the
- * session is invalidated. The two public routes stay reachable, so the client can fetch a token and
+ * session is invalidated. The public routes stay reachable, so the client can fetch a token and
  * show the sign-in screen.
  */
 final class ActiveMembershipFilter extends OncePerRequestFilter {
@@ -30,7 +30,7 @@ final class ActiveMembershipFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = ApiPaths.of(request);
         return !ApiPaths.isApi(path) || path.equals("/api/auth/csrf") || path.equals("/api/auth/register")
-                || path.equals("/api/health") || path.equals("/api/app/policy");
+                || path.equals("/api/health") || path.equals("/api/app/policy") || path.equals("/api/app/legal");
     }
 
     @Override

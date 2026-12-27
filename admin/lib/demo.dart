@@ -68,6 +68,8 @@ class _Demo {
     {'id': 'p3', 'name': 'شهري بالليرة', 'durationDays': 30, 'price': 350000, 'currency': 'SYP', 'active': true},
   ];
   Map<String, dynamic> settings = {'trialDays': 14, 'supportWhatsapp': '+963935200536'};
+  /// The current version of each legal document; none is published at the start, so the editor shows its draft.
+  final legal = <String, Map<String, dynamic>?>{'terms': null, 'privacy': null};
   var steppedUp = false;
   var codes = 0;
 
@@ -421,6 +423,17 @@ class _Demo {
         settings = body;
         audit('SETTINGS_CHANGED', 'trialDays=${body['trialDays']}');
         return _json(settings);
+      case 'GET legal':
+        return _json(legal);
+      case 'PUT legal/terms' || 'PUT legal/privacy':
+        final text = (body['body'] as String? ?? '').trim();
+        if (text.isEmpty || text.length > 60000) return _problem(400, 'VALIDATION_FAILED');
+        final current = legal[parts[1]];
+        if (current != null && current['body'] == text) return _problem(409, 'DATA_CONFLICT');
+        legal[parts[1]] = {'version': (current?['version'] as int? ?? 0) + 1,
+          'publishedAt': DateTime.now().toUtc().toIso8601String(), 'body': text};
+        audit('LEGAL_PUBLISHED', '${parts[1]} version=${legal[parts[1]]!['version']}');
+        return _json(legal[parts[1]]);
     }
     if (parts.length == 4 && parts[0] == 'releases' && request.method == 'POST') return _releaseRoute(request, parts, body);
     if (parts.length == 4 && parts[0] == 'releases' && parts[3] == 'requirement' && request.method == 'PUT') {

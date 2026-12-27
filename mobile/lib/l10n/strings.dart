@@ -96,7 +96,7 @@ abstract class Strings {
   /// No description provided for @appName.
   ///
   /// In ar, this message translates to:
-  /// **'دفتر العيادة'**
+  /// **'مينا'**
   String get appName;
 
   /// No description provided for @demoClinic.
@@ -393,6 +393,144 @@ abstract class Strings {
   /// **'المظهر'**
   String get appearance;
 
+  /// No description provided for @appearanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المظهر والألوان'**
+  String get appearanceTitle;
+
+  /// No description provided for @appearanceHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح أو داكن، ولون التطبيق'**
+  String get appearanceHint;
+
+  /// No description provided for @gradientColors.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألوان متدرّجة'**
+  String get gradientColors;
+
+  /// No description provided for @solidColors.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألوان سادة'**
+  String get solidColors;
+
+  /// No description provided for @colorEmerald.
+  ///
+  /// In ar, this message translates to:
+  /// **'زمردي'**
+  String get colorEmerald;
+
+  /// No description provided for @colorTurquoise.
+  ///
+  /// In ar, this message translates to:
+  /// **'تركوازي'**
+  String get colorTurquoise;
+
+  /// No description provided for @colorSapphire.
+  ///
+  /// In ar, this message translates to:
+  /// **'ياقوتي أزرق'**
+  String get colorSapphire;
+
+  /// No description provided for @colorIndigo.
+  ///
+  /// In ar, this message translates to:
+  /// **'نيلي'**
+  String get colorIndigo;
+
+  /// No description provided for @colorPurple.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرجواني'**
+  String get colorPurple;
+
+  /// No description provided for @colorRuby.
+  ///
+  /// In ar, this message translates to:
+  /// **'ياقوتي'**
+  String get colorRuby;
+
+  /// No description provided for @colorCrimson.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرمزي'**
+  String get colorCrimson;
+
+  /// No description provided for @colorAmber.
+  ///
+  /// In ar, this message translates to:
+  /// **'كهرماني'**
+  String get colorAmber;
+
+  /// No description provided for @myDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'بياناتي'**
+  String get myDetails;
+
+  /// No description provided for @myName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get myName;
+
+  /// No description provided for @clinicNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم العيادة'**
+  String get clinicNameLabel;
+
+  /// No description provided for @signInPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الدخول'**
+  String get signInPhone;
+
+  /// No description provided for @signInPhoneHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يتغيّر من هنا'**
+  String get signInPhoneHint;
+
+  /// No description provided for @roleLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصفة'**
+  String get roleLabel;
+
+  /// No description provided for @editDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get editDetails;
+
+  /// No description provided for @editMyDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل بياناتي'**
+  String get editMyDetails;
+
+  /// No description provided for @detailsSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت البيانات.'**
+  String get detailsSaved;
+
+  /// No description provided for @nameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل الاسم.'**
+  String get nameRequired;
+
+  /// No description provided for @securityTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأمان'**
+  String get securityTitle;
+
   /// No description provided for @themeAuto.
   ///
   /// In ar, this message translates to:
@@ -672,8 +810,14 @@ abstract class Strings {
   /// No description provided for @newPatientPhone.
   ///
   /// In ar, this message translates to:
-  /// **'هاتف المريض الجديد (اختياري)'**
+  /// **'رقم المريض'**
   String get newPatientPhone;
+
+  /// No description provided for @optionalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختياري'**
+  String get optionalHint;
 
   /// No description provided for @day.
   ///
@@ -800,6 +944,180 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'دخول'**
   String get enter;
+
+  /// No description provided for @dialCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز'**
+  String get dialCode;
+
+  /// No description provided for @phoneNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الهاتف'**
+  String get phoneNumber;
+
+  /// No description provided for @phoneNumberInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم جوال غير صحيح'**
+  String get phoneNumberInvalid;
+
+  /// No description provided for @emailAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الإلكتروني'**
+  String get emailAddress;
+
+  /// No description provided for @useEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'التسجيل بالبريد الإلكتروني'**
+  String get useEmail;
+
+  /// No description provided for @usePhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'التسجيل برقم الهاتف'**
+  String get usePhone;
+
+  /// No description provided for @pinConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد رمز الدخول'**
+  String get pinConfirm;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمزان غير متطابقين'**
+  String get pinMismatch;
+
+  /// No description provided for @legalTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشروط والخصوصية'**
+  String get legalTitle;
+
+  /// No description provided for @legalTerms.
+  ///
+  /// In ar, this message translates to:
+  /// **'شروط الاستخدام'**
+  String get legalTerms;
+
+  /// No description provided for @legalPrivacy.
+  ///
+  /// In ar, this message translates to:
+  /// **'سياسة الخصوصية'**
+  String get legalPrivacy;
+
+  /// No description provided for @legalVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخة'**
+  String get legalVersion;
+
+  /// No description provided for @legalNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُنشر الشروط وسياسة الخصوصية بعد.'**
+  String get legalNone;
+
+  /// No description provided for @legalAgreePrefix.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوافق على'**
+  String get legalAgreePrefix;
+
+  /// No description provided for @legalAnd.
+  ///
+  /// In ar, this message translates to:
+  /// **'و'**
+  String get legalAnd;
+
+  /// No description provided for @legalMustAgree.
+  ///
+  /// In ar, this message translates to:
+  /// **'وافق على الشروط وسياسة الخصوصية للمتابعة.'**
+  String get legalMustAgree;
+
+  /// No description provided for @legalGateHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لمتابعة استخدام التطبيق، اقرأ ما يلي ووافق عليه.'**
+  String get legalGateHint;
+
+  /// No description provided for @legalGateAgree.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرأتُ ما سبق وأوافق عليه'**
+  String get legalGateAgree;
+
+  /// No description provided for @legalAccept.
+  ///
+  /// In ar, this message translates to:
+  /// **'موافقة ومتابعة'**
+  String get legalAccept;
+
+  /// No description provided for @suggestPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترح رمزًا'**
+  String get suggestPin;
+
+  /// No description provided for @suggestedPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز دخول مقترح'**
+  String get suggestedPin;
+
+  /// No description provided for @copyPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ'**
+  String get copyPin;
+
+  /// No description provided for @pinCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخ'**
+  String get pinCopied;
+
+  /// No description provided for @anotherPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز آخر'**
+  String get anotherPin;
+
+  /// No description provided for @usePin.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعتماد الرمز'**
+  String get usePin;
+
+  /// No description provided for @pinCopyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'انسخ الرمز أو دوّنه قبل اعتماده، فستحتاجه في كل دخول.'**
+  String get pinCopyHint;
+
+  /// No description provided for @chooseCountry.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز الدولة'**
+  String get chooseCountry;
+
+  /// No description provided for @searchCountry.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث باسم الدولة أو رمزها'**
+  String get searchCountry;
+
+  /// No description provided for @noCountryFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد دولة بهذا الاسم أو الرمز'**
+  String get noCountryFound;
 
   /// No description provided for @phoneOrEmail.
   ///
@@ -1226,6 +1544,48 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'المهنة'**
   String get occupationLabel;
+
+  /// No description provided for @occupationList.
+  ///
+  /// In ar, this message translates to:
+  /// **'المهن'**
+  String get occupationList;
+
+  /// No description provided for @governorateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحافظة'**
+  String get governorateLabel;
+
+  /// No description provided for @governorateList.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحافظات'**
+  String get governorateList;
+
+  /// No description provided for @areaLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المنطقة أو الحي'**
+  String get areaLabel;
+
+  /// No description provided for @areaList.
+  ///
+  /// In ar, this message translates to:
+  /// **'المناطق'**
+  String get areaList;
+
+  /// No description provided for @listPlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر من القائمة أو اكتب'**
+  String get listPlaceholder;
+
+  /// No description provided for @listNewEntryHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'جديد: يُحفظ كما كتبته ويظهر في القائمة لاحقًا'**
+  String get listNewEntryHint;
 
   /// No description provided for @referralQuestion.
   ///

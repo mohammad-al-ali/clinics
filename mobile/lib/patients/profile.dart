@@ -489,7 +489,7 @@ class _Details extends StatelessWidget {
     final rows = <(IconData, String, String)>[
       if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? 'تاريخ الميلاد (تقريبي)' : 'تاريخ الميلاد',
           longDate(birth)),
-      if (patient.address != null) (Icons.place_outlined, 'المدينة أو المنطقة', patient.address!),
+      if (patient.address != null) (Icons.place_outlined, 'العنوان', patient.address!),
       if (patient.occupation != null) (Icons.work_outline, 'المهنة', patient.occupation!),
       if (patient.referralSource != null) (Icons.campaign_outlined, 'كيف عرف العيادة', patient.referralSource!.label),
       if (patient.notes != null) (Icons.notes_outlined, 'ملاحظات', patient.notes!),

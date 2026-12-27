@@ -32,11 +32,13 @@ final class LicenseFilter extends OncePerRequestFilter {
     /**
      * The only API routes a clinic may reach whatever its licence says, matched exactly on the decoded path: what a
      * person needs to sign in and out, to read what the licence says, to enter an activation code, and to keep their own
-     * password and photo. Anything else, under {@code /api/auth} or not, is checked against the licence.
+     * password, photo and name (PATCH /api/auth/me shares the path of the read, whatever the method). Anything else, under {@code /api/auth} or not, is checked against the licence.
+     * The three legal routes (D103) are here because they hold no clinic record: the public text, and the person's own
+     * pending documents and acceptance, which the app asks for right after sign-in, before it shows what the licence says.
      */
     static final java.util.Set<String> OPEN = java.util.Set.of("/api/health", "/api/auth/csrf", "/api/auth/register",
             "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/license/activate", "/api/auth/password",
-            "/api/auth/photo", "/api/app/policy");
+            "/api/auth/photo", "/api/app/policy", "/api/app/legal", "/api/legal/pending", "/api/legal/acceptances");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {

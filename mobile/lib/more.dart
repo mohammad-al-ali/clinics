@@ -5,6 +5,8 @@ import 'assistant/assistant_models.dart';
 import 'clinic.dart';
 import 'balances.dart';
 import 'kit.dart';
+import 'legal.dart';
+import 'profile.dart';
 import 'shell.dart';
 import 'staff.dart';
 import 'statistics.dart';
@@ -55,6 +57,11 @@ class MorePage extends StatelessWidget {
           const SizedBox(height: 14),
           SettingCard(children: [
             if (updates != null && updates.active) _UpdateRow(service: updates),
+            SettingRow(icon: Icons.palette_rounded, title: context.strings.appearanceTitle,
+                subtitle: context.strings.appearanceHint,
+                onTap: () => open<void>(context, const AppearancePage())),
+            SettingRow(icon: Icons.gavel_rounded, title: context.strings.legalTitle,
+                onTap: () => open<void>(context, LegalPage(store: store))),
             SettingRow(icon: Icons.info_rounded, title: context.strings.aboutApp, onTap: () => showAboutDialog(
               context: context,
               applicationName: context.strings.appName,

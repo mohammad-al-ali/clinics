@@ -19,7 +19,9 @@ import com.clinics.shared.ArabicText;
 @Service
 public class ClinicListService {
     public enum Kind {
-        PROCEDURE(Permission.VISITS_WRITE), DISEASE(Permission.MEDICAL_WRITE), ALLERGY(Permission.MEDICAL_WRITE);
+        PROCEDURE(Permission.VISITS_WRITE), DISEASE(Permission.MEDICAL_WRITE), ALLERGY(Permission.MEDICAL_WRITE),
+        /** The patient form's lists: whoever registers patients adds to them. */
+        AREA(Permission.PATIENTS_WRITE), OCCUPATION(Permission.PATIENTS_WRITE);
 
         private final Permission needed;
 

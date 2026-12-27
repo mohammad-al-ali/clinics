@@ -61,7 +61,7 @@ def main() -> int:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تحميل دفتر العيادة</title>
+<title>تحميل مينا</title>
 <style>
   :root {{ color-scheme: light dark; --ink:#1b1d28; --muted:#6b7280; --primary:#2660d9; --bg:#f4f8fc; --card:#fff; }}
   @media (prefers-color-scheme: dark) {{ :root {{ --ink:#f2f4f8; --muted:#a3a9b5; --bg:#12151c; --card:#1c212b; }} }}
@@ -81,7 +81,7 @@ def main() -> int:
 <body>
 <main>
   <div class="card">
-    <h1>دفتر العيادة</h1>
+    <h1>مينا</h1>
     <p class="muted">الإصدار {html.escape(version)} (رقم البناء {build}) · {size_mb:.1f} م.ب · أندرويد</p>
     {"<p>" + html.escape(notes) + "</p>" if notes else ""}
     <a class="button" href="clinics.apk" download>تحميل التطبيق</a>

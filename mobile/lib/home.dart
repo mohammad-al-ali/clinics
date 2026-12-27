@@ -168,6 +168,8 @@ class _HomePageState extends State<HomePage> {
     final phone = !microphone && windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact;
     final actions = [for (final action in quickActions(this, store, () => openBooking(context, store, widget.now())))
       if (!phone || !action.primary) action];
+    // On a phone «+» already offers every one of them from any tab: the tiles would only repeat it.
+    if (phone || actions.isEmpty) return const SizedBox.shrink();
     final g = context.glass;
     return Row(children: [
       for (final (index, action) in actions.indexed) ...[
@@ -317,8 +319,8 @@ class _HomePageState extends State<HomePage> {
         final error = snapshot.connectionState == ConnectionState.done ? snapshot.error : null;
         return RefreshIndicator(onRefresh: _reload, child: HeaderPage(
           maxWidth: 820,
+          watermark: true,
           header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const BetaWarning(padding: EdgeInsets.only(bottom: 10)),
             HeaderBar(
               leading: const AccountButton(),
               overline: today.hour < 12 ? strings.goodMorning : strings.goodEvening,
@@ -335,6 +337,8 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(width: 6),
               Text(fullDate(today), style: TextStyle(color: g.onBrand.withValues(alpha: 0.88), fontSize: 14.5)),
             ]),
+            // Under the search and account buttons, so the greeting is the first thing read.
+            const BetaWarning(padding: EdgeInsets.only(top: 12)),
           ]),
           overlap: _seesDay ? _tiles(data) : null,
           children: [

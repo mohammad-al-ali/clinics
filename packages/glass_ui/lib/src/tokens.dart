@@ -29,7 +29,8 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   /// [hue] is the brand hue in OKLCH degrees and [chroma] its saturation, such as 266 and 0.20 for royal
   /// blue.
-  factory GlassTokens.from({required Brightness brightness, double hue = 266, double chroma = 0.20}) {
+  factory GlassTokens.from({required Brightness brightness, double hue = 266, double chroma = 0.20,
+      bool solid = false}) {
     const clear = Color(0x00000000);
     if (brightness == Brightness.light) {
       final line = oklch(0.915, 0.016, hue);
@@ -39,7 +40,8 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
         brandStrong: oklch(0.42, chroma * 0.85, hue),
         brandSoft: oklch(0.93, chroma * 0.22, hue),
         fillStart: oklch(0.52, chroma, hue),
-        fillEnd: oklch(0.50, chroma, _fillEndHue(hue)),
+        // A solid brand is one flat colour: both ends of the fill are the same.
+        fillEnd: solid ? oklch(0.52, chroma, hue) : oklch(0.50, chroma, _fillEndHue(hue)),
         onBrand: Colors.white,
         background: oklch(0.968, 0.01, hue),
         surface: Colors.white,
@@ -67,7 +69,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       brandStrong: oklch(0.86, chroma * 0.4, hue),
       brandSoft: oklch(0.31, chroma * 0.42, hue),
       fillStart: oklch(0.60, chroma, hue),
-      fillEnd: oklch(0.52, chroma, _fillEndHue(hue)),
+      fillEnd: solid ? oklch(0.60, chroma, hue) : oklch(0.52, chroma, _fillEndHue(hue)),
       onBrand: Colors.white,
       background: oklch(0.165, 0.03, hue),
       surface: surface,

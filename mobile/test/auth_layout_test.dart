@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clinics_mobile/api.dart';
 import 'package:clinics_mobile/l10n/strings.dart';
 import 'package:clinics_mobile/session_gate.dart';
@@ -66,7 +68,8 @@ void main() {
     await tester.tap(find.text('إنشاء الحساب'));
     await tester.pumpAndSettle();
     expect(find.text('أدخل اسمك.'), findsOneWidget);
-    expect(requests, isEmpty);
+    // Opening the form reads the public terms (D103); nothing else leaves it.
+    expect(requests.where((request) => request.url.path != '/api/app/legal'), isEmpty);
   });
 
   testWidgets('a guessable PIN is refused before it is sent, and the phone stays when switching forms',
@@ -100,11 +103,73 @@ void main() {
     expect(find.text('0944000100'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('auth-name')), 'د. تجريبي');
     await tester.enterText(find.byKey(const ValueKey('auth-clinic')), 'عيادة');
+    await tester.enterText(find.byKey(const ValueKey('auth-pin-confirm')), '12345678');
     for (final pin in ['12345678', '44000100']) {
       await tester.enterText(find.byKey(const ValueKey('auth-pin')), pin);
       await tester.tap(find.text('إنشاء الحساب'));
       await tester.pumpAndSettle();
     }
-    expect(requests, isEmpty);
+    // Opening the form reads the public terms (D103); nothing else leaves it.
+    expect(requests.where((request) => request.url.path != '/api/app/legal'), isEmpty);
+  });
+
+  testWidgets('with published terms, an account is created only after agreeing, and sends their versions (D103)',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final registrations = <Object?>[];
+    final api = ClinicApi(client: MockClient((request) async {
+      final json = {'content-type': 'application/json; charset=utf-8'};
+      switch (request.url.path) {
+        case '/api/app/legal':
+          return http.Response(jsonEncode({
+            'terms': {'version': 3, 'publishedAt': '2026-12-27T10:00:00Z', 'body': 'نص الشروط'},
+            'privacy': {'version': 2, 'publishedAt': '2026-12-27T10:00:00Z', 'body': 'نص الخصوصية'},
+          }), 200, headers: json);
+        case '/api/auth/csrf':
+          return http.Response(jsonEncode({'token': 't', 'headerName': 'X-CSRF-TOKEN'}), 200, headers: json);
+        case '/api/auth/register':
+          registrations.add(jsonDecode(request.body));
+          return http.Response('{}', 201, headers: json);
+        default:
+          return http.Response('', 500);
+      }
+    }), origin: Uri.parse('https://clinic.example.test/'));
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
+      theme: clinicsTheme(Brightness.light),
+      home: AuthForm(api: api, onLogin: () async {}),
+    ));
+    await tester.ensureVisible(find.text('إنشاء حساب'));
+    await tester.tap(find.text('إنشاء حساب'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('auth-name')), 'د. تجريبي');
+    await tester.enterText(find.byKey(const ValueKey('auth-clinic')), 'عيادة');
+    await tester.enterText(find.byKey(const ValueKey('auth-identifier')), '0944000100');
+    await tester.enterText(find.byKey(const ValueKey('auth-pin')), '40719358');
+    await tester.enterText(find.byKey(const ValueKey('auth-pin-confirm')), '40719358');
+    expect(find.text('شروط الاستخدام'), findsOneWidget);
+    expect(find.text('سياسة الخصوصية'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.pumpAndSettle();
+    expect(find.text('وافق على الشروط وسياسة الخصوصية للمتابعة.'), findsOneWidget);
+    expect(registrations, isEmpty);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('auth-legal')));
+    await tester.tap(find.byKey(const ValueKey('auth-legal')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.pumpAndSettle();
+    expect(registrations, hasLength(1));
+    expect(registrations.single, containsPair('acceptedTerms', 3));
+    expect(registrations.single, containsPair('acceptedPrivacy', 2));
+    expect(registrations.single, containsPair('phone', '+963944000100'));
   });
 }

@@ -1,6 +1,6 @@
 {
   "@@locale": "ar",
-  "appName": "إدارة دفتر العيادة",
+  "appName": "إدارة مينا",
   "loading": "جارٍ التحميل",
   "failed": "تعذّر التحميل.",
   "retry": "إعادة المحاولة",
@@ -444,5 +444,58 @@
   "createClinic": "إنشاء العيادة",
   "clinicCreated": "أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.",
   "whatsappDoctor": "مراسلة الطبيب على واتساب",
-  "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز."
+  "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز.",
+  "legal": "الشروط والخصوصية",
+  "legalHint": "شروط الاستخدام وسياسة الخصوصية التي يوافق عليها المستخدمون",
+  "legalTerms": "شروط الاستخدام",
+  "legalPrivacy": "سياسة الخصوصية",
+  "legalVersionLine": "النسخة {version}، نُشرت في {date}",
+  "@legalVersionLine": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "legalNeverPublished": "لم تُنشر بعد",
+  "legalDraftNote": "هذه مسودة غير منشورة ولا يراها أحد بعد. املأ ما بين القوسين [ ] قبل النشر، واعرض النص على محامٍ ليراجعه.",
+  "legalBody": "نص الوثيقة",
+  "legalCount": "{count} / {limit}",
+  "@legalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "legalTooLong": "النص أطول من الحد المسموح.",
+  "legalPublish": "نشر نسخة جديدة",
+  "legalPublishQuestion": "نشر نسخة جديدة من «{name}»؟",
+  "@legalPublishQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "legalPublishEffect": "سيُطلب من كل مستخدم أن يوافق على النسخة الجديدة عند دخوله القادم إلى التطبيق. النسخة المنشورة لا تُعدَّل ولا تُحذف، وأي تصحيح بعدها نسخة جديدة.",
+  "legalPublished": "نُشرت النسخة {version}.",
+  "@legalPublished": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "legalUnchanged": "لم يتغيّر النص.",
+  "legalLeaveQuestion": "الخروج دون نشر؟",
+  "legalLeaveHint": "في النص تعديلات لم تُنشر، وستضيع إن خرجت الآن.",
+  "legalLeave": "خروج",
+  "auditLegalPublished": "نشر نسخة من الشروط أو الخصوصية"
 }

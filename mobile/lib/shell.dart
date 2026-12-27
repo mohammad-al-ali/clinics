@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'assistant/assistant_controller.dart';
 import 'booking.dart';
+import 'brand_mark.dart';
 import 'clinic.dart';
 import 'floating.dart';
 import 'home.dart';
@@ -209,7 +210,7 @@ class _AppShellState extends State<AppShell> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Container(width: 48, height: 48,
                 decoration: BoxDecoration(gradient: g.fill, borderRadius: BorderRadius.circular(16)),
-                child: Icon(Icons.medical_services_outlined, color: g.onBrand)),
+                child: const Center(child: BrandMark(size: 32))),
             ),
             destinations: [
               for (final tab in ShellTab.values) NavigationRailDestination(icon: Icon(tab.icon),

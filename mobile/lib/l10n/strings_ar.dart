@@ -9,7 +9,7 @@ class StringsAr extends Strings {
   StringsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'دفتر العيادة';
+  String get appName => 'مينا';
 
   @override
   String get demoClinic => 'عيادة الأسنان التجريبية';
@@ -162,6 +162,75 @@ class StringsAr extends Strings {
 
   @override
   String get appearance => 'المظهر';
+
+  @override
+  String get appearanceTitle => 'المظهر والألوان';
+
+  @override
+  String get appearanceHint => 'فاتح أو داكن، ولون التطبيق';
+
+  @override
+  String get gradientColors => 'ألوان متدرّجة';
+
+  @override
+  String get solidColors => 'ألوان سادة';
+
+  @override
+  String get colorEmerald => 'زمردي';
+
+  @override
+  String get colorTurquoise => 'تركوازي';
+
+  @override
+  String get colorSapphire => 'ياقوتي أزرق';
+
+  @override
+  String get colorIndigo => 'نيلي';
+
+  @override
+  String get colorPurple => 'أرجواني';
+
+  @override
+  String get colorRuby => 'ياقوتي';
+
+  @override
+  String get colorCrimson => 'قرمزي';
+
+  @override
+  String get colorAmber => 'كهرماني';
+
+  @override
+  String get myDetails => 'بياناتي';
+
+  @override
+  String get myName => 'الاسم';
+
+  @override
+  String get clinicNameLabel => 'اسم العيادة';
+
+  @override
+  String get signInPhone => 'رقم الدخول';
+
+  @override
+  String get signInPhoneHint => 'لا يتغيّر من هنا';
+
+  @override
+  String get roleLabel => 'الصفة';
+
+  @override
+  String get editDetails => 'تعديل';
+
+  @override
+  String get editMyDetails => 'تعديل بياناتي';
+
+  @override
+  String get detailsSaved => 'حُفظت البيانات.';
+
+  @override
+  String get nameRequired => 'أدخل الاسم.';
+
+  @override
+  String get securityTitle => 'الأمان';
 
   @override
   String get themeAuto => 'تلقائي';
@@ -320,7 +389,10 @@ class StringsAr extends Strings {
       'يوجد مريض بهذا الاسم. اختره من القائمة إن كان هو نفسه.';
 
   @override
-  String get newPatientPhone => 'هاتف المريض الجديد (اختياري)';
+  String get newPatientPhone => 'رقم المريض';
+
+  @override
+  String get optionalHint => 'اختياري';
 
   @override
   String get day => 'اليوم';
@@ -386,6 +458,95 @@ class StringsAr extends Strings {
 
   @override
   String get enter => 'دخول';
+
+  @override
+  String get dialCode => 'الرمز';
+
+  @override
+  String get phoneNumber => 'رقم الهاتف';
+
+  @override
+  String get phoneNumberInvalid => 'رقم جوال غير صحيح';
+
+  @override
+  String get emailAddress => 'البريد الإلكتروني';
+
+  @override
+  String get useEmail => 'التسجيل بالبريد الإلكتروني';
+
+  @override
+  String get usePhone => 'التسجيل برقم الهاتف';
+
+  @override
+  String get pinConfirm => 'تأكيد رمز الدخول';
+
+  @override
+  String get pinMismatch => 'الرمزان غير متطابقين';
+
+  @override
+  String get legalTitle => 'الشروط والخصوصية';
+
+  @override
+  String get legalTerms => 'شروط الاستخدام';
+
+  @override
+  String get legalPrivacy => 'سياسة الخصوصية';
+
+  @override
+  String get legalVersion => 'النسخة';
+
+  @override
+  String get legalNone => 'لم تُنشر الشروط وسياسة الخصوصية بعد.';
+
+  @override
+  String get legalAgreePrefix => 'أوافق على';
+
+  @override
+  String get legalAnd => 'و';
+
+  @override
+  String get legalMustAgree => 'وافق على الشروط وسياسة الخصوصية للمتابعة.';
+
+  @override
+  String get legalGateHint =>
+      'لمتابعة استخدام التطبيق، اقرأ ما يلي ووافق عليه.';
+
+  @override
+  String get legalGateAgree => 'قرأتُ ما سبق وأوافق عليه';
+
+  @override
+  String get legalAccept => 'موافقة ومتابعة';
+
+  @override
+  String get suggestPin => 'اقترح رمزًا';
+
+  @override
+  String get suggestedPin => 'رمز دخول مقترح';
+
+  @override
+  String get copyPin => 'نسخ';
+
+  @override
+  String get pinCopied => 'نُسخ';
+
+  @override
+  String get anotherPin => 'رمز آخر';
+
+  @override
+  String get usePin => 'اعتماد الرمز';
+
+  @override
+  String get pinCopyHint =>
+      'انسخ الرمز أو دوّنه قبل اعتماده، فستحتاجه في كل دخول.';
+
+  @override
+  String get chooseCountry => 'رمز الدولة';
+
+  @override
+  String get searchCountry => 'ابحث باسم الدولة أو رمزها';
+
+  @override
+  String get noCountryFound => 'لا توجد دولة بهذا الاسم أو الرمز';
 
   @override
   String get phoneOrEmail => 'رقم الهاتف أو البريد';
@@ -606,6 +767,28 @@ class StringsAr extends Strings {
 
   @override
   String get occupationLabel => 'المهنة';
+
+  @override
+  String get occupationList => 'المهن';
+
+  @override
+  String get governorateLabel => 'المحافظة';
+
+  @override
+  String get governorateList => 'المحافظات';
+
+  @override
+  String get areaLabel => 'المنطقة أو الحي';
+
+  @override
+  String get areaList => 'المناطق';
+
+  @override
+  String get listPlaceholder => 'اختر من القائمة أو اكتب';
+
+  @override
+  String get listNewEntryHint =>
+      'جديد: يُحفظ كما كتبته ويظهر في القائمة لاحقًا';
 
   @override
   String get referralQuestion => 'كيف عرف العيادة؟';

@@ -2,7 +2,9 @@
 enum ListKind {
   procedure('procedures'),
   disease('diseases'),
-  allergy('allergies');
+  allergy('allergies'),
+  area('areas'),
+  occupation('occupations');
 
   const ListKind(this.path);
   final String path;

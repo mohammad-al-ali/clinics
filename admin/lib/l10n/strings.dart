@@ -96,7 +96,7 @@ abstract class Strings {
   /// No description provided for @appName.
   ///
   /// In ar, this message translates to:
-  /// **'إدارة دفتر العيادة'**
+  /// **'إدارة مينا'**
   String get appName;
 
   /// No description provided for @loading.
@@ -2054,6 +2054,120 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تعذّر فتح واتساب على هذا الجهاز.'**
   String get cannotOpenWhatsapp;
+
+  /// No description provided for @legal.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشروط والخصوصية'**
+  String get legal;
+
+  /// No description provided for @legalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'شروط الاستخدام وسياسة الخصوصية التي يوافق عليها المستخدمون'**
+  String get legalHint;
+
+  /// No description provided for @legalTerms.
+  ///
+  /// In ar, this message translates to:
+  /// **'شروط الاستخدام'**
+  String get legalTerms;
+
+  /// No description provided for @legalPrivacy.
+  ///
+  /// In ar, this message translates to:
+  /// **'سياسة الخصوصية'**
+  String get legalPrivacy;
+
+  /// No description provided for @legalVersionLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخة {version}، نُشرت في {date}'**
+  String legalVersionLine(int version, String date);
+
+  /// No description provided for @legalNeverPublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُنشر بعد'**
+  String get legalNeverPublished;
+
+  /// No description provided for @legalDraftNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه مسودة غير منشورة ولا يراها أحد بعد. املأ ما بين القوسين [ ] قبل النشر، واعرض النص على محامٍ ليراجعه.'**
+  String get legalDraftNote;
+
+  /// No description provided for @legalBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'نص الوثيقة'**
+  String get legalBody;
+
+  /// No description provided for @legalCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} / {limit}'**
+  String legalCount(int count, int limit);
+
+  /// No description provided for @legalTooLong.
+  ///
+  /// In ar, this message translates to:
+  /// **'النص أطول من الحد المسموح.'**
+  String get legalTooLong;
+
+  /// No description provided for @legalPublish.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر نسخة جديدة'**
+  String get legalPublish;
+
+  /// No description provided for @legalPublishQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر نسخة جديدة من «{name}»؟'**
+  String legalPublishQuestion(String name);
+
+  /// No description provided for @legalPublishEffect.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُطلب من كل مستخدم أن يوافق على النسخة الجديدة عند دخوله القادم إلى التطبيق. النسخة المنشورة لا تُعدَّل ولا تُحذف، وأي تصحيح بعدها نسخة جديدة.'**
+  String get legalPublishEffect;
+
+  /// No description provided for @legalPublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُشرت النسخة {version}.'**
+  String legalPublished(int version);
+
+  /// No description provided for @legalUnchanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتغيّر النص.'**
+  String get legalUnchanged;
+
+  /// No description provided for @legalLeaveQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخروج دون نشر؟'**
+  String get legalLeaveQuestion;
+
+  /// No description provided for @legalLeaveHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'في النص تعديلات لم تُنشر، وستضيع إن خرجت الآن.'**
+  String get legalLeaveHint;
+
+  /// No description provided for @legalLeave.
+  ///
+  /// In ar, this message translates to:
+  /// **'خروج'**
+  String get legalLeave;
+
+  /// No description provided for @auditLegalPublished.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشر نسخة من الشروط أو الخصوصية'**
+  String get auditLegalPublished;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * What a person typed to sign in: an email (it contains an at sign: trimmed and lower-cased) or a
- * Syrian mobile number (normalised by {@link PhoneNumbers}). Text that is neither is {@link Kind#UNKNOWN}
+ * mobile number (normalised by {@link PhoneNumbers}). Text that is neither is {@link Kind#UNKNOWN}
  * and matches no account, exactly like a wrong credential. {@link #key} is what the sign-in counters
  * use, so the same person typing a phone in two spellings is counted once.
  */

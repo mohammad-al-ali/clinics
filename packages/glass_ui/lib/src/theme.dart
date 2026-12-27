@@ -13,8 +13,9 @@ abstract final class GlassRadius {
 /// app's typeface (D65).
 ThemeData glassTheme({
   required Brightness brightness, double hue = 266, double chroma = 0.20, String? fontFamily, double bodySize = 17,
+  bool solid = false,
 }) {
-  final g = GlassTokens.from(brightness: brightness, hue: hue, chroma: chroma);
+  final g = GlassTokens.from(brightness: brightness, hue: hue, chroma: chroma, solid: solid);
   final primary = g.brand;
   TextStyle text(double size, FontWeight weight, {Color? color, double height = 1.5}) =>
       TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: weight, color: color ?? g.ink, height: height);

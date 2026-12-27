@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'strings.dart';
 
 // ignore_for_file: type=lint
@@ -9,7 +10,7 @@ class StringsAr extends Strings {
   StringsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'إدارة دفتر العيادة';
+  String get appName => 'إدارة مينا';
 
   @override
   String get loading => 'جارٍ التحميل';
@@ -1063,4 +1064,72 @@ class StringsAr extends Strings {
 
   @override
   String get cannotOpenWhatsapp => 'تعذّر فتح واتساب على هذا الجهاز.';
+
+  @override
+  String get legal => 'الشروط والخصوصية';
+
+  @override
+  String get legalHint =>
+      'شروط الاستخدام وسياسة الخصوصية التي يوافق عليها المستخدمون';
+
+  @override
+  String get legalTerms => 'شروط الاستخدام';
+
+  @override
+  String get legalPrivacy => 'سياسة الخصوصية';
+
+  @override
+  String legalVersionLine(int version, String date) {
+    return 'النسخة $version، نُشرت في $date';
+  }
+
+  @override
+  String get legalNeverPublished => 'لم تُنشر بعد';
+
+  @override
+  String get legalDraftNote =>
+      'هذه مسودة غير منشورة ولا يراها أحد بعد. املأ ما بين القوسين [ ] قبل النشر، واعرض النص على محامٍ ليراجعه.';
+
+  @override
+  String get legalBody => 'نص الوثيقة';
+
+  @override
+  String legalCount(int count, int limit) {
+    return '$count / $limit';
+  }
+
+  @override
+  String get legalTooLong => 'النص أطول من الحد المسموح.';
+
+  @override
+  String get legalPublish => 'نشر نسخة جديدة';
+
+  @override
+  String legalPublishQuestion(String name) {
+    return 'نشر نسخة جديدة من «$name»؟';
+  }
+
+  @override
+  String get legalPublishEffect =>
+      'سيُطلب من كل مستخدم أن يوافق على النسخة الجديدة عند دخوله القادم إلى التطبيق. النسخة المنشورة لا تُعدَّل ولا تُحذف، وأي تصحيح بعدها نسخة جديدة.';
+
+  @override
+  String legalPublished(int version) {
+    return 'نُشرت النسخة $version.';
+  }
+
+  @override
+  String get legalUnchanged => 'لم يتغيّر النص.';
+
+  @override
+  String get legalLeaveQuestion => 'الخروج دون نشر؟';
+
+  @override
+  String get legalLeaveHint => 'في النص تعديلات لم تُنشر، وستضيع إن خرجت الآن.';
+
+  @override
+  String get legalLeave => 'خروج';
+
+  @override
+  String get auditLegalPublished => 'نشر نسخة من الشروط أو الخصوصية';
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'legal.dart' show LegalDocuments;
 import 'clinic_lists.dart';
 export 'clinic_lists.dart';
 import 'dart:convert';
@@ -685,7 +686,9 @@ PermissionTemplate? templateOf(Set<String> keys, List<PermissionTemplate> templa
   return null;
 }
 
-/// A Syrian mobile number as `+9639XXXXXXXX`, or null. Mirrors the server's rule (D60).
+/// A mobile number in its international form, or null. Syrian and Iraqi numbers follow the server's rule
+/// (D60, D101); another country's number needs its code and is only checked for its length here, the server
+/// decides whether it is a real mobile number.
 String? normalizePhone(String input) {
   var s = input.trim();
   const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹';
@@ -693,16 +696,13 @@ String? normalizePhone(String input) {
     s = s.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
   }
   s = s.replaceAll(RegExp(r'[\s\-().]'), '');
-  if (s.startsWith('00963')) {
-    s = s.substring(5);
-  } else if (s.startsWith('+963')) {
-    s = s.substring(4);
-  } else if (s.startsWith('963') && s.length == 12) {
-    s = s.substring(3);
-  } else if (s.startsWith('0')) {
-    s = s.substring(1);
-  }
-  return RegExp(r'^9\d{8}$').hasMatch(s) ? '+963$s' : null;
+  final syrian = RegExp(r'^(?:\+963|00963|963(?=\d{9}$)|0)?(9\d{8})$').firstMatch(s);
+  if (syrian != null) return '+963${syrian[1]}';
+  final iraqi = RegExp(r'^(?:\+964|00964|964(?=\d{10}$)|0)?(7[3-9]\d{8})$').firstMatch(s);
+  if (iraqi != null) return '+964${iraqi[1]}';
+  final other = RegExp(r'^(?:\+|00)([1-9]\d{6,14})$').firstMatch(s);
+  if (other == null || other[1]!.startsWith('963') || other[1]!.startsWith('964')) return null;
+  return '+${other[1]}';
 }
 
 /// Why a PIN is refused, or null when it is acceptable or still empty. The server's rules (D60, D61):
@@ -733,6 +733,9 @@ class Account {
 abstract interface class ClinicStore {
   /// The signed-in account, as it was at sign-in.
   Account get me;
+
+  /// Changes the caller's own name, and for the clinic's doctor the clinic's name; null leaves one as it is.
+  FutureOr<void> updateAccount({String? name, String? clinicName});
 
   /// The caller's own picture once [loadPhoto] has read it; null shows the initials.
   ValueListenable<Uint8List?> get photo;
@@ -839,6 +842,9 @@ abstract interface class ClinicStore {
       String? medications, String? details, required int version, List<String> otherConditions = const [],
       List<Map<String, dynamic>> allergies = const []});
 
+  /// The current terms of use and privacy policy (D103).
+  Future<LegalDocuments> legalDocuments();
+
   /// The names the clinic added to a pick list (D99), oldest first.
   FutureOr<List<String>> clinicList(ListKind kind);
 
@@ -924,8 +930,16 @@ class DemoClinicStore implements ClinicStore {
   int _arrivalIds = 2;
 
   @override
-  Account get me => Account(name: _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
-      clinicName: 'عيادة الأسنان التجريبية');
+  Account get me => Account(name: _myName ?? _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
+      clinicName: _clinicName);
+  String? _myName;
+  String _clinicName = 'عيادة الأسنان التجريبية';
+
+  @override
+  void updateAccount({String? name, String? clinicName}) {
+    if (name != null) _myName = name.trim();
+    if (clinicName != null) _clinicName = clinicName.trim();
+  }
 
   @override
   final ValueNotifier<Uint8List?> photo = ValueNotifier(null);
@@ -1060,6 +1074,9 @@ class DemoClinicStore implements ClinicStore {
   }
 
   final _lists = <ListKind, List<String>>{};
+
+  @override
+  Future<LegalDocuments> legalDocuments() async => LegalDocuments.none;
 
   @override
   List<String> clinicList(ListKind kind) => List.of(_lists[kind] ?? const []);

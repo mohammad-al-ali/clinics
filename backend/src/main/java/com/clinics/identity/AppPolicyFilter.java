@@ -21,7 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The server's own gate on old apps (docs/RELEASES.md, "Update policy"), ahead of the security chains so it needs no session
- * and creates none. For every {@code /api} route except the public policy and the health check:
+ * and creates none. For every {@code /api} route except the public policy, the health check
+ * and the public legal text ({@link #EXEMPT}):
  * <ul>
  * <li>while the owner's maintenance window is running, 503 MAINTENANCE, whoever asks and with or without a build header;</li>
  * <li>when the request names its build in {@code X-Clinics-Build} (a whole number; the app in {@code X-Clinics-App}, the
@@ -37,8 +38,12 @@ final class AppPolicyFilter extends OncePerRequestFilter {
     static final String BUILD = "X-Clinics-Build";
     static final String APP = "X-Clinics-App";
     static final String INSTALL = "X-Clinics-Install";
-    /** The only routes a refused or paused app can still reach: asking what to do, and the health check. */
-    static final Set<String> EXEMPT = Set.of("/api/app/policy", "/api/health");
+    /**
+     * The only routes a refused or paused app can still reach: asking what to do, the health check, and the public text of
+     * the terms and the privacy policy (D103), which is the owner's own published words and must stay readable from a
+     * link whatever build asks. The signed-in legal routes are not here: an app that must update accepts after it did.
+     */
+    static final Set<String> EXEMPT = Set.of("/api/app/policy", "/api/health", "/api/app/legal");
     /** The machine route CI registers a STAGED release with: it must work during maintenance and while a build is mandatory. */
     static final String CI_RELEASES = "/api/app/releases";
     private static final Pattern WHOLE_NUMBER = Pattern.compile("[0-9]{1,10}");

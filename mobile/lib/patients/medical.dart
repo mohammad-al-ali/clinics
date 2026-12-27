@@ -164,19 +164,40 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
     );
   }
 
+  /// The sections the person folded away, by title.
+  final _folded = <String>{};
+
   @override
   Widget build(BuildContext context) {
     final strings = context.strings;
-    Widget title(String text, {required bool first}) => Padding(
-      padding: EdgeInsets.only(top: first ? 0 : 16, bottom: 8),
-      child: Semantics(header: true, child: Text(text,
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.glass.brandStrong))),
+    final g = context.glass;
+    final searching = search.text.trim().isNotEmpty;
+    // A section's title folds and opens it; a search opens them all, and a folded one still says how many are ticked.
+    Widget title(String text, {required bool first, required bool open, required int ticked}) => Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 8, bottom: 4),
+      child: Semantics(header: true, button: true, expanded: open, child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: searching ? null : () => setState(() => open ? _folded.add(text) : _folded.remove(text)),
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Row(children: [
+          Expanded(child: Text(text,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: g.brandStrong))),
+          if (ticked > 0) Container(
+            margin: const EdgeInsetsDirectional.only(end: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
+            child: Text('$ticked', style: TextStyle(color: g.brandStrong, fontSize: 13,
+                fontWeight: FontWeight.w700)),
+          ),
+          if (!searching) Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: g.ink2),
+        ])),
+      )),
     );
     final diseases = <String>{...addedDiseases, ...widget.diseases}.where(_matches).toList();
     final allergies = <String>{...addedAllergies, ...widget.allergies}.where(_matches).toList();
-    final sections = <(String, List<Widget>)>[
+    final sections = <(String, int, List<Widget>)>[
       for (final group in _groups)
-        (group.label, [
+        (group.label, widget.selected.where((condition) => condition.group == group).length
+            + (group == MedicalGroup.allergies ? widget.allergies.length : 0), [
           for (final condition in MedicalCondition.values)
             if (condition.group == group && _matches(condition.label))
               _ConditionPill(condition: condition, selected: widget.selected.contains(condition),
@@ -187,11 +208,11 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
             for (final name in allergies)
               _named(name, widget.allergies, (value) => widget.onNamesChanged(widget.diseases, value)),
         ]),
-      (strings.otherDiseases, [
+      (strings.otherDiseases, widget.diseases.length, [
         for (final name in diseases)
           _named(name, widget.diseases, (value) => widget.onNamesChanged(value, widget.allergies)),
       ]),
-    ].where((section) => section.$2.isNotEmpty).toList();
+    ].where((section) => section.$3.isNotEmpty).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(controller: search, focusNode: searchFocus, enabled: widget.enabled, maxLength: 80,
           decoration: InputDecoration(labelText: strings.searchMedical, counterText: '',
@@ -206,8 +227,9 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
       ]),
       const SizedBox(height: 14),
       for (final (index, section) in sections.indexed) ...[
-        title(section.$1, first: index == 0),
-        Wrap(spacing: 8, runSpacing: 8, children: section.$2),
+        title(section.$1, first: index == 0, open: searching || !_folded.contains(section.$1), ticked: section.$2),
+        if (searching || !_folded.contains(section.$1)) Padding(padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: section.$3)),
       ],
     ]);
   }

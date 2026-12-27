@@ -11,8 +11,10 @@ import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../list_field.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../pickers.dart' show FieldBlock, FieldHint, MonthCalendar;
+import '../syria_places.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
@@ -83,7 +85,12 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   /// The calendar under the birth date field is showing.
   bool birthCalendar = false;
   final age = TextEditingController();
+  /// The area or neighbourhood; with [governorate] it makes the stored address.
   final address = TextEditingController();
+  final governorate = TextEditingController();
+
+  /// The governorate was chosen here, or came with the patient: it is saved even without an area.
+  bool governorateSet = false;
   final occupation = TextEditingController();
   final notes = TextEditingController();
   final suggestions = SuggestedFields();
@@ -122,7 +129,11 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     } else if (birthDate != null) {
       birth.text = formatBirthDate(birthDate);
     }
-    address.text = patient?.address ?? '';
+    final place = splitAddress(patient?.address);
+    address.text = place.area;
+    governorateSet = place.governorate.isNotEmpty;
+    // A new address starts in the default governorate; an older free-text one stays as it was written.
+    governorate.text = governorateSet || place.area.isNotEmpty ? place.governorate : defaultGovernorate;
     occupation.text = patient?.occupation ?? '';
     referral = patient?.referralSource;
     notes.text = patient?.notes ?? '';
@@ -218,8 +229,16 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
       birthDate = parseBirthDate(birth.text);
     }
     return PatientDetails(name: name.text, phone: phone.text, sex: sex!, birthDate: birthDate,
-        birthDateEstimated: ageOnly, address: address.text, occupation: occupation.text,
+        birthDateEstimated: ageOnly, occupation: occupation.text,
+        address: address.text.trim().isEmpty && !governorateSet ? '' : joinAddress(governorate.text, address.text),
         referralSource: referral, notes: notes.text);
+  }
+
+  /// After a save: a new area or job joins the clinic's lists, so it is offered next time.
+  void rememberLists() {
+    unawaited(ListField.remember(store, ListKind.area, address.text,
+        builtIn: syrianPlaces[governorate.text.trim()] ?? const []));
+    unawaited(ListField.remember(store, ListKind.occupation, occupation.text, builtIn: commonOccupations));
   }
 
   /// Leaves without the confirmation, after a save.
@@ -358,16 +377,27 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
         key: ValueKey('more-$moreOpen'), open: moreOpen, onChanged: (open) => moreOpen = open,
         title: strings.moreData, subtitle: strings.moreDataHint,
         children: [
-          TextFormField(controller: address, enabled: !busy, maxLength: 120,
-            decoration: InputDecoration(labelText: strings.cityOrArea, counterText: '',
-                prefixIcon: const Icon(Icons.place_outlined), helperText: suggestions.hint(AssistantField.address)),
-            onChanged: (_) => edited(AssistantField.address)),
-          const SizedBox(height: 12),
-          TextFormField(controller: occupation, enabled: !busy, maxLength: 80,
-            decoration: InputDecoration(labelText: strings.occupationLabel, counterText: '',
-                prefixIcon: const Icon(Icons.work_outline), helperText: suggestions.hint(AssistantField.occupation)),
-            onChanged: (_) => edited(AssistantField.occupation)),
-          const SizedBox(height: 12),
+          ListField(key: const ValueKey('patient-governorate'), store: store, controller: governorate,
+            label: strings.governorateLabel, listTitle: strings.governorateList, builtIn: syrianGovernorates,
+            icon: Icons.map_outlined, enabled: !busy, maxLength: 30,
+            onChanged: () => setState(() { governorateSet = true; _dirty = true; })),
+          const SizedBox(height: 14),
+          ListField(key: const ValueKey('patient-area'), store: store, controller: address, kind: ListKind.area,
+            label: strings.areaLabel, listTitle: strings.areaList, placeholder: strings.listPlaceholder,
+            builtIn: syrianPlaces[governorate.text.trim()] ?? const [],
+            icon: Icons.place_outlined, enabled: !busy, maxLength: 80,
+            onChanged: () => edited(AssistantField.address),
+            below: suggestions.hint(AssistantField.address) == null ? null
+                : FieldHint(suggestions.hint(AssistantField.address)!)),
+          const SizedBox(height: 14),
+          ListField(key: const ValueKey('patient-occupation'), store: store, controller: occupation,
+            kind: ListKind.occupation, label: strings.occupationLabel, listTitle: strings.occupationList,
+            placeholder: strings.listPlaceholder, builtIn: commonOccupations,
+            icon: Icons.work_outline, enabled: !busy, maxLength: 80,
+            onChanged: () => edited(AssistantField.occupation),
+            below: suggestions.hint(AssistantField.occupation) == null ? null
+                : FieldHint(suggestions.hint(AssistantField.occupation)!)),
+          const SizedBox(height: 14),
           DropdownButtonFormField<ReferralSource?>(
             initialValue: referral,
             isExpanded: true,
@@ -515,6 +545,7 @@ class _PatientEditState extends State<PatientEdit> with _PatientForm {
     try {
       await store.updatePatient(widget.patient, checked);
       clinicDataRevision.value++;
+      rememberLists();
       if (mounted) await leave();
     } on ApiFailure catch (failure) {
       if (mounted) setState(() { busy = false; error = failure.message; });
@@ -606,6 +637,7 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       }
       clinicDataRevision.value++;
       if (!mounted) return;
+      rememberLists();
       final messenger = ScaffoldMessenger.of(context);
       // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(

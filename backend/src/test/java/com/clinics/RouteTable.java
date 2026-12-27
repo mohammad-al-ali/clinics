@@ -62,9 +62,11 @@ final class RouteTable {
 
     /** Why a route answers whatever the clinic's licence says; null when the licence applies. */
     private static final String PERSON = "a person must always be able to sign in, read why, and sign out";
-    private static final String OWN_ACCOUNT = "the person's own password and photo, not a clinic record";
+    private static final String OWN_ACCOUNT = "the person's own name, password and photo, not a clinic record";
     private static final String ACTIVATE = "it is how a stopped clinic is revived";
     private static final String NO_CLINIC = "no clinic and no record: health and the update policy";
+    private static final String LEGAL_TEXT = "no clinic and no record: the owner's published terms and privacy policy (D103)";
+    private static final String LEGAL_OWN = "the person's own acceptance of the terms, asked right after sign-in, not a clinic record";
     private static final String OWNER = "the owner's own routes; he must reach a stopped clinic";
     private static final String CI = "a machine call that names no clinic";
 
@@ -117,9 +119,14 @@ final class RouteTable {
                 (w, a) -> () -> RouteTable.request("GET", "/api/app/policy?app=DOCTOR&build=1")));
         routes.add(new Route("POST", "/api/app/releases", null, Kind.RELEASE_TOKEN, CI, 401, "UNAUTHORIZED", Set.of(),
                 Reach.NONE, false, (w, a) -> () -> w.json(post("/api/app/releases"), Map.of())));
+        routes.add(open("GET", "/api/app/legal", LEGAL_TEXT, 200, (w, a) -> () -> RouteTable.request("GET", "/api/app/legal")));
 
         // ---- The person's own account ----
         routes.add(account("GET", "/api/auth/me", PERSON, 200, null, (w, a) -> () -> RouteTable.request("GET", "/api/auth/me")));
+        // Everyone renames themself; the clinic's name, which only the doctor changes, is in OwnProfileIntegrationTest.
+        // The new name keeps the mark, so the lists that show the staff still show the clinic's own words.
+        routes.add(account("PATCH", "/api/auth/me", OWN_ACCOUNT, 200, null,
+                (w, a) -> () -> w.json(patch("/api/auth/me"), Map.of("name", MARK + " renamed"))));
         // A wrong current password, so the accounts of the test keep their PINs.
         routes.add(account("POST", "/api/auth/password", OWN_ACCOUNT, 400, "INVALID_CURRENT_PASSWORD",
                 (w, a) -> () -> w.json(post("/api/auth/password"),
@@ -137,6 +144,12 @@ final class RouteTable {
         routes.add(new Route("POST", "/api/auth/license/activate", null, Kind.MEMBER, ACTIVATE, 400,
                 "INVALID_ACTIVATION_CODE", DOCTOR, Reach.NONE, false,
                 (w, a) -> () -> w.json(post("/api/auth/license/activate"), Map.of("code", "AAAA-BBBB-CCCC"))));
+        // The terms and the privacy policy (D103): every member, for their own account, whatever the licence.
+        routes.add(account("GET", "/api/legal/pending", LEGAL_OWN, 200, null,
+                (w, a) -> () -> RouteTable.request("GET", "/api/legal/pending")));
+        // Nothing is published in this test, so no version is the current one: refused, and nothing is recorded.
+        routes.add(account("POST", "/api/legal/acceptances", LEGAL_OWN, 409, "LEGAL_VERSION_STALE",
+                (w, a) -> () -> w.json(post("/api/legal/acceptances"), Map.of("terms", 1))));
 
         // ---- Patients and the medical history ----
         routes.add(member("GET", "/api/patients", 200, D_SEC_NUR_ACC, Reach.OWN_DATA, (w, a) -> get_("/api/patients")));
@@ -276,6 +289,15 @@ final class RouteTable {
                 (w, a) -> get_("/api/clinic-lists/allergies")));
         routes.add(member("POST", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/allergies"), Map.of("name", MARK + " item"))));
+        // The patient form's lists: whoever registers patients (PATIENTS_WRITE), so the secretary and not the nurse.
+        routes.add(member("GET", "/api/clinic-lists/areas", 200, D_SEC, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/areas")));
+        routes.add(member("POST", "/api/clinic-lists/areas", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/areas"), Map.of("name", MARK + " item"))));
+        routes.add(member("GET", "/api/clinic-lists/occupations", 200, D_SEC, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/occupations")));
+        routes.add(member("POST", "/api/clinic-lists/occupations", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/occupations"), Map.of("name", MARK + " item"))));
 
         // ---- Money (D33: never a secretary) ----
         routes.add(member("POST", "/api/patients/{id}/refunds", 201, DOCTOR, Reach.OBJECT, (w, a) -> {
@@ -368,8 +390,9 @@ final class RouteTable {
                 {"POST", "/admin/api/releases/{app}/{build}/publish"}, {"POST", "/admin/api/releases/{app}/{build}/pause"},
                 {"POST", "/admin/api/releases/{app}/{build}/resume"}, {"POST", "/admin/api/releases/{app}/{build}/revoke"},
                 {"PUT", "/admin/api/releases/{app}/{build}/requirement"}, {"GET", "/admin/api/policy/{app}"},
-                {"PUT", "/admin/api/policy/{app}"}}) {
-            String url = route[1].replace("{id}", id).replace("{codeId}", id).replace("{app}", "DOCTOR").replace("{build}", "1");
+                {"PUT", "/admin/api/policy/{app}"}, {"GET", "/admin/api/legal"}, {"PUT", "/admin/api/legal/{kind}"}}) {
+            String url = route[1].replace("{id}", id).replace("{codeId}", id).replace("{app}", "DOCTOR").replace("{build}", "1")
+                    .replace("{kind}", "terms");
             routes.add(new Route(route[0], route[1], null, Kind.ADMIN, OWNER, 401, "AUTHENTICATION_REQUIRED", Set.of(),
                     Reach.NONE, false, (w, a) -> () -> w.json(RouteTable.request(route[0], url), Map.of())));
         }

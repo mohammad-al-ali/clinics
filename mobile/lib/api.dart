@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
+import 'legal.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'prescriptions.dart';
@@ -23,12 +24,14 @@ String? apiMessage(String code) => switch (code) {
   'INVALID_CREDENTIALS' => 'رقم الهاتف أو رمز الدخول غير صحيح.',
   'WEAK_PASSWORD' => 'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.',
   'INVALID_CURRENT_PASSWORD' => 'الرمز الحالي غير صحيح.',
-  'INVALID_PHONE' => 'أدخل رقم موبايل سوري، مثل 0944000000.',
+  'INVALID_PHONE' => 'رقم الموبايل غير صحيح. تأكد من الرقم ومن رمز الدولة.',
   'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
   'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
   'INVALID_ACTIVATION_CODE' => 'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.',
   'LICENSE_READ_ONLY' => 'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.',
   'LICENSE_BLOCKED' => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.',
+  'LEGAL_ACCEPTANCE_REQUIRED' => 'وافق على الشروط وسياسة الخصوصية بنسختهما الحالية للمتابعة.',
+  'LEGAL_VERSION_STALE' => 'تغيّر النص قبل موافقتك. اقرأ النسخة الجديدة ثم وافق.',
   'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
   'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
   'FORM_COMPLETED' => 'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.',
@@ -59,8 +62,11 @@ String? apiMessage(String code) => switch (code) {
 };
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.code, this.message, {this.uncertain = false});
+  const ApiFailure(this.code, this.message, {this.uncertain = false, this.supportWhatsapp});
   final String code;
+
+  /// Sent with REGISTRATION_CLOSED only (D101).
+  final String? supportWhatsapp;
   final String message;
   final bool uncertain;
   @override
@@ -160,7 +166,8 @@ class ClinicApi {
         onExpired?.call();
       }
       throw ApiFailure(code, apiMessage(code) ?? apiMessage('HTTP_${response.statusCode}')
-          ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.', uncertain: response.statusCode >= 500);
+          ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.', uncertain: response.statusCode >= 500,
+          supportWhatsapp: problem?['supportWhatsapp'] is String ? problem!['supportWhatsapp'] as String : null);
     } on TimeoutException {
       throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.', uncertain: true);
     } on http.ClientException {
@@ -191,13 +198,35 @@ class ClinicApi {
 
   /// Registers a clinic's doctor. [identifier] is sent as the email when it holds an `@`, else as the
   /// phone; [pin] is the eight-digit PIN (D61). The doctor's [name] is required (D63).
+  /// [acceptedTerms] and [acceptedPrivacy] are the versions of the documents the doctor agreed to (D103).
   Future<void> register(String identifier, String pin, String clinicName, String timezone,
-      {required String name}) async {
+      {required String name, int? acceptedTerms, int? acceptedPrivacy}) async {
     final id = identifier.trim();
     await request('POST', '/api/auth/register', anonymous: true, body: {
       id.contains('@') ? 'email' : 'phone': id,
       'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone, 'name': name.trim(),
+      'acceptedTerms': ?acceptedTerms, 'acceptedPrivacy': ?acceptedPrivacy,
     });
+  }
+
+  /// The current terms of use and privacy policy (D103). Public: read before signing in.
+  Future<LegalDocuments> legal() async =>
+      LegalDocuments.parse(await request('GET', '/api/app/legal', anonymous: true));
+
+  /// The documents this account has not accepted in their current version. A failure reads as none: the
+  /// question comes back at the next sign-in rather than locking the person out.
+  Future<LegalDocuments> pendingLegal() async {
+    try {
+      return LegalDocuments.parse(await request('GET', '/api/legal/pending', anonymous: true));
+    } on Exception {
+      return LegalDocuments.none;
+    }
+  }
+
+  /// Records that this account accepts exactly these versions.
+  Future<void> acceptLegal(LegalDocuments documents) async {
+    await request('POST', '/api/legal/acceptances',
+        body: {'terms': ?documents.terms?.version, 'privacy': ?documents.privacy?.version});
   }
 
   /// The clinic's doctor enters the activation code the owner gave him (D81).
@@ -234,14 +263,23 @@ class ApiClinicStore implements ClinicStore {
   }
 
   final ClinicApi api;
-  final String clinicName;
+  String clinicName;
   final String timezone;
 
   /// When the clinic's running trial ends, as `/api/auth/me` said at sign-in (D81); null otherwise.
   DateTime? trialEndsAt;
 
   @override
-  final Account me;
+  Account me;
+
+  @override
+  Future<void> updateAccount({String? name, String? clinicName}) async {
+    final answer = await api.request('PATCH', '/api/auth/me',
+        body: {'name': ?name?.trim(), 'clinicName': ?clinicName?.trim()}) as Map<String, dynamic>;
+    this.clinicName = answer['name'] as String? ?? this.clinicName;
+    me = Account(name: answer['accountName'] as String? ?? name?.trim() ?? me.name, clinicName: this.clinicName,
+        phone: me.phone, jobTitle: me.jobTitle, isClinicDoctor: me.isClinicDoctor);
+  }
   bool _hasPhoto;
 
   @override
@@ -405,6 +443,9 @@ class ApiClinicStore implements ClinicStore {
         if (allergies.isNotEmpty) 'allergies': allergies,
         'version': version,
       }) as Map);
+
+  @override
+  Future<LegalDocuments> legalDocuments() => api.legal();
 
   @override
   Future<List<String>> clinicList(ListKind kind) async =>

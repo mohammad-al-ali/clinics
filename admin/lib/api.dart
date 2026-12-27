@@ -220,6 +220,15 @@ class AdminApi {
   Future<PlatformSettings> saveSettings(PlatformSettings wanted) async =>
       PlatformSettings.fromJson(await _send('PUT', '/admin/api/settings', body: wanted.toJson()) as Map);
 
+  // ---- terms of use and privacy policy (D103) ----
+
+  Future<LegalDocuments> legal() async => LegalDocuments.fromJson(await _send('GET', '/admin/api/legal') as Map);
+
+  /// Publishes [body] as the next version of [kind] ('terms' or 'privacy'). Every user is asked to accept it at the
+  /// next sign-in. The same text as the current version is refused (DATA_CONFLICT).
+  Future<LegalDocument> publishLegal(String kind, String body) async =>
+      LegalDocument.fromJson(await _send('PUT', '/admin/api/legal/$kind', body: {'body': body}) as Map);
+
   // ---- releases and the update policy (stage B3) ----
 
   /// The builds of [app] (DOCTOR), newest first, with how many clinics last reported each.

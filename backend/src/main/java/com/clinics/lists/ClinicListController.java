@@ -56,4 +56,24 @@ public class ClinicListController {
     public Items addAllergy(Authentication auth, @Valid @RequestBody NewItem item) {
         return lists.add(clinics.current(auth), Kind.ALLERGY, item.name());
     }
+
+    @GetMapping("/areas")
+    public Items areas(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.AREA);
+    }
+
+    @PostMapping("/areas")
+    public Items addArea(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.AREA, item.name());
+    }
+
+    @GetMapping("/occupations")
+    public Items occupations(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.OCCUPATION);
+    }
+
+    @PostMapping("/occupations")
+    public Items addOccupation(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.OCCUPATION, item.name());
+    }
 }

@@ -188,7 +188,7 @@ class DoctorPinIntegrationTest {
             assertThat(json.readTree(text(invalid)).path("code").asString()).as(body.keySet().toString())
                     .isEqualTo("VALIDATION_FAILED");
         }
-        for (String phone : List.of("0112345678", "+966512345678", "12345", "abc")) {
+        for (String phone : List.of("0112345678", "+966112345678", "12345", "abc")) {
             for (Map<String, Object> body : List.<Map<String, Object>>of(Map.of("phone", phone, "password", PIN),
                     Map.of("email", "bad-phone@example.test", "phone", phone, "password", PIN))) {
                 MvcResult invalid = register(body);
