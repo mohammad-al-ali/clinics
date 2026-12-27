@@ -35,6 +35,12 @@ final patientField = find.descendant(of: find.byType(SuggestField<Patient>), mat
 final reasonField = find.descendant(of: find.byType(SuggestField<String>), matching: find.byType(TextField));
 final phoneField = find.byKey(const ValueKey('new-patient-phone'));
 
+/// Brings a field up the page, clear of the booking bar, as a person scrolls before tapping it.
+Future<void> reveal(WidgetTester tester, Finder field) async {
+  await Scrollable.ensureVisible(tester.element(field), alignment: 0.3);
+  await tester.pumpAndSettle();
+}
+
 Future<void> type(WidgetTester tester, Finder field, String text) async {
   await tester.ensureVisible(field);
   await tester.enterText(field, text);
@@ -150,7 +156,7 @@ void main() {
     expect(store.today(day).map((arrival) => arrival.reason), contains('تلبيسة مؤقتة'));
 
     await tapNewAppointment(tester);
-    await tester.ensureVisible(reasonField);
+    await reveal(tester, reasonField);
     await tester.tap(reasonField);
     await tester.pumpAndSettle();
     expect(find.text('أسباب الزيارة'), findsOneWidget);
@@ -163,7 +169,7 @@ void main() {
   testWidgets('what opens under a field is scrolled clear of the bottom bar', (tester) async {
     await pumpBooking(tester);
     final bar = tester.getTopLeft(find.byKey(const ValueKey('booking-summary'))).dy;
-    await tester.ensureVisible(reasonField);
+    await reveal(tester, reasonField);
     await tester.tap(reasonField);
     await tester.pumpAndSettle();
     expect(tester.getBottomLeft(find.text('فحص')).dy, lessThan(bar));
