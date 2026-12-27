@@ -141,7 +141,7 @@ void main() {
     expect([for (final item in store.visits('1').single.procedures) item.text], ['تاج · 14', 'تاج · 16']);
     final chart = await store.toothChart('1');
     for (final code in ['14', '16']) {
-      expect(chart.teeth.where((tooth) => tooth.tooth == code).single.state, ToothState.crown);
+      expect(chart.teeth.where((tooth) => tooth.code == code).single.state, ToothState.crown);
     }
   });
 
