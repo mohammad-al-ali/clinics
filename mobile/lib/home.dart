@@ -161,8 +161,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _quick() {
-    // On a phone «+» in the bar already books, so the tile is left to wider screens (D100).
-    final phone = windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact;
+    // On a phone «+» in the bar already books, so the tile is left to wider screens (D100). Where the
+    // microphone takes the place of «+», the tile stays.
+    final assistant = AssistantHost.maybeOf(context);
+    final microphone = AssistantHost.microphoneInBar && (assistant?.capabilities.enabled ?? false);
+    final phone = !microphone && windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact;
     final actions = [for (final action in quickActions(this, store, () => openBooking(context, store, widget.now())))
       if (!phone || !action.primary) action];
     final g = context.glass;
