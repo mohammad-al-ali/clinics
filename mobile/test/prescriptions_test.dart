@@ -903,14 +903,16 @@ void main() {
       expect(results, [null]);
 
       await openForm(tester, store);
-      await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tester.tap(find.byTooltip('رجوع'));
+      await write(tester, medicineField(1), 'Cefalexin 500 mg');
+      // The longer form may have scrolled its back button away: the system's back asks the same question.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('تجاهل التغييرات؟'), findsOneWidget);
       expect(find.text('لم تُصدر هذه الوصفة بعد. إن خرجت الآن فسيضيع ما كتبته.'), findsOneWidget);
       await tapText(tester, 'متابعة التعديل');
-      expect(find.text('Amoxicillin 500 mg'), findsOneWidget);
-      await tester.tap(find.byTooltip('رجوع'));
+      expect(find.text('Cefalexin 500 mg'), findsOneWidget);
+      // The longer form may have scrolled its back button away: the system's back asks the same question.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tapText(tester, 'تجاهل');
       expect(results, [null]);

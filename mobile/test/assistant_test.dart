@@ -137,7 +137,8 @@ void main() {
 
   testWidgets('filling an open form keeps what the doctor typed unless they confirm', (tester) async {
     final (_, client, _) = await pumpApp(tester);
-    await tapText(tester, 'موعد جديد');
+    await tester.tap(find.byTooltip('موعد جديد'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'سامي يدوي');
     await tester.pumpAndSettle();
     client.answers.add(() => draft(AssistantDraft(target: AssistantScreen.bookingCreate, patientMatch: 'NEW',
@@ -225,7 +226,8 @@ void main() {
     expect(find.text('حاول مجددًا'), findsNothing, reason: 'Speech is not kept, so there is nothing to resend');
     expect(assistant.phase, AssistantPhase.idle);
     await tapText(tester, 'إغلاق');
-    await tapText(tester, 'موعد جديد');
+    await tester.tap(find.byTooltip('موعد جديد'));
+    await tester.pumpAndSettle();
     expect(find.text('حجز الموعد'), findsOneWidget);
   });
 
