@@ -141,6 +141,9 @@ final class RouteWorld {
                 "status", "PROPOSED", "sortOrder", 0, "version", 0, "visitId", visit,
                 "estimate", Map.of("amount", AMOUNT, "currency", "SYP"))));
         prescription = prescribe();
+        for (String list : List.of("procedures", "diseases", "allergies")) {
+            ok(json(post("/api/clinic-lists/" + list), Map.of("name", MARK + " " + list)));
+        }
     }
 
     static Map<String, Object> patientBody(String name) {

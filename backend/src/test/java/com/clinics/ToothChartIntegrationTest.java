@@ -225,7 +225,7 @@ class ToothChartIntegrationTest {
     private void visit(Clinic clinic, String patient, String occurredAt, List<Map<String, String>> procedures)
             throws Exception {
         var request = new LinkedHashMap<String, Object>();
-        if (occurredAt != null) request.put("occurredAt", occurredAt);
+        request.put("occurredAt", occurredAt != null ? occurredAt : java.time.Instant.now().minusSeconds(120).toString());
         request.put("procedures", procedures);
         read(post("/api/patients/" + patient + "/visits").session(clinic.doctor).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(request)), 201);
