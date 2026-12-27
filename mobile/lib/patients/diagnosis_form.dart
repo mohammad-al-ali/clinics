@@ -746,6 +746,13 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
         children.add(PillButton(completeLabel, filled: true, height: 50,
             icon: saving ? null : Icons.check_circle_rounded, onTap: complete()));
       }
+      // Nothing required is missing, so the doctor need not walk the remaining steps to finish.
+      final ready = editing && steps && !last && draftMode
+          && current.fields.every((field) => !field.required || answered(field));
+      if (ready) {
+        children..add(const SizedBox(height: 8))..add(PillButton(completeLabel, height: 46,
+            icon: saving ? null : Icons.check_circle_rounded, onTap: complete()));
+      }
       if (draftMode) {
         children..add(const SizedBox(height: 8))..add(PillButton(strings.diagSaveDraft, icon: Icons.save_rounded,
             height: 46, onTap: draft()));

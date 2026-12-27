@@ -416,7 +416,14 @@ class _AuthFormState extends State<AuthForm> {
     try {
       if (registration) {
         await widget.api.register(identifier.text, password.text, clinic.text, timezone, name: name.text);
-        if (mounted) _switch(notice: created);
+        // Straight in, so the code just chosen is not typed again (D100).
+        try {
+          await widget.api.login(identifier.text, password.text);
+          password.clear();
+          await widget.onLogin();
+        } on ApiFailure {
+          if (mounted) _switch(notice: created);
+        }
       } else {
         await widget.api.login(identifier.text, password.text);
         password.clear();

@@ -66,6 +66,7 @@ below that say "never run" describe the state before the first green run. Built:
   flow from arrival to payment, the tooth chart as the entry point, fewer record tabs, and drafts for long forms.
 
 Next in D96's order: the procedure price list, then the next-visit prompt. The queue («دور اليوم») is a proposal only.
+D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are built on this branch and tried locally; not yet run in CI or deployed.
 
 ## Not in git (needed for server and release work)
 

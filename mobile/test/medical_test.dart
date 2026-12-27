@@ -124,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'إضافة مريض جديد');
     await tester.enterText(find.widgetWithText(TextFormField, 'الاسم الكامل *'), 'رامي فارس');
-    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف *'), '0944111999');
+    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف'), '0944111999');
     await tapText(tester, 'ذكر');
     await tester.enterText(find.byKey(const ValueKey('birth-date')), '3/4/1979');
     await tapText(tester, 'التاريخ الطبي (اختياري)');

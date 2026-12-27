@@ -58,10 +58,32 @@ class MedicalInterviewIntegrationTest {
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
         for (String table : List.of("sync_log", "login_throttle", "ledger_entries", "appointments", "audit_events",
                 "patient_attachments", "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
-                "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
+                "patient_medical_histories", "clinic_list_items", "patients", "membership_permissions", "clinic_memberships", "clinics",
                 "accounts")) {
             jdbc.update("DELETE FROM " + table);
         }
+    }
+
+    @Test
+    void anAddedDiseaseIsListedOnceAndKeptOnThePatient() throws Exception {
+        Clinic clinic = clinic();
+        String patient = patient(clinic, "FEMALE");
+        for (String name : List.of("متلازمة شوغرن", "متلازمه شوغرن")) {
+            mvc.perform(post("/api/clinic-lists/diseases").session(clinic.doctor).with(csrf())
+                    .contentType("application/json").content(json.writeValueAsString(Map.of("name", name))))
+                    .andExpect(status().isOk());
+        }
+        JsonNode list = read(get("/api/clinic-lists/diseases").session(clinic.doctor), 200);
+        assertThat(list.path("items")).hasSize(1);
+        assertThat(list.path("items").path(0).asString()).isEqualTo("متلازمة شوغرن");
+
+        Map<String, Object> request = new LinkedHashMap<>(body(0, null, null, null, null));
+        request.put("otherConditions", List.of("متلازمة شوغرن"));
+        assertThat(save(clinic.doctor, patient, request, 200).path("otherConditions").path(0).asString())
+                .isEqualTo("متلازمة شوغرن");
+        request.remove("otherConditions");
+        request.put("version", 1);
+        assertThat(save(clinic.doctor, patient, request, 200).path("otherConditions")).isEmpty();
     }
 
     @Test

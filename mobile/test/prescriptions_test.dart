@@ -686,22 +686,22 @@ void main() {
       await openForm(tester, RxStore());
       await tester.tap(medicineField(1));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsOneWidget);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsOneWidget);
       expect(tester.getCenter(find.text('Ibuprofen 400 mg')).dy, lessThan(tester.getCenter(find.text('Penicillin V 500')).dy),
           reason: 'The most used first');
-      expect(find.text('Amoxicillin 500 mg'), findsNothing, reason: 'It is only on a cancelled prescription');
+      expect(find.text('Amoxicillin 500 mg'), findsOneWidget, reason: 'Common medicines follow the clinic\'s own');
 
       await write(tester, medicineField(1), 'pen');
       expect(find.text('Ibuprofen 400 mg'), findsNothing);
       expect(find.text('Penicillin V 500'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('إخفاء القائمة'));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsNothing);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsNothing);
       await write(tester, medicineField(1), 'peni');
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsNothing, reason: 'Typing does not bring it back');
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsNothing, reason: 'Typing does not bring it back');
       await tester.tap(medicineField(1));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsOneWidget);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsOneWidget);
     });
 
     testWidgets('a new name is accepted as typed, and the doctor\'s own words are sent as written', (tester) async {

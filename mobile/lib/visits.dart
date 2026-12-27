@@ -69,6 +69,10 @@ class _VisitPageState extends State<VisitPage> {
   final rows = <_Row>[];
   final notes = TextEditingController();
   final custom = TextEditingController();
+  final customFocus = FocusNode();
+
+  /// The procedures the clinic added before (D99).
+  List<String> added = const [];
   final fee = TextEditingController();
 
   /// What the patient paid in this visit, in the fee's currency: saved as a payment right after the visit.
@@ -103,6 +107,7 @@ class _VisitPageState extends State<VisitPage> {
     }
     final draft = widget.draft;
     if (draft != null) _fill(draft);
+    _loadProcedures();
     _followFee();
     if (_takesMoney && widget.store.can('FINANCE_READ')) _loadBalances();
   }
@@ -113,6 +118,15 @@ class _VisitPageState extends State<VisitPage> {
       if (mounted) setState(() { balances = loaded; _followFee(); });
     } on Exception {
       // The form works without them: the paid amount then follows the fee alone.
+    }
+  }
+
+  Future<void> _loadProcedures() async {
+    try {
+      final list = await widget.store.clinicList(ListKind.procedure);
+      if (mounted) setState(() => added = list);
+    } on Exception {
+      // The built-in procedures work without them.
     }
   }
 
@@ -151,6 +165,7 @@ class _VisitPageState extends State<VisitPage> {
   void dispose() {
     notes.dispose();
     custom.dispose();
+    customFocus.dispose();
     fee.dispose();
     paid.dispose();
     super.dispose();
@@ -193,14 +208,37 @@ class _VisitPageState extends State<VisitPage> {
   }
 
   Future<void> chooseTooth(_Row row) async {
-    final choice = await pickTooth(context, current: row.tooth);
-    if (choice != null && mounted) setState(() { row.tooth = choice.code; error = null; });
+    final teeth = await pickTeeth(context, current: [?row.tooth]);
+    if (teeth == null || !mounted) return;
+    setState(() {
+      // One line per tooth, so a bridge or several fillings are chosen at once.
+      row.tooth = teeth.firstOrNull;
+      rows.insertAll(rows.indexOf(row) + 1, [for (final tooth in teeth.skip(1)) _Row(row.description, tooth)]);
+      error = null;
+    });
   }
 
-  void addCustom() {
+  void addRow(String description) =>
+      setState(() { rows.add(_Row(description, widget.tooth)); custom.clear(); error = null; });
+
+  /// Adds what was typed, and keeps a new name in the clinic's list for next time.
+  Future<void> addCustom() async {
     final text = custom.text.trim();
-    if (text.isEmpty) return;
-    setState(() { rows.add(_Row(text, widget.tooth)); custom.clear(); error = null; });
+    if (text.isEmpty) {
+      customFocus.requestFocus();
+      return;
+    }
+    final key = foldName(text);
+    final names = [for (final procedure in VisitProcedure.values) procedure.label, ...added];
+    final known = names.where((name) => foldName(name) == key);
+    if (known.isNotEmpty) return addRow(known.first);
+    addRow(text);
+    try {
+      final list = await widget.store.addToClinicList(ListKind.procedure, text);
+      if (mounted) setState(() => added = list);
+    } on Exception {
+      // It is on this visit either way.
+    }
   }
 
   Future<void> pickDay() async {
@@ -331,22 +369,20 @@ class _VisitPageState extends State<VisitPage> {
               if (widget.tooth case final tooth?) Padding(padding: const EdgeInsets.only(top: 4),
                   child: Text(strings.visitToothHint(tooth), style: TextStyle(color: g.ink2, fontSize: 14))),
               const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final procedure in VisitProcedure.values) _AddPill(
-                  label: procedure.label,
-                  onTap: saving ? null : () => setState(() {
-                    rows.add(_Row(procedure.label, widget.tooth));
-                    error = null;
-                  }),
-                ),
-              ]),
-              const SizedBox(height: 14),
               Row(children: [
-                Expanded(child: TextField(controller: custom, enabled: !saving,
-                    decoration: InputDecoration(labelText: strings.otherProcedure), onSubmitted: (_) => addCustom())),
+                Expanded(child: TextField(controller: custom, focusNode: customFocus, enabled: !saving,
+                    decoration: InputDecoration(labelText: strings.searchProcedures,
+                        prefixIcon: const Icon(Icons.search_rounded)),
+                    onChanged: (_) => setState(() {}), onSubmitted: (_) => addCustom())),
                 const SizedBox(width: 8),
-                IconButton.filledTonal(tooltip: strings.addProcedure, icon: const Icon(Icons.add_rounded),
+                OutlinedButton.icon(icon: const Icon(Icons.add_rounded, size: 18), label: Text(strings.addShort),
                     onPressed: saving ? null : addCustom),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final name in [for (final procedure in VisitProcedure.values) procedure.label, ...added])
+                  if (foldName(name).contains(foldName(custom.text)))
+                    _AddPill(label: name, onTap: saving ? null : () => addRow(name)),
               ]),
               if (suggestions.hint(AssistantField.procedures) case final hint?) SuggestionHint(hint),
               for (final (index, row) in rows.indexed) Padding(
@@ -357,9 +393,12 @@ class _VisitPageState extends State<VisitPage> {
                   child: Row(children: [
                     Expanded(child: Text(row.description,
                         style: TextStyle(color: g.ink, fontSize: 15.5, fontWeight: FontWeight.w600))),
-                    TextButton.icon(
-                      icon: const Icon(Icons.pin_outlined, size: 18),
-                      label: Text(row.tooth == null ? strings.toothWord : strings.toothNumber(row.tooth!),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(backgroundColor: g.surface,
+                          side: BorderSide(color: g.brand, width: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      icon: Icon(row.tooth == null ? Icons.add_rounded : Icons.edit_rounded, size: 18),
+                      label: Text(row.tooth == null ? strings.chooseTooth : strings.toothNumber(row.tooth!),
                           textDirection: TextDirection.rtl),
                       onPressed: saving ? null : () => chooseTooth(row),
                     ),

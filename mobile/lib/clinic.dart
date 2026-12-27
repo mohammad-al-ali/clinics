@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'clinic_lists.dart';
+export 'clinic_lists.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -78,7 +80,7 @@ class Patient {
 /// The optional medical history (D25). Version 0 until the first save.
 class MedicalHistory {
   const MedicalHistory({required this.recorded, this.conditions = const [], this.medications, this.details,
-    this.reviewedAt, this.version = 0});
+    this.reviewedAt, this.version = 0, this.otherConditions = const [], this.allergies = const []});
 
   factory MedicalHistory.fromJson(Map input) => MedicalHistory(
     recorded: input['recorded'] == true,
@@ -87,6 +89,8 @@ class MedicalHistory {
     details: input['details'] as String?,
     reviewedAt: input['reviewedAt'] is String ? DateTime.parse(input['reviewedAt'] as String) : null,
     version: input['version'] as int? ?? 0,
+    otherConditions: [for (final name in input['otherConditions'] as List? ?? const []) name as String],
+    allergies: [for (final entry in input['allergies'] as List? ?? const []) Map<String, dynamic>.from(entry as Map)],
   );
 
   static const none = MedicalHistory(recorded: false);
@@ -99,6 +103,25 @@ class MedicalHistory {
   final String? details;
   final DateTime? reviewedAt;
   final int version;
+
+  /// Diseases added by name (D99).
+  final List<String> otherConditions;
+
+  /// The allergy entries as the server holds them, sent back unchanged by a save.
+  final List<Map<String, dynamic>> allergies;
+
+  static bool _named(Map<String, dynamic> entry) => entry['class'] == 'ALLERGY_OTHER' && entry['note'] is String;
+
+  /// Allergies added by name: the ALLERGY_OTHER entries that carry one.
+  List<String> get allergyNames => [for (final entry in allergies) if (_named(entry)) entry['note'] as String];
+
+  /// The entries to save when the named allergies are [names]: the rest stay, and a kept name keeps its details.
+  List<Map<String, dynamic>> allergiesNamed(Iterable<String> names) => [
+    for (final entry in allergies) if (!_named(entry)) entry,
+    for (final name in names)
+      allergies.firstWhere((entry) => _named(entry) && entry['note'] == name,
+          orElse: () => {'class': 'ALLERGY_OTHER', 'note': name}),
+  ];
 
   List<MedicalCondition> get alerts => MedicalCondition.alertsOf(conditions);
 }
@@ -115,13 +138,13 @@ String foldName(String value) => value.trim()
 
 /// What the full patient form saves (D24). Name, phone, sex, and birth date are required.
 class PatientDetails {
-  const PatientDetails({required this.name, required this.phone, required this.sex, required this.birthDate,
+  const PatientDetails({required this.name, this.phone = '', required this.sex, this.birthDate,
     this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes});
 
   final String name;
   final String phone;
   final Sex sex;
-  final DateTime birthDate;
+  final DateTime? birthDate;
   final bool birthDateEstimated;
   final String? address;
   final String? occupation;
@@ -134,9 +157,9 @@ class PatientDetails {
     'name': name.trim(),
     'phone': phone.trim(),
     'sex': sex.wire,
-    'birthDate': '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-'
-        '${birthDate.day.toString().padLeft(2, '0')}',
-    'birthDateEstimated': birthDateEstimated,
+    if (birthDate case final date?) 'birthDate': '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+    'birthDateEstimated': birthDate != null && birthDateEstimated,
     if (_optional(address) != null) 'address': _optional(address)!,
     if (_optional(occupation) != null) 'occupation': _optional(occupation)!,
     if (referralSource != null) 'referralSource': referralSource!.wire,
@@ -144,7 +167,7 @@ class PatientDetails {
   };
 
   Patient applyTo(String id, {int version = 0}) => Patient(id, name.trim(), phone.trim(), version: version,
-      sex: sex, birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+      sex: sex, birthDate: birthDate == null ? null : DateTime(birthDate!.year, birthDate!.month, birthDate!.day),
       birthDateEstimated: birthDateEstimated, address: _optional(address), occupation: _optional(occupation),
       referralSource: referralSource, notes: _optional(notes));
 }
@@ -813,7 +836,14 @@ abstract interface class ClinicStore {
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version});
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []});
+
+  /// The names the clinic added to a pick list (D99), oldest first.
+  FutureOr<List<String>> clinicList(ListKind kind);
+
+  /// Adds a name to a pick list; one already there changes nothing. Returns the list.
+  FutureOr<List<String>> addToClinicList(ListKind kind, String name);
 
   /// The examined teeth. A tooth that is not in the answer was never examined, which is not the same as sound.
   /// Needs VISITS_READ.
@@ -1019,13 +1049,27 @@ class DemoClinicStore implements ClinicStore {
 
   @override
   MedicalHistory saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version}) {
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []}) {
     if (medicalHistory(patientId).version != version) throw StateError('Reload the medical history before saving.');
     String? optional(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
     return _histories[patientId] = MedicalHistory(recorded: true,
         conditions: MedicalCondition.values.where(conditions.toSet().contains).toList(),
         medications: optional(medications), details: optional(details), reviewedAt: DateTime.now(),
-        version: version + 1);
+        version: version + 1, otherConditions: List.of(otherConditions), allergies: List.of(allergies));
+  }
+
+  final _lists = <ListKind, List<String>>{};
+
+  @override
+  List<String> clinicList(ListKind kind) => List.of(_lists[kind] ?? const []);
+
+  @override
+  List<String> addToClinicList(ListKind kind, String name) {
+    final list = _lists[kind] ??= [];
+    final cleaned = name.trim();
+    if (cleaned.isNotEmpty && !list.any((item) => foldName(item) == foldName(cleaned))) list.add(cleaned);
+    return List.of(list);
   }
 
   // The tooth chart (C1): the current entry of each examined tooth, and its changes, newest first.
@@ -1557,6 +1601,15 @@ class DemoClinicStore implements ClinicStore {
         notes: cleanNotes == null || cleanNotes.isEmpty ? null : cleanNotes,
         procedures: [for (final item in items) VisitItem(item.description.trim(), item.toothCode)]);
     if (fee != null) _checkMoney(fee.amount, null);
+    // As the server does (D100): a procedure that says what the tooth is afterwards is put on the chart.
+    for (final item in visit.procedures) {
+      final state = const {'حشوة': ToothState.filled, 'علاج عصب': ToothState.rootCanal, 'خلع': ToothState.missing,
+        'تاج': ToothState.crown, 'جسر': ToothState.bridge}[item.description];
+      final code = item.toothCode;
+      if (state != null && code != null && _teeth[patientId]?[code]?.state != state) {
+        _record(patientId, code, state, const [], _teeth[patientId]?[code]?.note, occurredAt, 'د. سامر الخطيب');
+      }
+    }
     (_visits[patientId] ??= []).add(visit);
     _visits[patientId]!.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     if (fee != null) {
@@ -1656,10 +1709,9 @@ class DemoClinicStore implements ClinicStore {
 
   /// The server's rules, so the demo behaves the same.
   void _check(PatientDetails details) {
-    if (details.name.trim().isEmpty || details.phone.trim().isEmpty) {
-      throw ArgumentError('A name and phone are required.');
-    }
-    if (details.birthDate.year < 1900 || details.birthDate.isAfter(DateTime.now())) {
+    if (details.name.trim().isEmpty) throw ArgumentError('A name is required.');
+    final birth = details.birthDate;
+    if (birth != null && (birth.year < 1900 || birth.isAfter(DateTime.now()))) {
       throw ArgumentError('Enter a birth date between 1900 and today.');
     }
   }

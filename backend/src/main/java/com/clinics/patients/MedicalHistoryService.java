@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DuplicateKeyException;
@@ -55,7 +56,7 @@ public class MedicalHistoryService {
     public record History(boolean recorded, List<MedicalCondition> conditions, List<MedicalCondition> alerts,
                           Map<String, QuestionAnswer> answers, Map<String, StepState> steps,
                           List<Medicine> medicines, List<Allergy> allergies, String medications, String details,
-                          Instant reviewedAt, long version) {}
+                          Instant reviewedAt, long version, List<String> otherConditions) {}
 
     /**
      * An empty conditions list means the doctor confirmed no known conditions. The four interview fields are
@@ -67,10 +68,15 @@ public class MedicalHistoryService {
                         @Size(max = 10) Map<String, @NotNull StepState> steps,
                         @Size(max = MedicalInterview.MAX_MEDICINES) List<@NotNull @Valid Medicine> medicines,
                         @Size(max = MedicalInterview.MAX_ALLERGIES) List<@NotNull @Valid Allergy> allergies,
-                        @NotNull @Min(0) Long version) {}
+                        @NotNull @Min(0) Long version,
+                        @Size(max = MAX_OTHER) List<@NotBlank @Size(max = 80) String> otherConditions) {}
+
+    /** The most diseases added by name (D99) on one patient. */
+    public static final int MAX_OTHER = 20;
 
     private record Row(String conditions, String answers, String steps, String medicines, String allergies,
-                       String alertCodes, String medications, String details, LocalDateTime reviewedAt, long version) {}
+                       String alertCodes, String medications, String details, LocalDateTime reviewedAt, long version,
+                       String otherConditions) {}
 
     /** Reading the medical history is recorded as a view of the patient, so this transaction can write. */
     @Transactional
@@ -86,7 +92,7 @@ public class MedicalHistoryService {
         boolean doctor = actor.clinicDoctor();
         return jdbc.sql("""
                 SELECT conditions, answers, steps, medicines, allergies, COALESCE(alert_codes, conditions) AS alert_codes,
-                       medications, details, reviewed_at, version
+                       medications, details, reviewed_at, version, other_conditions
                 FROM patient_medical_histories WHERE clinic_id = :clinic AND patient_id = :patient
                 """)
                 .param("clinic", actor.clinicId()).param("patient", patientId).query(Row.class).optional()
@@ -97,10 +103,11 @@ public class MedicalHistoryService {
                             MedicalCondition.forReader(MedicalCondition.parse(row.alertCodes()), doctor));
                     return new History(true, conditions, alerts, data.answers(), data.steps(), data.medicines(),
                             data.allergies(), row.medications(), row.details(),
-                            row.reviewedAt().toInstant(ZoneOffset.UTC), row.version());
+                            row.reviewedAt().toInstant(ZoneOffset.UTC), row.version(),
+                            MedicalInterview.names(row.otherConditions()));
                 })
                 .orElse(new History(false, List.of(), List.of(), Map.of(), Map.of(), List.of(), List.of(), null, null,
-                        null, 0));
+                        null, 0, List.of()));
     }
 
     @Transactional
@@ -121,6 +128,8 @@ public class MedicalHistoryService {
         String steps = MedicalInterview.store(data.steps());
         String medicines = MedicalInterview.store(data.medicines());
         String allergies = MedicalInterview.store(data.allergies());
+        String others = input.otherConditions() == null ? null
+                : MedicalInterview.store(input.otherConditions().stream().map(String::strip).distinct().toList());
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long version = input.version() + 1;
         if (input.version() == 0) {
@@ -128,15 +137,15 @@ public class MedicalHistoryService {
                 jdbc.sql("""
                         INSERT INTO patient_medical_histories (patient_id, clinic_id, conditions, answers, steps, medicines,
                                                                allergies, alert_codes, medications, details,
-                                                               reviewed_at, version)
+                                                               reviewed_at, version, other_conditions)
                         VALUES (:patient, :clinic, :conditions, :answers, :steps, :medicines, :allergies, :alerts,
-                                :medications, :details, :now, 1)
+                                :medications, :details, :now, 1, :others)
                         """)
                         .param("patient", patientId).param("clinic", actor.clinicId()).param("conditions", conditions)
                         .param("answers", answers).param("steps", steps).param("medicines", medicines)
                         .param("allergies", allergies).param("alerts", alertCodes)
                         .param("medications", optional(input.medications())).param("details", optional(input.details()))
-                        .param("now", now).update();
+                        .param("now", now).param("others", others).update();
             } catch (DuplicateKeyException exists) {
                 throw stale();
             }
@@ -144,29 +153,29 @@ public class MedicalHistoryService {
             int changed = jdbc.sql("""
                     UPDATE patient_medical_histories SET conditions = :conditions, answers = :answers, steps = :steps,
                         medicines = :medicines, allergies = :allergies, alert_codes = :alerts,
-                        medications = :medications, details = :details, reviewed_at = :now, version = version + 1
+                        medications = :medications, details = :details, reviewed_at = :now, version = version + 1, other_conditions = :others
                     WHERE clinic_id = :clinic AND patient_id = :patient AND version = :version
                     """)
                     .param("conditions", conditions).param("answers", answers).param("steps", steps)
                     .param("medicines", medicines).param("allergies", allergies).param("alerts", alertCodes)
                     .param("medications", optional(input.medications()))
-                    .param("details", optional(input.details())).param("now", now)
+                    .param("details", optional(input.details())).param("now", now).param("others", others)
                     .param("clinic", actor.clinicId()).param("patient", patientId).param("version", input.version()).update();
             if (changed == 0) throw stale();
         }
         jdbc.sql("""
                 INSERT INTO patient_medical_history_revisions (patient_id, version, clinic_id, conditions, answers, steps,
                                                                medicines, allergies, alert_codes, medications,
-                                                               details, saved_at, saved_by)
+                                                               details, saved_at, saved_by, other_conditions)
                 VALUES (:patient, :version, :clinic, :conditions, :answers, :steps, :medicines, :allergies, :alerts,
-                        :medications, :details, :now, :account)
+                        :medications, :details, :now, :account, :others)
                 """)
                 .param("patient", patientId).param("version", version).param("clinic", actor.clinicId())
                 .param("conditions", conditions).param("answers", answers).param("steps", steps)
                 .param("medicines", medicines).param("allergies", allergies).param("alerts", alertCodes)
                 .param("medications", optional(input.medications()))
                 .param("details", optional(input.details())).param("now", now).param("account", actor.accountId())
-                .update();
+                .param("others", others).update();
         sync.record(actor, SyncLog.Kind.MEDICAL_HISTORY, patientId);
         audit.record(actor, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
         // What the caller just saved; reading it back here needs no MEDICAL_READ.

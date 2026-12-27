@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -44,7 +45,8 @@ public class DentalVisitService implements VisitLookup {
     private final SyncLog sync;
 
     public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit,
-            ObjectMapper json, SyncLog sync) {
+            ObjectMapper json, SyncLog sync, ToothChartService chart) {
+        this.chart = chart;
         this.sync = sync;
         this.json = json;
         this.jdbc = jdbc;
@@ -54,6 +56,12 @@ public class DentalVisitService implements VisitLookup {
     }
 
     private final ObjectMapper json;
+    private final ToothChartService chart;
+
+    /** The built-in procedures that say what the tooth is afterwards. */
+    private static final Map<String, ToothState> LEAVES = Map.of("حشوة", ToothState.FILLED,
+            "علاج عصب", ToothState.ROOT_CANAL, "خلع", ToothState.MISSING, "تاج", ToothState.CROWN,
+            "جسر", ToothState.BRIDGE);
 
     /**
      * {@code fee} adds a charge to the patient's account in the same transaction (D28). The visit
@@ -120,6 +128,12 @@ public class DentalVisitService implements VisitLookup {
                     """)
                     .param("visit", id).param("position", index)
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
+        }
+        for (Procedure procedure : procedures) {
+            ToothState state = LEAVES.get(procedure.description());
+            if (state != null && procedure.toothCode() != null) {
+                chart.performed(actor, patient.toString(), procedure.toothCode(), state, occurred);
+            }
         }
         if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.feeEntryId(), request.fee(), occurred);
         sync.record(actor, SyncLog.Kind.VISIT, id);

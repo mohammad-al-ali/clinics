@@ -14,6 +14,12 @@ Future<void> tapText(WidgetTester tester, String text) async {
 
 /// «موعد جديد» on the home page sits under the day's list, so on a small phone it is scrolled to first.
 Future<void> tapNewAppointment(WidgetTester tester) async {
+  // On a phone the tile is gone and «+» in the bar books (D100).
+  if (find.byTooltip('موعد جديد').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('موعد جديد'));
+    await tester.pumpAndSettle();
+    return;
+  }
   final target = find.text('موعد جديد');
   if (target.evaluate().isEmpty) {
     await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);

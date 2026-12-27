@@ -201,6 +201,36 @@ class ToothChartIntegrationTest {
                 .getResponse().getStatus()).isEqualTo(403);
     }
 
+    @Test
+    void aVisitMarksTheTeethItsProceduresNameAndAnOlderVisitChangesNothing() throws Exception {
+        Clinic clinic = clinic();
+        String patient = patient(clinic);
+        save(clinic.doctor, patient, "16", tooth("CARIES", List.of("OCCLUSAL"), "عميق", 0), 200);
+
+        visit(clinic, patient, null, List.of(Map.of("description", "حشوة", "toothCode", "16"),
+                Map.of("description", "خلع", "toothCode", "46"), Map.of("description", "فحص", "toothCode", "11")));
+
+        JsonNode teeth = read(get(chart(patient)).session(clinic.doctor), 200).path("teeth");
+        assertThat(teeth).as("an examination says nothing about the tooth").hasSize(2);
+        assertThat(teeth.get(0).path("state").asString()).isEqualTo("FILLED");
+        assertThat(texts(teeth.get(0).path("surfaces"))).containsExactly("OCCLUSAL");
+        assertThat(teeth.get(0).path("note").asString()).isEqualTo("عميق");
+        assertThat(teeth.get(1).path("state").asString()).isEqualTo("MISSING");
+
+        visit(clinic, patient, "2020-01-01T09:00:00+03:00", List.of(Map.of("description", "تاج", "toothCode", "46")));
+        assertThat(read(get(chart(patient)).session(clinic.doctor), 200).path("teeth").get(1).path("state").asString())
+                .as("a visit entered late never overrides a newer finding").isEqualTo("MISSING");
+    }
+
+    private void visit(Clinic clinic, String patient, String occurredAt, List<Map<String, String>> procedures)
+            throws Exception {
+        var request = new LinkedHashMap<String, Object>();
+        if (occurredAt != null) request.put("occurredAt", occurredAt);
+        request.put("procedures", procedures);
+        read(post("/api/patients/" + patient + "/visits").session(clinic.doctor).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(request)), 201);
+    }
+
     // ---- helpers ----
 
     private static String chart(String patient) {

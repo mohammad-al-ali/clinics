@@ -22,6 +22,7 @@ import 'shell.dart';
 import 'statistics.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'visits.dart';
 
 /// «450 ألف» or «1.2 مليون» for a tile: one decimal at most, cut and never rounded up. The exact amount
 /// is in the statistics.
@@ -160,7 +161,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _quick() {
-    final actions = quickActions(this, store, () => openBooking(context, store, widget.now()));
+    // On a phone «+» in the bar already books, so the tile is left to wider screens (D100).
+    final phone = windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact;
+    final actions = [for (final action in quickActions(this, store, () => openBooking(context, store, widget.now())))
+      if (!phone || !action.primary) action];
     final g = context.glass;
     return Row(children: [
       for (final (index, action) in actions.indexed) ...[
@@ -230,12 +234,15 @@ class _HomePageState extends State<HomePage> {
 
   Widget _row(Arrival arrival) {
     final g = context.glass;
+    final strings = context.strings;
+    // Arrived and nothing written yet: the next step is offered here, so it is not forgotten (D100).
+    final toRecord = arrival.status == ArrivalStatus.arrived && !arrival.visitRecorded && store.can('VISITS_WRITE');
     return Padding(padding: const EdgeInsets.only(bottom: 10), child: Pressable(radius: 24,
       onTap: () => _openPatient(arrival.patient),
       child: Container(
         decoration: floating(g),
         padding: const EdgeInsets.all(12),
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Row(children: [
           TimePill(arrival.at, muted: arrival.status != ArrivalStatus.booked),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -248,6 +255,13 @@ class _HomePageState extends State<HomePage> {
           ])),
           const SizedBox(width: 8),
           ArrivalStatusTag(arrival.status, visitRecorded: arrival.visitRecorded),
+        ]),
+          if (toRecord) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(strings.recordVisitAction,
+              filled: true, height: 44, icon: Icons.medical_services_rounded,
+              onTap: () async {
+                await openVisitForm(context, store, arrival.patient);
+                refresh();
+              })),
         ]),
       ),
     ));

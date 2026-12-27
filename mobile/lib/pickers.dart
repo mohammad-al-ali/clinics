@@ -288,10 +288,13 @@ class _SuggestFieldState<T extends Object> extends State<SuggestField<T>> {
 /// outside [first]..[last] are off. Pressing the title chooses a year.
 class MonthCalendar extends StatefulWidget {
   const MonthCalendar({super.key, required this.selected, required this.today, required this.first,
-    required this.last, required this.onChosen});
+    required this.last, required this.onChosen, this.startWithYears = false});
 
   final DateTime selected, today, first, last;
   final ValueChanged<DateTime> onChosen;
+
+  /// Opens on the years, for a date far back such as a birth date.
+  final bool startWithYears;
 
   @override
   State<MonthCalendar> createState() => _MonthCalendarState();
@@ -299,7 +302,7 @@ class MonthCalendar extends StatefulWidget {
 
 class _MonthCalendarState extends State<MonthCalendar> {
   late DateTime month = DateTime(widget.selected.year, widget.selected.month);
-  bool years = false;
+  late bool years = widget.startWithYears;
 
   bool _allowed(int by) {
     final target = DateTime(month.year, month.month + by);

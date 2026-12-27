@@ -1065,6 +1065,84 @@ abstract class Strings {
   /// **'الجنس *'**
   String get sexRequired;
 
+  /// No description provided for @searchProcedures.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث عن إجراء'**
+  String get searchProcedures;
+
+  /// No description provided for @addShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة'**
+  String get addShort;
+
+  /// No description provided for @chooseTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر السن'**
+  String get chooseTooth;
+
+  /// No description provided for @searchMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث أو أضف مرضًا أو حساسية'**
+  String get searchMedical;
+
+  /// No description provided for @addDisease.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مرض'**
+  String get addDisease;
+
+  /// No description provided for @addAllergy.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة حساسية'**
+  String get addAllergy;
+
+  /// No description provided for @otherDiseases.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمراض أضافتها العيادة'**
+  String get otherDiseases;
+
+  /// No description provided for @listAddFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الاسم في قائمة العيادة، وبقي محددًا لهذا المريض.'**
+  String get listAddFailed;
+
+  /// No description provided for @allergiesLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية: {names}'**
+  String allergiesLine(String names);
+
+  /// No description provided for @diseasesLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمراض أخرى: {names}'**
+  String diseasesLine(String names);
+
+  /// No description provided for @birthDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الميلاد'**
+  String get birthDateLabel;
+
+  /// No description provided for @birthDateCalendar.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح التقويم'**
+  String get birthDateCalendar;
+
+  /// No description provided for @ageLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمر بالسنوات'**
+  String get ageLabel;
+
   /// No description provided for @birthDateRequired.
   ///
   /// In ar, this message translates to:
@@ -1458,7 +1536,7 @@ abstract class Strings {
   /// No description provided for @confirmVisitBody.
   ///
   /// In ar, this message translates to:
-  /// **'الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.'**
+  /// **'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف زيارة جديدة تصحّحه.'**
   String get confirmVisitBody;
 
   /// No description provided for @confirmVisitFee.
@@ -1604,6 +1682,12 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'اختر السن'**
   String get pickTooth;
+
+  /// No description provided for @pickTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الأسنان'**
+  String get pickTeeth;
 
   /// No description provided for @pickToothHint.
   ///
@@ -3354,13 +3438,13 @@ abstract class Strings {
   /// No description provided for @rxMedicineListTitle.
   ///
   /// In ar, this message translates to:
-  /// **'أدوية سبق وصفها في عيادتك'**
+  /// **'أدوية عيادتك وأدوية شائعة'**
   String get rxMedicineListTitle;
 
   /// No description provided for @rxMedicinePlaceholder.
   ///
   /// In ar, this message translates to:
-  /// **'اكتب اسم الدواء أو اختره من القائمة'**
+  /// **'اكتب اسم الدواء أو اضغط للاختيار'**
   String get rxMedicinePlaceholder;
 
   /// No description provided for @rxSuggestionsFailed.

@@ -233,6 +233,19 @@ class StaffAccessIntegrationTest {
                 f -> write(put("/api/patients/" + f.patient() + "/medical-history"), f,
                         Map.of("conditions", List.of("DIABETES"), "version", 0))));
 
+        matrix.put("GET /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/procedures").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/procedures"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/diseases").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/diseases"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/allergies").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/allergies"), f, Map.of("name", "بند"))));
+
         matrix.put("GET /api/appointments", new Operation(200, EVERYONE,
                 f -> get("/api/appointments").param("date", day).session(f.caller().session())));
         matrix.put("POST /api/appointments", new Operation(201, EVERYONE, f -> write(post("/api/appointments"), f,

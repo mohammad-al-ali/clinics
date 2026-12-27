@@ -29,6 +29,9 @@ class MorePage extends StatelessWidget {
         header: HeaderBar(leading: const AccountButton(), title: context.strings.tabMore, subtitle: store.me.clinicName),
         children: [
           SettingCard(children: [
+            // The account's look, password and sign-out, also reached from the picture at the top (D100).
+            if (ShellScope.maybeOf(context) case final shell?) SettingRow(icon: Icons.manage_accounts_rounded,
+                title: context.strings.myAccount, onTap: shell.openAccount),
             if (store.can('STAFF_MANAGE')) SettingRow(icon: Icons.groups_rounded, title: context.strings.staffTitle,
                 subtitle: context.strings.staffRowHint, onTap: () => open<void>(context, StaffPage(store: store))),
             if (store.can('FINANCE_READ') && store.can('PATIENTS_READ')) SettingRow(

@@ -267,7 +267,7 @@ class _PatientPageState extends State<PatientPage> {
             backgroundColor: g.warnSoft,
             side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
             label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
-                : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
+                : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد', softWrap: true, maxLines: 2),
             onPressed: () => edit(current),
           )),
           const SizedBox(height: 12),
@@ -404,6 +404,13 @@ class _PartTabsState extends State<_PartTabs> {
   double width = _tabWidth;
 
   @override
+  void initState() {
+    super.initState();
+    // The page drops this row when it scrolls far away and builds it again: the chosen part is brought back.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _center(animate: false));
+  }
+
+  @override
   void didUpdateWidget(_PartTabs old) {
     super.didUpdateWidget(old);
     if (old.current != widget.current) WidgetsBinding.instance.addPostFrameCallback((_) => _center());
@@ -414,13 +421,14 @@ class _PartTabsState extends State<_PartTabs> {
 
   /// Slides the row so the chosen part sits in the middle, which shows its neighbours on both sides. Only this
   /// row moves: the page keeps its place.
-  void _center() {
+  void _center({bool animate = true}) {
     if (!mounted || !scroll.hasClients) return;
     final index = widget.parts.indexWhere((entry) => entry.$1 == widget.current);
     if (index < 0) return;
     final position = scroll.position;
     final target = (index * width + width / 2 - position.viewportDimension / 2)
         .clamp(0.0, position.maxScrollExtent);
+    if (!animate) return scroll.jumpTo(target);
     scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
   }
 

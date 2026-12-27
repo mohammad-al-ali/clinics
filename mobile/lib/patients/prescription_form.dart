@@ -129,6 +129,31 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
 
   void addLine() => setState(() { lines.add(_Line(++lineCount)); error = null; });
 
+  /// The clinic's own names first, then common dental medicines, so a new clinic has a list to tap. Names only:
+  /// the dose stays the doctor's (D100).
+  static const commonMedicines = ['Amoxicillin 500 mg', 'Amoxicillin + Clavulanic acid 1 g', 'Metronidazole 500 mg',
+    'Clindamycin 300 mg', 'Azithromycin 500 mg', 'Ibuprofen 400 mg', 'Paracetamol 500 mg', 'Diclofenac 50 mg',
+    'Chlorhexidine 0.12% غسول فم'];
+
+  Future<List<String>> medicineNames(String typed) async {
+    final own = await widget.store.medicineSuggestions(query: typed);
+    final key = typed.toLowerCase();
+    final taken = {for (final name in own) foldMedicine(name)};
+    return [...own, for (final name in commonMedicines)
+      if (name.toLowerCase().contains(key) && !taken.contains(foldMedicine(name))) name];
+  }
+
+  /// Usual wordings, tapped instead of typed. Nothing is filled in until the doctor taps.
+  Widget quickValues(TextEditingController controller, List<String> values) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Wrap(spacing: 8, runSpacing: 4, children: [
+      for (final value in values) ActionChip(label: Text(value), onPressed: saving ? null : () {
+        controller.text = value;
+        changed();
+      }),
+    ]),
+  );
+
   void removeLine(_Line line) {
     setState(() {
       lines.remove(line);
@@ -325,20 +350,21 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
             enabled: !saving,
             maxLength: maxMedicineLength,
             delay: const Duration(milliseconds: 250),
-            options: (typed) => widget.store.medicineSuggestions(query: typed),
+            options: medicineNames,
             textOf: (name) => name,
             failedText: strings.rxSuggestionsFailed,
             onTyped: (_) => medicineEdited(line),
             onChosen: (_) => medicineChosen(line),
           ),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: field(line.dose, strings.rxDose, maxLineFieldLength, 'dose')),
-            const SizedBox(width: 10),
-            Expanded(child: field(line.frequency, strings.rxFrequency, maxLineFieldLength, 'frequency')),
-          ]),
+          field(line.dose, strings.rxDose, maxLineFieldLength, 'dose'),
+          quickValues(line.dose, const ['حبة واحدة', 'كبسولة واحدة', 'مضمضة']),
+          const SizedBox(height: 12),
+          field(line.frequency, strings.rxFrequency, maxLineFieldLength, 'frequency'),
+          quickValues(line.frequency, const ['كل 8 ساعات', 'كل 12 ساعة', 'مرة يوميًا', 'عند اللزوم']),
           const SizedBox(height: 12),
           field(line.duration, strings.rxDuration, maxLineFieldLength, 'duration'),
+          quickValues(line.duration, const ['3 أيام', '5 أيام', '7 أيام']),
           const SizedBox(height: 12),
           field(line.note, strings.rxLineNote, maxLineNoteLength, 'note', maxLines: 2),
           if (failedChecks.contains(line)) FieldHint(strings.rxCheckUnavailableLine, icon: Icons.info_rounded,

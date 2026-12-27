@@ -1,6 +1,7 @@
 package com.clinics.dental;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -149,7 +150,25 @@ public class ToothChartService {
         return load(actor.clinicId(), patientId, tooth).get(0);
     }
 
-    private List<Tooth> load(String clinicId, String patientId, String tooth) {
+    /**
+     * A procedure of a visit changes the tooth it names (D100), so the chart is not written twice. Nothing changes
+     * when the tooth already has that state, or when its entry is from after the day of the visit: a visit entered
+     * late never overrides a newer finding. The note stays; the marked surfaces stay only for a filling.
+     */
+    public void performed(Actor actor, String patientId, String tooth, ToothState state, Instant occurred) {
+        var current = load(actor.clinicId(), patientId, tooth).stream().findFirst();
+        if (current.isPresent() && (current.get().state() == state
+                || current.get().updatedAt().minus(1, ChronoUnit.DAYS).isAfter(occurred))) {
+            return;
+        }
+        List<ToothSurface> surfaces = state == ToothState.FILLED && current.isPresent()
+                ? current.get().surfaces() : List.of();
+        save(actor, patientId, tooth, new Input(state, surfaces, current.map(Tooth::note).orElse(null),
+                current.map(Tooth::version).orElse(0L)));
+    }
+
+    private List<Tooth> load(String clinicId,
+ String patientId, String tooth) {
         return jdbc.sql("SELECT tooth, state, surfaces, note, updated_at, version FROM tooth_states "
                 + "WHERE clinic_id = :clinic AND patient_id = :patient" + (tooth == null ? "" : " AND tooth = :tooth")
                 + " ORDER BY tooth")

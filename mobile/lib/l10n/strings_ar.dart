@@ -522,6 +522,50 @@ class StringsAr extends Strings {
   String get sexRequired => 'الجنس *';
 
   @override
+  String get searchProcedures => 'ابحث عن إجراء';
+
+  @override
+  String get addShort => 'إضافة';
+
+  @override
+  String get chooseTooth => 'اختر السن';
+
+  @override
+  String get searchMedical => 'ابحث أو أضف مرضًا أو حساسية';
+
+  @override
+  String get addDisease => 'إضافة مرض';
+
+  @override
+  String get addAllergy => 'إضافة حساسية';
+
+  @override
+  String get otherDiseases => 'أمراض أضافتها العيادة';
+
+  @override
+  String get listAddFailed =>
+      'تعذّر حفظ الاسم في قائمة العيادة، وبقي محددًا لهذا المريض.';
+
+  @override
+  String allergiesLine(String names) {
+    return 'حساسية: $names';
+  }
+
+  @override
+  String diseasesLine(String names) {
+    return 'أمراض أخرى: $names';
+  }
+
+  @override
+  String get birthDateLabel => 'تاريخ الميلاد';
+
+  @override
+  String get birthDateCalendar => 'فتح التقويم';
+
+  @override
+  String get ageLabel => 'العمر بالسنوات';
+
+  @override
   String get birthDateRequired => 'تاريخ الميلاد *';
 
   @override
@@ -734,7 +778,7 @@ class StringsAr extends Strings {
 
   @override
   String get confirmVisitBody =>
-      'الزيارة المحفوظة لا تُعدَّل ولا تُحذف. تأكد من الإجراءات وأرقام الأسنان.';
+      'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف زيارة جديدة تصحّحه.';
 
   @override
   String confirmVisitFee(String amount) {
@@ -812,6 +856,9 @@ class StringsAr extends Strings {
 
   @override
   String get pickTooth => 'اختر السن';
+
+  @override
+  String get pickTeeth => 'اختر الأسنان';
 
   @override
   String get pickToothHint => 'كما تنظر إلى المريض: يمين المريض على يسارك.';
@@ -1831,10 +1878,10 @@ class StringsAr extends Strings {
   String get rxMedicineLabel => 'اسم الدواء';
 
   @override
-  String get rxMedicineListTitle => 'أدوية سبق وصفها في عيادتك';
+  String get rxMedicineListTitle => 'أدوية عيادتك وأدوية شائعة';
 
   @override
-  String get rxMedicinePlaceholder => 'اكتب اسم الدواء أو اختره من القائمة';
+  String get rxMedicinePlaceholder => 'اكتب اسم الدواء أو اضغط للاختيار';
 
   @override
   String get rxSuggestionsFailed =>

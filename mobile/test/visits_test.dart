@@ -46,7 +46,7 @@ void main() {
     expect(Fdi.parse('85'), '85');
   });
 
-  testWidgets('the tooth picker puts quadrant 1 at the top left and returns the chosen tooth', (tester) async {
+  testWidgets('the tooth picker shows every tooth, the patient\'s right on the left, and returns the one tapped', (tester) async {
     await pumpApp(tester);
     ToothChoice? result;
     await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
@@ -56,13 +56,12 @@ void main() {
             onPressed: () async => result = await pickTooth(context), child: const Text('فتح')))))));
     await tester.tap(find.text('فتح'));
     await tester.pumpAndSettle();
-    final one = tester.getTopLeft(find.text('1'));
-    final two = tester.getTopLeft(find.text('2'));
-    final four = tester.getTopLeft(find.text('4'));
-    expect(one.dx, lessThan(two.dx), reason: 'right of the patient is on the left, even in RTL');
-    expect(four.dy, greaterThan(one.dy));
-    await tester.tap(find.text('4'));
-    await tester.pumpAndSettle();
+    final right = tester.getTopLeft(find.text('11'));
+    final left = tester.getTopLeft(find.text('21'));
+    final lower = tester.getTopLeft(find.text('46'));
+    expect(tester.getTopLeft(find.text('18')).dx, lessThan(right.dx));
+    expect(lower.dy, greaterThan(right.dy));
+    expect(left.dy, greaterThan(right.dy), reason: 'Each quadrant has its own line');
     await tester.tap(find.text('46'));
     await tester.pumpAndSettle();
     expect(result?.code, '46');
@@ -75,10 +74,9 @@ void main() {
     await scrollTo(tester, 'تسجيل زيارة');
     await tapText(tester, 'تسجيل زيارة');
     await tapText(tester, 'حشوة');
-    await tapText(tester, 'السن');
-    await tester.tap(find.text('4'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'اختر السن');
     await tapText(tester, '46');
+    await tapText(tester, 'تأكيد (1)');
     await tapText(tester, 'فحص');
     await tester.enterText(find.widgetWithText(TextField, 'ملاحظات (اختياري)'), 'ألم عند البرودة');
     await tapText(tester, 'حفظ الزيارة');
@@ -116,14 +114,34 @@ void main() {
         await tapText(tester, 'الزيارات');
         await tapText(tester, 'تسجيل زيارة');
         await tapText(tester, 'حشوة');
-        await tapText(tester, 'السن');
-        await tester.tap(find.text('4'));
-        await tester.pumpAndSettle();
+        await tapText(tester, 'اختر السن');
         expect(tester.takeException(), isNull, reason: '$size $mode tooth picker');
         await tapText(tester, '46');
+        await tapText(tester, 'تأكيد (1)');
         expect(find.text('السن 46'), findsOneWidget);
         expect(tester.takeException(), isNull, reason: '$size $mode visit form');
       }
+    }
+  });
+
+  testWidgets('several teeth give one line each, and the tooth chart follows the visit', (tester) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.text('نور سالم'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'تسجيل زيارة');
+    await tapText(tester, 'تسجيل زيارة');
+    await tapText(tester, 'تاج');
+    await tapText(tester, 'اختر السن');
+    await tapText(tester, '14');
+    await tapText(tester, '16');
+    await tapText(tester, 'تأكيد (2)');
+    await tapText(tester, 'حفظ الزيارة');
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.pumpAndSettle();
+    expect([for (final item in store.visits('1').single.procedures) item.text], ['تاج · 14', 'تاج · 16']);
+    final chart = await store.toothChart('1');
+    for (final code in ['14', '16']) {
+      expect(chart.teeth.where((tooth) => tooth.tooth == code).single.state, ToothState.crown);
     }
   });
 

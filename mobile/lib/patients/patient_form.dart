@@ -12,7 +12,7 @@ import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
-import '../pickers.dart' show FieldBlock, FieldHint;
+import '../pickers.dart' show FieldBlock, FieldHint, MonthCalendar;
 import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
@@ -46,10 +46,9 @@ class PatientFields extends StatelessWidget {
     const SizedBox(height: 12),
     TextFormField(controller: phone, enabled: enabled, maxLength: 40,
       textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
-      decoration: InputDecoration(labelText: required ? context.strings.phoneRequired : context.strings.phoneLabel, counterText: '',
+      decoration: InputDecoration(labelText: context.strings.phoneLabel, counterText: '',
         prefixIcon: const Icon(Icons.phone_outlined), helperText: suggestions.hint(AssistantField.phone)),
-      onChanged: (_) => onEdited(AssistantField.phone),
-      validator: (value) => value!.trim().isEmpty ? context.strings.enterPhone : null),
+      onChanged: (_) => onEdited(AssistantField.phone)),
   ]);
 }
 
@@ -72,14 +71,17 @@ DateTime? parseBirthDate(String text) {
 
 String formatBirthDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
-/// The full patient form (D24), shared by creating and editing: name, phone, sex, and birth date
-/// or age are required; the rest is optional and folded away. Assistant suggestions are marked,
+/// The full patient form (D24, D98), shared by creating and editing: only the name and sex are required,
+/// and a new patient starts as male; the rest is optional and folded away. Assistant suggestions are marked,
 /// and leaving with unsaved changes asks first.
 mixin _PatientForm<T extends StatefulWidget> on State<T> {
   final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
   final birth = TextEditingController();
+
+  /// The calendar under the birth date field is showing.
+  bool birthCalendar = false;
   final age = TextEditingController();
   final address = TextEditingController();
   final occupation = TextEditingController();
@@ -97,12 +99,13 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   bool get withMedical => false;
   final medications = TextEditingController();
   Set<MedicalCondition> medicalSelected = {};
+  Set<String> medicalDiseases = {}, medicalAllergies = {};
   bool medicalNoneKnown = false;
   bool medicalOpen = false;
 
   /// The doctor answered something in the medical section.
   bool get medicalTouched =>
-      medicalNoneKnown || medicalSelected.isNotEmpty || medications.text.trim().isNotEmpty;
+      medicalNoneKnown || medicalSelected.isNotEmpty || medicalDiseases.isNotEmpty || medicalAllergies.isNotEmpty || medications.text.trim().isNotEmpty;
 
   ClinicStore get store;
   DateTime get today => clinicNow(store);
@@ -110,7 +113,8 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   void startWith(Patient? patient, {String name = '', String phone = ''}) {
     this.name.text = patient?.name ?? name;
     this.phone.text = patient?.phone ?? phone;
-    sex = patient?.sex;
+    // Most patients here are male (D98); an existing record keeps what it says.
+    sex = patient == null ? Sex.male : patient.sex;
     final birthDate = patient?.birthDate;
     if (birthDate != null && patient!.birthDateEstimated) {
       ageOnly = true;
@@ -206,12 +210,12 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   PatientDetails? details() {
     if (!form.currentState!.validate()) return null;
     final now = today;
-    final DateTime birthDate;
+    final DateTime? birthDate;
     if (ageOnly) {
-      final years = int.parse(age.text.trim());
-      birthDate = DateTime(now.year - years, now.month, now.day);
+      final years = int.tryParse(age.text.trim());
+      birthDate = years == null ? null : DateTime(now.year - years, now.month, now.day);
     } else {
-      birthDate = parseBirthDate(birth.text)!;
+      birthDate = parseBirthDate(birth.text);
     }
     return PatientDetails(name: name.text, phone: phone.text, sex: sex!, birthDate: birthDate,
         birthDateEstimated: ageOnly, address: address.text, occupation: occupation.text,
@@ -286,7 +290,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               for (final (index, value) in Sex.values.indexed) Expanded(child: Padding(
                 padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 10),
                 child: ChoicePill(label: value.label, selected: sex == value, onTap: busy ? null : () {
-                  setState(() => sex = sex == value ? null : value);
+                  setState(() => sex = value);
                   field.didChange(sex);
                   edited(AssistantField.sex);
                 }),
@@ -295,15 +299,21 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
           ),
         ),
         const SizedBox(height: 14),
+        // A tap opens the calendar, as when booking; a keyboard can still type the date.
         if (!ageOnly) TextFormField(
           key: const ValueKey('birth-date'),
-          controller: birth, enabled: !busy, keyboardType: TextInputType.datetime, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: strings.birthDateRequired, hintText: strings.birthDateHint,
+          controller: birth, enabled: !busy, keyboardType: TextInputType.none, textDirection: TextDirection.ltr,
+          onTap: () => setState(() => birthCalendar = true),
+          decoration: InputDecoration(labelText: strings.birthDateLabel, hintText: strings.birthDateHint,
               prefixIcon: const Icon(Icons.cake_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(birthCalendar ? Icons.expand_less_rounded : Icons.calendar_month_rounded),
+                tooltip: strings.birthDateCalendar,
+                onPressed: busy ? null : () => setState(() => birthCalendar = !birthCalendar)),
               helperText: suggestions.hint(AssistantField.birthDate) ?? _ageHint()),
           onChanged: (_) => edited(AssistantField.birthDate),
           validator: (value) {
-            if (value == null || value.trim().isEmpty) return strings.enterBirthDate;
+            if (value == null || value.trim().isEmpty) return null;
             final date = parseBirthDate(value);
             if (date == null) return strings.birthDateFormat;
             if (date.year < 1900 || date.isAfter(today)) return strings.birthDateRange;
@@ -312,14 +322,26 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
         ) else TextFormField(
           key: const ValueKey('age'),
           controller: age, enabled: !busy, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: strings.ageRequired, prefixIcon: const Icon(Icons.cake_outlined),
+          decoration: InputDecoration(labelText: strings.ageLabel, prefixIcon: const Icon(Icons.cake_outlined),
               helperText: suggestions.hint(AssistantField.age) ?? strings.ageHelper),
           onChanged: (_) => edited(AssistantField.age),
           validator: (value) {
-            final years = int.tryParse(value?.trim() ?? '');
+            if (value == null || value.trim().isEmpty) return null;
+            final years = int.tryParse(value.trim());
             return years == null || years < 0 || years > 120 ? strings.enterAge : null;
           },
         ),
+        if (!ageOnly && birthCalendar && !busy) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: MonthCalendar(
+            selected: parseBirthDate(birth.text) ?? DateTime(today.year - 30, today.month),
+            today: today, first: DateTime(1900), last: today, startWithYears: parseBirthDate(birth.text) == null,
+            onChosen: (day) {
+              setState(() {
+                birth.text = formatBirthDate(day);
+                birthCalendar = false;
+              });
+              edited(AssistantField.birthDate);
+            })))),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
@@ -381,12 +403,14 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               value: medicalNoneKnown,
               onChanged: busy ? null : (checked) => setState(() {
                 medicalNoneKnown = checked == true;
-                if (medicalNoneKnown) medicalSelected = {};
+                if (medicalNoneKnown) { medicalSelected = {}; medicalDiseases = {}; medicalAllergies = {}; }
                 _dirty = true;
               }),
               title: Text(strings.noKnownConditions),
             ),
-            if (!medicalNoneKnown) MedicalChecklist(selected: medicalSelected, sex: sex, enabled: !busy,
+            if (!medicalNoneKnown) MedicalChecklist(store: store, selected: medicalSelected, sex: sex, enabled: !busy,
+                diseases: medicalDiseases, allergies: medicalAllergies,
+                onNamesChanged: (d, a) => setState(() { medicalDiseases = d; medicalAllergies = a; _dirty = true; }),
                 onChanged: (value) => setState(() { medicalSelected = value; _dirty = true; })),
             const SizedBox(height: 12),
             TextFormField(controller: medications, enabled: !busy, maxLength: 500,
@@ -573,6 +597,8 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       if (medicalTouched) {
         try {
           await store.saveMedicalHistory(patient.id, conditions: medicalNoneKnown ? const [] : medicalSelected.toList(),
+              otherConditions: medicalNoneKnown ? const [] : medicalDiseases.toList(),
+              allergies: MedicalHistory.none.allergiesNamed(medicalNoneKnown ? const [] : medicalAllergies),
               medications: medications.text, version: 0);
         } on Exception {
           note = context.strings.patientAddedNoMedical;

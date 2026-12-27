@@ -395,13 +395,26 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   Future<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version}) async =>
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []}) async =>
       MedicalHistory.fromJson(await api.request('PUT', '/api/patients/$patientId/medical-history', body: {
         'conditions': [for (final condition in conditions) condition.wire],
         if (medications != null && medications.trim().isNotEmpty) 'medications': medications.trim(),
         if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        if (otherConditions.isNotEmpty) 'otherConditions': otherConditions,
+        if (allergies.isNotEmpty) 'allergies': allergies,
         'version': version,
       }) as Map);
+
+  @override
+  Future<List<String>> clinicList(ListKind kind) async =>
+      _names(await api.request('GET', '/api/clinic-lists/${kind.path}'));
+
+  @override
+  Future<List<String>> addToClinicList(ListKind kind, String name) async =>
+      _names(await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}));
+
+  static List<String> _names(Object? answer) => [for (final item in (answer as Map)['items'] as List) item as String];
 
   @override
   Future<ToothChart> toothChart(String patientId) async =>

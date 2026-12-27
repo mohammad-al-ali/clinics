@@ -241,6 +241,48 @@ class _PlanFormState extends State<PlanForm> {
 
   bool get canPrice => widget.store.can('FINANCE_WRITE');
 
+  /// The procedures the clinic added before (D99).
+  List<String> added = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadAdded();
+  }
+
+  Future<void> loadAdded() async {
+    try {
+      final list = await widget.store.clinicList(ListKind.procedure);
+      if (mounted) setState(() => added = list);
+    } on Exception {
+      // The built-in procedures work without them.
+    }
+  }
+
+  List<String> get names => [for (final choice in VisitProcedure.values) choice.label, ...added];
+
+  /// What is typed narrows the chips; a whole name, or nothing that matches, shows them all again.
+  List<String> get matching {
+    final key = foldName(description.text);
+    if (key.isEmpty || names.any((name) => foldName(name) == key)) return names;
+    final found = [for (final name in names) if (foldName(name).contains(key)) name];
+    return found.isEmpty ? names : found;
+  }
+
+  bool get isNew {
+    final key = foldName(description.text);
+    return key.isNotEmpty && !names.any((name) => foldName(name) == key);
+  }
+
+  Future<void> addProcedure() async {
+    try {
+      final list = await widget.store.addToClinicList(ListKind.procedure, description.text.trim());
+      if (mounted) setState(() => added = list);
+    } on Exception {
+      if (mounted) setState(() => error = context.strings.listAddFailed);
+    }
+  }
+
   /// The fewest sessions the treatment may have: the ones already done, and at least one.
   int get least => (widget.item?.visitsDone ?? 0) < 1 ? 1 : widget.item!.visitsDone;
 
@@ -325,22 +367,33 @@ class _PlanFormState extends State<PlanForm> {
           card([
             heading('العلاج'),
             const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: TextField(controller: description, enabled: !saving, maxLength: 120,
+                  decoration: const InputDecoration(labelText: 'وصف العلاج', counterText: '',
+                      prefixIcon: Icon(Icons.search_rounded)),
+                  onChanged: (_) => setState(() => error = null))),
+              if (isNew) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(icon: const Icon(Icons.add_rounded, size: 18), label: Text(context.strings.addShort),
+                    onPressed: saving ? null : addProcedure),
+              ],
+            ]),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final choice in VisitProcedure.values) ChoiceChip(
-                  label: Text(choice.label, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+              for (final name in matching) ChoiceChip(
+                  label: Text(name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
                   showCheckmark: false,
-                  selected: procedure == choice.wire && description.text.trim() == choice.label,
+                  selected: description.text.trim() == name,
                   onSelected: saving ? null : (_) => setState(() {
-                    procedure = choice.wire; description.text = choice.label; error = null;
+                    procedure = VisitProcedure.values.where((choice) => choice.label == name).firstOrNull?.wire;
+                    description.text = name; error = null;
                   })),
             ]),
-            const SizedBox(height: 14),
-            TextField(controller: description, enabled: !saving, maxLength: 120,
-                decoration: const InputDecoration(labelText: 'وصف العلاج', counterText: ''),
-                onChanged: (_) => setState(() => error = null)),
-            const SizedBox(height: 10),
-            Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
-                icon: const Icon(Icons.pin_outlined, size: 18),
+            const SizedBox(height: 12),
+            Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(side: BorderSide(color: g.brand, width: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 14)),
+                icon: Icon(tooth == null ? Icons.add_rounded : Icons.edit_rounded, size: 18),
                 label: Text(tooth == null ? 'اختيار السن (اختياري)' : 'السن $tooth'),
                 onPressed: saving ? null : chooseTooth)),
           ]),

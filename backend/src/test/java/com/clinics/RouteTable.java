@@ -263,6 +263,20 @@ final class RouteTable {
         routes.add(member("GET", "/api/prescriptions/medicines", 200, DOCTOR, Reach.OWN_DATA,
                 (w, a) -> get_("/api/prescriptions/medicines")));
 
+        // ---- The clinic's own list entries (D99) ----
+        routes.add(member("GET", "/api/clinic-lists/procedures", 200, D_NUR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/procedures")));
+        routes.add(member("POST", "/api/clinic-lists/procedures", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/procedures"), Map.of("name", MARK + " item"))));
+        routes.add(member("GET", "/api/clinic-lists/diseases", 200, D_NUR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/diseases")));
+        routes.add(member("POST", "/api/clinic-lists/diseases", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/diseases"), Map.of("name", MARK + " item"))));
+        routes.add(member("GET", "/api/clinic-lists/allergies", 200, D_NUR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/allergies")));
+        routes.add(member("POST", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/allergies"), Map.of("name", MARK + " item"))));
+
         // ---- Money (D33: never a secretary) ----
         routes.add(member("POST", "/api/patients/{id}/refunds", 201, DOCTOR, Reach.OBJECT, (w, a) -> {
             String key = UUID.randomUUID().toString();
