@@ -46,8 +46,8 @@ services:
       DB_POOL_MAX: '5'
       # A small heap for a 1 GiB host. Raise both this and mem_limit together on a bigger one.
       JAVA_TOOL_OPTIONS: '-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+ExitOnOutOfMemoryError'
-      # Public registration (D81) stays closed unless .env opens it; open it only while testing with fictional data.
-      CLINICS_REGISTRATION_ENABLED: ${CLINICS_REGISTRATION_ENABLED:-false}
+      # Public registration (D81) is open (owner, D106): anyone may create a clinic and gets the trial. To close it, set'false' here and deploy.
+      CLINICS_REGISTRATION_ENABLED: 'true'
       # base64 of 32 random bytes; seals the administrators' authenticator secrets. Losing it makes them unreadable.
       CLINICS_SECRET_KEY: ${CLINICS_SECRET_KEY:?Set the secret key (README)}
       # The first administrator is created once, only when none exists. Remove the password from .env afterwards.
