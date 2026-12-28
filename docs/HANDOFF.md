@@ -17,11 +17,14 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
 | Branch | What it holds |
 | --- | --- |
 | `feature/beta-phase5` | **Continue here.** Beta content, in-app update download, alerts, second-copy script, security workflow and route tests, Tomcat 11.0.30 |
-| `feature/device-trust-biometric` | Another session's admin work (D92: several administrators, trusted phones; its migration is V36, renumbered 2026-12-28). Not in the beta build, not deployed. Has duplicates of three readiness-log commits |
+| `feature/device-trust-biometric` | Another session's admin work (D92: several administrators, trusted phones; its migration is V36, which is now taken by the remembered devices: renumber it again before merging). Not in the beta build, not deployed. Has duplicates of three readiness-log commits |
 | `feature/beta-phase3`, `feature/update-installer` | Earlier steps, contained in `feature/beta-phase5` |
 
 ## State
 
+- D106 (2026-12-28): open registration, one notice system (`mobile/lib/notices.dart`), the test-version warning only
+  during a trial, and «متى نطلب الرمز؟» (migration V36, `/api/auth/remember` and `/api/auth/resume`; the phone keeps the
+  token encrypted by `SecretChannel.kt`). Fingerprint unlock is for later.
 - Phases 1 to 5 done (2026-12-24); criteria 1 to 8 passed. Permanent download link serves the doctors' app build 9 (0.1.9).
 - `feature/beta-phase5` is merged into `main` and deployed from it. The `security` workflow is green since 2026-12-28:
   the pilot runs its own images with the system updates applied (`deploy/pilot/images/`). It also runs weekly.

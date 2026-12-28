@@ -8,6 +8,7 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
+import 'device_lock.dart';
 import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
 import 'kit.dart';
 import 'l10n/strings.dart';
@@ -50,6 +51,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appearance.load(readAppearance, writeAppearance);
   runApp(ClinicsApp(now: DateTime.now,
+    lock: isDemoBuild ? null : DeviceLock(readLock, writeLock),
     // Fails closed: a build made without the define is the connected app with sign-in. The
     // no-login fictional-data demo exists only with --dart-define=CLINICS_DEMO=true.
     connected: !isDemoBuild,
@@ -63,7 +65,7 @@ Future<void> main() async {
 final clinicDataRevision = ValueNotifier<int>(0);
 
 class ClinicsApp extends StatefulWidget {
-  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant, this.updates})
+  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant, this.updates, this.lock})
     : store = store ?? DemoClinicStore(now());
 
   final DateTime Function() now;
@@ -76,6 +78,9 @@ class ClinicsApp extends StatefulWidget {
 
   /// The server's update policy and maintenance window. Null in the demo and in most tests.
   final UpdateService? updates;
+
+  /// When this device asks for the code again (D106). Null in the demo and in most tests.
+  final DeviceLock? lock;
 
   @override
   State<ClinicsApp> createState() => _ClinicsAppState();
@@ -93,6 +98,9 @@ class _ClinicsAppState extends State<ClinicsApp> {
     super.dispose();
   }
 
+  Widget _locked(Widget child) =>
+      widget.lock == null ? child : DeviceLockScope(lock: widget.lock!, child: child);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: appearance,
@@ -109,9 +117,9 @@ class _ClinicsAppState extends State<ClinicsApp> {
       scaffoldMessengerKey: assistant.messengerKey,
       navigatorObservers: [assistant.observer],
       builder: (context, child) => UpdateGate(service: widget.updates,
-          child: NoticeHost(child: AssistantHost(assistant: assistant, child: child!))),
+          child: NoticeHost(child: _locked(AssistantHost(assistant: assistant, child: child!)))),
       // Pages are transparent, so each route paints the backdrop behind itself.
-      home: GlassBackdrop(child: widget.connected ? SessionGate(
+      home: GlassBackdrop(child: widget.connected ? SessionGate(lock: widget.lock,
         builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
       ) : AppShell(store: widget.store, now: widget.now)),
     ),

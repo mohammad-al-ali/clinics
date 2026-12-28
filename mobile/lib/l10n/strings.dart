@@ -4070,6 +4070,54 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تواصل مع مزوّد الخدمة للتفعيل'**
   String get trialContact;
+
+  /// No description provided for @lockTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'متى نطلب الرمز؟'**
+  String get lockTitle;
+
+  /// No description provided for @lockHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الاختيار لهذا الجهاز وحده'**
+  String get lockHint;
+
+  /// No description provided for @lockAlways.
+  ///
+  /// In ar, this message translates to:
+  /// **'عند كل فتح'**
+  String get lockAlways;
+
+  /// No description provided for @lockAlwaysHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'للأجهزة المشتركة في العيادة'**
+  String get lockAlwaysHint;
+
+  /// No description provided for @lockQuarter.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد 15 دقيقة دون استخدام'**
+  String get lockQuarter;
+
+  /// No description provided for @lockHour.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد ساعة دون استخدام'**
+  String get lockHour;
+
+  /// No description provided for @lockMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرة كل 30 يومًا'**
+  String get lockMonth;
+
+  /// No description provided for @lockMonthHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'من يمسك الجهاز يرى بيانات العيادة. اختره لجهازك الشخصي المقفل فقط'**
+  String get lockMonthHint;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

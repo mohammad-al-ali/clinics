@@ -103,7 +103,7 @@ and scans the same ones weekly.
 touch it). Never print it or the output of `docker compose config` without `--quiet`; both contain secrets.
 
 `CLINICS_REGISTRATION_ENABLED=true` lets anyone who reaches the address create a clinic (D81), which the pilot
-needs to be tested. Set it to `false` in `.env` and run `docker compose up -d` when you are not testing.
+needs to be tested. It is set in `compose.yaml` (D106); the value in `.env` is no longer read.
 To create the first administrator, add `CLINICS_ADMIN_USERNAME` and `CLINICS_ADMIN_PASSWORD` once, restart,
 and remove the password from `.env`.
 `scripts/Pilot-Admin.ps1` does this without the password appearing anywhere (`-Action Enable`, then `-Action Disable`).
@@ -260,7 +260,7 @@ fresh dump first whenever the database still works. The encrypted snapshot is a 
 
 ## Inviting a doctor (closed beta)
 
-Registration is closed on the pilot (`CLINICS_REGISTRATION_ENABLED=false`), so a doctor only gets in when the owner creates
+Registration is open since D106 (`deploy/pilot/compose.yaml`), so this section applies only if it is closed again: then a doctor gets in when the owner creates
 the clinic and the doctor's account himself, through the tested administrator route `POST /admin/api/clinics` (no step-up
 is required for it; it records `CLINIC_CREATED` in the administrator audit). The admin app has no screen for it yet, so
 `scripts/New-BetaClinic.ps1` does it from the owner's Windows computer (Windows PowerShell 5.1, no modules).

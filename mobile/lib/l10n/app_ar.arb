@@ -737,5 +737,13 @@
   "@trialDaysFew": {"placeholders": {"count": {"type": "String"}}},
   "trialDaysMany": "متبقٍّ {count} يومًا من الفترة التجريبية",
   "@trialDaysMany": {"placeholders": {"count": {"type": "String"}}},
-  "trialContact": "تواصل مع مزوّد الخدمة للتفعيل"
+  "trialContact": "تواصل مع مزوّد الخدمة للتفعيل",
+  "lockTitle": "متى نطلب الرمز؟",
+  "lockHint": "هذا الاختيار لهذا الجهاز وحده",
+  "lockAlways": "عند كل فتح",
+  "lockAlwaysHint": "للأجهزة المشتركة في العيادة",
+  "lockQuarter": "بعد 15 دقيقة دون استخدام",
+  "lockHour": "بعد ساعة دون استخدام",
+  "lockMonth": "مرة كل 30 يومًا",
+  "lockMonthHint": "من يمسك الجهاز يرى بيانات العيادة. اختره لجهازك الشخصي المقفل فقط"
 }

@@ -38,6 +38,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The remembered sign-in (D106) is kept encrypted, SecretChannel.kt.
+        SecretChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // The in-app update (D94) has its own channel and file, UpdateChannel.kt.
         updates = UpdateChannel(this, flutterEngine.dartExecutor.binaryMessenger) { onScreen }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clinics/speech")

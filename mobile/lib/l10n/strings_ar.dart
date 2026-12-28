@@ -2227,4 +2227,29 @@ class StringsAr extends Strings {
 
   @override
   String get trialContact => 'تواصل مع مزوّد الخدمة للتفعيل';
+
+  @override
+  String get lockTitle => 'متى نطلب الرمز؟';
+
+  @override
+  String get lockHint => 'هذا الاختيار لهذا الجهاز وحده';
+
+  @override
+  String get lockAlways => 'عند كل فتح';
+
+  @override
+  String get lockAlwaysHint => 'للأجهزة المشتركة في العيادة';
+
+  @override
+  String get lockQuarter => 'بعد 15 دقيقة دون استخدام';
+
+  @override
+  String get lockHour => 'بعد ساعة دون استخدام';
+
+  @override
+  String get lockMonth => 'مرة كل 30 يومًا';
+
+  @override
+  String get lockMonthHint =>
+      'من يمسك الجهاز يرى بيانات العيادة. اختره لجهازك الشخصي المقفل فقط';
 }

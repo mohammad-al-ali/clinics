@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,9 +22,13 @@ import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'update.dart';
 import 'notices.dart';
+import 'device_lock.dart';
 
 class SessionGate extends StatefulWidget {
-  const SessionGate({super.key, required this.builder, this.api});
+  const SessionGate({super.key, required this.builder, this.api, this.lock});
+
+  /// When this device asks for the code again (D106). Null in most tests: the code at every opening.
+  final DeviceLock? lock;
 
   /// Replaced in tests; the app makes its own.
   final ClinicApi? api;
@@ -32,7 +37,7 @@ class SessionGate extends StatefulWidget {
   State<SessionGate> createState() => _SessionGateState();
 }
 
-class _SessionGateState extends State<SessionGate> {
+class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   late final ClinicApi api;
   ApiClinicStore? store;
   bool loading = true;
@@ -56,7 +61,14 @@ class _SessionGateState extends State<SessionGate> {
       ..onLicense = licenseRefused
       ..onUpgrade = upgradeRequired
       ..onMaintenance = maintenanceStarted;
-    restore();
+    final lock = widget.lock;
+    if (lock != null) {
+      WidgetsBinding.instance.addObserver(this);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
+      idleCheck = Timer.periodic(const Duration(seconds: 30), (_) => _lockIfLapsed());
+      lock.onChoose = (minutes) async { if (store != null) await _apply(minutes); };
+    }
+    _start();
   }
 
   /// Whether an update or a maintenance screen covered the app at the last build.
@@ -84,7 +96,8 @@ class _SessionGateState extends State<SessionGate> {
   void expire({bool signedOut = false}) {
     if (!mounted) return;
     AssistantHost.maybeOf(context)?.detach();
-    clinicHasPlan.value = false;
+    api.resumable = false;
+    clinicHasPlan.value = widget.lock?.hasPlan ?? false;
     Navigator.of(context).popUntil((route) => route.isFirst);
     // Several requests can fail together when a session ends; the later ones keep the reason.
     setState(() { expired = (expired || store != null) && !signedOut; store = null; loading = false; });
@@ -117,6 +130,8 @@ class _SessionGateState extends State<SessionGate> {
       if (!mounted) return;
       final found = ClinicLicense.of(clinic);
       clinicHasPlan.value = found.status == 'ACTIVE';
+      await widget.lock?.signedIn(hasPlan: clinicHasPlan.value);
+      if (!mounted) return;
       final signedIn = ApiClinicStore(api, clinic)..trialEndsAt = found.trialEndsAt;
       setState(() {
         store = signedIn; loading = false; expired = false; browsing = false;
@@ -134,6 +149,70 @@ class _SessionGateState extends State<SessionGate> {
     }
   }
 
+  Timer? idleCheck;
+
+  void _touched(PointerEvent event) {
+    if (event is PointerDownEvent && store != null) _lockIfLapsed(then: widget.lock!.touch);
+  }
+
+  
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.lock != null && state == AppLifecycleState.resumed) _lockIfLapsed();
+  }
+
+  /// Left longer than this device allows: the session ends and only the code is asked.
+  Future<void> _lockIfLapsed({VoidCallback? then}) async {
+    if (store == null) return;
+    if (!widget.lock!.lapsed) {
+      then?.call();
+      return;
+    }
+    try {
+      await api.logout();
+    } on ApiFailure {
+      // Offline: the screen still locks, and the time it was left stays as it is.
+    }
+    expire();
+  }
+
+  /// The first opening: a device left too long forgets its session before asking for one.
+  Future<void> _start() async {
+    final lock = widget.lock;
+    if (lock != null) {
+      await lock.load();
+      clinicHasPlan.value = lock.hasPlan;
+      api.resumable = lock.minutes > 0;
+      if (lock.lapsed) {
+        try {
+          await api.logout();
+        } on ApiFailure {
+          // Offline: the sign-in screen is shown all the same.
+        }
+        if (mounted) setState(() => loading = false);
+        return;
+      }
+    }
+    if (mounted) await restore();
+  }
+
+  /// After the code was typed: the device is remembered, if it is to be.
+  Future<void> _signedIn() async {
+    final lock = widget.lock;
+    if (lock != null) {
+      lock.touch();
+      if (lock.minutes > 0) await _apply(lock.minutes);
+    }
+    await restore();
+  }
+
+  Future<void> _apply(int minutes) async {
+    try {
+      minutes > 0 ? await api.remember(minutes) : await api.forget();
+    } on ApiFailure {
+      // The code is asked sooner than chosen, never later.
+    }
+  }
+
   Future<void> logout() async {
     try {
       await api.logout();
@@ -146,6 +225,12 @@ class _SessionGateState extends State<SessionGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    idleCheck?.cancel();
+    if (widget.lock != null) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
+      widget.lock!.onChoose = null;
+    }
     api.onExpired = null;
     api.onLicense = null;
     api.onUpgrade = null;
@@ -178,7 +263,7 @@ class _SessionGateState extends State<SessionGate> {
     if (error case final message?) return _BrandPage(card: StateCard(icon: Icons.wifi_off_rounded,
         tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
         action: context.strings.retry, onAction: restore));
-    return AuthForm(api: api, onLogin: restore, notice: expired ? context.strings.sessionExpired : null);
+    return AuthForm(api: api, lock: widget.lock, onLogin: _signedIn, notice: expired ? context.strings.sessionExpired : null);
   }
 }
 
@@ -392,7 +477,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
 /// Sign-in and the doctor's registration, in one card.
 class AuthForm extends StatefulWidget {
-  const AuthForm({super.key, required this.api, required this.onLogin, this.notice});
+  const AuthForm({super.key, required this.api, required this.onLogin, this.notice, this.lock});
+  final DeviceLock? lock;
   final ClinicApi api;
   final Future<void> Function() onLogin;
 
@@ -422,6 +508,13 @@ class _AuthFormState extends State<AuthForm> {
   bool registration = false;
   bool busy = false;
   bool show = false;
+  /// The number is already there on a remembered device, so only the code is typed (D106).
+  
+  void initState() {
+    super.initState();
+    identifier.text = widget.lock?.identifier ?? '';
+  }
+
   String get timezone => byEmail ? 'Asia/Damascus' : dial.zone;
 
   /// What the server is sent: the typed email, or the number behind its country code. A number typed with its
@@ -486,6 +579,7 @@ class _AuthFormState extends State<AuthForm> {
         // Straight in, so the code just chosen is not typed again (D100).
         try {
           await widget.api.login(id, password.text);
+          await widget.lock?.keepIdentifier(id);
           password.clear();
           await widget.onLogin();
         } on ApiFailure {
@@ -494,6 +588,7 @@ class _AuthFormState extends State<AuthForm> {
         }
       } else {
         await widget.api.login(identifier.text, password.text);
+        await widget.lock?.keepIdentifier(identifier.text.trim());
         password.clear();
         await widget.onLogin();
       }

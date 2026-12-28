@@ -121,9 +121,38 @@ class ClinicApi {
       {Duration timeout = const Duration(seconds: 20)}) =>
       _send('POST', path, timeout: timeout, build: (url) => http.MultipartRequest('POST', url)..files.addAll(parts));
 
+  /// Set while this device is remembered (D106): a session that ended is then opened again without the code.
+  bool resumable = false;
+  Future<bool>? _resuming;
+
+  /// One attempt for all the requests that found the session ended together.
+  Future<bool> _resume() => _resuming ??= () async {
+    try {
+      _csrf = null;
+      await request('POST', '/api/auth/resume', anonymous: true);
+      _csrf = null;
+      return true;
+    } on ApiFailure {
+      return false;
+    } finally {
+      _resuming = null;
+    }
+  }();
+
+  /// Keeps this device signed in, to be asked for the code after [idleMinutes] unused.
+  Future<void> remember(int idleMinutes) async {
+    await request('POST', '/api/auth/remember', body: {'idleMinutes': idleMinutes});
+    resumable = true;
+  }
+
+  Future<void> forget() async {
+    resumable = false;
+    await request('DELETE', '/api/auth/remember', anonymous: true);
+  }
+
   Future<dynamic> _send(String method, String path,
       {required http.BaseRequest Function(Uri url) build, bool anonymous = false, bool raw = false,
-      required Duration timeout}) async {
+      required Duration timeout, bool retried = false}) async {
     final generation = _generation;
     final base = origin;
     if (base == null) {
@@ -161,6 +190,10 @@ class ClinicApi {
       }
       if (code == 'LICENSE_BLOCKED' || code == 'LICENSE_READ_ONLY') onLicense?.call(code);
       if (response.statusCode == 401 && !anonymous) {
+        // Nothing was done for a refused request, so a remembered device may send it again.
+        if (resumable && !retried && await _resume()) {
+          return _send(method, path, build: build, raw: raw, timeout: timeout, retried: true);
+        }
         _generation++;
         _csrf = null;
         onExpired?.call();
@@ -235,6 +268,7 @@ class ClinicApi {
   }
 
   Future<void> logout() async {
+    resumable = false;
     await request('POST', '/api/auth/logout');
     _generation++;
     _csrf = null;

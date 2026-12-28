@@ -57,6 +57,10 @@ class MorePage extends StatelessWidget {
           const SizedBox(height: 14),
           SettingCard(children: [
             if (updates != null && updates.active) _UpdateRow(service: updates),
+            if (DeviceLockScope.maybeOf(context) case final lock?) SettingRow(icon: Icons.lock_clock_rounded,
+                title: context.strings.securityTitle,
+                subtitle: '${context.strings.lockTitle} ${lockName(context.strings, lock.minutes)}',
+                onTap: () => open<void>(context, const LockPage())),
             SettingRow(icon: Icons.palette_rounded, title: context.strings.appearanceTitle,
                 subtitle: context.strings.appearanceHint,
                 onTap: () => open<void>(context, const AppearancePage())),
