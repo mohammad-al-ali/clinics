@@ -90,8 +90,14 @@ rm -rf ~/clinics/web && mkdir -p ~/clinics && tar -xzf ~/clinics-pilot-release.t
     '<ip with dashes>.sslip.io' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -base64 32)" > .env
 )
 docker compose config --quiet
+bash images/build.sh
 docker compose up -d --wait --wait-timeout 300
 ```
+
+The three images are built on the host (`images/`): the published Caddy, Java and MySQL images with the operating system's
+security updates, and a Caddy binary that the pipeline compiles with current libraries (the release archive carries it).
+Every deployment rebuilds them from the newest base images before it changes anything, and the `security` workflow builds
+and scans the same ones weekly.
 
 `.env` is made once and kept next to the database volume between releases (extracting a new release does not
 touch it). Never print it or the output of `docker compose config` without `--quiet`; both contain secrets.

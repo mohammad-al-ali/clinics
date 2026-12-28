@@ -12,3 +12,5 @@
 bf3eefec8ef6a65ec70aea90bdd1a6452f3f2bef:backend/src/test/java/com/clinics/admin/AdminCorrectionsIntegrationTest.java:generic-api-key:40
 e53a5d80d02965cbe7b5a657192a8391b869c4d2:backend/src/test/java/com/clinics/admin/ReleaseTestBase.java:generic-api-key:37
 76dcfd041a1dbc3509fea232a79b5a92cbd61d7a:backend/src/test/java/com/clinics/RouteIsolationIntegrationTest.java:generic-api-key:70
+# A made-up password literal in the legal documents test (throwaway, test server only). Reviewed 2026-12-28.
+43b3a08f8b8138591af2532ea4ea6d697ca8861f:backend/src/test/java/com/clinics/admin/LegalDocumentsIntegrationTest.java:generic-api-key:45

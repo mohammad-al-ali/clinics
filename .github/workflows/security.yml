@@ -20,6 +20,7 @@ on:
       - '**/pom.xml'
       - '**/pubspec.lock'
       - '**/compose.yaml'
+      - 'deploy/pilot/images/**'
       - '.github/workflows/security.yml'
       - '.github/security/**'
   schedule:
@@ -168,18 +169,19 @@ jobs:
           tar --extract --gzip --file "$dir/$asset" --directory "$dir" --no-same-owner grype
           echo "$dir" >> "$GITHUB_PATH"
 
-      # This scans what the tags point to today. The server keeps the copy it pulled until somebody pulls again.
-      - name: Scan every image in deploy/pilot/compose.yaml
+      # The images are built here the way the deployment builds them, so what is scanned is what would run today. The
+      # server keeps the images of its last deployment until the next one.
+      - name: Build and scan every image in deploy/pilot/compose.yaml
         run: |
           set -euo pipefail
+          bash deploy/pilot/images/build-caddy.sh
+          bash deploy/pilot/images/build.sh
           images="$(sed -nE 's/^[[:space:]]+image:[[:space:]]*([^[:space:]#]+).*/\1/p' deploy/pilot/compose.yaml | tr -d "\"'" | sort -u)"
           [ -n "$images" ] || { echo "No images found in deploy/pilot/compose.yaml." >&2; exit 1; }
           status=0
           for image in $images; do
-            docker pull --quiet "$image"
-            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
             report="$RUNNER_TEMP/grype-$(printf '%s' "$image" | tr '/:@' '___').json"
             grype "docker:$image" --config .github/security/grype.yaml --output json --file "$report"
-            python3 -I .github/security/report.py grype "Image $image ($digest)" "$report" || status=1
+            python3 -I .github/security/report.py grype "Image $image" "$report" || status=1
           done
           exit "$status"

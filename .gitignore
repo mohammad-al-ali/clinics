@@ -22,3 +22,4 @@
 
 # Library packages do not pin their dependencies
 packages/*/pubspec.lock
+deploy/pilot/images/caddy

@@ -106,6 +106,8 @@ jobs:
           cp "$jar" "$stage/clinics.jar"
           cp -r mobile/build/web-connected "$stage/web"
           cp deploy/pilot/compose.yaml deploy/pilot/Caddyfile "$stage/"
+          bash deploy/pilot/images/build-caddy.sh
+          cp -r deploy/pilot/images "$stage/images"
           {
             echo "built:  $(date -u '+%Y-%m-%d %H:%M') UTC"
             echo "commit: $GITHUB_SHA"
@@ -188,6 +190,11 @@ jobs:
           fi
           cd ~/releases
           sha256sum --check clinics-pilot-release.tgz.sha256
+          # The images first, while everything still runs as it was: a failed build changes nothing.
+          rm -rf ~/releases/next && mkdir -p ~/releases/next
+          tar -xzf clinics-pilot-release.tgz -C ~/releases/next ./images
+          bash ~/releases/next/images/build.sh
+          rm -rf ~/releases/next
           # Keep the previous jar for a manual rollback, then replace the release. .env and the data volumes stay.
           [ -f ~/clinics/clinics.jar ] && cp -f ~/clinics/clinics.jar ~/clinics/clinics.jar.previous
           # The previous web client too, for the same rollback (deploy/pilot/README.md).
@@ -197,10 +204,6 @@ jobs:
           tar -xzf clinics-pilot-release.tgz -C ~/clinics
           cd ~/clinics
           docker compose config --quiet
-          # The image tags move and `up` never pulls, so the images are updated here. The digests that ran before are
-          # printed for a rollback by digest.
-          docker compose images --format json || true
-          docker compose pull --quiet
           docker compose up -d --wait --wait-timeout 300
           # The jar and the web folder are bind-mounted, so compose sees no change: recreate the server explicitly.
           docker compose up -d --force-recreate --no-deps --wait --wait-timeout 300 app
