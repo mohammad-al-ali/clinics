@@ -443,7 +443,10 @@ class _PartTabsState extends State<_PartTabs> {
       decoration: floating(g, radius: 24), padding: const EdgeInsets.all(5),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, box) {
-        final fits = parts.length * _tabWidth <= box.maxWidth;
+        // On a tablet or a computer the parts narrow a little to be all in view: a mouse wheel cannot reach a
+        // part cut off at the side.
+        final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
+        final fits = parts.length * (wide ? _tabWidth - 12 : _tabWidth) <= box.maxWidth;
         final inView = (box.maxWidth / _tabWidth).floor().clamp(2, parts.length) + 0.5;
         width = fits ? box.maxWidth / parts.length : box.maxWidth / inView;
         final row = Row(children: [
