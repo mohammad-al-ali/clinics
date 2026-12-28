@@ -1,4 +1,4 @@
-# Handoff (2026-12-24)
+# Handoff (2026-12-28)
 
 For continuing on another computer. Read `AGENTS.md`, then `docs/LAUNCH_READINESS.md` (the full log).
 
@@ -17,15 +17,14 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
 | Branch | What it holds |
 | --- | --- |
 | `feature/beta-phase5` | **Continue here.** Beta content, in-app update download, alerts, second-copy script, security workflow and route tests, Tomcat 11.0.30 |
-| `feature/device-trust-biometric` | Another session's admin work (D92: several administrators, trusted phones, V31). Not in the beta build, not deployed. Has duplicates of three readiness-log commits |
+| `feature/device-trust-biometric` | Another session's admin work (D92: several administrators, trusted phones; its migration is V36, renumbered 2026-12-28). Not in the beta build, not deployed. Has duplicates of three readiness-log commits |
 | `feature/beta-phase3`, `feature/update-installer` | Earlier steps, contained in `feature/beta-phase5` |
 
 ## State
 
 - Phases 1 to 5 done (2026-12-24); criteria 1 to 8 passed. Permanent download link serves the doctors' app build 9 (0.1.9).
-- `feature/beta-phase5` is deployed (Tomcat 11.0.30, current images). The `security` workflow stays red on the container
-  images; the owner accepted those findings for fictional data only. Scan again on 2027-01-07 and before inviting doctors
-  (the weekly schedule only works on `main`).
+- `feature/beta-phase5` is merged into `main` and deployed from it. The `security` workflow is green since 2026-12-28:
+  the pilot runs its own images with the system updates applied (`deploy/pilot/images/`). It also runs weekly.
 - The pilot instance is running. Stopping it takes the apps down and skips the nightly backup.
 - Next: phase 6 (load and memory) then phase 7 (phone pass), see [STAGES_6_7](STAGES_6_7.md); phase 6 waits for the
   owner's go-ahead. Also open: the app container runs as root.
@@ -66,7 +65,9 @@ below that say "never run" describe the state before the first green run. Built:
   flow from arrival to payment, the tooth chart as the entry point, fewer record tabs, and drafts for long forms.
 
 Next in D96's order: the procedure price list, then the next-visit prompt. The queue («دور اليوم») is a proposal only.
-D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are built on this branch and tried locally; not yet run in CI or deployed.
+D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are deployed. So are D101 to D104 (international sign-up, the name «مينا», terms and privacy, shared pick lists;
+migrations V34 and V35) and D105 (fixed download links; the admin app at a private one). The doctors' Android app
+released is 0.1.11.
 
 ## Not in git (needed for server and release work)
 
