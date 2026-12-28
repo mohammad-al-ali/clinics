@@ -13,3 +13,45 @@ ignore:
     reason: >-
       No fixed version of this library exists. Caddy reaches it only through its own certificate authority (ACME
       server), which the pilot's Caddyfile does not enable. Accepted 2026-12-28; look again at the next Caddy release.
+  - vulnerability: ELSA-2026-50346
+    package:
+      name: gnutls
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-500448
+    package:
+      name: openssl
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-500448
+    package:
+      name: openssl-libs
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-500743
+    package:
+      name: openssl
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-500743
+    package:
+      name: openssl-libs
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-50075
+    package:
+      name: openssl
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
+  - vulnerability: ELSA-2026-50075
+    package:
+      name: openssl-libs
+    reason: >-
+      False positive in the database image. The advisory is for Oracle's separate FIPS packages (epoch 10); the image
+      has the standard ones, which are up to date (deploy/pilot/images/db.Dockerfile). Reviewed 2026-12-28.
