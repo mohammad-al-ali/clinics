@@ -5,6 +5,7 @@ import 'api.dart' show ApiFailure;
 import 'clinic.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -18,28 +19,37 @@ typedef PermissionGroup = ({String title, String hint, IconData icon, IconTint t
     List<({String key, String label})> keys});
 
 /// What the doctor can grant, in the groups a person thinks in. The keys are the server's.
-const permissionGroups = <PermissionGroup>[
-  (title: 'المرضى والمواعيد', hint: 'البحث وإضافة المرضى وحجز المواعيد وتغيير حالتها', icon: Icons.event_note_rounded,
+List<PermissionGroup> get permissionGroups => [
+  (title: appStrings.staffGroupPatients, hint: appStrings.staffGroupPatientsHint, icon: Icons.event_note_rounded,
     tint: IconTint.sky, sensitive: false,
-    keys: [(key: 'PATIENTS_READ', label: 'رؤية المرضى'), (key: 'PATIENTS_WRITE', label: 'إضافة المرضى وتعديلهم'),
-      (key: 'APPOINTMENTS_READ', label: 'رؤية المواعيد'), (key: 'APPOINTMENTS_WRITE', label: 'الحجز والتعديل')]),
-  (title: 'السجل الطبي والزيارات', hint: 'ما يخص صحة المريض وعلاجه', icon: Icons.medical_services_rounded,
+    keys: [(key: 'PATIENTS_READ', label: appStrings.staffPermPatientsRead),
+      (key: 'PATIENTS_WRITE', label: appStrings.staffPermPatientsWrite),
+      (key: 'APPOINTMENTS_READ', label: appStrings.staffPermAppointmentsRead),
+      (key: 'APPOINTMENTS_WRITE', label: appStrings.staffPermAppointmentsWrite)]),
+  (title: appStrings.staffGroupMedical, hint: appStrings.staffGroupMedicalHint, icon: Icons.medical_services_rounded,
     tint: IconTint.coral, sensitive: false,
-    keys: [(key: 'MEDICAL_READ', label: 'قراءة السجل الطبي والتنبيهات'), (key: 'MEDICAL_WRITE', label: 'تعديل السجل الطبي'),
-      (key: 'VISITS_READ', label: 'قراءة الزيارات'), (key: 'VISITS_WRITE', label: 'تسجيل زيارة')]),
-  (title: 'الملفات', hint: 'الصور والأشعة والمستندات', icon: Icons.folder_rounded, tint: IconTint.violet, sensitive: false,
-    keys: [(key: 'FILES_READ', label: 'فتح الملفات'), (key: 'FILES_WRITE', label: 'رفع الملفات')]),
-  (title: 'المال', hint: 'الأرصدة والدفعات والمصروفات. بدونه لا يصل أي رقم مالي', icon: Icons.account_balance_wallet_rounded,
-    tint: IconTint.amber, sensitive: true,
-    keys: [(key: 'FINANCE_READ', label: 'رؤية الأرصدة والدفعات'), (key: 'FINANCE_WRITE', label: 'تسجيل الدفعات وإلغاؤها'),
-      (key: 'FINANCE_REFUND', label: 'إرجاع المبالغ للمرضى')]),
-  (title: 'الإحصاءات والمساعد', hint: 'أعداد العيادة والمساعد الذكي', icon: Icons.insights_rounded, tint: IconTint.teal,
+    keys: [(key: 'MEDICAL_READ', label: appStrings.staffPermMedicalRead),
+      (key: 'MEDICAL_WRITE', label: appStrings.staffPermMedicalWrite),
+      (key: 'VISITS_READ', label: appStrings.staffPermVisitsRead),
+      (key: 'VISITS_WRITE', label: appStrings.recordVisitAction)]),
+  (title: appStrings.tabFiles, hint: appStrings.staffGroupFilesHint, icon: Icons.folder_rounded, tint: IconTint.violet,
     sensitive: false,
-    keys: [(key: 'STATISTICS_READ', label: 'الإحصاءات'), (key: 'ASSISTANT_USE', label: 'المساعد الذكي')]),
+    keys: [(key: 'FILES_READ', label: appStrings.staffPermFilesRead),
+      (key: 'FILES_WRITE', label: appStrings.staffPermFilesWrite)]),
+  (title: appStrings.tabMoney, hint: appStrings.staffGroupMoneyHint, icon: Icons.account_balance_wallet_rounded,
+    tint: IconTint.amber, sensitive: true,
+    keys: [(key: 'FINANCE_READ', label: appStrings.staffPermFinanceRead),
+      (key: 'FINANCE_WRITE', label: appStrings.staffPermFinanceWrite),
+      (key: 'FINANCE_REFUND', label: appStrings.staffPermFinanceRefund)]),
+  (title: appStrings.staffGroupInsights, hint: appStrings.staffGroupInsightsHint, icon: Icons.insights_rounded,
+    tint: IconTint.teal, sensitive: false,
+    keys: [(key: 'STATISTICS_READ', label: appStrings.statsTitle),
+      (key: 'ASSISTANT_USE', label: appStrings.staffPermAssistant)]),
 ];
 
 /// The choice that keeps what the doctor ticks. It is the client's; the server has no such template.
-const _custom = (id: 'CUSTOM', label: 'مخصّص', hint: 'تختار الصلاحيات واحدة واحدة');
+({String id, String label, String hint}) get _custom =>
+    (id: 'CUSTOM', label: appStrings.staffCustom, hint: appStrings.staffCustomHint);
 
 /// The icon and colour of a template, by its id. The server sends the words, the client the look.
 (IconData, IconTint) _look(String? id) => switch (id) {
@@ -175,22 +185,26 @@ class _StaffPageState extends State<StaffPage> {
                 }, child: Text(strings.retry))),
           ] else ...[
             Row(children: [
-              Expanded(child: _tile(_Filter.all, 'الفريق', list.length, Icons.groups_rounded, IconTint.sky)),
+              Expanded(child: _tile(_Filter.all, strings.staffTileTeam, list.length, Icons.groups_rounded, IconTint.sky)),
               const SizedBox(width: 10),
-              Expanded(child: _tile(_Filter.active, 'نشط', list.where((m) => m.active).length,
+              Expanded(child: _tile(_Filter.active, strings.staffActive, list.where((m) => m.active).length,
                   Icons.check_circle_rounded, IconTint.teal)),
               const SizedBox(width: 10),
-              Expanded(child: _tile(_Filter.money, 'يرى المال', list.where((m) => m.hasFinance).length,
+              Expanded(child: _tile(_Filter.money, strings.staffTileSeesMoney, list.where((m) => m.hasFinance).length,
                   Icons.account_balance_wallet_rounded, IconTint.amber)),
             ]),
             const SizedBox(height: 22),
             Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8), child: Text(
-              switch (filter) { _Filter.all => 'كل الفريق', _Filter.active => 'النشطون', _Filter.money => 'من يصله المال' },
+              switch (filter) {
+                _Filter.all => strings.staffListAll,
+                _Filter.active => strings.staffListActive,
+                _Filter.money => strings.staffListMoney,
+              },
               style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700),
             )),
             for (final member in shown) Padding(padding: const EdgeInsets.only(bottom: 14), child: _card(member)),
             if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Text(
-                list.isEmpty ? 'لا أحد في الفريق بعد. أضف أول موظف.' : 'لا أحد في هذه القائمة.',
+                list.isEmpty ? strings.staffEmpty : strings.staffListEmpty,
                 textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 16))),
             const SizedBox(height: 12),
           ],
@@ -223,13 +237,14 @@ class _StaffPageState extends State<StaffPage> {
 
   Widget _card(StaffMember m) {
     final g = context.glass;
+    final strings = context.strings;
     final template = templateOf(m.permissions, templates);
-    final title = m.isClinicDoctor ? 'طبيب العيادة' : m.jobTitle ?? template?.label ?? _custom.label;
+    final title = m.isClinicDoctor ? strings.clinicDoctor : m.jobTitle ?? template?.label ?? _custom.label;
     final tint = m.isClinicDoctor ? g.brandStrong : _look(template?.id).$2.color;
     final contact = m.phone != null ? _spaced(m.phone!) : m.email ?? '';
-    final (status, tone) = m.isClinicDoctor ? ('كل الصلاحيات', GlassTone.brand)
-        : m.active ? ('نشط', GlassTone.ok) : ('معطّل', GlassTone.neutral);
-    final initial = m.name.replaceFirst('د. ', '').trim();
+    final (status, tone) = m.isClinicDoctor ? (strings.staffAllPermissions, GlassTone.brand)
+        : m.active ? (strings.staffActive, GlassTone.ok) : (strings.staffDisabled, GlassTone.neutral);
+    final initial = m.name.replaceFirst('د. ', '').trim(); // i18n-ignore: title prefix stripped from a stored name
     return Opacity(opacity: m.active ? 1 : 0.72, child: Pressable(
       onTap: m.isClinicDoctor ? null : () => _edit(m),
       child: Container(
@@ -238,7 +253,7 @@ class _StaffPageState extends State<StaffPage> {
           Row(children: [
             ExcludeSemantics(child: Container(width: 50, height: 50, alignment: Alignment.center,
                 decoration: BoxDecoration(color: tint.withValues(alpha: g.isDark ? 0.22 : 0.14), shape: BoxShape.circle),
-                child: Text(initial.isEmpty ? '؟' : initial.characters.first,
+                child: Text(initial.isEmpty ? strings.unknownInitial : initial.characters.first,
                     style: TextStyle(color: tint, fontSize: 22, fontWeight: FontWeight.w700, height: 1.2)))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -259,11 +274,11 @@ class _StaffPageState extends State<StaffPage> {
                 Icon(m.hasFinance ? Icons.account_balance_wallet_rounded : Icons.lock_rounded, size: 20,
                     color: (m.hasFinance ? IconTint.amber : IconTint.slate).color),
                 const SizedBox(width: 8),
-                Expanded(child: Text(m.hasFinance ? 'يصله المال' : 'لا يصله المال',
+                Expanded(child: Text(m.hasFinance ? strings.staffHasMoney : strings.staffNoMoney,
                     style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w700))),
-                ExcludeSemantics(child: Text(m.active ? 'مفعّل' : 'معطّل', style: TextStyle(color: g.ink2, fontSize: 14))),
+                ExcludeSemantics(child: Text(m.active ? strings.staffEnabled : strings.staffDisabled, style: TextStyle(color: g.ink2, fontSize: 14))),
                 const SizedBox(width: 8),
-                LabelledSwitch(label: 'حساب ${m.name} مفعّل', value: m.active,
+                LabelledSwitch(label: strings.staffAccountEnabled(m.name), value: m.active,
                     onChanged: pending.contains(m.id) ? null : (value) => _setActive(m, value)),
               ]),
             ),
@@ -369,7 +384,7 @@ class _MemberSheetState extends State<MemberSheet> {
     pin.clear();
     setState(() {
       busy = false; changingPin = false; show = false;
-      notice = 'تغيّر رمز الدخول. أخبره بالرمز الجديد مباشرة.';
+      notice = context.strings.staffPinChanged;
     });
     widget.onSaved();
   });
@@ -377,6 +392,7 @@ class _MemberSheetState extends State<MemberSheet> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final choices = [
       for (final t in widget.templates) (id: t.id, label: t.label, hint: t.description),
       _custom,
@@ -389,7 +405,7 @@ class _MemberSheetState extends State<MemberSheet> {
         const SizedBox(height: 12),
         // Side padding inside the list, so the cards' shadows are not cut at its edges.
         Flexible(child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 8), children: [
-          Semantics(header: true, child: Text(editing ? 'صلاحيات ${widget.member!.name}' : 'موظف جديد',
+          Semantics(header: true, child: Text(editing ? strings.staffPermissionsOf(widget.member!.name) : strings.staffNewMember,
               style: TextStyle(color: g.brandStrong, fontSize: 26, fontWeight: FontWeight.w700))),
           const SizedBox(height: 12),
           if (!editing) Container(
@@ -397,21 +413,21 @@ class _MemberSheetState extends State<MemberSheet> {
             margin: const EdgeInsets.only(bottom: 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: name, enabled: !busy, maxLength: 80, textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'الاسم', hintText: 'مثال: رنا يوسف', counterText: ''),
+                  decoration: InputDecoration(labelText: strings.myName, hintText: strings.staffNameExample, counterText: ''),
                   onChanged: (_) => setState(() {})),
               const SizedBox(height: 14),
               TextField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, maxLength: 40,
                   textDirection: TextDirection.ltr, autocorrect: false, textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(labelText: 'رقم الهاتف', hintText: '0944000000', counterText: '',
-                      helperText: 'هو اسم الدخول. رقم سوري يبدأ بـ 09.',
-                      errorText: phone.text.isNotEmpty && _phone == null ? 'رقم موبايل سوري، مثل 0944000000' : null),
+                  decoration: InputDecoration(labelText: strings.phoneLabel, hintText: '0944000000', counterText: '',
+                      helperText: strings.staffPhoneHelper,
+                      errorText: phone.text.isNotEmpty && _phone == null ? strings.staffPhoneError : null),
                   onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
               _pinField(),
             ]),
           ),
           Padding(padding: const EdgeInsetsDirectional.only(start: 8, bottom: 10),
-              child: Text('ماذا يستطيع أن يفعل؟', style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700))),
+              child: Text(strings.staffWhatCanDo, style: TextStyle(color: g.ink2, fontSize: 16, fontWeight: FontWeight.w700))),
           for (var i = 0; i < choices.length; i += 2) Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -421,21 +437,21 @@ class _MemberSheetState extends State<MemberSheet> {
             ])),
           ),
           Align(alignment: AlignmentDirectional.centerStart, child: _link(
-            details ? 'إخفاء التفاصيل' : 'عرض التفاصيل وتعديلها',
+            details ? strings.staffHideDetails : strings.staffShowDetails,
             details ? Icons.expand_less_rounded : Icons.expand_more_rounded,
             () => setState(() => details = !details),
           )),
           if (details) for (final group in permissionGroups) _group(group),
           if (editing) ...[
-            Align(alignment: AlignmentDirectional.centerStart, child: _link('تغيير رمز الدخول', Icons.key_rounded,
+            Align(alignment: AlignmentDirectional.centerStart, child: _link(strings.changePin, Icons.key_rounded,
                 busy ? null : () => setState(() { changingPin = !changingPin; pin.clear(); show = false; }))),
             if (changingPin) Container(
               decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
               margin: const EdgeInsets.only(top: 4, bottom: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _pinField(label: 'رمز الدخول الجديد'),
+                _pinField(label: strings.staffNewPinLabel),
                 const SizedBox(height: 6),
-                PillButton('حفظ الرمز الجديد', filled: true, height: 50, onTap: busy || !_pinReady ? null : _savePin),
+                PillButton(strings.staffSaveNewPin, filled: true, height: 50, onTap: busy || !_pinReady ? null : _savePin),
               ]),
             ),
           ],
@@ -445,9 +461,9 @@ class _MemberSheetState extends State<MemberSheet> {
             child: Notice(error ?? notice!, error: error != null)),
         const SizedBox(height: 10),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
-          Expanded(child: PillButton('إلغاء', onTap: () => Navigator.pop(context))),
+          Expanded(child: PillButton(strings.cancel, onTap: () => Navigator.pop(context))),
           const SizedBox(width: 10),
-          Expanded(flex: 2, child: PillButton(busy ? 'جارٍ الحفظ' : editing ? 'حفظ الصلاحيات' : 'إضافة الموظف',
+          Expanded(flex: 2, child: PillButton(busy ? strings.saving : editing ? strings.staffSavePermissions : strings.staffAddMember,
               filled: true, onTap: !busy && (editing || _valid) ? _save : null)),
         ])),
       ]),
@@ -455,8 +471,9 @@ class _MemberSheetState extends State<MemberSheet> {
   }
 
   /// The PIN with «اقترح رمزاً» above it. Hidden unless the doctor shows it or a PIN was suggested.
-  Widget _pinField({String label = 'رمز الدخول'}) {
+  Widget _pinField({String? label}) {
     final g = context.glass;
+    final strings = context.strings;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Align(alignment: AlignmentDirectional.centerEnd, child: Pressable(
         onTap: busy ? null : _generate, radius: 999,
@@ -466,7 +483,7 @@ class _MemberSheetState extends State<MemberSheet> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.casino_rounded, size: 16, color: g.brandStrong),
             const SizedBox(width: 6),
-            Flexible(child: Text('اقترح رمزاً',
+            Flexible(child: Text(strings.staffSuggestPin,
                 style: TextStyle(color: g.brandStrong, fontSize: 14, fontWeight: FontWeight.w700))),
           ]),
         ),
@@ -475,10 +492,10 @@ class _MemberSheetState extends State<MemberSheet> {
       TextField(controller: pin, enabled: !busy, obscureText: !show, keyboardType: TextInputType.number,
           textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-          decoration: InputDecoration(labelText: label, hintText: '8 أرقام',
-              helperText: 'رمز دائم من ثمانية أرقام. أخبره به مباشرة.', helperMaxLines: 2,
+          decoration: InputDecoration(labelText: label ?? strings.pin, hintText: strings.pinHint,
+              helperText: strings.staffPinHelper, helperMaxLines: 2,
               errorText: pin.text.length == 8 ? _pinProblem : null,
-              suffixIcon: IconButton(tooltip: show ? 'إخفاء الرمز' : 'إظهار الرمز',
+              suffixIcon: IconButton(tooltip: show ? strings.hidePin : strings.showPin,
                   onPressed: () => setState(() => show = !show),
                   icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20))),
           onChanged: (_) => setState(() {})),
@@ -530,7 +547,7 @@ class _MemberSheetState extends State<MemberSheet> {
           Icon(group.icon, size: 24, color: group.tint.color),
           const SizedBox(width: 10),
           Expanded(child: Text(group.title, style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
-          if (group.sensitive) const Tag('حساس', tone: GlassTone.warn),
+          if (group.sensitive) Tag(context.strings.staffSensitive, tone: GlassTone.warn),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 4), child: Align(alignment: AlignmentDirectional.centerStart,
             child: Text(group.hint, style: TextStyle(color: g.ink2, fontSize: 13)))),

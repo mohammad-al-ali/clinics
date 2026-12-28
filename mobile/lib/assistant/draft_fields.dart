@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../kit.dart' show StringsContext;
+import '../l10n/app_strings.dart';
 import '../theme.dart';
 import 'assistant_models.dart';
 
@@ -45,8 +47,8 @@ class SuggestedFields {
   }
 
   String? hint(AssistantField field) => _assumed.contains(field)
-      ? 'افتراضي من المساعد — تحقّق منه'
-      : _suggested.contains(field) ? 'مقترح من المساعد' : null;
+      ? appStrings.assistantAssumedHint
+      : _suggested.contains(field) ? appStrings.assistantSuggestedHint : null;
 }
 
 /// One proposed replacement of a value the doctor typed.
@@ -64,18 +66,18 @@ Future<bool> confirmChanges(BuildContext context, List<FieldChange> changes) asy
   final replace = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('استبدال ما كتبته؟'),
+      title: Text(dialog.strings.assistantReplaceTitle),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('اقترح المساعد قيمًا مختلفة عمّا أدخلته:'),
+        Text(dialog.strings.assistantReplaceIntro),
         const SizedBox(height: 8),
         for (final change in changes) Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text('${change.label}: «${change.current}» ← «${change.proposed}»'),
+          child: Text(dialog.strings.assistantChangeLine(change.label, change.current, change.proposed)),
         ),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('إبقاء ما كتبته')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('استبدال')),
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.assistantKeepMine)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.assistantReplace)),
       ],
     ),
   );

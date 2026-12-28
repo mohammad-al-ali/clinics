@@ -20,9 +20,9 @@ String foldArabic(String text) {
   for (final code in text.trim().toLowerCase().runes) {
     switch (code) {
       case >= 0x64b && <= 0x65f || 0x670 || 0x640: break;
-      case 0x622 || 0x623 || 0x625: out.write('ا');
-      case 0x629: out.write('ه');
-      case 0x649: out.write('ي');
+      case 0x622 || 0x623 || 0x625: out.write('ا'); // i18n-ignore: letter folding
+      case 0x629: out.write('ه'); // i18n-ignore: letter folding
+      case 0x649: out.write('ي'); // i18n-ignore: letter folding
       case >= 0x660 && <= 0x669: out.write(code - 0x660);
       case >= 0x6f0 && <= 0x6f9: out.write(code - 0x6f0);
       default: out.writeCharCode(code);

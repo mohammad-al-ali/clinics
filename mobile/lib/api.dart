@@ -17,47 +17,48 @@ import 'codes.dart';
 import 'diagnosis.dart';
 import 'prescriptions.dart';
 import 'update_policy.dart';
+import 'l10n/app_strings.dart';
 
 /// The doctor-facing message for a server error code, or null for a code without its own.
 /// The demo store uses the same messages.
 String? apiMessage(String code) => switch (code) {
-  'INVALID_CREDENTIALS' => 'رقم الهاتف أو رمز الدخول غير صحيح.',
-  'WEAK_PASSWORD' => 'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.',
-  'INVALID_CURRENT_PASSWORD' => 'الرمز الحالي غير صحيح.',
-  'INVALID_PHONE' => 'رقم الموبايل غير صحيح. تأكد من الرقم ومن رمز الدولة.',
-  'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
-  'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
-  'INVALID_ACTIVATION_CODE' => 'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.',
-  'LICENSE_READ_ONLY' => 'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.',
-  'LICENSE_BLOCKED' => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.',
-  'LEGAL_ACCEPTANCE_REQUIRED' => 'وافق على الشروط وسياسة الخصوصية بنسختهما الحالية للمتابعة.',
-  'LEGAL_VERSION_STALE' => 'تغيّر النص قبل موافقتك. اقرأ النسخة الجديدة ثم وافق.',
-  'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
-  'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
-  'FORM_COMPLETED' => 'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.',
-  'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
-  'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
-  'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
-  'ATTACHMENT_TOO_LARGE' => 'حجم الملف أكبر من 5 ميغابايت.',
-  'PHOTO_TOO_LARGE' => 'الصورة أكبر من ميغابايت واحد.',
-  'UNSUPPORTED_PHOTO_TYPE' => 'اختر صورة من نوع JPEG أو PNG أو WebP.',
-  'ALREADY_REVERSED' => 'سبق عكس هذا القيد.',
-  'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
-  'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
-  'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
-  'ASSISTANT_PROVIDER_ERROR' => 'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.',
-  'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
-  'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
-  'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
-  'PERMISSION_NOT_GRANTABLE' => 'إدارة الموظفين لطبيب العيادة وحده، ولا تُمنح لغيره.',
-  'UNKNOWN_PERMISSION' => 'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.',
-  'UNKNOWN_TEMPLATE' => 'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.',
-  'CLINIC_DOCTOR_PROTECTED' => 'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.',
-  'UPGRADE_REQUIRED' => 'يلزم تحديث التطبيق لمتابعة العمل.',
-  'MAINTENANCE' => 'الخدمة في صيانة مؤقتة. حاول بعد قليل.',
-  'HTTP_401' => 'انتهت الجلسة. سجّل الدخول مجددًا.',
-  'HTTP_403' => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
-  'HTTP_404' => 'السجل غير متاح.',
+  'INVALID_CREDENTIALS' => appStrings.apiInvalidCredentials,
+  'WEAK_PASSWORD' => appStrings.apiWeakPassword,
+  'INVALID_CURRENT_PASSWORD' => appStrings.apiInvalidCurrentPassword,
+  'INVALID_PHONE' => appStrings.apiInvalidPhone,
+  'PHONE_TAKEN' => appStrings.apiPhoneTaken,
+  'TOO_MANY_ATTEMPTS' => appStrings.apiTooManyAttempts,
+  'INVALID_ACTIVATION_CODE' => appStrings.apiInvalidActivationCode,
+  'LICENSE_READ_ONLY' => appStrings.apiLicenseReadOnly,
+  'LICENSE_BLOCKED' => appStrings.apiLicenseBlocked,
+  'LEGAL_ACCEPTANCE_REQUIRED' => appStrings.apiLegalAcceptanceRequired,
+  'LEGAL_VERSION_STALE' => appStrings.apiLegalVersionStale,
+  'REGISTRATION_CLOSED' => appStrings.apiRegistrationClosed,
+  'STALE_VERSION' => appStrings.apiStaleVersion,
+  'FORM_COMPLETED' => appStrings.apiFormCompleted,
+  'DATA_CONFLICT' => appStrings.apiDataConflict,
+  'VALIDATION_FAILED' => appStrings.apiValidationFailed,
+  'IDEMPOTENCY_CONFLICT' => appStrings.apiIdempotencyConflict,
+  'ATTACHMENT_TOO_LARGE' => appStrings.apiAttachmentTooLarge,
+  'PHOTO_TOO_LARGE' => appStrings.apiPhotoTooLarge,
+  'UNSUPPORTED_PHOTO_TYPE' => appStrings.apiUnsupportedPhotoType,
+  'ALREADY_REVERSED' => appStrings.apiAlreadyReversed,
+  'INVALID_STATUS_TRANSITION' => appStrings.apiInvalidStatusTransition,
+  'ASSISTANT_UNAVAILABLE' => appStrings.apiAssistantUnavailable,
+  'ASSISTANT_TIMEOUT' => appStrings.apiAssistantTimeout,
+  'ASSISTANT_PROVIDER_ERROR' => appStrings.apiAssistantProviderError,
+  'ASSISTANT_RATE_LIMITED' => appStrings.apiAssistantRateLimited,
+  'AUDIO_TOO_LARGE' => appStrings.apiAudioTooLarge,
+  'UNSUPPORTED_AUDIO' => appStrings.apiUnsupportedAudio,
+  'PERMISSION_NOT_GRANTABLE' => appStrings.apiPermissionNotGrantable,
+  'UNKNOWN_PERMISSION' => appStrings.apiUnknownPermission,
+  'UNKNOWN_TEMPLATE' => appStrings.apiUnknownTemplate,
+  'CLINIC_DOCTOR_PROTECTED' => appStrings.apiClinicDoctorProtected,
+  'UPGRADE_REQUIRED' => appStrings.apiUpgradeRequired,
+  'MAINTENANCE' => appStrings.apiMaintenance,
+  'HTTP_401' => appStrings.apiHttp401,
+  'HTTP_403' => appStrings.apiHttp403,
+  'HTTP_404' => appStrings.apiHttp404,
   _ => null,
 };
 
@@ -156,18 +157,18 @@ class ClinicApi {
     final generation = _generation;
     final base = origin;
     if (base == null) {
-      throw const ApiFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
+      throw ApiFailure('CONFIG', appStrings.apiNoServerAddress);
     }
     try {
       final requestHeaders = <String, String>{'Accept': 'application/json', ...?await identity?.headers()};
       if (method != 'GET') {
         if (_csrf == null) await refreshCsrf();
-        if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+        if (generation != _generation) throw ApiFailure('SESSION_CHANGED', appStrings.apiSessionChanged);
         requestHeaders[_csrfHeader!] = _csrf!;
       }
       final request = build(base.resolve(path))..headers.addAll(requestHeaders);
       final response = await client.send(request).then(http.Response.fromStream).timeout(timeout);
-      if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+      if (generation != _generation) throw ApiFailure('SESSION_CHANGED', appStrings.apiSessionChanged);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         if (raw) return response.bodyBytes;
         return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
@@ -199,14 +200,14 @@ class ClinicApi {
         onExpired?.call();
       }
       throw ApiFailure(code, apiMessage(code) ?? apiMessage('HTTP_${response.statusCode}')
-          ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.', uncertain: response.statusCode >= 500,
+          ?? appStrings.apiRequestFailed, uncertain: response.statusCode >= 500,
           supportWhatsapp: problem?['supportWhatsapp'] is String ? problem!['supportWhatsapp'] as String : null);
     } on TimeoutException {
-      throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.', uncertain: true);
+      throw ApiFailure('NETWORK', appStrings.apiNetworkTimeout, uncertain: true);
     } on http.ClientException {
-      throw const ApiFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.', uncertain: true);
+      throw ApiFailure('NETWORK', appStrings.apiNoConnection, uncertain: true);
     } on FormatException {
-      throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
+      throw ApiFailure('RESPONSE', appStrings.apiUnexpectedResponse, uncertain: true);
     }
   }
 
@@ -349,7 +350,7 @@ class ApiClinicStore implements ClinicStore {
   DateTime arrival(DateTime day, int hour, int minute) {
     final at = tz.TZDateTime(location, day.year, day.month, day.day, hour, minute);
     if (at.day != day.day || at.hour != hour || at.minute != minute) {
-      throw const ApiFailure('TIME', 'الوقت المحدد غير موجود في توقيت العيادة. اختر وقتًا آخر.');
+      throw ApiFailure('TIME', appStrings.apiTimeMissing);
     }
     // Some timezone transitions repeat the same wall-clock time.
     for (final offset in location.zones.map((zone) => zone.offset).toSet()) {
@@ -359,7 +360,7 @@ class ApiClinicStore implements ClinicStore {
       final wall = local(alternative);
       if (wall.year == day.year && wall.month == day.month && wall.day == day.day &&
           wall.hour == hour && wall.minute == minute) {
-        throw const ApiFailure('TIME', 'هذا الوقت يتكرر بسبب تغيير الساعة. اختر وقتًا آخر.');
+        throw ApiFailure('TIME', appStrings.apiTimeRepeated);
       }
     }
     return at.toUtc();
@@ -505,7 +506,7 @@ class ApiClinicStore implements ClinicStore {
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       'version': version,
     }) as Map, local);
-    if (saved == null) throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
+    if (saved == null) throw ApiFailure('RESPONSE', appStrings.apiUnexpectedResponse, uncertain: true);
     return saved;
   }
 

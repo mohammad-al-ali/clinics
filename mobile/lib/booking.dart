@@ -11,6 +11,7 @@ import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'patients/medical.dart';
 import 'pickers.dart';
@@ -165,12 +166,13 @@ class _BookingPageState extends State<BookingPage> {
       if ((typedName.isEmpty && phone.text.trim().isEmpty) || selected?.id == patient.id) {
         choose();
       } else {
-        changes.add(FieldChange('المريض', typedName, [patient.name, if (patient.phone.isNotEmpty) patient.phone]
+        changes.add(FieldChange(appStrings.patient, typedName, [patient.name, if (patient.phone.isNotEmpty) patient.phone]
             .join(' — '), choose));
       }
     } else if (spokenName != null || spokenPhone != null) {
       if (selected != null) {
-        changes.add(FieldChange('المريض', selected!.name, 'مريض جديد ${spokenName ?? ''}'.trim(), () {
+        changes.add(FieldChange(appStrings.patient, selected!.name,
+            appStrings.bookingNewPatientNamed(spokenName ?? '').trim(), () {
           selected = null;
           name.clear();
           for (final (field, controller) in [(AssistantField.name, name), (AssistantField.phone, phone)]) {
@@ -183,8 +185,8 @@ class _BookingPageState extends State<BookingPage> {
         }));
       } else {
         changes.addAll([
-          offerText(suggestions, draft, AssistantField.name, 'الاسم', name),
-          offerText(suggestions, draft, AssistantField.phone, 'الهاتف', phone),
+          offerText(suggestions, draft, AssistantField.name, appStrings.bookingFieldName, name),
+          offerText(suggestions, draft, AssistantField.phone, appStrings.bookingFieldPhone, phone),
         ].whereType<FieldChange>());
       }
     }
@@ -198,7 +200,7 @@ class _BookingPageState extends State<BookingPage> {
       if (!dayEdited) {
         move();
       } else {
-        changes.add(FieldChange('اليوم', fullDate(day), fullDate(date), move));
+        changes.add(FieldChange(appStrings.day, fullDate(day), fullDate(date), move));
       }
     }
     if (draft.time case final spoken?) {
@@ -211,7 +213,7 @@ class _BookingPageState extends State<BookingPage> {
       if (!timeEdited) {
         set();
       } else if (proposed != time) {
-        changes.add(FieldChange('وقت الوصول', clockText(context, time), clockText(context, proposed), set));
+        changes.add(FieldChange(appStrings.arrivalTime, clockText(context, time), clockText(context, proposed), set));
       }
     }
     final spokenReason = AppointmentReason.textOf(draft.fields[AssistantField.reason]);
@@ -223,10 +225,10 @@ class _BookingPageState extends State<BookingPage> {
       if (suggestions.untouched(AssistantField.reason, reason.text)) {
         set();
       } else {
-        changes.add(FieldChange('سبب الزيارة', reason.text, spokenReason, set));
+        changes.add(FieldChange(appStrings.bookingFieldReason, reason.text, spokenReason, set));
       }
     }
-    if (offerText(suggestions, draft, AssistantField.note, 'ملاحظة الموعد', note) case final change?) {
+    if (offerText(suggestions, draft, AssistantField.note, appStrings.bookingFieldNote, note) case final change?) {
       changes.add(change);
     }
     return changes;

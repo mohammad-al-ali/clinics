@@ -2252,4 +2252,1532 @@ class StringsAr extends Strings {
   @override
   String get lockMonthHint =>
       'من يمسك الجهاز يرى بيانات العيادة. اختره لجهازك الشخصي المقفل فقط';
+
+  @override
+  String get listSeparator => '، ';
+
+  @override
+  String get unknownInitial => '؟';
+
+  @override
+  String get apiInvalidCredentials => 'رقم الهاتف أو رمز الدخول غير صحيح.';
+
+  @override
+  String get apiWeakPassword =>
+      'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.';
+
+  @override
+  String get apiInvalidCurrentPassword => 'الرمز الحالي غير صحيح.';
+
+  @override
+  String get apiInvalidPhone =>
+      'رقم الموبايل غير صحيح. تأكد من الرقم ومن رمز الدولة.';
+
+  @override
+  String get apiPhoneTaken => 'هذا الرقم مسجّل لحساب آخر.';
+
+  @override
+  String get apiTooManyAttempts => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.';
+
+  @override
+  String get apiInvalidActivationCode =>
+      'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.';
+
+  @override
+  String get apiLicenseReadOnly =>
+      'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.';
+
+  @override
+  String get apiLicenseBlocked => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.';
+
+  @override
+  String get apiLegalAcceptanceRequired =>
+      'وافق على الشروط وسياسة الخصوصية بنسختهما الحالية للمتابعة.';
+
+  @override
+  String get apiLegalVersionStale =>
+      'تغيّر النص قبل موافقتك. اقرأ النسخة الجديدة ثم وافق.';
+
+  @override
+  String get apiRegistrationClosed =>
+      'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.';
+
+  @override
+  String get apiStaleVersion => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.';
+
+  @override
+  String get apiFormCompleted =>
+      'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.';
+
+  @override
+  String get apiDataConflict =>
+      'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.';
+
+  @override
+  String get apiValidationFailed => 'راجع الحقول المطلوبة وصيغتها.';
+
+  @override
+  String get apiIdempotencyConflict =>
+      'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.';
+
+  @override
+  String get apiAttachmentTooLarge => 'حجم الملف أكبر من 5 ميغابايت.';
+
+  @override
+  String get apiPhotoTooLarge => 'الصورة أكبر من ميغابايت واحد.';
+
+  @override
+  String get apiUnsupportedPhotoType => 'اختر صورة من نوع JPEG أو PNG أو WebP.';
+
+  @override
+  String get apiAlreadyReversed => 'سبق عكس هذا القيد.';
+
+  @override
+  String get apiInvalidStatusTransition =>
+      'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.';
+
+  @override
+  String get apiAssistantUnavailable => 'المساعد غير متاح الآن. أكمل يدويًا.';
+
+  @override
+  String get apiAssistantTimeout =>
+      'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.';
+
+  @override
+  String get apiAssistantProviderError =>
+      'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.';
+
+  @override
+  String get apiAssistantRateLimited =>
+      'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.';
+
+  @override
+  String get apiAudioTooLarge =>
+      'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.';
+
+  @override
+  String get apiUnsupportedAudio => 'تعذّر قراءة التسجيل. حاول مجددًا.';
+
+  @override
+  String get apiPermissionNotGrantable =>
+      'إدارة الموظفين لطبيب العيادة وحده، ولا تُمنح لغيره.';
+
+  @override
+  String get apiUnknownPermission =>
+      'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.';
+
+  @override
+  String get apiUnknownTemplate =>
+      'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.';
+
+  @override
+  String get apiClinicDoctorProtected =>
+      'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.';
+
+  @override
+  String get apiUpgradeRequired => 'يلزم تحديث التطبيق لمتابعة العمل.';
+
+  @override
+  String get apiMaintenance => 'الخدمة في صيانة مؤقتة. حاول بعد قليل.';
+
+  @override
+  String get apiHttp401 => 'انتهت الجلسة. سجّل الدخول مجددًا.';
+
+  @override
+  String get apiHttp403 => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.';
+
+  @override
+  String get apiHttp404 => 'السجل غير متاح.';
+
+  @override
+  String get apiNoServerAddress =>
+      'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.';
+
+  @override
+  String get apiSessionChanged => 'تغيّرت الجلسة. حاول مجددًا.';
+
+  @override
+  String get apiRequestFailed => 'تعذّر تنفيذ الطلب. حاول مجددًا.';
+
+  @override
+  String get apiNetworkTimeout =>
+      'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.';
+
+  @override
+  String get apiNoConnection =>
+      'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.';
+
+  @override
+  String get apiUnexpectedResponse =>
+      'استجابة الخادم غير متوقعة. أعد المحاولة.';
+
+  @override
+  String get apiTimeMissing =>
+      'الوقت المحدد غير موجود في توقيت العيادة. اختر وقتًا آخر.';
+
+  @override
+  String get apiTimeRepeated =>
+      'هذا الوقت يتكرر بسبب تغيير الساعة. اختر وقتًا آخر.';
+
+  @override
+  String get sexMale => 'ذكر';
+
+  @override
+  String get sexFemale => 'أنثى';
+
+  @override
+  String get referralFamilyFriend => 'صديق أو قريب';
+
+  @override
+  String get referralExistingPatient => 'مريض لدينا';
+
+  @override
+  String get referralDoctor => 'إحالة طبيب';
+
+  @override
+  String get referralSocialMedia => 'وسائل التواصل';
+
+  @override
+  String get referralInternet => 'بحث أو خرائط';
+
+  @override
+  String get referralClinicSign => 'لافتة العيادة';
+
+  @override
+  String get codeOther => 'أخرى';
+
+  @override
+  String get medGroupHeart => 'القلب والدم';
+
+  @override
+  String get medGroupEndocrine => 'الغدد';
+
+  @override
+  String get medGroupChest => 'الصدر';
+
+  @override
+  String get medGroupKidneyLiver => 'الكلى والكبد';
+
+  @override
+  String get medGroupNerves => 'الأعصاب والنفس';
+
+  @override
+  String get medGroupTreatments => 'علاجات خاصة';
+
+  @override
+  String get medGroupInfections => 'العدوى';
+
+  @override
+  String get medGroupAllergies => 'الحساسية';
+
+  @override
+  String get medGroupPregnancy => 'الحمل والإرضاع';
+
+  @override
+  String get condHypertension => 'ارتفاع الضغط';
+
+  @override
+  String get condHeartDisease => 'مرض قلبي';
+
+  @override
+  String get condValveOrEndocarditis => 'صمام صناعي أو التهاب شغاف سابق';
+
+  @override
+  String get condCongenitalHeart => 'عيب قلبي خلقي';
+
+  @override
+  String get condPacemakerArrhythmia => 'ناظم قلب أو اضطراب نظم';
+
+  @override
+  String get condStroke => 'سكتة دماغية سابقة';
+
+  @override
+  String get condAnticoagulant => 'مميعات دم';
+
+  @override
+  String get condAntiplatelet => 'أسبرين أو مضاد صفيحات';
+
+  @override
+  String get condBleedingDisorder => 'اضطراب نزف';
+
+  @override
+  String get condAnemia => 'فقر دم أو تلاسيميا';
+
+  @override
+  String get condDiabetes => 'سكري';
+
+  @override
+  String get condThyroid => 'أمراض الغدة الدرقية';
+
+  @override
+  String get condLongTermSteroids => 'كورتيزون لمدة طويلة';
+
+  @override
+  String get condAsthma => 'ربو';
+
+  @override
+  String get condChronicLung => 'مرض رئوي مزمن';
+
+  @override
+  String get condTuberculosis => 'سل';
+
+  @override
+  String get condKidneyDisease => 'قصور كلوي أو غسيل';
+
+  @override
+  String get condLiverDisease => 'مرض كبدي أو يرقان';
+
+  @override
+  String get condEpilepsy => 'صرع';
+
+  @override
+  String get condPsychiatric => 'أدوية نفسية';
+
+  @override
+  String get condAntiresorptive => 'أدوية هشاشة العظام';
+
+  @override
+  String get condHeadNeckRadiotherapy => 'أشعة على الرأس أو العنق';
+
+  @override
+  String get condChemotherapy => 'علاج كيميائي حالي';
+
+  @override
+  String get condImmunosuppression => 'ضعف مناعة أو زرع عضو';
+
+  @override
+  String get condJointReplacement => 'مفصل صناعي';
+
+  @override
+  String get condHepatitis => 'التهاب كبد B أو C';
+
+  @override
+  String get condHiv => 'نقص المناعة المكتسب';
+
+  @override
+  String get condAllergyPenicillin => 'حساسية البنسلين';
+
+  @override
+  String get condAllergyLocalAnesthetic => 'حساسية المخدر الموضعي';
+
+  @override
+  String get condAllergyNsaid => 'حساسية المسكنات';
+
+  @override
+  String get condAllergyLatex => 'حساسية اللاتكس';
+
+  @override
+  String get condAllergyOther => 'حساسية أخرى';
+
+  @override
+  String get condPregnancy => 'حمل';
+
+  @override
+  String get condBreastfeeding => 'إرضاع';
+
+  @override
+  String get condSmoking => 'تدخين';
+
+  @override
+  String get condPriorComplication => 'مضاعفات سابقة مع التخدير أو القلع';
+
+  @override
+  String get condRheumaticFever => 'حمى روماتيزمية';
+
+  @override
+  String get condChestPainDyspnea => 'ألم صدر أو ضيق نفس';
+
+  @override
+  String get condAnkleSwelling => 'تورم الكاحلين';
+
+  @override
+  String get condHayFever => 'حمى القش';
+
+  @override
+  String get condChronicCough => 'سعال مزمن أو نفث دم';
+
+  @override
+  String get condPepticUlcer => 'قرحة معدية';
+
+  @override
+  String get condArthritis => 'التهاب مفاصل';
+
+  @override
+  String get condSkinDisease => 'أمراض جلدية';
+
+  @override
+  String get condTumourHistory => 'ورم أو سرطان سابق';
+
+  @override
+  String get condSyphilis => 'الزهري';
+
+  @override
+  String get condBleedAfterExtraction => 'نزف غير طبيعي بعد قلع أو جراحة';
+
+  @override
+  String get condEasyBruising => 'كدمات بسهولة';
+
+  @override
+  String get condNitroglycerin => 'نتروغليسرين';
+
+  @override
+  String get condInsulin => 'إنسولين';
+
+  @override
+  String get condHeartDrug => 'أدوية القلب';
+
+  @override
+  String get condSedative => 'مهدئات';
+
+  @override
+  String get condAllergySulfa => 'حساسية السلفا';
+
+  @override
+  String get condAllergyIodine => 'حساسية اليود';
+
+  @override
+  String get condAllergyCodeineHypnotic => 'حساسية الكوديين أو المنومات';
+
+  @override
+  String get condAllergySevere => 'حساسية دوائية شديدة';
+
+  @override
+  String get condUnderTreatment => 'يتلقى علاجًا طبيًا حاليًا';
+
+  @override
+  String get condSeriousIllness => 'مرض خطير سابق';
+
+  @override
+  String get condPossiblePregnancy => 'احتمال حمل';
+
+  @override
+  String get condReviewWithDoctor => 'يتطلب مراجعة الطبيب';
+
+  @override
+  String get arrivalStatusBooked => 'محجوز';
+
+  @override
+  String get arrivalStatusArrived => 'وصل';
+
+  @override
+  String get arrivalStatusCancelled => 'ملغى';
+
+  @override
+  String get arrivalStatusNoShow => 'لم يحضر';
+
+  @override
+  String get treatCheckup => 'فحص';
+
+  @override
+  String get treatCleaning => 'تنظيف';
+
+  @override
+  String get treatFilling => 'حشوة';
+
+  @override
+  String get treatExtraction => 'خلع';
+
+  @override
+  String get treatRootCanal => 'علاج عصب';
+
+  @override
+  String get reasonProsthodontics => 'تركيبات';
+
+  @override
+  String get treatOrthodontics => 'تقويم';
+
+  @override
+  String get reasonEmergency => 'ألم طارئ';
+
+  @override
+  String get reasonFollowUp => 'متابعة';
+
+  @override
+  String get treatCrown => 'تاج';
+
+  @override
+  String get treatBridge => 'جسر';
+
+  @override
+  String get procDenture => 'طقم';
+
+  @override
+  String get procXray => 'أشعة';
+
+  @override
+  String get procConsultation => 'استشارة';
+
+  @override
+  String get toothStateSound => 'سليم';
+
+  @override
+  String get toothPluralSound => 'سليم';
+
+  @override
+  String get toothStateCaries => 'نخر';
+
+  @override
+  String get toothPluralCaries => 'نخور';
+
+  @override
+  String get toothStateFilled => 'محشو';
+
+  @override
+  String get toothPluralFilled => 'محشو';
+
+  @override
+  String get toothStateRootCanal => 'معالجة جذور';
+
+  @override
+  String get toothPluralRootCanal => 'معالجة جذور';
+
+  @override
+  String get toothPluralCrown => 'تيجان';
+
+  @override
+  String get toothPluralBridge => 'جسور';
+
+  @override
+  String get toothStateImplant => 'زرعة';
+
+  @override
+  String get toothPluralImplant => 'زرعات';
+
+  @override
+  String get toothStateMissing => 'مفقود';
+
+  @override
+  String get toothPluralMissing => 'مفقود';
+
+  @override
+  String get toothStateExtractionNeeded => 'يحتاج قلع';
+
+  @override
+  String get toothPluralExtractionNeeded => 'يحتاج قلع';
+
+  @override
+  String get toothStateFractured => 'مكسور';
+
+  @override
+  String get toothPluralFractured => 'مكسور';
+
+  @override
+  String get toothStateImpacted => 'مطمور';
+
+  @override
+  String get toothPluralImpacted => 'مطمور';
+
+  @override
+  String get surfaceMesial => 'إنسي';
+
+  @override
+  String get surfaceDistal => 'وحشي';
+
+  @override
+  String get surfaceOcclusal => 'إطباقي أو قاطع';
+
+  @override
+  String get surfaceBuccal => 'دهليزي أو شفوي';
+
+  @override
+  String get surfaceLingual => 'لساني أو حنكي';
+
+  @override
+  String get currencySypName => 'ليرة سورية';
+
+  @override
+  String get currencySypSymbol => 'ل.س';
+
+  @override
+  String get currencyUsdName => 'دولار';
+
+  @override
+  String get payMethodCash => 'نقدًا';
+
+  @override
+  String get payMethodCard => 'بطاقة';
+
+  @override
+  String get payMethodTransfer => 'حوالة';
+
+  @override
+  String get payMethodWallet => 'محفظة إلكترونية';
+
+  @override
+  String get reasonWhitening => 'تبييض';
+
+  @override
+  String get reasonImplant => 'زراعة';
+
+  @override
+  String get quadrantUpperRight => 'أعلى يمين المريض';
+
+  @override
+  String get quadrantUpperLeft => 'أعلى يسار المريض';
+
+  @override
+  String get quadrantLowerLeft => 'أسفل يسار المريض';
+
+  @override
+  String get quadrantLowerRight => 'أسفل يمين المريض';
+
+  @override
+  String get balanceNone => 'لا رصيد';
+
+  @override
+  String balanceOwes(String amount) {
+    return 'عليه $amount';
+  }
+
+  @override
+  String balanceCredit(String amount) {
+    return 'له $amount';
+  }
+
+  @override
+  String get weekdayMonday => 'الاثنين';
+
+  @override
+  String get weekdayTuesday => 'الثلاثاء';
+
+  @override
+  String get weekdayWednesday => 'الأربعاء';
+
+  @override
+  String get weekdayThursday => 'الخميس';
+
+  @override
+  String get weekdayFriday => 'الجمعة';
+
+  @override
+  String get weekdaySaturday => 'السبت';
+
+  @override
+  String get weekdaySunday => 'الأحد';
+
+  @override
+  String get incompleteTag => 'ناقص';
+
+  @override
+  String get assistantLeaveTitle => 'العودة إلى قائمة المواعيد؟';
+
+  @override
+  String get assistantLeaveBody =>
+      'ستُغلق الشاشات المفتوحة، وما لم يُحفظ فيها لن يُحفظ.';
+
+  @override
+  String get assistantLeaveStay => 'البقاء هنا';
+
+  @override
+  String get assistantLeaveReturn => 'العودة';
+
+  @override
+  String get apptActionArrived => 'وصل';
+
+  @override
+  String get apptActionLateArrival => 'وصل متأخرًا';
+
+  @override
+  String get apptActionNoShow => 'لم يحضر';
+
+  @override
+  String get apptActionReschedule => 'تغيير الوقت';
+
+  @override
+  String get apptActionCancel => 'إلغاء الموعد';
+
+  @override
+  String get apptActionRestore => 'إرجاع إلى «محجوز»';
+
+  @override
+  String get apptVisitDone => 'تمت الزيارة';
+
+  @override
+  String get apptActionsTooltip => 'إجراءات الموعد';
+
+  @override
+  String apptArrivedNotice(String name) {
+    return '$name: سُجّل الوصول.';
+  }
+
+  @override
+  String apptNoShowNotice(String name) {
+    return '$name: سُجّل أنه لم يحضر.';
+  }
+
+  @override
+  String apptCancelledNotice(String name) {
+    return '$name: أُلغي الموعد.';
+  }
+
+  @override
+  String apptRebookedNotice(String name) {
+    return '$name: عاد الموعد «محجوزًا».';
+  }
+
+  @override
+  String get apptUndo => 'تراجع';
+
+  @override
+  String get apptStatusChangeFailed => 'تعذّر تغيير حالة الموعد. حاول مجددًا.';
+
+  @override
+  String get apptUndone => 'تم التراجع.';
+
+  @override
+  String get apptUndoFailed => 'تعذّر التراجع. غيّر الحالة من قائمة الموعد.';
+
+  @override
+  String apptCancelTitle(String name) {
+    return 'إلغاء موعد $name؟';
+  }
+
+  @override
+  String get apptCancelReasonOptional => 'سبب الإلغاء (اختياري)';
+
+  @override
+  String get apptCancelRescheduleHint =>
+      'إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.';
+
+  @override
+  String get apptRescheduleInstead => 'تغيير الوقت بدلًا من ذلك';
+
+  @override
+  String apptMovedNotice(String name, String date, String time) {
+    return '$name: الموعد الجديد $date · $time';
+  }
+
+  @override
+  String get apptRescheduleFailed => 'تعذّر تغيير الوقت. حاول مجددًا.';
+
+  @override
+  String get apptRescheduleTitle => 'تغيير وقت الموعد';
+
+  @override
+  String apptCurrentTime(String date, String time) {
+    return 'الموعد الحالي: $date · $time';
+  }
+
+  @override
+  String get apptTimeKeptHint =>
+      'لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.';
+
+  @override
+  String get apptSaveNewTime => 'حفظ الوقت الجديد';
+
+  @override
+  String get apptNoneForDay => 'لم أجد موعدًا لهذا المريض في ذلك اليوم.';
+
+  @override
+  String get apptNoBookedToReschedule =>
+      'لا يوجد موعد محجوز لهذا المريض لتغيير وقته.';
+
+  @override
+  String apptAlreadyStatus(String status) {
+    return 'مسجّل «$status» مسبقًا.';
+  }
+
+  @override
+  String get apptDayNotCome => 'لم يحن يوم هذا الموعد بعد.';
+
+  @override
+  String apptChangeNotAllowed(String status) {
+    return 'لا يمكن هذا التغيير وحالة الموعد «$status».';
+  }
+
+  @override
+  String get apptStatusSheetTitle => 'تأكيد حالة الموعد';
+
+  @override
+  String get apptStatusSheetHint =>
+      'جهّزه المساعد، ولن يُحفظ حتى تضغط زر التأكيد.';
+
+  @override
+  String apptConfirmAction(String action) {
+    return 'تأكيد: $action';
+  }
+
+  @override
+  String get apptNoneYet => 'لا توجد مواعيد بعد.';
+
+  @override
+  String get apptUpcoming => 'القادمة';
+
+  @override
+  String get apptPast => 'السابقة';
+
+  @override
+  String apptShowAllPast(int count) {
+    return 'عرض كل المواعيد السابقة ($count)';
+  }
+
+  @override
+  String get todayNoneThisDay => 'لا توجد مواعيد في هذا اليوم.';
+
+  @override
+  String get todayNoneWithStatus => 'لا توجد مواعيد بهذه الحالة.';
+
+  @override
+  String get todayListTitle => 'قائمة المواعيد';
+
+  @override
+  String get todayClinicTitle => 'مواعيد العيادة';
+
+  @override
+  String get todayPreviousWeek => 'الأسبوع السابق';
+
+  @override
+  String get todayNextWeek => 'الأسبوع التالي';
+
+  @override
+  String get bookingFieldName => 'الاسم';
+
+  @override
+  String get bookingFieldPhone => 'الهاتف';
+
+  @override
+  String bookingNewPatientNamed(String name) {
+    return 'مريض جديد $name';
+  }
+
+  @override
+  String get bookingFieldReason => 'سبب الزيارة';
+
+  @override
+  String get bookingFieldNote => 'ملاحظة الموعد';
+
+  @override
+  String visitSessionLine(int number, int total, String description) {
+    return 'المراجعة $number من $total · $description';
+  }
+
+  @override
+  String visitSessionLineTooth(
+    int number,
+    int total,
+    String description,
+    String tooth,
+  ) {
+    return 'المراجعة $number من $total · $description · السن $tooth';
+  }
+
+  @override
+  String visitPaySessionShare(String amount) {
+    return 'حصة المراجعة: $amount';
+  }
+
+  @override
+  String get visitPaidNothing => 'لم يدفع الآن';
+
+  @override
+  String get visitPaidFromCredit => 'مسدَّد من رصيد المريض السابق.';
+
+  @override
+  String get statsThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get statsThisMonth => 'هذا الشهر';
+
+  @override
+  String get statsLastMonth => 'الشهر الماضي';
+
+  @override
+  String get statsCustomRange => 'فترة محددة';
+
+  @override
+  String get filesPdfOrImage => 'PDF أو صورة';
+
+  @override
+  String filesSizeMegabytes(String size) {
+    return '$size م.ب';
+  }
+
+  @override
+  String filesSizeKilobytes(int size) {
+    return '$size ك.ب';
+  }
+
+  @override
+  String get assistantAssumedHint => 'افتراضي من المساعد — تحقّق منه';
+
+  @override
+  String get assistantSuggestedHint => 'مقترح من المساعد';
+
+  @override
+  String get assistantReplaceTitle => 'استبدال ما كتبته؟';
+
+  @override
+  String get assistantReplaceIntro => 'اقترح المساعد قيمًا مختلفة عمّا أدخلته:';
+
+  @override
+  String assistantChangeLine(String label, String current, String proposed) {
+    return '$label: «$current» ← «$proposed»';
+  }
+
+  @override
+  String get assistantKeepMine => 'إبقاء ما كتبته';
+
+  @override
+  String get assistantReplace => 'استبدال';
+
+  @override
+  String get speechUnavailableInBuild =>
+      'التعرّف الصوتي غير متاح في هذه النسخة.';
+
+  @override
+  String get speechMicGranted =>
+      'تم السماح بالميكروفون. اضغط مطوّلًا مرة أخرى.';
+
+  @override
+  String get speechMicDeniedApp =>
+      'اسمح بالميكروفون من إعدادات التطبيق، أو أكمل يدويًا.';
+
+  @override
+  String get speechArabicUnavailable =>
+      'التعرّف بالعربية غير متاح على هذا الجهاز. اضغط مرة أخرى وسيُرسل الصوت إلى الخادم.';
+
+  @override
+  String get speechNotHeard => 'لم أسمع طلبًا واضحًا. حاول مرة أخرى.';
+
+  @override
+  String get speechMicDeniedBrowser =>
+      'اسمح بالميكروفون من إعدادات المتصفح أو الجهاز، أو أكمل يدويًا.';
+
+  @override
+  String get assistantNotUnderstoodTitle => 'لم أفهم';
+
+  @override
+  String get assistantNotUnderstoodText =>
+      'لم أفهم الطلب. أعد صياغته أو أكمل يدويًا.';
+
+  @override
+  String get assistantNoServerAudio =>
+      'التعرّف بالعربية غير متاح على هذا الجهاز، والخادم لا يقبل الصوت حاليًا. أكمل يدويًا.';
+
+  @override
+  String get assistantMicStartFailed => 'تعذّر تشغيل الميكروفون. أكمل يدويًا.';
+
+  @override
+  String get assistantRecordingStopFailed =>
+      'تعذّر إنهاء التسجيل. حاول مرة أخرى.';
+
+  @override
+  String get assistantNothingHeard =>
+      'لم أسمع طلبًا واضحًا. اضغط مطوّلًا وتكلّم.';
+
+  @override
+  String get assistantCanDoTitle => 'ماذا أستطيع أن أفعل؟';
+
+  @override
+  String get assistantHelpText =>
+      'اضغط على الميكروفون مطوّلًا وتكلّم. أجهّز لك الشاشة وتراجعها أنت وتحفظ. اضغط مثالًا لتجربته:';
+
+  @override
+  String get assistantScreenChanged =>
+      'تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.';
+
+  @override
+  String get assistantUnfinishedTitle => 'لم أكمل الطلب';
+
+  @override
+  String get assistantWhichPatient => 'أي مريض تقصد؟';
+
+  @override
+  String get assistantWhatMean => 'ماذا تقصد؟';
+
+  @override
+  String get assistantRepeatRequest => 'أعد الطلب بصوتك أو اكتبه من فضلك.';
+
+  @override
+  String get assistantPartlyHeardTitle => 'لم أسمع الطلب كاملًا';
+
+  @override
+  String get assistantSeveralPatients =>
+      'يوجد أكثر من مريض بهذا الاسم. اختر المقصود:';
+
+  @override
+  String get assistantPatientNotFound =>
+      'لم أجد مريضًا بهذا الاسم، ففتحت البحث.';
+
+  @override
+  String get assistantSimilarPatient =>
+      'يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.';
+
+  @override
+  String get assistantShowedDay => 'عرضتُ مواعيد اليوم المطلوب.';
+
+  @override
+  String get assistantSearchedPatients => 'بحثتُ لك في المرضى.';
+
+  @override
+  String get assistantOpenedRecord => 'فتحتُ ملف المريض.';
+
+  @override
+  String get assistantOpenedMore => 'فتحتُ قسم المزيد.';
+
+  @override
+  String get assistantPreparedStatus =>
+      'جهّزتُ تغيير حالة الموعد. لن يُحفظ حتى تضغط زر التأكيد.';
+
+  @override
+  String get assistantPreparedTime =>
+      'جهّزتُ الوقت الجديد. راجِعه ثم احفظ بنفسك.';
+
+  @override
+  String get assistantPreparedScreen =>
+      'جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.';
+
+  @override
+  String get assistantNoScreenYet =>
+      'لا توجد شاشة لهذا الطلب بعد. أكمل يدويًا.';
+
+  @override
+  String get assistantRequestFailedTitle => 'تعذّر تنفيذ الطلب';
+
+  @override
+  String assistantListening(int seconds) {
+    return 'أستمع… $seconds ث';
+  }
+
+  @override
+  String get assistantPreparing => 'أجهّز الطلب…';
+
+  @override
+  String get assistantStopAndSend => 'إيقاف الاستماع وإرسال الطلب';
+
+  @override
+  String get assistantMicLabel => 'المساعد الصوتي: اضغط مطوّلًا وتكلّم';
+
+  @override
+  String get assistantTypeButton => 'كتابة طلب للمساعد';
+
+  @override
+  String get assistantCancelListening => 'إلغاء الاستماع';
+
+  @override
+  String patientSummaryAge(int age) {
+    return '$age سنة';
+  }
+
+  @override
+  String patientSummaryAgeAbout(int age) {
+    return '$age سنة تقريبًا';
+  }
+
+  @override
+  String get attachmentCheckEmpty => 'الملف فارغ.';
+
+  @override
+  String get attachmentCheckTooLarge =>
+      'حجم الملف أكبر من 5 ميغابايت. صغّر الصورة أو اختر ملفًا أصغر.';
+
+  @override
+  String get attachmentCheckType => 'الأنواع المقبولة: PDF وJPG وPNG.';
+
+  @override
+  String get planStatusProposed => 'مقترح';
+
+  @override
+  String get planStatusAccepted => 'متفق عليه';
+
+  @override
+  String get planStatusInProgress => 'جارٍ';
+
+  @override
+  String get planStatusDone => 'انتهى';
+
+  @override
+  String get planStatusDeclined => 'ملغى';
+
+  @override
+  String get ledgerKindCharge => 'مستحق';
+
+  @override
+  String get ledgerKindRefund => 'إرجاع مبلغ';
+
+  @override
+  String ledgerKindReversalOf(String kind) {
+    return 'عكس $kind';
+  }
+
+  @override
+  String get pinCheckLength => 'ثمانية أرقام بالضبط';
+
+  @override
+  String get pinCheckEasy =>
+      'رمز سهل التخمين، اختر أرقاماً غير متكررة أو متتابعة';
+
+  @override
+  String get pinCheckPhone => 'لا تستعمل رقم الهاتف نفسه';
+
+  @override
+  String get allergyReactionRash => 'طفح جلدي';
+
+  @override
+  String get allergyReactionSwelling => 'تورم';
+
+  @override
+  String get allergyReactionBreathing => 'ضيق نفس';
+
+  @override
+  String get allergyReactionAnaphylaxis => 'صدمة تحسسية';
+
+  @override
+  String get allergyReactionOther => 'تفاعل آخر';
+
+  @override
+  String get allergySeverityMild => 'خفيفة';
+
+  @override
+  String get allergySeverityModerate => 'متوسطة';
+
+  @override
+  String get allergySeveritySevere => 'شديدة';
+
+  @override
+  String get allergyRecordedUnknown => 'حساسية مسجّلة';
+
+  @override
+  String get staffGroupPatients => 'المرضى والمواعيد';
+
+  @override
+  String get staffGroupPatientsHint =>
+      'البحث وإضافة المرضى وحجز المواعيد وتغيير حالتها';
+
+  @override
+  String get staffPermPatientsRead => 'رؤية المرضى';
+
+  @override
+  String get staffPermPatientsWrite => 'إضافة المرضى وتعديلهم';
+
+  @override
+  String get staffPermAppointmentsRead => 'رؤية المواعيد';
+
+  @override
+  String get staffPermAppointmentsWrite => 'الحجز والتعديل';
+
+  @override
+  String get staffGroupMedical => 'السجل الطبي والزيارات';
+
+  @override
+  String get staffGroupMedicalHint => 'ما يخص صحة المريض وعلاجه';
+
+  @override
+  String get staffPermMedicalRead => 'قراءة السجل الطبي والتنبيهات';
+
+  @override
+  String get staffPermMedicalWrite => 'تعديل السجل الطبي';
+
+  @override
+  String get staffPermVisitsRead => 'قراءة الزيارات';
+
+  @override
+  String get staffGroupFilesHint => 'الصور والأشعة والمستندات';
+
+  @override
+  String get staffPermFilesRead => 'فتح الملفات';
+
+  @override
+  String get staffPermFilesWrite => 'رفع الملفات';
+
+  @override
+  String get staffGroupMoneyHint =>
+      'الأرصدة والدفعات والمصروفات. بدونه لا يصل أي رقم مالي';
+
+  @override
+  String get staffPermFinanceRead => 'رؤية الأرصدة والدفعات';
+
+  @override
+  String get staffPermFinanceWrite => 'تسجيل الدفعات وإلغاؤها';
+
+  @override
+  String get staffPermFinanceRefund => 'إرجاع المبالغ للمرضى';
+
+  @override
+  String get staffGroupInsights => 'الإحصاءات والمساعد';
+
+  @override
+  String get staffGroupInsightsHint => 'أعداد العيادة والمساعد الذكي';
+
+  @override
+  String get staffPermAssistant => 'المساعد الذكي';
+
+  @override
+  String get staffCustom => 'مخصّص';
+
+  @override
+  String get staffCustomHint => 'تختار الصلاحيات واحدة واحدة';
+
+  @override
+  String get staffTileTeam => 'الفريق';
+
+  @override
+  String get staffActive => 'نشط';
+
+  @override
+  String get staffTileSeesMoney => 'يرى المال';
+
+  @override
+  String get staffListAll => 'كل الفريق';
+
+  @override
+  String get staffListActive => 'النشطون';
+
+  @override
+  String get staffListMoney => 'من يصله المال';
+
+  @override
+  String get staffEmpty => 'لا أحد في الفريق بعد. أضف أول موظف.';
+
+  @override
+  String get staffListEmpty => 'لا أحد في هذه القائمة.';
+
+  @override
+  String get staffAllPermissions => 'كل الصلاحيات';
+
+  @override
+  String get staffDisabled => 'معطّل';
+
+  @override
+  String get staffEnabled => 'مفعّل';
+
+  @override
+  String get staffHasMoney => 'يصله المال';
+
+  @override
+  String get staffNoMoney => 'لا يصله المال';
+
+  @override
+  String staffAccountEnabled(String name) {
+    return 'حساب $name مفعّل';
+  }
+
+  @override
+  String get staffPinChanged => 'تغيّر رمز الدخول. أخبره بالرمز الجديد مباشرة.';
+
+  @override
+  String staffPermissionsOf(String name) {
+    return 'صلاحيات $name';
+  }
+
+  @override
+  String get staffNewMember => 'موظف جديد';
+
+  @override
+  String get staffNameExample => 'مثال: رنا يوسف';
+
+  @override
+  String get staffPhoneHelper => 'هو اسم الدخول. رقم سوري يبدأ بـ 09.';
+
+  @override
+  String get staffPhoneError => 'رقم موبايل سوري، مثل 0944000000';
+
+  @override
+  String get staffWhatCanDo => 'ماذا يستطيع أن يفعل؟';
+
+  @override
+  String get staffHideDetails => 'إخفاء التفاصيل';
+
+  @override
+  String get staffShowDetails => 'عرض التفاصيل وتعديلها';
+
+  @override
+  String get staffNewPinLabel => 'رمز الدخول الجديد';
+
+  @override
+  String get staffSaveNewPin => 'حفظ الرمز الجديد';
+
+  @override
+  String get staffSavePermissions => 'حفظ الصلاحيات';
+
+  @override
+  String get staffAddMember => 'إضافة الموظف';
+
+  @override
+  String get staffSuggestPin => 'اقترح رمزاً';
+
+  @override
+  String get staffPinHelper => 'رمز دائم من ثمانية أرقام. أخبره به مباشرة.';
+
+  @override
+  String get staffSensitive => 'حساس';
+
+  @override
+  String planTitleWithTooth(String description, String tooth) {
+    return '$description · السن $tooth';
+  }
+
+  @override
+  String get planChangeFailed => 'تعذّر حفظ التغيير. حاول مجددًا.';
+
+  @override
+  String get planMoreVisit => 'مراجعة إضافية';
+
+  @override
+  String get planMoreVisitHint => 'يحتاج العلاج جلسة أخرى؛ الكلفة لا تتغير';
+
+  @override
+  String get planFewerVisit => 'إنقاص مراجعة';
+
+  @override
+  String get planFewerVisitHint => 'العلاج يحتاج جلسات أقل';
+
+  @override
+  String get planEdit => 'تعديل العلاج';
+
+  @override
+  String get planEditHint => 'الوصف، السن، الكلفة، عدد المراجعات';
+
+  @override
+  String get planFinish => 'انتهى العلاج';
+
+  @override
+  String get planFinishHint => 'يخرج من القائمة ويبقى في السجل';
+
+  @override
+  String get planDecline => 'إلغاء العلاج';
+
+  @override
+  String get planDeclineHint => 'المريض لن يكمله؛ ما سُجّل من مراجعات يبقى';
+
+  @override
+  String get planVisitAdded => 'أُضيفت مراجعة.';
+
+  @override
+  String get planVisitRemoved => 'أُنقصت مراجعة.';
+
+  @override
+  String get planFinished => 'انتهى العلاج.';
+
+  @override
+  String get planDeclined => 'أُلغي العلاج.';
+
+  @override
+  String planVisitsDone(int done, int total) {
+    return 'تمّت $done من $total مراجعات';
+  }
+
+  @override
+  String planVisitNext(int number, int total) {
+    return 'المراجعة $number من $total';
+  }
+
+  @override
+  String planCostRecorded(String cost) {
+    return 'الكلفة $cost · سُجّلت كاملة';
+  }
+
+  @override
+  String planCostRemaining(String cost, String remaining) {
+    return 'الكلفة $cost · الباقي $remaining';
+  }
+
+  @override
+  String get planOptions => 'خيارات العلاج';
+
+  @override
+  String get planAnotherVisit => 'مراجعة أخرى';
+
+  @override
+  String get planRecordVisit => 'تسجيل مراجعة';
+
+  @override
+  String planRecordVisitAmount(String amount) {
+    return 'تسجيل مراجعة · $amount';
+  }
+
+  @override
+  String get planTitleCard => 'خطة العلاج';
+
+  @override
+  String get planLoadFailed => 'تعذّر تحميل خطة العلاج.';
+
+  @override
+  String get planNoneOpenHint =>
+      'لا علاج جارٍ. لعلاج يحتاج أكثر من مراجعة، أضِفه هنا بكلفته وعدد مراجعاته.';
+
+  @override
+  String get planNoneOpen => 'لا علاج جارٍ.';
+
+  @override
+  String planClosedCount(int count) {
+    return 'علاجات منتهية أو ملغاة: $count';
+  }
+
+  @override
+  String get planNew => 'علاج جديد';
+
+  @override
+  String get planDescriptionMissing => 'اكتب ما هو العلاج، أو اختر إجراءً.';
+
+  @override
+  String get planCostInvalid =>
+      'الكلفة: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String get planSaveFailed => 'تعذّر حفظ العلاج. حاول مجددًا.';
+
+  @override
+  String get planSave => 'حفظ العلاج';
+
+  @override
+  String get planSection => 'العلاج';
+
+  @override
+  String get planDescription => 'وصف العلاج';
+
+  @override
+  String get planChooseTooth => 'اختيار السن (اختياري)';
+
+  @override
+  String get planCostSection => 'الكلفة والمراجعات';
+
+  @override
+  String get planTotalCost => 'كلفة العلاج كاملًا';
+
+  @override
+  String get planVisitCount => 'عدد المراجعات';
+
+  @override
+  String get planLessVisitsTooltip => 'مراجعة أقل';
+
+  @override
+  String get planMoreVisitsTooltip => 'مراجعة أكثر';
+
+  @override
+  String get planEstimateHint =>
+      'العدد تقديري: تزيده أو تنقصه في أي وقت أثناء العلاج.';
+
+  @override
+  String planShareHint(String share) {
+    return 'حصة كل مراجعة قادمة: $share. العدد تقديري وتغيّره في أي وقت.';
+  }
+
+  @override
+  String medicalAlertHighLabel(String text) {
+    return 'تنبيه طبي عالٍ: $text';
+  }
+
+  @override
+  String medicalAlertLabel(String text) {
+    return 'تنبيه طبي: $text';
+  }
+
+  @override
+  String get medicalDetailsField => 'التفاصيل';
+
+  @override
+  String get patientFieldPhone => 'الهاتف';
+
+  @override
+  String get patientFieldAge => 'العمر';
+
+  @override
+  String get patientFieldArea => 'المنطقة';
+
+  @override
+  String get patientFieldNotes => 'الملاحظات';
+
+  @override
+  String get patientFieldSex => 'الجنس';
+
+  @override
+  String get patientFieldReferral => 'كيف عرف العيادة';
+
+  @override
+  String patientAgeYears(int years) {
+    return 'العمر: $years سنة';
+  }
+
+  @override
+  String get patientIncompleteWithPhone =>
+      'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد';
+
+  @override
+  String get patientIncomplete => 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد';
+
+  @override
+  String get patientBirthDateApprox => 'تاريخ الميلاد (تقريبي)';
+
+  @override
+  String get patientAddress => 'العنوان';
+
+  @override
+  String get patientDetailsTitle => 'البيانات';
+
+  @override
+  String get patientNoDetails => 'لا توجد بيانات إضافية بعد.';
+
+  @override
+  String get searchPickPatient => 'اختيار مريض';
+
+  @override
+  String get searchFieldLabel => 'اسم المريض أو رقم الهاتف';
+
+  @override
+  String get searchAddPatient => 'إضافة مريض جديد';
+
+  @override
+  String get searchFailed => 'تعذّر البحث عن المرضى.';
+
+  @override
+  String get searchNoPatients => 'لا يوجد مرضى بعد.';
+
+  @override
+  String get searchNoMatch => 'لم نجد مريضًا بهذا الاسم أو الرقم.';
+
+  @override
+  String searchAddAsNew(String name) {
+    return 'إضافة «$name» كمريض جديد';
+  }
+
+  @override
+  String get searchPrevious => 'السابق';
+
+  @override
+  String get rxDoseOnePill => 'حبة واحدة';
+
+  @override
+  String get rxDoseOneCapsule => 'كبسولة واحدة';
+
+  @override
+  String get rxDoseRinse => 'مضمضة';
+
+  @override
+  String get rxFreqEvery8Hours => 'كل 8 ساعات';
+
+  @override
+  String get rxFreqEvery12Hours => 'كل 12 ساعة';
+
+  @override
+  String get rxFreqOnceDaily => 'مرة يوميًا';
+
+  @override
+  String get rxFreqAsNeeded => 'عند اللزوم';
+
+  @override
+  String rxQuickDays(int days) {
+    return '$days أيام';
+  }
+
+  @override
+  String get rxMedChlorhexidine => 'Chlorhexidine 0.12% غسول فم';
+
+  @override
+  String get rxMedNystatin => 'Nystatin معلق فموي';
+
+  @override
+  String get rxMedMiconazole => 'Miconazole جل فموي';
+
+  @override
+  String get rxMedAcyclovir => 'Acyclovir 5% كريم';
+
+  @override
+  String get rxMedLidocaine => 'Lidocaine جل موضعي';
+
+  @override
+  String get rxMedBenzydamine => 'Benzydamine غسول فم';
+
+  @override
+  String get rxMedFluoride => 'Fluoride غسول فم';
 }

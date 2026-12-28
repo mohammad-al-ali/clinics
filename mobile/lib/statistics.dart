@@ -7,6 +7,7 @@ import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicNow;
 import 'money.dart';
 import 'theme.dart';
@@ -15,15 +16,22 @@ import 'notices.dart';
 
 /// The ranges the statistics screen offers. Weeks start on Saturday, as in the week strip.
 enum StatsPeriod {
-  today('TODAY', 'اليوم'),
-  thisWeek('THIS_WEEK', 'هذا الأسبوع'),
-  thisMonth('THIS_MONTH', 'هذا الشهر'),
-  lastMonth('LAST_MONTH', 'الشهر الماضي'),
-  custom('', 'فترة محددة');
+  today('TODAY'),
+  thisWeek('THIS_WEEK'),
+  thisMonth('THIS_MONTH'),
+  lastMonth('LAST_MONTH'),
+  custom('');
 
-  const StatsPeriod(this.wire, this.label);
+  const StatsPeriod(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    StatsPeriod.today => appStrings.today,
+    StatsPeriod.thisWeek => appStrings.statsThisWeek,
+    StatsPeriod.thisMonth => appStrings.statsThisMonth,
+    StatsPeriod.lastMonth => appStrings.statsLastMonth,
+    StatsPeriod.custom => appStrings.statsCustomRange,
+  };
 
   static StatsPeriod? parse(Object? value) {
     for (final period in values) {

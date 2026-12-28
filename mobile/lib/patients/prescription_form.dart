@@ -7,6 +7,7 @@ import '../api.dart';
 import '../clinic.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
 import '../pickers.dart';
 import '../prescriptions.dart';
 import '../theme.dart';
@@ -132,12 +133,12 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
 
   /// The clinic's own names first, then common dental medicines, so a new clinic has a list to tap. Names only:
   /// the dose stays the doctor's (D100).
-  static const commonMedicines = ['Amoxicillin 500 mg', 'Amoxicillin + Clavulanic acid 1 g', 'Metronidazole 500 mg',
+  static List<String> get commonMedicines => ['Amoxicillin 500 mg', 'Amoxicillin + Clavulanic acid 1 g', 'Metronidazole 500 mg',
     'Clindamycin 300 mg', 'Azithromycin 500 mg', 'Ibuprofen 400 mg', 'Paracetamol 500 mg', 'Diclofenac 50 mg',
-    'Chlorhexidine 0.12% غسول فم', 'Amoxicillin 250 mg',
+    appStrings.rxMedChlorhexidine, 'Amoxicillin 250 mg',
     'Doxycycline 100 mg', 'Naproxen 500 mg', 'Mefenamic acid 500 mg', 'Paracetamol 1 g', 'Prednisolone 5 mg',
-    'Tranexamic acid 500 mg', 'Nystatin معلق فموي', 'Miconazole جل فموي', 'Acyclovir 5% كريم', 'Lidocaine جل موضعي',
-    'Benzydamine غسول فم', 'Fluoride غسول فم'];
+    'Tranexamic acid 500 mg', appStrings.rxMedNystatin, appStrings.rxMedMiconazole, appStrings.rxMedAcyclovir,
+    appStrings.rxMedLidocaine, appStrings.rxMedBenzydamine, appStrings.rxMedFluoride];
 
   Future<List<String>> medicineNames(String typed) async {
     final own = await widget.store.medicineSuggestions(query: typed);
@@ -292,7 +293,7 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
     if (unseen.isEmpty) return;
     await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
       title: Text(dialog.strings.rxLateTitle),
-      content: Text('${dialog.strings.rxLateBody(unseen.join('، '))}\n${dialog.strings.rxWarnCaveat}'),
+      content: Text('${dialog.strings.rxLateBody(unseen.join(dialog.strings.listSeparator))}\n${dialog.strings.rxWarnCaveat}'),
       actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.close))],
     ));
   }
@@ -362,13 +363,14 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
           ),
           const SizedBox(height: 14),
           field(line.dose, strings.rxDose, maxLineFieldLength, 'dose'),
-          quickValues(line.dose, const ['حبة واحدة', 'كبسولة واحدة', 'مضمضة']),
+          quickValues(line.dose, [strings.rxDoseOnePill, strings.rxDoseOneCapsule, strings.rxDoseRinse]),
           const SizedBox(height: 12),
           field(line.frequency, strings.rxFrequency, maxLineFieldLength, 'frequency'),
-          quickValues(line.frequency, const ['كل 8 ساعات', 'كل 12 ساعة', 'مرة يوميًا', 'عند اللزوم']),
+          quickValues(line.frequency,
+              [strings.rxFreqEvery8Hours, strings.rxFreqEvery12Hours, strings.rxFreqOnceDaily, strings.rxFreqAsNeeded]),
           const SizedBox(height: 12),
           field(line.duration, strings.rxDuration, maxLineFieldLength, 'duration'),
-          quickValues(line.duration, const ['3 أيام', '5 أيام', '7 أيام']),
+          quickValues(line.duration, [for (final days in const [3, 5, 7]) strings.rxQuickDays(days)]),
           const SizedBox(height: 12),
           field(line.note, strings.rxLineNote, maxLineNoteLength, 'note', maxLines: 2),
           if (failedChecks.contains(line)) FieldHint(strings.rxCheckUnavailableLine, icon: Icons.info_rounded,
@@ -670,7 +672,7 @@ class _VisitChooserState extends State<_VisitChooser> {
           for (final item in found) row(context,
               title: '${fullDate(item.occurredAt)} · ${displayTime(context, item.occurredAt)}',
               detail: item.procedures.isEmpty ? item.notes
-                  : item.procedures.take(3).map((procedure) => procedure.text).join('، '),
+                  : item.procedures.take(3).map((procedure) => procedure.text).join(strings.listSeparator),
               selected: item.id == widget.currentId, onTap: () => Navigator.pop(context, VisitChoice(item))),
         ]);
       })),

@@ -452,7 +452,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       value.copyWith(text: foldArabic(value.text).toUpperCase()))],
                   onFieldSubmitted: (_) => submit(),
                   style: const TextStyle(fontSize: 19, letterSpacing: 1.5, fontWeight: FontWeight.w600),
-                  decoration: const InputDecoration(counterText: '', hintText: 'XXXX-XXXX-XXXX'),
+                  decoration: const InputDecoration(counterText: '', hintText: 'XXXX-XXXX-XXXX'), // i18n-ignore: the code's shape
                   validator: (value) => value!.trim().isEmpty ? strings.activationCodeRequired : null,
                 ))),
               if (problem case final text?) Padding(padding: const EdgeInsets.only(top: 12),
@@ -630,7 +630,7 @@ class _AuthFormState extends State<AuthForm> {
   String? _identifierProblem(String? value) {
     final text = value!.trim();
     if (text.contains('@')) return null;
-    return RegExp(r'[0-9٠-٩۰-۹]{9}').hasMatch(text.replaceAll(RegExp(r'[\s\-+().]'), ''))
+    return RegExp(r'[0-9٠-٩۰-۹]{9}').hasMatch(text.replaceAll(RegExp(r'[\s\-+().]'), '')) // i18n-ignore: digit matching
         ? null : context.strings.phoneOrEmailInvalid;
   }
 

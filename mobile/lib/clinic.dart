@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
 
@@ -54,7 +55,7 @@ class Patient {
   String summary(DateTime today) {
     final age = ageOn(today);
     return [
-      if (age != null) '$age سنة${birthDateEstimated ? ' تقريبًا' : ''}',
+      if (age != null) birthDateEstimated ? appStrings.patientSummaryAgeAbout(age) : appStrings.patientSummaryAge(age),
       if (sex != null) sex!.label,
     ].join(' · ');
   }
@@ -129,11 +130,13 @@ class MedicalHistory {
 
 /// Compares names as the server does: hamza forms, ة/ه, ى/ي, diacritics, and spaces are folded.
 String foldName(String value) => value.trim()
+    // i18n-ignore-start: Arabic letter folding for name matching
     .replaceAll(RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
     .replaceAll(RegExp('[أإآٱ]'), 'ا')
     .replaceAll('ة', 'ه')
     .replaceAll(RegExp('[ىئ]'), 'ي')
     .replaceAll('ؤ', 'و')
+    // i18n-ignore-end
     .replaceAll(RegExp(r'\s+'), ' ')
     .toLowerCase();
 
@@ -294,9 +297,9 @@ String? attachmentType(Uint8List bytes) {
 
 /// The message to show before uploading, or null when the file may be sent.
 String? attachmentProblem(Uint8List bytes) {
-  if (bytes.isEmpty) return 'الملف فارغ.';
-  if (bytes.length > maxAttachmentBytes) return 'حجم الملف أكبر من 5 ميغابايت. صغّر الصورة أو اختر ملفًا أصغر.';
-  if (attachmentType(bytes) == null) return 'الأنواع المقبولة: PDF وJPG وPNG.';
+  if (bytes.isEmpty) return appStrings.attachmentCheckEmpty;
+  if (bytes.length > maxAttachmentBytes) return appStrings.attachmentCheckTooLarge;
+  if (attachmentType(bytes) == null) return appStrings.attachmentCheckType;
   return null;
 }
 
@@ -311,15 +314,21 @@ class Money {
 
 /// Where a treatment of the plan stands. A finished or cancelled one is closed and leaves the open list.
 enum PlanStatus {
-  proposed('PROPOSED', 'مقترح'),
-  accepted('ACCEPTED', 'متفق عليه'),
-  inProgress('IN_PROGRESS', 'جارٍ'),
-  done('DONE', 'انتهى'),
-  declined('DECLINED', 'ملغى');
+  proposed('PROPOSED'),
+  accepted('ACCEPTED'),
+  inProgress('IN_PROGRESS'),
+  done('DONE'),
+  declined('DECLINED');
 
-  const PlanStatus(this.wire, this.label);
+  const PlanStatus(this.wire);
   final String wire;
-  final String label;
+  String get label => switch (this) {
+    proposed => appStrings.planStatusProposed,
+    accepted => appStrings.planStatusAccepted,
+    inProgress => appStrings.planStatusInProgress,
+    done => appStrings.planStatusDone,
+    declined => appStrings.planStatusDeclined,
+  };
 
   bool get open => this != done && this != declined;
 
@@ -445,7 +454,7 @@ class LedgerEntry {
   /// does the opposite of the entry it reverses.
   int get effectCents => (kind.lowers ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
 
-  String get title => isReversal ? 'عكس ${kind.label}' : kind.label;
+  String get title => isReversal ? appStrings.ledgerKindReversalOf(kind.label) : kind.label;
 
   LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, kind: kind, amount: amount,
       currency: currency, date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true,
@@ -454,13 +463,17 @@ class LedgerEntry {
 
 /// The kinds of account entry. A refund is money handed back (D95): it needs a written reason.
 enum LedgerKind {
-  charge('CHARGE', 'مستحق', lowers: false),
-  payment('PAYMENT', 'دفعة', lowers: true),
-  refund('REFUND', 'إرجاع مبلغ', lowers: false);
+  charge('CHARGE', lowers: false),
+  payment('PAYMENT', lowers: true),
+  refund('REFUND', lowers: false);
 
-  const LedgerKind(this.wire, this.label, {required this.lowers});
+  const LedgerKind(this.wire, {required this.lowers});
   final String wire;
-  final String label;
+  String get label => switch (this) {
+    charge => appStrings.ledgerKindCharge,
+    payment => appStrings.payment,
+    refund => appStrings.ledgerKindRefund,
+  };
 
   /// It lowers what the patient owes.
   final bool lowers;
@@ -691,7 +704,7 @@ PermissionTemplate? templateOf(Set<String> keys, List<PermissionTemplate> templa
 /// decides whether it is a real mobile number.
 String? normalizePhone(String input) {
   var s = input.trim();
-  const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹';
+  const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹'; // i18n-ignore: digit normalization
   for (var i = 0; i < 10; i++) {
     s = s.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
   }
@@ -709,13 +722,13 @@ String? normalizePhone(String input) {
 /// exactly eight digits, not one digit repeated, not a plain run, not the end of the phone number.
 String? pinProblem(String pin, String? phone) {
   if (pin.isEmpty) return null;
-  if (!RegExp(r'^\d{8}$').hasMatch(pin)) return 'ثمانية أرقام بالضبط';
+  if (!RegExp(r'^\d{8}$').hasMatch(pin)) return appStrings.pinCheckLength;
   final digits = pin.codeUnits.map((c) => c - 48).toList();
   final steps = {for (var i = 1; i < 8; i++) digits[i] - digits[i - 1]};
   if (steps.length == 1 && (steps.first == 0 || steps.first == 1 || steps.first == -1)) {
-    return 'رمز سهل التخمين، اختر أرقاماً غير متكررة أو متتابعة';
+    return appStrings.pinCheckEasy;
   }
-  if (phone != null && phone.endsWith(pin)) return 'لا تستعمل رقم الهاتف نفسه';
+  if (phone != null && phone.endsWith(pin)) return appStrings.pinCheckPhone;
   return null;
 }
 
@@ -933,7 +946,7 @@ class DemoClinicStore implements ClinicStore {
   Account get me => Account(name: _myName ?? _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
       clinicName: _clinicName);
   String? _myName;
-  String _clinicName = 'عيادة الأسنان التجريبية';
+  String _clinicName = 'عيادة الأسنان التجريبية'; // i18n-ignore: demo record
 
   @override
   void updateAccount({String? name, String? clinicName}) {
@@ -962,6 +975,7 @@ class DemoClinicStore implements ClinicStore {
   bool can(String permission) => true;
 
   // The server's templates, written out so the demo runs alone.
+  // i18n-ignore-start: the server's templates, demo data
   static const _templates = [
     PermissionTemplate(id: 'SECRETARY', label: 'سكرتيرة', description: 'تدير المرضى والمواعيد، وتقرأ السجل. بلا مال',
         permissions: {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ',
@@ -971,9 +985,11 @@ class DemoClinicStore implements ClinicStore {
           'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'ASSISTANT_USE'}),
     PermissionTemplate(id: 'ACCOUNTANT', label: 'محاسب', description: 'يدير المال والإحصاءات. لا يرى السجل الطبي',
         permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ'}),
+  // i18n-ignore-end
   ];
 
   // Fictional. The doctor first, as on the server; one member is disabled.
+  // i18n-ignore-start: fictional demo records
   final _staff = <StaffMember>[
     const StaffMember(id: 's0', name: 'د. سامر الخطيب', phone: '+963944000100', isClinicDoctor: true,
         permissions: {...grantablePermissions, 'STAFF_MANAGE'}),
@@ -981,6 +997,7 @@ class DemoClinicStore implements ClinicStore {
         permissions: _templates[0].permissions),
     StaffMember(id: 's2', name: 'ليلى حسن', phone: '+963955000102', jobTitle: _templates[1].label, active: false,
         permissions: _templates[1].permissions),
+  // i18n-ignore-end
   ];
   int _staffIds = 2;
 
@@ -1041,11 +1058,13 @@ class DemoClinicStore implements ClinicStore {
   }
 
   // Fictional. One record is incomplete, as after a quick booking.
+  // i18n-ignore-start: fictional demo records
   final _patients = <Patient>[
     Patient('1', 'نور سالم', '000-000-0101', sex: Sex.female, birthDate: DateTime(1992, 4, 12),
         address: 'المزة', occupation: 'مهندسة', referralSource: ReferralSource.familyFriend),
     Patient('2', 'نور سالم', '000-000-0202', sex: Sex.male, birthDate: DateTime(1987, 1, 1), birthDateEstimated: true),
     const Patient('3', 'عمر عادل', '000-000-0303'),
+  // i18n-ignore-end
   ];
   final _arrivals = <Arrival>[];
   final _histories = <String, MedicalHistory>{
@@ -1094,6 +1113,7 @@ class DemoClinicStore implements ClinicStore {
   final _toothChanges = <String, Map<String, List<ToothChange>>>{};
 
   /// Fictional findings for the first demo patient, from two earlier examinations.
+  // i18n-ignore-start: fictional demo records
   void _seedChart() {
     const doctor = 'د. سامر الخطيب';
     final spring = _now.subtract(const Duration(days: 240));
@@ -1111,6 +1131,7 @@ class DemoClinicStore implements ClinicStore {
     record('47', ToothState.caries, autumn, surfaces: const [ToothSurface.mesial]);
     record('38', ToothState.extractionNeeded, autumn);
     record('25', ToothState.implant, autumn);
+  // i18n-ignore-end
   }
 
   Tooth _record(String patientId, String code, ToothState state, List<ToothSurface> surfaces, String? note,
@@ -1175,6 +1196,7 @@ class DemoClinicStore implements ClinicStore {
     final earlier = _now.subtract(const Duration(days: 60));
     final recent = _now.subtract(const Duration(days: 2));
     _diagnosisForms['1'] = {
+      // i18n-ignore-start: fictional demo records
       'f1': form('f1', {
         'chiefComplaint': 'ألم في الأسفل عند الأكل',
         'duration': 'WEEKS', 'pain': 'MODERATE', 'painKind': ['ON_COLD', 'ON_BITING'],
@@ -1194,6 +1216,7 @@ class DemoClinicStore implements ClinicStore {
           {'tooth': '16', 'finding': 'FRACTURE'},
         ],
       }, recent),
+      // i18n-ignore-end
     };
   }
 
@@ -1268,6 +1291,7 @@ class DemoClinicStore implements ClinicStore {
       return cancelReason == null ? issued
           : issued.cancelledWith(reason: cancelReason, at: at.add(const Duration(hours: 3)), by: _staff.first.id);
     }
+    // i18n-ignore-start: fictional demo records
     _prescriptions['1'] = [
       seed(3, 3, const [
         PrescriptionLine(medicine: 'Penicillin V 500', dose: 'حبة', frequency: 'كل ٦ ساعات', duration: '٥ أيام',
@@ -1281,6 +1305,7 @@ class DemoClinicStore implements ClinicStore {
         PrescriptionLine(medicine: 'Ibuprofen 400 mg', frequency: 'عند الألم', duration: 'ثلاثة أيام'),
         PrescriptionLine(medicine: 'Chlorhexidine 0.2%', dose: 'مضمضة', frequency: 'مرتين يوميًا', note: 'دقيقة واحدة'),
         PrescriptionLine(medicine: 'Paracetamol 500 mg', frequency: 'عند الحاجة'),
+    // i18n-ignore-end
       ]),
     ];
   }
@@ -1620,11 +1645,13 @@ class DemoClinicStore implements ClinicStore {
     if (fee != null) _checkMoney(fee.amount, null);
     // As the server does (D100): a procedure that says what the tooth is afterwards is put on the chart.
     for (final item in visit.procedures) {
+      // i18n-ignore-start: stored procedure names mapped to tooth states
       final state = const {'حشوة': ToothState.filled, 'علاج عصب': ToothState.rootCanal, 'خلع': ToothState.missing,
         'تاج': ToothState.crown, 'جسر': ToothState.bridge}[item.description];
+      // i18n-ignore-end
       final code = item.toothCode;
       if (state != null && code != null && _teeth[patientId]?[code]?.state != state) {
-        _record(patientId, code, state, const [], _teeth[patientId]?[code]?.note, occurredAt, 'د. سامر الخطيب');
+        _record(patientId, code, state, const [], _teeth[patientId]?[code]?.note, occurredAt, 'د. سامر الخطيب'); // i18n-ignore: demo record
       }
     }
     (_visits[patientId] ??= []).add(visit);
@@ -1695,7 +1722,7 @@ class DemoClinicStore implements ClinicStore {
     return _patients.reversed.map(_withMedical).where((patient) {
       return patient.name.contains(term) ||
           (digits.isNotEmpty &&
-              RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) &&
+              RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) && // i18n-ignore: digits typed in a phone search
               _digits(patient.phone).contains(digits));
     }).skip(page * 20).take(20).toList();
   }

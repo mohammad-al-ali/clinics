@@ -11,7 +11,7 @@ import 'clinic.dart';
 import 'device_lock.dart';
 import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
 import 'kit.dart';
-import 'l10n/strings.dart';
+import 'l10n/app_strings.dart';
 import 'notices.dart';
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
@@ -116,8 +116,11 @@ class _ClinicsAppState extends State<ClinicsApp> {
       navigatorKey: assistant.navigatorKey,
       scaffoldMessengerKey: assistant.messengerKey,
       navigatorObservers: [assistant.observer],
-      builder: (context, child) => UpdateGate(service: widget.updates,
-          child: NoticeHost(child: _locked(AssistantHost(assistant: assistant, child: child!)))),
+      builder: (context, child) {
+        appStrings = context.strings;
+        return UpdateGate(service: widget.updates,
+            child: NoticeHost(child: _locked(AssistantHost(assistant: assistant, child: child!))));
+      },
       // Pages are transparent, so each route paints the backdrop behind itself.
       home: GlassBackdrop(child: widget.connected ? SessionGate(lock: widget.lock,
         builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
@@ -139,11 +142,11 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     if (navigator == null || context == null) return;
     if (navigator.canPop()) {
       final leave = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-        title: const Text('العودة إلى قائمة المواعيد؟'),
-        content: const Text('ستُغلق الشاشات المفتوحة، وما لم يُحفظ فيها لن يُحفظ.'),
+        title: Text(dialog.strings.assistantLeaveTitle),
+        content: Text(dialog.strings.assistantLeaveBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('البقاء هنا')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('العودة')),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.assistantLeaveStay)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.assistantLeaveReturn)),
         ],
       ));
       if (leave != true) return;

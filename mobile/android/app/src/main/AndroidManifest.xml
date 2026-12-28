@@ -12,7 +12,7 @@
     </queries>
     <!-- allowBackup is off: Android's automatic backup would copy the app's files, soon including the local
          patient database, to the user's Google account (docs/PLATFORM_READINESS.md, F4). The server is the backup. -->
-    <application android:label="مينا" android:allowBackup="false"
+    <application android:label="@string/app_name" android:allowBackup="false"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- LaunchTheme is the splash screen until Flutter draws its first frame; NormalTheme takes over after it. -->

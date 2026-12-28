@@ -9,6 +9,7 @@ import '../codes.dart';
 import '../finance.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
 import '../main.dart' show clinicDataRevision;
 import '../money.dart';
 import '../theme.dart';
@@ -21,7 +22,8 @@ import '../notices.dart';
 const maxPlanVisits = 50;
 
 /// «حشوة · السن 36»: what the treatment is, with its tooth when it has one.
-String planTitle(PlanItem item) => item.tooth == null ? item.description : '${item.description} · السن ${item.tooth}';
+String planTitle(PlanItem item) =>
+    item.tooth == null ? item.description : appStrings.planTitleWithTooth(item.description, '${item.tooth}');
 
 /// The open treatments of the patient, with «تسجيل مراجعة» on each and «علاج جديد» below.
 class PlanCard extends StatefulWidget {
@@ -68,7 +70,7 @@ class _PlanCardState extends State<PlanCard> {
       messenger.showSnackBar(SnackBar(content: Text(done)));
     } on Exception catch (failure) {
       messenger.showSnackBar(SnackBar(content: Text(
-          failure is ApiFailure ? failure.message : 'تعذّر حفظ التغيير. حاول مجددًا.')));
+          failure is ApiFailure ? failure.message : appStrings.planChangeFailed)));
     }
     if (mounted) setState(() { busy = false; load(); });
   }
@@ -91,43 +93,44 @@ class _PlanCardState extends State<PlanCard> {
             Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(planTitle(item),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
             if (item.plannedVisits < maxPlanVisits) SettingRow(icon: Icons.add_rounded,
-                title: 'مراجعة إضافية', subtitle: 'يحتاج العلاج جلسة أخرى؛ الكلفة لا تتغير',
+                title: sheet.strings.planMoreVisit, subtitle: sheet.strings.planMoreVisitHint,
                 onTap: () => Navigator.pop(sheet, 'more')),
             if (item.plannedVisits > least) SettingRow(icon: Icons.remove_rounded,
-                title: 'إنقاص مراجعة', subtitle: 'العلاج يحتاج جلسات أقل',
+                title: sheet.strings.planFewerVisit, subtitle: sheet.strings.planFewerVisitHint,
                 onTap: () => Navigator.pop(sheet, 'fewer')),
-            SettingRow(icon: Icons.edit_rounded, title: 'تعديل العلاج', subtitle: 'الوصف، السن، الكلفة، عدد المراجعات',
+            SettingRow(icon: Icons.edit_rounded, title: sheet.strings.planEdit, subtitle: sheet.strings.planEditHint,
                 onTap: () => Navigator.pop(sheet, 'edit')),
-            SettingRow(icon: Icons.task_alt_rounded, tone: GlassTone.ok, title: 'انتهى العلاج',
-                subtitle: 'يخرج من القائمة ويبقى في السجل', onTap: () => Navigator.pop(sheet, 'done')),
-            SettingRow(icon: Icons.block_rounded, tone: GlassTone.danger, title: 'إلغاء العلاج',
-                subtitle: 'المريض لن يكمله؛ ما سُجّل من مراجعات يبقى', onTap: () => Navigator.pop(sheet, 'declined')),
+            SettingRow(icon: Icons.task_alt_rounded, tone: GlassTone.ok, title: sheet.strings.planFinish,
+                subtitle: sheet.strings.planFinishHint, onTap: () => Navigator.pop(sheet, 'done')),
+            SettingRow(icon: Icons.block_rounded, tone: GlassTone.danger, title: sheet.strings.planDecline,
+                subtitle: sheet.strings.planDeclineHint, onTap: () => Navigator.pop(sheet, 'declined')),
           ]))));
     if (pick == null || !mounted) return;
     switch (pick) {
       case 'more':
-        await change(item.copyWith(plannedVisits: item.plannedVisits + 1), 'أُضيفت مراجعة.');
+        await change(item.copyWith(plannedVisits: item.plannedVisits + 1), appStrings.planVisitAdded);
       case 'fewer':
-        await change(item.copyWith(plannedVisits: item.plannedVisits - 1), 'أُنقصت مراجعة.');
+        await change(item.copyWith(plannedVisits: item.plannedVisits - 1), appStrings.planVisitRemoved);
       case 'edit':
         await edit(item, count);
       case 'done':
-        await change(item.copyWith(status: PlanStatus.done), 'انتهى العلاج.');
+        await change(item.copyWith(status: PlanStatus.done), appStrings.planFinished);
       case 'declined':
-        await change(item.copyWith(status: PlanStatus.declined), 'أُلغي العلاج.');
+        await change(item.copyWith(status: PlanStatus.declined), appStrings.planDeclined);
     }
   }
 
   Widget row(PlanItem item, int count) {
     final g = context.glass;
+    final strings = context.strings;
     final estimate = item.estimate;
     final over = item.visitsDone >= item.plannedVisits;
-    final sessions = over ? 'تمّت ${item.visitsDone} من ${item.plannedVisits} مراجعات'
-        : 'المراجعة ${item.visitsDone + 1} من ${item.plannedVisits}';
+    final sessions = over ? strings.planVisitsDone(item.visitsDone, item.plannedVisits)
+        : strings.planVisitNext(item.visitsDone + 1, item.plannedVisits);
     final money = estimate == null ? null : item.restCents == 0
-        ? 'الكلفة ${formatMoney(estimate.amount, estimate.currency)} · سُجّلت كاملة'
-        : 'الكلفة ${formatMoney(estimate.amount, estimate.currency)} · '
-            'الباقي ${formatMoney(fromCents(item.restCents), estimate.currency)}';
+        ? strings.planCostRecorded(formatMoney(estimate.amount, estimate.currency))
+        : strings.planCostRemaining(formatMoney(estimate.amount, estimate.currency),
+            formatMoney(fromCents(item.restCents), estimate.currency));
     return Padding(padding: const EdgeInsets.only(top: 10), child: Container(
       decoration: floating(g, radius: 20, color: g.brandSoft),
       padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 12),
@@ -135,7 +138,7 @@ class _PlanCardState extends State<PlanCard> {
         Row(children: [
           Expanded(child: Text(planTitle(item), maxLines: 2, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: g.ink, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35))),
-          if (canWrite) IconButton(tooltip: 'خيارات العلاج', icon: const Icon(Icons.more_horiz_rounded),
+          if (canWrite) IconButton(tooltip: strings.planOptions, icon: const Icon(Icons.more_horiz_rounded),
               onPressed: busy ? null : () => more(item, count)),
         ]),
         Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: Column(
@@ -153,14 +156,14 @@ class _PlanCardState extends State<PlanCard> {
                 child: Text(money, style: TextStyle(color: g.ink2, fontSize: 14))),
             // Every planned session is done and nothing is left to charge: the next step is to close it.
             if (canWrite && over && item.restCents == 0) ...[
-              Padding(padding: const EdgeInsets.only(top: 10), child: PillButton('انتهى العلاج',
+              Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(strings.planFinish,
                   icon: Icons.task_alt_rounded, filled: true, height: 46,
-                  onTap: busy ? null : () => change(item.copyWith(status: PlanStatus.done), 'انتهى العلاج.'))),
+                  onTap: busy ? null : () => change(item.copyWith(status: PlanStatus.done), strings.planFinished))),
               Align(alignment: AlignmentDirectional.centerStart, child: TextButton(
-                  onPressed: busy ? null : () => session(item), child: const Text('مراجعة أخرى'))),
+                  onPressed: busy ? null : () => session(item), child: Text(strings.planAnotherVisit))),
             ] else if (canWrite) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(
-                item.nextShare == null ? 'تسجيل مراجعة'
-                    : 'تسجيل مراجعة · ${formatMoney(item.nextShare!.amount, item.nextShare!.currency)}',
+                item.nextShare == null ? strings.planRecordVisit
+                    : strings.planRecordVisitAmount(formatMoney(item.nextShare!.amount, item.nextShare!.currency)),
                 icon: Icons.medical_services_rounded, filled: true, height: 46,
                 onTap: busy ? null : () => session(item))),
           ])),
@@ -174,10 +177,11 @@ class _PlanCardState extends State<PlanCard> {
     return Container(
       decoration: floating(g), padding: const EdgeInsets.all(14),
       child: FutureBuilder<List<PlanItem>>(future: plan, builder: (context, snapshot) {
+        final strings = context.strings;
         final title = Row(children: [
           const IconBubble(Icons.fact_check_rounded, size: 32),
           const SizedBox(width: 10),
-          Expanded(child: Text('خطة العلاج',
+          Expanded(child: Text(strings.planTitleCard,
               style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w700))),
         ]);
         if (snapshot.connectionState != ConnectionState.done) {
@@ -188,8 +192,8 @@ class _PlanCardState extends State<PlanCard> {
         if (snapshot.hasError) {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title,
             const SizedBox(height: 8),
-            const Text('تعذّر تحميل خطة العلاج.'),
-            TextButton(onPressed: refresh, child: const Text('إعادة المحاولة'))]);
+            Text(strings.planLoadFailed),
+            TextButton(onPressed: refresh, child: Text(strings.retry))]);
         }
         final all = snapshot.data!;
         final open = [for (final item in all) if (item.status.open) item];
@@ -197,12 +201,12 @@ class _PlanCardState extends State<PlanCard> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           title,
           if (open.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-              canWrite ? 'لا علاج جارٍ. لعلاج يحتاج أكثر من مراجعة، أضِفه هنا بكلفته وعدد مراجعاته.'
-                  : 'لا علاج جارٍ.', style: TextStyle(color: g.ink2, fontSize: 14.5, height: 1.5))),
+              canWrite ? strings.planNoneOpenHint
+                  : strings.planNoneOpen, style: TextStyle(color: g.ink2, fontSize: 14.5, height: 1.5))),
           for (final item in open) row(item, all.length),
           if (closed > 0) Padding(padding: const EdgeInsets.only(top: 8),
-              child: Text('علاجات منتهية أو ملغاة: $closed', style: TextStyle(color: g.ink2, fontSize: 13.5))),
-          if (canWrite) Padding(padding: const EdgeInsets.only(top: 12), child: PillButton('علاج جديد',
+              child: Text(strings.planClosedCount(closed), style: TextStyle(color: g.ink2, fontSize: 13.5))),
+          if (canWrite) Padding(padding: const EdgeInsets.only(top: 12), child: PillButton(strings.planNew,
               icon: Icons.add_rounded, height: 46, onTap: busy ? null : () => edit(null, all.length))),
         ]);
       }),
@@ -316,12 +320,12 @@ class _PlanFormState extends State<PlanForm> {
     if (saving) return;
     final text = description.text.trim();
     if (text.isEmpty) {
-      setState(() => error = 'اكتب ما هو العلاج، أو اختر إجراءً.');
+      setState(() => error = context.strings.planDescriptionMissing);
       return;
     }
     final amount = cost.text.trim().isEmpty ? null : parseAmount(cost.text);
     if (cost.text.trim().isNotEmpty && amount == null) {
-      setState(() => error = 'الكلفة: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.');
+      setState(() => error = context.strings.planCostInvalid);
       return;
     }
     final old = widget.item;
@@ -340,7 +344,7 @@ class _PlanFormState extends State<PlanForm> {
       if (!mounted) return;
       setState(() {
         saving = false;
-        error = failure is ApiFailure ? failure.message : 'تعذّر حفظ العلاج. حاول مجددًا.';
+        error = failure is ApiFailure ? failure.message : appStrings.planSaveFailed;
       });
     }
   }
@@ -348,6 +352,7 @@ class _PlanFormState extends State<PlanForm> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     Widget card(List<Widget> children) => Container(
       decoration: floating(g), padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
@@ -358,20 +363,20 @@ class _PlanFormState extends State<PlanForm> {
     return Scaffold(
       backgroundColor: g.background,
       bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : SaveBar(
-          label: 'حفظ العلاج', busy: saving, error: error, onSave: save),
+          label: strings.planSave, busy: saving, error: error, onSave: save),
       body: HeaderPage(
         maxWidth: 640,
-        header: HeaderBar(title: widget.item == null ? 'علاج جديد' : 'تعديل العلاج', subtitle: widget.patient.name,
-            leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: 'رجوع',
+        header: HeaderBar(title: widget.item == null ? strings.planNew : strings.planEdit, subtitle: widget.patient.name,
+            leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: strings.back,
                 onTap: () => Navigator.maybePop(context))),
         children: [
           card([
-            heading('العلاج'),
+            heading(strings.planSection),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: TextField(controller: description, enabled: !saving, maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'وصف العلاج', counterText: '',
-                      prefixIcon: Icon(Icons.search_rounded)),
+                  decoration: InputDecoration(labelText: strings.planDescription, counterText: '',
+                      prefixIcon: const Icon(Icons.search_rounded)),
                   onChanged: (_) => setState(() => error = null))),
               if (isNew) ...[
                 const SizedBox(width: 8),
@@ -395,34 +400,34 @@ class _PlanFormState extends State<PlanForm> {
                 style: OutlinedButton.styleFrom(side: BorderSide(color: g.brand, width: 1.5),
                     padding: const EdgeInsets.symmetric(horizontal: 14)),
                 icon: Icon(tooth == null ? Icons.add_rounded : Icons.edit_rounded, size: 18),
-                label: Text(tooth == null ? 'اختيار السن (اختياري)' : 'السن $tooth'),
+                label: Text(tooth == null ? strings.planChooseTooth : strings.toothNumber('$tooth')),
                 onPressed: saving ? null : chooseTooth)),
           ]),
           const SizedBox(height: 12),
           card([
-            heading('الكلفة والمراجعات'),
+            heading(strings.planCostSection),
             if (canPrice) ...[
               const SizedBox(height: 12),
               TextField(controller: cost, enabled: !saving, textDirection: TextDirection.ltr,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() => error = null),
-                  decoration: InputDecoration(labelText: 'كلفة العلاج كاملًا', suffixText: currency.symbol)),
+                  decoration: InputDecoration(labelText: strings.planTotalCost, suffixText: currency.symbol)),
               const SizedBox(height: 10),
               CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() => currency = value)),
             ],
             const SizedBox(height: 16),
             Row(children: [
-              Expanded(child: Text('عدد المراجعات', style: TextStyle(color: g.ink, fontSize: 16))),
-              IconButton.filledTonal(tooltip: 'مراجعة أقل', icon: const Icon(Icons.remove_rounded),
+              Expanded(child: Text(strings.planVisitCount, style: TextStyle(color: g.ink, fontSize: 16))),
+              IconButton.filledTonal(tooltip: strings.planLessVisitsTooltip, icon: const Icon(Icons.remove_rounded),
                   onPressed: saving || visits <= least ? null : () => setState(() => visits--)),
               SizedBox(width: 48, child: Text('$visits', textAlign: TextAlign.center,
                   style: TextStyle(color: g.ink, fontSize: 22, fontWeight: FontWeight.w700))),
-              IconButton.filledTonal(tooltip: 'مراجعة أكثر', icon: const Icon(Icons.add_rounded),
+              IconButton.filledTonal(tooltip: strings.planMoreVisitsTooltip, icon: const Icon(Icons.add_rounded),
                   onPressed: saving || visits >= maxPlanVisits ? null : () => setState(() => visits++)),
             ]),
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-                each == null ? 'العدد تقديري: تزيده أو تنقصه في أي وقت أثناء العلاج.'
-                    : 'حصة كل مراجعة قادمة: $each. العدد تقديري وتغيّره في أي وقت.',
+                each == null ? strings.planEstimateHint
+                    : strings.planShareHint(each),
                 style: TextStyle(color: g.ink2, fontSize: 14, height: 1.5))),
           ]),
           const SizedBox(height: 12),

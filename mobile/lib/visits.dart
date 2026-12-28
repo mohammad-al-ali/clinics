@@ -9,6 +9,7 @@ import 'codes.dart';
 import 'finance.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'money.dart';
@@ -318,6 +319,14 @@ class _VisitPageState extends State<VisitPage> {
     }
   }
 
+  String _sessionLine(Strings strings, PlanItem session) {
+    final number = session.visitsDone + 1;
+    final total = session.plannedVisits > session.visitsDone ? session.plannedVisits : number;
+    final tooth = session.tooth;
+    return tooth == null ? strings.visitSessionLine(number, total, session.description)
+        : strings.visitSessionLineTooth(number, total, session.description, tooth);
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
@@ -350,9 +359,7 @@ class _VisitPageState extends State<VisitPage> {
                   Icon(Icons.fact_check_rounded, size: 20, color: g.brandStrong),
                   const SizedBox(width: 10),
                   Expanded(child: Text(
-                      'المراجعة ${session.visitsDone + 1} من '
-                      '${session.plannedVisits > session.visitsDone ? session.plannedVisits : session.visitsDone + 1}'
-                      ' · ${session.description}${session.tooth == null ? '' : ' · السن ${session.tooth}'}',
+                      _sessionLine(strings, session),
                       style: TextStyle(color: g.ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.4))),
                 ]),
               )),
@@ -433,24 +440,24 @@ class _VisitPageState extends State<VisitPage> {
                 Wrap(spacing: 4, children: [
                   if (_usual case final usual? when usual > 0 && toCents(parseAmount(paid.text) ?? '0.00') != usual)
                     TextButton.icon(icon: const Icon(Icons.done_rounded, size: 18),
-                        label: Text('حصة المراجعة: ${formatMoney(fromCents(usual), feeCurrency)}'),
+                        label: Text(strings.visitPaySessionShare(formatMoney(fromCents(usual), feeCurrency))),
                         onPressed: saving ? null : () => setState(() {
                           paidTouched = true; paid.text = _plain(fromCents(usual));
                         })),
                   if (_everything case final all? when all > (_usual ?? 0)
                       && toCents(parseAmount(paid.text) ?? '0.00') != all)
                     TextButton.icon(icon: const Icon(Icons.done_all_rounded, size: 18),
-                        label: Text('كامل المتبقي: ${formatMoney(fromCents(all), feeCurrency)}'),
+                        label: Text(strings.payFullRemaining(formatMoney(fromCents(all), feeCurrency))),
                         onPressed: saving ? null : () => setState(() {
                           paidTouched = true; paid.text = _plain(fromCents(all));
                         })),
                   if (paid.text.trim().isNotEmpty) TextButton.icon(icon: const Icon(Icons.close_rounded, size: 18),
-                      label: const Text('لم يدفع الآن'),
+                      label: Text(strings.visitPaidNothing),
                       onPressed: saving ? null : () => setState(() { paidTouched = true; paid.clear(); })),
                 ]),
                 if (_usual == 0 && parseAmount(fee.text) != null && paid.text.trim().isEmpty && !paidTouched)
                   Padding(padding: const EdgeInsetsDirectional.only(start: 12, bottom: 4),
-                      child: Text('مسدَّد من رصيد المريض السابق.', style: TextStyle(color: g.ink2, fontSize: 14))),
+                      child: Text(strings.visitPaidFromCredit, style: TextStyle(color: g.ink2, fontSize: 14))),
               ],
             ]),
             const SizedBox(height: 12),

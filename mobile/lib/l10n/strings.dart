@@ -4118,6 +4118,2789 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'من يمسك الجهاز يرى بيانات العيادة. اختره لجهازك الشخصي المقفل فقط'**
   String get lockMonthHint;
+
+  /// No description provided for @listSeparator.
+  ///
+  /// In ar, this message translates to:
+  /// **'، '**
+  String get listSeparator;
+
+  /// No description provided for @unknownInitial.
+  ///
+  /// In ar, this message translates to:
+  /// **'؟'**
+  String get unknownInitial;
+
+  /// No description provided for @apiInvalidCredentials.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الهاتف أو رمز الدخول غير صحيح.'**
+  String get apiInvalidCredentials;
+
+  /// No description provided for @apiWeakPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.'**
+  String get apiWeakPassword;
+
+  /// No description provided for @apiInvalidCurrentPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الحالي غير صحيح.'**
+  String get apiInvalidCurrentPassword;
+
+  /// No description provided for @apiInvalidPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الموبايل غير صحيح. تأكد من الرقم ومن رمز الدولة.'**
+  String get apiInvalidPhone;
+
+  /// No description provided for @apiPhoneTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الرقم مسجّل لحساب آخر.'**
+  String get apiPhoneTaken;
+
+  /// No description provided for @apiTooManyAttempts.
+  ///
+  /// In ar, this message translates to:
+  /// **'محاولات كثيرة. انتظر ربع ساعة ثم حاول.'**
+  String get apiTooManyAttempts;
+
+  /// No description provided for @apiInvalidActivationCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.'**
+  String get apiInvalidActivationCode;
+
+  /// No description provided for @apiLicenseReadOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.'**
+  String get apiLicenseReadOnly;
+
+  /// No description provided for @apiLicenseBlocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.'**
+  String get apiLicenseBlocked;
+
+  /// No description provided for @apiLegalAcceptanceRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'وافق على الشروط وسياسة الخصوصية بنسختهما الحالية للمتابعة.'**
+  String get apiLegalAcceptanceRequired;
+
+  /// No description provided for @apiLegalVersionStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر النص قبل موافقتك. اقرأ النسخة الجديدة ثم وافق.'**
+  String get apiLegalVersionStale;
+
+  /// No description provided for @apiRegistrationClosed.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.'**
+  String get apiRegistrationClosed;
+
+  /// No description provided for @apiStaleVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت البيانات. أعد فتح السجل قبل التعديل.'**
+  String get apiStaleVersion;
+
+  /// No description provided for @apiFormCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.'**
+  String get apiFormCompleted;
+
+  /// No description provided for @apiDataConflict.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.'**
+  String get apiDataConflict;
+
+  /// No description provided for @apiValidationFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع الحقول المطلوبة وصيغتها.'**
+  String get apiValidationFailed;
+
+  /// No description provided for @apiIdempotencyConflict.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.'**
+  String get apiIdempotencyConflict;
+
+  /// No description provided for @apiAttachmentTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم الملف أكبر من 5 ميغابايت.'**
+  String get apiAttachmentTooLarge;
+
+  /// No description provided for @apiPhotoTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصورة أكبر من ميغابايت واحد.'**
+  String get apiPhotoTooLarge;
+
+  /// No description provided for @apiUnsupportedPhotoType.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر صورة من نوع JPEG أو PNG أو WebP.'**
+  String get apiUnsupportedPhotoType;
+
+  /// No description provided for @apiAlreadyReversed.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبق عكس هذا القيد.'**
+  String get apiAlreadyReversed;
+
+  /// No description provided for @apiInvalidStatusTransition.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.'**
+  String get apiInvalidStatusTransition;
+
+  /// No description provided for @apiAssistantUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساعد غير متاح الآن. أكمل يدويًا.'**
+  String get apiAssistantUnavailable;
+
+  /// No description provided for @apiAssistantTimeout.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.'**
+  String get apiAssistantTimeout;
+
+  /// No description provided for @apiAssistantProviderError.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.'**
+  String get apiAssistantProviderError;
+
+  /// No description provided for @apiAssistantRateLimited.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.'**
+  String get apiAssistantRateLimited;
+
+  /// No description provided for @apiAudioTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.'**
+  String get apiAudioTooLarge;
+
+  /// No description provided for @apiUnsupportedAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر قراءة التسجيل. حاول مجددًا.'**
+  String get apiUnsupportedAudio;
+
+  /// No description provided for @apiPermissionNotGrantable.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة الموظفين لطبيب العيادة وحده، ولا تُمنح لغيره.'**
+  String get apiPermissionNotGrantable;
+
+  /// No description provided for @apiUnknownPermission.
+  ///
+  /// In ar, this message translates to:
+  /// **'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.'**
+  String get apiUnknownPermission;
+
+  /// No description provided for @apiUnknownTemplate.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.'**
+  String get apiUnknownTemplate;
+
+  /// No description provided for @apiClinicDoctorProtected.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.'**
+  String get apiClinicDoctorProtected;
+
+  /// No description provided for @apiUpgradeRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'يلزم تحديث التطبيق لمتابعة العمل.'**
+  String get apiUpgradeRequired;
+
+  /// No description provided for @apiMaintenance.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخدمة في صيانة مؤقتة. حاول بعد قليل.'**
+  String get apiMaintenance;
+
+  /// No description provided for @apiHttp401.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الجلسة. سجّل الدخول مجددًا.'**
+  String get apiHttp401;
+
+  /// No description provided for @apiHttp403.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.'**
+  String get apiHttp403;
+
+  /// No description provided for @apiHttp404.
+  ///
+  /// In ar, this message translates to:
+  /// **'السجل غير متاح.'**
+  String get apiHttp404;
+
+  /// No description provided for @apiNoServerAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.'**
+  String get apiNoServerAddress;
+
+  /// No description provided for @apiSessionChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت الجلسة. حاول مجددًا.'**
+  String get apiSessionChanged;
+
+  /// No description provided for @apiRequestFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنفيذ الطلب. حاول مجددًا.'**
+  String get apiRequestFailed;
+
+  /// No description provided for @apiNetworkTimeout.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.'**
+  String get apiNetworkTimeout;
+
+  /// No description provided for @apiNoConnection.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.'**
+  String get apiNoConnection;
+
+  /// No description provided for @apiUnexpectedResponse.
+  ///
+  /// In ar, this message translates to:
+  /// **'استجابة الخادم غير متوقعة. أعد المحاولة.'**
+  String get apiUnexpectedResponse;
+
+  /// No description provided for @apiTimeMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوقت المحدد غير موجود في توقيت العيادة. اختر وقتًا آخر.'**
+  String get apiTimeMissing;
+
+  /// No description provided for @apiTimeRepeated.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الوقت يتكرر بسبب تغيير الساعة. اختر وقتًا آخر.'**
+  String get apiTimeRepeated;
+
+  /// No description provided for @sexMale.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكر'**
+  String get sexMale;
+
+  /// No description provided for @sexFemale.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنثى'**
+  String get sexFemale;
+
+  /// No description provided for @referralFamilyFriend.
+  ///
+  /// In ar, this message translates to:
+  /// **'صديق أو قريب'**
+  String get referralFamilyFriend;
+
+  /// No description provided for @referralExistingPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض لدينا'**
+  String get referralExistingPatient;
+
+  /// No description provided for @referralDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'إحالة طبيب'**
+  String get referralDoctor;
+
+  /// No description provided for @referralSocialMedia.
+  ///
+  /// In ar, this message translates to:
+  /// **'وسائل التواصل'**
+  String get referralSocialMedia;
+
+  /// No description provided for @referralInternet.
+  ///
+  /// In ar, this message translates to:
+  /// **'بحث أو خرائط'**
+  String get referralInternet;
+
+  /// No description provided for @referralClinicSign.
+  ///
+  /// In ar, this message translates to:
+  /// **'لافتة العيادة'**
+  String get referralClinicSign;
+
+  /// No description provided for @codeOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخرى'**
+  String get codeOther;
+
+  /// No description provided for @medGroupHeart.
+  ///
+  /// In ar, this message translates to:
+  /// **'القلب والدم'**
+  String get medGroupHeart;
+
+  /// No description provided for @medGroupEndocrine.
+  ///
+  /// In ar, this message translates to:
+  /// **'الغدد'**
+  String get medGroupEndocrine;
+
+  /// No description provided for @medGroupChest.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصدر'**
+  String get medGroupChest;
+
+  /// No description provided for @medGroupKidneyLiver.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلى والكبد'**
+  String get medGroupKidneyLiver;
+
+  /// No description provided for @medGroupNerves.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعصاب والنفس'**
+  String get medGroupNerves;
+
+  /// No description provided for @medGroupTreatments.
+  ///
+  /// In ar, this message translates to:
+  /// **'علاجات خاصة'**
+  String get medGroupTreatments;
+
+  /// No description provided for @medGroupInfections.
+  ///
+  /// In ar, this message translates to:
+  /// **'العدوى'**
+  String get medGroupInfections;
+
+  /// No description provided for @medGroupAllergies.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساسية'**
+  String get medGroupAllergies;
+
+  /// No description provided for @medGroupPregnancy.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحمل والإرضاع'**
+  String get medGroupPregnancy;
+
+  /// No description provided for @condHypertension.
+  ///
+  /// In ar, this message translates to:
+  /// **'ارتفاع الضغط'**
+  String get condHypertension;
+
+  /// No description provided for @condHeartDisease.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرض قلبي'**
+  String get condHeartDisease;
+
+  /// No description provided for @condValveOrEndocarditis.
+  ///
+  /// In ar, this message translates to:
+  /// **'صمام صناعي أو التهاب شغاف سابق'**
+  String get condValveOrEndocarditis;
+
+  /// No description provided for @condCongenitalHeart.
+  ///
+  /// In ar, this message translates to:
+  /// **'عيب قلبي خلقي'**
+  String get condCongenitalHeart;
+
+  /// No description provided for @condPacemakerArrhythmia.
+  ///
+  /// In ar, this message translates to:
+  /// **'ناظم قلب أو اضطراب نظم'**
+  String get condPacemakerArrhythmia;
+
+  /// No description provided for @condStroke.
+  ///
+  /// In ar, this message translates to:
+  /// **'سكتة دماغية سابقة'**
+  String get condStroke;
+
+  /// No description provided for @condAnticoagulant.
+  ///
+  /// In ar, this message translates to:
+  /// **'مميعات دم'**
+  String get condAnticoagulant;
+
+  /// No description provided for @condAntiplatelet.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسبرين أو مضاد صفيحات'**
+  String get condAntiplatelet;
+
+  /// No description provided for @condBleedingDisorder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضطراب نزف'**
+  String get condBleedingDisorder;
+
+  /// No description provided for @condAnemia.
+  ///
+  /// In ar, this message translates to:
+  /// **'فقر دم أو تلاسيميا'**
+  String get condAnemia;
+
+  /// No description provided for @condDiabetes.
+  ///
+  /// In ar, this message translates to:
+  /// **'سكري'**
+  String get condDiabetes;
+
+  /// No description provided for @condThyroid.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمراض الغدة الدرقية'**
+  String get condThyroid;
+
+  /// No description provided for @condLongTermSteroids.
+  ///
+  /// In ar, this message translates to:
+  /// **'كورتيزون لمدة طويلة'**
+  String get condLongTermSteroids;
+
+  /// No description provided for @condAsthma.
+  ///
+  /// In ar, this message translates to:
+  /// **'ربو'**
+  String get condAsthma;
+
+  /// No description provided for @condChronicLung.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرض رئوي مزمن'**
+  String get condChronicLung;
+
+  /// No description provided for @condTuberculosis.
+  ///
+  /// In ar, this message translates to:
+  /// **'سل'**
+  String get condTuberculosis;
+
+  /// No description provided for @condKidneyDisease.
+  ///
+  /// In ar, this message translates to:
+  /// **'قصور كلوي أو غسيل'**
+  String get condKidneyDisease;
+
+  /// No description provided for @condLiverDisease.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرض كبدي أو يرقان'**
+  String get condLiverDisease;
+
+  /// No description provided for @condEpilepsy.
+  ///
+  /// In ar, this message translates to:
+  /// **'صرع'**
+  String get condEpilepsy;
+
+  /// No description provided for @condPsychiatric.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدوية نفسية'**
+  String get condPsychiatric;
+
+  /// No description provided for @condAntiresorptive.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدوية هشاشة العظام'**
+  String get condAntiresorptive;
+
+  /// No description provided for @condHeadNeckRadiotherapy.
+  ///
+  /// In ar, this message translates to:
+  /// **'أشعة على الرأس أو العنق'**
+  String get condHeadNeckRadiotherapy;
+
+  /// No description provided for @condChemotherapy.
+  ///
+  /// In ar, this message translates to:
+  /// **'علاج كيميائي حالي'**
+  String get condChemotherapy;
+
+  /// No description provided for @condImmunosuppression.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضعف مناعة أو زرع عضو'**
+  String get condImmunosuppression;
+
+  /// No description provided for @condJointReplacement.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفصل صناعي'**
+  String get condJointReplacement;
+
+  /// No description provided for @condHepatitis.
+  ///
+  /// In ar, this message translates to:
+  /// **'التهاب كبد B أو C'**
+  String get condHepatitis;
+
+  /// No description provided for @condHiv.
+  ///
+  /// In ar, this message translates to:
+  /// **'نقص المناعة المكتسب'**
+  String get condHiv;
+
+  /// No description provided for @condAllergyPenicillin.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية البنسلين'**
+  String get condAllergyPenicillin;
+
+  /// No description provided for @condAllergyLocalAnesthetic.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية المخدر الموضعي'**
+  String get condAllergyLocalAnesthetic;
+
+  /// No description provided for @condAllergyNsaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية المسكنات'**
+  String get condAllergyNsaid;
+
+  /// No description provided for @condAllergyLatex.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية اللاتكس'**
+  String get condAllergyLatex;
+
+  /// No description provided for @condAllergyOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية أخرى'**
+  String get condAllergyOther;
+
+  /// No description provided for @condPregnancy.
+  ///
+  /// In ar, this message translates to:
+  /// **'حمل'**
+  String get condPregnancy;
+
+  /// No description provided for @condBreastfeeding.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرضاع'**
+  String get condBreastfeeding;
+
+  /// No description provided for @condSmoking.
+  ///
+  /// In ar, this message translates to:
+  /// **'تدخين'**
+  String get condSmoking;
+
+  /// No description provided for @condPriorComplication.
+  ///
+  /// In ar, this message translates to:
+  /// **'مضاعفات سابقة مع التخدير أو القلع'**
+  String get condPriorComplication;
+
+  /// No description provided for @condRheumaticFever.
+  ///
+  /// In ar, this message translates to:
+  /// **'حمى روماتيزمية'**
+  String get condRheumaticFever;
+
+  /// No description provided for @condChestPainDyspnea.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألم صدر أو ضيق نفس'**
+  String get condChestPainDyspnea;
+
+  /// No description provided for @condAnkleSwelling.
+  ///
+  /// In ar, this message translates to:
+  /// **'تورم الكاحلين'**
+  String get condAnkleSwelling;
+
+  /// No description provided for @condHayFever.
+  ///
+  /// In ar, this message translates to:
+  /// **'حمى القش'**
+  String get condHayFever;
+
+  /// No description provided for @condChronicCough.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعال مزمن أو نفث دم'**
+  String get condChronicCough;
+
+  /// No description provided for @condPepticUlcer.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرحة معدية'**
+  String get condPepticUlcer;
+
+  /// No description provided for @condArthritis.
+  ///
+  /// In ar, this message translates to:
+  /// **'التهاب مفاصل'**
+  String get condArthritis;
+
+  /// No description provided for @condSkinDisease.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمراض جلدية'**
+  String get condSkinDisease;
+
+  /// No description provided for @condTumourHistory.
+  ///
+  /// In ar, this message translates to:
+  /// **'ورم أو سرطان سابق'**
+  String get condTumourHistory;
+
+  /// No description provided for @condSyphilis.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزهري'**
+  String get condSyphilis;
+
+  /// No description provided for @condBleedAfterExtraction.
+  ///
+  /// In ar, this message translates to:
+  /// **'نزف غير طبيعي بعد قلع أو جراحة'**
+  String get condBleedAfterExtraction;
+
+  /// No description provided for @condEasyBruising.
+  ///
+  /// In ar, this message translates to:
+  /// **'كدمات بسهولة'**
+  String get condEasyBruising;
+
+  /// No description provided for @condNitroglycerin.
+  ///
+  /// In ar, this message translates to:
+  /// **'نتروغليسرين'**
+  String get condNitroglycerin;
+
+  /// No description provided for @condInsulin.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنسولين'**
+  String get condInsulin;
+
+  /// No description provided for @condHeartDrug.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدوية القلب'**
+  String get condHeartDrug;
+
+  /// No description provided for @condSedative.
+  ///
+  /// In ar, this message translates to:
+  /// **'مهدئات'**
+  String get condSedative;
+
+  /// No description provided for @condAllergySulfa.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية السلفا'**
+  String get condAllergySulfa;
+
+  /// No description provided for @condAllergyIodine.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية اليود'**
+  String get condAllergyIodine;
+
+  /// No description provided for @condAllergyCodeineHypnotic.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية الكوديين أو المنومات'**
+  String get condAllergyCodeineHypnotic;
+
+  /// No description provided for @condAllergySevere.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية دوائية شديدة'**
+  String get condAllergySevere;
+
+  /// No description provided for @condUnderTreatment.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتلقى علاجًا طبيًا حاليًا'**
+  String get condUnderTreatment;
+
+  /// No description provided for @condSeriousIllness.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرض خطير سابق'**
+  String get condSeriousIllness;
+
+  /// No description provided for @condPossiblePregnancy.
+  ///
+  /// In ar, this message translates to:
+  /// **'احتمال حمل'**
+  String get condPossiblePregnancy;
+
+  /// No description provided for @condReviewWithDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتطلب مراجعة الطبيب'**
+  String get condReviewWithDoctor;
+
+  /// No description provided for @arrivalStatusBooked.
+  ///
+  /// In ar, this message translates to:
+  /// **'محجوز'**
+  String get arrivalStatusBooked;
+
+  /// No description provided for @arrivalStatusArrived.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصل'**
+  String get arrivalStatusArrived;
+
+  /// No description provided for @arrivalStatusCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغى'**
+  String get arrivalStatusCancelled;
+
+  /// No description provided for @arrivalStatusNoShow.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يحضر'**
+  String get arrivalStatusNoShow;
+
+  /// No description provided for @treatCheckup.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص'**
+  String get treatCheckup;
+
+  /// No description provided for @treatCleaning.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنظيف'**
+  String get treatCleaning;
+
+  /// No description provided for @treatFilling.
+  ///
+  /// In ar, this message translates to:
+  /// **'حشوة'**
+  String get treatFilling;
+
+  /// No description provided for @treatExtraction.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلع'**
+  String get treatExtraction;
+
+  /// No description provided for @treatRootCanal.
+  ///
+  /// In ar, this message translates to:
+  /// **'علاج عصب'**
+  String get treatRootCanal;
+
+  /// No description provided for @reasonProsthodontics.
+  ///
+  /// In ar, this message translates to:
+  /// **'تركيبات'**
+  String get reasonProsthodontics;
+
+  /// No description provided for @treatOrthodontics.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقويم'**
+  String get treatOrthodontics;
+
+  /// No description provided for @reasonEmergency.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألم طارئ'**
+  String get reasonEmergency;
+
+  /// No description provided for @reasonFollowUp.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة'**
+  String get reasonFollowUp;
+
+  /// No description provided for @treatCrown.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاج'**
+  String get treatCrown;
+
+  /// No description provided for @treatBridge.
+  ///
+  /// In ar, this message translates to:
+  /// **'جسر'**
+  String get treatBridge;
+
+  /// No description provided for @procDenture.
+  ///
+  /// In ar, this message translates to:
+  /// **'طقم'**
+  String get procDenture;
+
+  /// No description provided for @procXray.
+  ///
+  /// In ar, this message translates to:
+  /// **'أشعة'**
+  String get procXray;
+
+  /// No description provided for @procConsultation.
+  ///
+  /// In ar, this message translates to:
+  /// **'استشارة'**
+  String get procConsultation;
+
+  /// No description provided for @toothStateSound.
+  ///
+  /// In ar, this message translates to:
+  /// **'سليم'**
+  String get toothStateSound;
+
+  /// No description provided for @toothPluralSound.
+  ///
+  /// In ar, this message translates to:
+  /// **'سليم'**
+  String get toothPluralSound;
+
+  /// No description provided for @toothStateCaries.
+  ///
+  /// In ar, this message translates to:
+  /// **'نخر'**
+  String get toothStateCaries;
+
+  /// No description provided for @toothPluralCaries.
+  ///
+  /// In ar, this message translates to:
+  /// **'نخور'**
+  String get toothPluralCaries;
+
+  /// No description provided for @toothStateFilled.
+  ///
+  /// In ar, this message translates to:
+  /// **'محشو'**
+  String get toothStateFilled;
+
+  /// No description provided for @toothPluralFilled.
+  ///
+  /// In ar, this message translates to:
+  /// **'محشو'**
+  String get toothPluralFilled;
+
+  /// No description provided for @toothStateRootCanal.
+  ///
+  /// In ar, this message translates to:
+  /// **'معالجة جذور'**
+  String get toothStateRootCanal;
+
+  /// No description provided for @toothPluralRootCanal.
+  ///
+  /// In ar, this message translates to:
+  /// **'معالجة جذور'**
+  String get toothPluralRootCanal;
+
+  /// No description provided for @toothPluralCrown.
+  ///
+  /// In ar, this message translates to:
+  /// **'تيجان'**
+  String get toothPluralCrown;
+
+  /// No description provided for @toothPluralBridge.
+  ///
+  /// In ar, this message translates to:
+  /// **'جسور'**
+  String get toothPluralBridge;
+
+  /// No description provided for @toothStateImplant.
+  ///
+  /// In ar, this message translates to:
+  /// **'زرعة'**
+  String get toothStateImplant;
+
+  /// No description provided for @toothPluralImplant.
+  ///
+  /// In ar, this message translates to:
+  /// **'زرعات'**
+  String get toothPluralImplant;
+
+  /// No description provided for @toothStateMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفقود'**
+  String get toothStateMissing;
+
+  /// No description provided for @toothPluralMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفقود'**
+  String get toothPluralMissing;
+
+  /// No description provided for @toothStateExtractionNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج قلع'**
+  String get toothStateExtractionNeeded;
+
+  /// No description provided for @toothPluralExtractionNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج قلع'**
+  String get toothPluralExtractionNeeded;
+
+  /// No description provided for @toothStateFractured.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكسور'**
+  String get toothStateFractured;
+
+  /// No description provided for @toothPluralFractured.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكسور'**
+  String get toothPluralFractured;
+
+  /// No description provided for @toothStateImpacted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطمور'**
+  String get toothStateImpacted;
+
+  /// No description provided for @toothPluralImpacted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطمور'**
+  String get toothPluralImpacted;
+
+  /// No description provided for @surfaceMesial.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنسي'**
+  String get surfaceMesial;
+
+  /// No description provided for @surfaceDistal.
+  ///
+  /// In ar, this message translates to:
+  /// **'وحشي'**
+  String get surfaceDistal;
+
+  /// No description provided for @surfaceOcclusal.
+  ///
+  /// In ar, this message translates to:
+  /// **'إطباقي أو قاطع'**
+  String get surfaceOcclusal;
+
+  /// No description provided for @surfaceBuccal.
+  ///
+  /// In ar, this message translates to:
+  /// **'دهليزي أو شفوي'**
+  String get surfaceBuccal;
+
+  /// No description provided for @surfaceLingual.
+  ///
+  /// In ar, this message translates to:
+  /// **'لساني أو حنكي'**
+  String get surfaceLingual;
+
+  /// No description provided for @currencySypName.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليرة سورية'**
+  String get currencySypName;
+
+  /// No description provided for @currencySypSymbol.
+  ///
+  /// In ar, this message translates to:
+  /// **'ل.س'**
+  String get currencySypSymbol;
+
+  /// No description provided for @currencyUsdName.
+  ///
+  /// In ar, this message translates to:
+  /// **'دولار'**
+  String get currencyUsdName;
+
+  /// No description provided for @payMethodCash.
+  ///
+  /// In ar, this message translates to:
+  /// **'نقدًا'**
+  String get payMethodCash;
+
+  /// No description provided for @payMethodCard.
+  ///
+  /// In ar, this message translates to:
+  /// **'بطاقة'**
+  String get payMethodCard;
+
+  /// No description provided for @payMethodTransfer.
+  ///
+  /// In ar, this message translates to:
+  /// **'حوالة'**
+  String get payMethodTransfer;
+
+  /// No description provided for @payMethodWallet.
+  ///
+  /// In ar, this message translates to:
+  /// **'محفظة إلكترونية'**
+  String get payMethodWallet;
+
+  /// No description provided for @reasonWhitening.
+  ///
+  /// In ar, this message translates to:
+  /// **'تبييض'**
+  String get reasonWhitening;
+
+  /// No description provided for @reasonImplant.
+  ///
+  /// In ar, this message translates to:
+  /// **'زراعة'**
+  String get reasonImplant;
+
+  /// No description provided for @quadrantUpperRight.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعلى يمين المريض'**
+  String get quadrantUpperRight;
+
+  /// No description provided for @quadrantUpperLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعلى يسار المريض'**
+  String get quadrantUpperLeft;
+
+  /// No description provided for @quadrantLowerLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسفل يسار المريض'**
+  String get quadrantLowerLeft;
+
+  /// No description provided for @quadrantLowerRight.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسفل يمين المريض'**
+  String get quadrantLowerRight;
+
+  /// No description provided for @balanceNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا رصيد'**
+  String get balanceNone;
+
+  /// No description provided for @balanceOwes.
+  ///
+  /// In ar, this message translates to:
+  /// **'عليه {amount}'**
+  String balanceOwes(String amount);
+
+  /// No description provided for @balanceCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'له {amount}'**
+  String balanceCredit(String amount);
+
+  /// No description provided for @weekdayMonday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاثنين'**
+  String get weekdayMonday;
+
+  /// No description provided for @weekdayTuesday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الثلاثاء'**
+  String get weekdayTuesday;
+
+  /// No description provided for @weekdayWednesday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأربعاء'**
+  String get weekdayWednesday;
+
+  /// No description provided for @weekdayThursday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخميس'**
+  String get weekdayThursday;
+
+  /// No description provided for @weekdayFriday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجمعة'**
+  String get weekdayFriday;
+
+  /// No description provided for @weekdaySaturday.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبت'**
+  String get weekdaySaturday;
+
+  /// No description provided for @weekdaySunday.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحد'**
+  String get weekdaySunday;
+
+  /// No description provided for @incompleteTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'ناقص'**
+  String get incompleteTag;
+
+  /// No description provided for @assistantLeaveTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة إلى قائمة المواعيد؟'**
+  String get assistantLeaveTitle;
+
+  /// No description provided for @assistantLeaveBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُغلق الشاشات المفتوحة، وما لم يُحفظ فيها لن يُحفظ.'**
+  String get assistantLeaveBody;
+
+  /// No description provided for @assistantLeaveStay.
+  ///
+  /// In ar, this message translates to:
+  /// **'البقاء هنا'**
+  String get assistantLeaveStay;
+
+  /// No description provided for @assistantLeaveReturn.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة'**
+  String get assistantLeaveReturn;
+
+  /// No description provided for @apptActionArrived.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصل'**
+  String get apptActionArrived;
+
+  /// No description provided for @apptActionLateArrival.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصل متأخرًا'**
+  String get apptActionLateArrival;
+
+  /// No description provided for @apptActionNoShow.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يحضر'**
+  String get apptActionNoShow;
+
+  /// No description provided for @apptActionReschedule.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الوقت'**
+  String get apptActionReschedule;
+
+  /// No description provided for @apptActionCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الموعد'**
+  String get apptActionCancel;
+
+  /// No description provided for @apptActionRestore.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع إلى «محجوز»'**
+  String get apptActionRestore;
+
+  /// No description provided for @apptVisitDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت الزيارة'**
+  String get apptVisitDone;
+
+  /// No description provided for @apptActionsTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجراءات الموعد'**
+  String get apptActionsTooltip;
+
+  /// No description provided for @apptArrivedNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: سُجّل الوصول.'**
+  String apptArrivedNotice(String name);
+
+  /// No description provided for @apptNoShowNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: سُجّل أنه لم يحضر.'**
+  String apptNoShowNotice(String name);
+
+  /// No description provided for @apptCancelledNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: أُلغي الموعد.'**
+  String apptCancelledNotice(String name);
+
+  /// No description provided for @apptRebookedNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: عاد الموعد «محجوزًا».'**
+  String apptRebookedNotice(String name);
+
+  /// No description provided for @apptUndo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get apptUndo;
+
+  /// No description provided for @apptStatusChangeFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تغيير حالة الموعد. حاول مجددًا.'**
+  String get apptStatusChangeFailed;
+
+  /// No description provided for @apptUndone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التراجع.'**
+  String get apptUndone;
+
+  /// No description provided for @apptUndoFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التراجع. غيّر الحالة من قائمة الموعد.'**
+  String get apptUndoFailed;
+
+  /// No description provided for @apptCancelTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء موعد {name}؟'**
+  String apptCancelTitle(String name);
+
+  /// No description provided for @apptCancelReasonOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الإلغاء (اختياري)'**
+  String get apptCancelReasonOptional;
+
+  /// No description provided for @apptCancelRescheduleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.'**
+  String get apptCancelRescheduleHint;
+
+  /// No description provided for @apptRescheduleInstead.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الوقت بدلًا من ذلك'**
+  String get apptRescheduleInstead;
+
+  /// No description provided for @apptMovedNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: الموعد الجديد {date} · {time}'**
+  String apptMovedNotice(String name, String date, String time);
+
+  /// No description provided for @apptRescheduleFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تغيير الوقت. حاول مجددًا.'**
+  String get apptRescheduleFailed;
+
+  /// No description provided for @apptRescheduleTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير وقت الموعد'**
+  String get apptRescheduleTitle;
+
+  /// No description provided for @apptCurrentTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموعد الحالي: {date} · {time}'**
+  String apptCurrentTime(String date, String time);
+
+  /// No description provided for @apptTimeKeptHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.'**
+  String get apptTimeKeptHint;
+
+  /// No description provided for @apptSaveNewTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الوقت الجديد'**
+  String get apptSaveNewTime;
+
+  /// No description provided for @apptNoneForDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أجد موعدًا لهذا المريض في ذلك اليوم.'**
+  String get apptNoneForDay;
+
+  /// No description provided for @apptNoBookedToReschedule.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد موعد محجوز لهذا المريض لتغيير وقته.'**
+  String get apptNoBookedToReschedule;
+
+  /// No description provided for @apptAlreadyStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسجّل «{status}» مسبقًا.'**
+  String apptAlreadyStatus(String status);
+
+  /// No description provided for @apptDayNotCome.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يحن يوم هذا الموعد بعد.'**
+  String get apptDayNotCome;
+
+  /// No description provided for @apptChangeNotAllowed.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن هذا التغيير وحالة الموعد «{status}».'**
+  String apptChangeNotAllowed(String status);
+
+  /// No description provided for @apptStatusSheetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد حالة الموعد'**
+  String get apptStatusSheetTitle;
+
+  /// No description provided for @apptStatusSheetHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'جهّزه المساعد، ولن يُحفظ حتى تضغط زر التأكيد.'**
+  String get apptStatusSheetHint;
+
+  /// No description provided for @apptConfirmAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد: {action}'**
+  String apptConfirmAction(String action);
+
+  /// No description provided for @apptNoneYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مواعيد بعد.'**
+  String get apptNoneYet;
+
+  /// No description provided for @apptUpcoming.
+  ///
+  /// In ar, this message translates to:
+  /// **'القادمة'**
+  String get apptUpcoming;
+
+  /// No description provided for @apptPast.
+  ///
+  /// In ar, this message translates to:
+  /// **'السابقة'**
+  String get apptPast;
+
+  /// No description provided for @apptShowAllPast.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض كل المواعيد السابقة ({count})'**
+  String apptShowAllPast(int count);
+
+  /// No description provided for @todayNoneThisDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مواعيد في هذا اليوم.'**
+  String get todayNoneThisDay;
+
+  /// No description provided for @todayNoneWithStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مواعيد بهذه الحالة.'**
+  String get todayNoneWithStatus;
+
+  /// No description provided for @todayListTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قائمة المواعيد'**
+  String get todayListTitle;
+
+  /// No description provided for @todayClinicTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مواعيد العيادة'**
+  String get todayClinicTitle;
+
+  /// No description provided for @todayPreviousWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسبوع السابق'**
+  String get todayPreviousWeek;
+
+  /// No description provided for @todayNextWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسبوع التالي'**
+  String get todayNextWeek;
+
+  /// No description provided for @bookingFieldName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get bookingFieldName;
+
+  /// No description provided for @bookingFieldPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهاتف'**
+  String get bookingFieldPhone;
+
+  /// No description provided for @bookingNewPatientNamed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض جديد {name}'**
+  String bookingNewPatientNamed(String name);
+
+  /// No description provided for @bookingFieldReason.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الزيارة'**
+  String get bookingFieldReason;
+
+  /// No description provided for @bookingFieldNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة الموعد'**
+  String get bookingFieldNote;
+
+  /// No description provided for @visitSessionLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'المراجعة {number} من {total} · {description}'**
+  String visitSessionLine(int number, int total, String description);
+
+  /// No description provided for @visitSessionLineTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'المراجعة {number} من {total} · {description} · السن {tooth}'**
+  String visitSessionLineTooth(
+    int number,
+    int total,
+    String description,
+    String tooth,
+  );
+
+  /// No description provided for @visitPaySessionShare.
+  ///
+  /// In ar, this message translates to:
+  /// **'حصة المراجعة: {amount}'**
+  String visitPaySessionShare(String amount);
+
+  /// No description provided for @visitPaidNothing.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يدفع الآن'**
+  String get visitPaidNothing;
+
+  /// No description provided for @visitPaidFromCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسدَّد من رصيد المريض السابق.'**
+  String get visitPaidFromCredit;
+
+  /// No description provided for @statsThisWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get statsThisWeek;
+
+  /// No description provided for @statsThisMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الشهر'**
+  String get statsThisMonth;
+
+  /// No description provided for @statsLastMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر الماضي'**
+  String get statsLastMonth;
+
+  /// No description provided for @statsCustomRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'فترة محددة'**
+  String get statsCustomRange;
+
+  /// No description provided for @filesPdfOrImage.
+  ///
+  /// In ar, this message translates to:
+  /// **'PDF أو صورة'**
+  String get filesPdfOrImage;
+
+  /// No description provided for @filesSizeMegabytes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{size} م.ب'**
+  String filesSizeMegabytes(String size);
+
+  /// No description provided for @filesSizeKilobytes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{size} ك.ب'**
+  String filesSizeKilobytes(int size);
+
+  /// No description provided for @assistantAssumedHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتراضي من المساعد — تحقّق منه'**
+  String get assistantAssumedHint;
+
+  /// No description provided for @assistantSuggestedHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقترح من المساعد'**
+  String get assistantSuggestedHint;
+
+  /// No description provided for @assistantReplaceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'استبدال ما كتبته؟'**
+  String get assistantReplaceTitle;
+
+  /// No description provided for @assistantReplaceIntro.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترح المساعد قيمًا مختلفة عمّا أدخلته:'**
+  String get assistantReplaceIntro;
+
+  /// No description provided for @assistantChangeLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'{label}: «{current}» ← «{proposed}»'**
+  String assistantChangeLine(String label, String current, String proposed);
+
+  /// No description provided for @assistantKeepMine.
+  ///
+  /// In ar, this message translates to:
+  /// **'إبقاء ما كتبته'**
+  String get assistantKeepMine;
+
+  /// No description provided for @assistantReplace.
+  ///
+  /// In ar, this message translates to:
+  /// **'استبدال'**
+  String get assistantReplace;
+
+  /// No description provided for @speechUnavailableInBuild.
+  ///
+  /// In ar, this message translates to:
+  /// **'التعرّف الصوتي غير متاح في هذه النسخة.'**
+  String get speechUnavailableInBuild;
+
+  /// No description provided for @speechMicGranted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم السماح بالميكروفون. اضغط مطوّلًا مرة أخرى.'**
+  String get speechMicGranted;
+
+  /// No description provided for @speechMicDeniedApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمح بالميكروفون من إعدادات التطبيق، أو أكمل يدويًا.'**
+  String get speechMicDeniedApp;
+
+  /// No description provided for @speechArabicUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'التعرّف بالعربية غير متاح على هذا الجهاز. اضغط مرة أخرى وسيُرسل الصوت إلى الخادم.'**
+  String get speechArabicUnavailable;
+
+  /// No description provided for @speechNotHeard.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أسمع طلبًا واضحًا. حاول مرة أخرى.'**
+  String get speechNotHeard;
+
+  /// No description provided for @speechMicDeniedBrowser.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمح بالميكروفون من إعدادات المتصفح أو الجهاز، أو أكمل يدويًا.'**
+  String get speechMicDeniedBrowser;
+
+  /// No description provided for @assistantNotUnderstoodTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أفهم'**
+  String get assistantNotUnderstoodTitle;
+
+  /// No description provided for @assistantNotUnderstoodText.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أفهم الطلب. أعد صياغته أو أكمل يدويًا.'**
+  String get assistantNotUnderstoodText;
+
+  /// No description provided for @assistantNoServerAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'التعرّف بالعربية غير متاح على هذا الجهاز، والخادم لا يقبل الصوت حاليًا. أكمل يدويًا.'**
+  String get assistantNoServerAudio;
+
+  /// No description provided for @assistantMicStartFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل الميكروفون. أكمل يدويًا.'**
+  String get assistantMicStartFailed;
+
+  /// No description provided for @assistantRecordingStopFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إنهاء التسجيل. حاول مرة أخرى.'**
+  String get assistantRecordingStopFailed;
+
+  /// No description provided for @assistantNothingHeard.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أسمع طلبًا واضحًا. اضغط مطوّلًا وتكلّم.'**
+  String get assistantNothingHeard;
+
+  /// No description provided for @assistantCanDoTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا أستطيع أن أفعل؟'**
+  String get assistantCanDoTitle;
+
+  /// No description provided for @assistantHelpText.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على الميكروفون مطوّلًا وتكلّم. أجهّز لك الشاشة وتراجعها أنت وتحفظ. اضغط مثالًا لتجربته:'**
+  String get assistantHelpText;
+
+  /// No description provided for @assistantScreenChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.'**
+  String get assistantScreenChanged;
+
+  /// No description provided for @assistantUnfinishedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أكمل الطلب'**
+  String get assistantUnfinishedTitle;
+
+  /// No description provided for @assistantWhichPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'أي مريض تقصد؟'**
+  String get assistantWhichPatient;
+
+  /// No description provided for @assistantWhatMean.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا تقصد؟'**
+  String get assistantWhatMean;
+
+  /// No description provided for @assistantRepeatRequest.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعد الطلب بصوتك أو اكتبه من فضلك.'**
+  String get assistantRepeatRequest;
+
+  /// No description provided for @assistantPartlyHeardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أسمع الطلب كاملًا'**
+  String get assistantPartlyHeardTitle;
+
+  /// No description provided for @assistantSeveralPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوجد أكثر من مريض بهذا الاسم. اختر المقصود:'**
+  String get assistantSeveralPatients;
+
+  /// No description provided for @assistantPatientNotFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم أجد مريضًا بهذا الاسم، ففتحت البحث.'**
+  String get assistantPatientNotFound;
+
+  /// No description provided for @assistantSimilarPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.'**
+  String get assistantSimilarPatient;
+
+  /// No description provided for @assistantShowedDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرضتُ مواعيد اليوم المطلوب.'**
+  String get assistantShowedDay;
+
+  /// No description provided for @assistantSearchedPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'بحثتُ لك في المرضى.'**
+  String get assistantSearchedPatients;
+
+  /// No description provided for @assistantOpenedRecord.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتحتُ ملف المريض.'**
+  String get assistantOpenedRecord;
+
+  /// No description provided for @assistantOpenedMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتحتُ قسم المزيد.'**
+  String get assistantOpenedMore;
+
+  /// No description provided for @assistantPreparedStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'جهّزتُ تغيير حالة الموعد. لن يُحفظ حتى تضغط زر التأكيد.'**
+  String get assistantPreparedStatus;
+
+  /// No description provided for @assistantPreparedTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'جهّزتُ الوقت الجديد. راجِعه ثم احفظ بنفسك.'**
+  String get assistantPreparedTime;
+
+  /// No description provided for @assistantPreparedScreen.
+  ///
+  /// In ar, this message translates to:
+  /// **'جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.'**
+  String get assistantPreparedScreen;
+
+  /// No description provided for @assistantNoScreenYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد شاشة لهذا الطلب بعد. أكمل يدويًا.'**
+  String get assistantNoScreenYet;
+
+  /// No description provided for @assistantRequestFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنفيذ الطلب'**
+  String get assistantRequestFailedTitle;
+
+  /// No description provided for @assistantListening.
+  ///
+  /// In ar, this message translates to:
+  /// **'أستمع… {seconds} ث'**
+  String assistantListening(int seconds);
+
+  /// No description provided for @assistantPreparing.
+  ///
+  /// In ar, this message translates to:
+  /// **'أجهّز الطلب…'**
+  String get assistantPreparing;
+
+  /// No description provided for @assistantStopAndSend.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف الاستماع وإرسال الطلب'**
+  String get assistantStopAndSend;
+
+  /// No description provided for @assistantMicLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساعد الصوتي: اضغط مطوّلًا وتكلّم'**
+  String get assistantMicLabel;
+
+  /// No description provided for @assistantTypeButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'كتابة طلب للمساعد'**
+  String get assistantTypeButton;
+
+  /// No description provided for @assistantCancelListening.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الاستماع'**
+  String get assistantCancelListening;
+
+  /// No description provided for @patientSummaryAge.
+  ///
+  /// In ar, this message translates to:
+  /// **'{age} سنة'**
+  String patientSummaryAge(int age);
+
+  /// No description provided for @patientSummaryAgeAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'{age} سنة تقريبًا'**
+  String patientSummaryAgeAbout(int age);
+
+  /// No description provided for @attachmentCheckEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملف فارغ.'**
+  String get attachmentCheckEmpty;
+
+  /// No description provided for @attachmentCheckTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم الملف أكبر من 5 ميغابايت. صغّر الصورة أو اختر ملفًا أصغر.'**
+  String get attachmentCheckTooLarge;
+
+  /// No description provided for @attachmentCheckType.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأنواع المقبولة: PDF وJPG وPNG.'**
+  String get attachmentCheckType;
+
+  /// No description provided for @planStatusProposed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقترح'**
+  String get planStatusProposed;
+
+  /// No description provided for @planStatusAccepted.
+  ///
+  /// In ar, this message translates to:
+  /// **'متفق عليه'**
+  String get planStatusAccepted;
+
+  /// No description provided for @planStatusInProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ'**
+  String get planStatusInProgress;
+
+  /// No description provided for @planStatusDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهى'**
+  String get planStatusDone;
+
+  /// No description provided for @planStatusDeclined.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغى'**
+  String get planStatusDeclined;
+
+  /// No description provided for @ledgerKindCharge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستحق'**
+  String get ledgerKindCharge;
+
+  /// No description provided for @ledgerKindRefund.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع مبلغ'**
+  String get ledgerKindRefund;
+
+  /// No description provided for @ledgerKindReversalOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'عكس {kind}'**
+  String ledgerKindReversalOf(String kind);
+
+  /// No description provided for @pinCheckLength.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثمانية أرقام بالضبط'**
+  String get pinCheckLength;
+
+  /// No description provided for @pinCheckEasy.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز سهل التخمين، اختر أرقاماً غير متكررة أو متتابعة'**
+  String get pinCheckEasy;
+
+  /// No description provided for @pinCheckPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تستعمل رقم الهاتف نفسه'**
+  String get pinCheckPhone;
+
+  /// No description provided for @allergyReactionRash.
+  ///
+  /// In ar, this message translates to:
+  /// **'طفح جلدي'**
+  String get allergyReactionRash;
+
+  /// No description provided for @allergyReactionSwelling.
+  ///
+  /// In ar, this message translates to:
+  /// **'تورم'**
+  String get allergyReactionSwelling;
+
+  /// No description provided for @allergyReactionBreathing.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضيق نفس'**
+  String get allergyReactionBreathing;
+
+  /// No description provided for @allergyReactionAnaphylaxis.
+  ///
+  /// In ar, this message translates to:
+  /// **'صدمة تحسسية'**
+  String get allergyReactionAnaphylaxis;
+
+  /// No description provided for @allergyReactionOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفاعل آخر'**
+  String get allergyReactionOther;
+
+  /// No description provided for @allergySeverityMild.
+  ///
+  /// In ar, this message translates to:
+  /// **'خفيفة'**
+  String get allergySeverityMild;
+
+  /// No description provided for @allergySeverityModerate.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوسطة'**
+  String get allergySeverityModerate;
+
+  /// No description provided for @allergySeveritySevere.
+  ///
+  /// In ar, this message translates to:
+  /// **'شديدة'**
+  String get allergySeveritySevere;
+
+  /// No description provided for @allergyRecordedUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساسية مسجّلة'**
+  String get allergyRecordedUnknown;
+
+  /// No description provided for @staffGroupPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'المرضى والمواعيد'**
+  String get staffGroupPatients;
+
+  /// No description provided for @staffGroupPatientsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'البحث وإضافة المرضى وحجز المواعيد وتغيير حالتها'**
+  String get staffGroupPatientsHint;
+
+  /// No description provided for @staffPermPatientsRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'رؤية المرضى'**
+  String get staffPermPatientsRead;
+
+  /// No description provided for @staffPermPatientsWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة المرضى وتعديلهم'**
+  String get staffPermPatientsWrite;
+
+  /// No description provided for @staffPermAppointmentsRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'رؤية المواعيد'**
+  String get staffPermAppointmentsRead;
+
+  /// No description provided for @staffPermAppointmentsWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجز والتعديل'**
+  String get staffPermAppointmentsWrite;
+
+  /// No description provided for @staffGroupMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'السجل الطبي والزيارات'**
+  String get staffGroupMedical;
+
+  /// No description provided for @staffGroupMedicalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما يخص صحة المريض وعلاجه'**
+  String get staffGroupMedicalHint;
+
+  /// No description provided for @staffPermMedicalRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'قراءة السجل الطبي والتنبيهات'**
+  String get staffPermMedicalRead;
+
+  /// No description provided for @staffPermMedicalWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل السجل الطبي'**
+  String get staffPermMedicalWrite;
+
+  /// No description provided for @staffPermVisitsRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'قراءة الزيارات'**
+  String get staffPermVisitsRead;
+
+  /// No description provided for @staffGroupFilesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصور والأشعة والمستندات'**
+  String get staffGroupFilesHint;
+
+  /// No description provided for @staffPermFilesRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح الملفات'**
+  String get staffPermFilesRead;
+
+  /// No description provided for @staffPermFilesWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفع الملفات'**
+  String get staffPermFilesWrite;
+
+  /// No description provided for @staffGroupMoneyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأرصدة والدفعات والمصروفات. بدونه لا يصل أي رقم مالي'**
+  String get staffGroupMoneyHint;
+
+  /// No description provided for @staffPermFinanceRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'رؤية الأرصدة والدفعات'**
+  String get staffPermFinanceRead;
+
+  /// No description provided for @staffPermFinanceWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدفعات وإلغاؤها'**
+  String get staffPermFinanceWrite;
+
+  /// No description provided for @staffPermFinanceRefund.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع المبالغ للمرضى'**
+  String get staffPermFinanceRefund;
+
+  /// No description provided for @staffGroupInsights.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإحصاءات والمساعد'**
+  String get staffGroupInsights;
+
+  /// No description provided for @staffGroupInsightsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعداد العيادة والمساعد الذكي'**
+  String get staffGroupInsightsHint;
+
+  /// No description provided for @staffPermAssistant.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساعد الذكي'**
+  String get staffPermAssistant;
+
+  /// No description provided for @staffCustom.
+  ///
+  /// In ar, this message translates to:
+  /// **'مخصّص'**
+  String get staffCustom;
+
+  /// No description provided for @staffCustomHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تختار الصلاحيات واحدة واحدة'**
+  String get staffCustomHint;
+
+  /// No description provided for @staffTileTeam.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفريق'**
+  String get staffTileTeam;
+
+  /// No description provided for @staffActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'نشط'**
+  String get staffActive;
+
+  /// No description provided for @staffTileSeesMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرى المال'**
+  String get staffTileSeesMoney;
+
+  /// No description provided for @staffListAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الفريق'**
+  String get staffListAll;
+
+  /// No description provided for @staffListActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'النشطون'**
+  String get staffListActive;
+
+  /// No description provided for @staffListMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'من يصله المال'**
+  String get staffListMoney;
+
+  /// No description provided for @staffEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أحد في الفريق بعد. أضف أول موظف.'**
+  String get staffEmpty;
+
+  /// No description provided for @staffListEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا أحد في هذه القائمة.'**
+  String get staffListEmpty;
+
+  /// No description provided for @staffAllPermissions.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الصلاحيات'**
+  String get staffAllPermissions;
+
+  /// No description provided for @staffDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'معطّل'**
+  String get staffDisabled;
+
+  /// No description provided for @staffEnabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفعّل'**
+  String get staffEnabled;
+
+  /// No description provided for @staffHasMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'يصله المال'**
+  String get staffHasMoney;
+
+  /// No description provided for @staffNoMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يصله المال'**
+  String get staffNoMoney;
+
+  /// No description provided for @staffAccountEnabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساب {name} مفعّل'**
+  String staffAccountEnabled(String name);
+
+  /// No description provided for @staffPinChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر رمز الدخول. أخبره بالرمز الجديد مباشرة.'**
+  String get staffPinChanged;
+
+  /// No description provided for @staffPermissionsOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'صلاحيات {name}'**
+  String staffPermissionsOf(String name);
+
+  /// No description provided for @staffNewMember.
+  ///
+  /// In ar, this message translates to:
+  /// **'موظف جديد'**
+  String get staffNewMember;
+
+  /// No description provided for @staffNameExample.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثال: رنا يوسف'**
+  String get staffNameExample;
+
+  /// No description provided for @staffPhoneHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'هو اسم الدخول. رقم سوري يبدأ بـ 09.'**
+  String get staffPhoneHelper;
+
+  /// No description provided for @staffPhoneError.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم موبايل سوري، مثل 0944000000'**
+  String get staffPhoneError;
+
+  /// No description provided for @staffWhatCanDo.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا يستطيع أن يفعل؟'**
+  String get staffWhatCanDo;
+
+  /// No description provided for @staffHideDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء التفاصيل'**
+  String get staffHideDetails;
+
+  /// No description provided for @staffShowDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض التفاصيل وتعديلها'**
+  String get staffShowDetails;
+
+  /// No description provided for @staffNewPinLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز الدخول الجديد'**
+  String get staffNewPinLabel;
+
+  /// No description provided for @staffSaveNewPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الرمز الجديد'**
+  String get staffSaveNewPin;
+
+  /// No description provided for @staffSavePermissions.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الصلاحيات'**
+  String get staffSavePermissions;
+
+  /// No description provided for @staffAddMember.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة الموظف'**
+  String get staffAddMember;
+
+  /// No description provided for @staffSuggestPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترح رمزاً'**
+  String get staffSuggestPin;
+
+  /// No description provided for @staffPinHelper.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز دائم من ثمانية أرقام. أخبره به مباشرة.'**
+  String get staffPinHelper;
+
+  /// No description provided for @staffSensitive.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساس'**
+  String get staffSensitive;
+
+  /// No description provided for @planTitleWithTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'{description} · السن {tooth}'**
+  String planTitleWithTooth(String description, String tooth);
+
+  /// No description provided for @planChangeFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ التغيير. حاول مجددًا.'**
+  String get planChangeFailed;
+
+  /// No description provided for @planMoreVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة إضافية'**
+  String get planMoreVisit;
+
+  /// No description provided for @planMoreVisitHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج العلاج جلسة أخرى؛ الكلفة لا تتغير'**
+  String get planMoreVisitHint;
+
+  /// No description provided for @planFewerVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنقاص مراجعة'**
+  String get planFewerVisit;
+
+  /// No description provided for @planFewerVisitHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'العلاج يحتاج جلسات أقل'**
+  String get planFewerVisitHint;
+
+  /// No description provided for @planEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل العلاج'**
+  String get planEdit;
+
+  /// No description provided for @planEditHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوصف، السن، الكلفة، عدد المراجعات'**
+  String get planEditHint;
+
+  /// No description provided for @planFinish.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهى العلاج'**
+  String get planFinish;
+
+  /// No description provided for @planFinishHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يخرج من القائمة ويبقى في السجل'**
+  String get planFinishHint;
+
+  /// No description provided for @planDecline.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء العلاج'**
+  String get planDecline;
+
+  /// No description provided for @planDeclineHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض لن يكمله؛ ما سُجّل من مراجعات يبقى'**
+  String get planDeclineHint;
+
+  /// No description provided for @planVisitAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيفت مراجعة.'**
+  String get planVisitAdded;
+
+  /// No description provided for @planVisitRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُنقصت مراجعة.'**
+  String get planVisitRemoved;
+
+  /// No description provided for @planFinished.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهى العلاج.'**
+  String get planFinished;
+
+  /// No description provided for @planDeclined.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي العلاج.'**
+  String get planDeclined;
+
+  /// No description provided for @planVisitsDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمّت {done} من {total} مراجعات'**
+  String planVisitsDone(int done, int total);
+
+  /// No description provided for @planVisitNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'المراجعة {number} من {total}'**
+  String planVisitNext(int number, int total);
+
+  /// No description provided for @planCostRecorded.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلفة {cost} · سُجّلت كاملة'**
+  String planCostRecorded(String cost);
+
+  /// No description provided for @planCostRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلفة {cost} · الباقي {remaining}'**
+  String planCostRemaining(String cost, String remaining);
+
+  /// No description provided for @planOptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'خيارات العلاج'**
+  String get planOptions;
+
+  /// No description provided for @planAnotherVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة أخرى'**
+  String get planAnotherVisit;
+
+  /// No description provided for @planRecordVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل مراجعة'**
+  String get planRecordVisit;
+
+  /// No description provided for @planRecordVisitAmount.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل مراجعة · {amount}'**
+  String planRecordVisitAmount(String amount);
+
+  /// No description provided for @planTitleCard.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطة العلاج'**
+  String get planTitleCard;
+
+  /// No description provided for @planLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل خطة العلاج.'**
+  String get planLoadFailed;
+
+  /// No description provided for @planNoneOpenHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا علاج جارٍ. لعلاج يحتاج أكثر من مراجعة، أضِفه هنا بكلفته وعدد مراجعاته.'**
+  String get planNoneOpenHint;
+
+  /// No description provided for @planNoneOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا علاج جارٍ.'**
+  String get planNoneOpen;
+
+  /// No description provided for @planClosedCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'علاجات منتهية أو ملغاة: {count}'**
+  String planClosedCount(int count);
+
+  /// No description provided for @planNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'علاج جديد'**
+  String get planNew;
+
+  /// No description provided for @planDescriptionMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب ما هو العلاج، أو اختر إجراءً.'**
+  String get planDescriptionMissing;
+
+  /// No description provided for @planCostInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلفة: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String get planCostInvalid;
+
+  /// No description provided for @planSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ العلاج. حاول مجددًا.'**
+  String get planSaveFailed;
+
+  /// No description provided for @planSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ العلاج'**
+  String get planSave;
+
+  /// No description provided for @planSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'العلاج'**
+  String get planSection;
+
+  /// No description provided for @planDescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصف العلاج'**
+  String get planDescription;
+
+  /// No description provided for @planChooseTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار السن (اختياري)'**
+  String get planChooseTooth;
+
+  /// No description provided for @planCostSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلفة والمراجعات'**
+  String get planCostSection;
+
+  /// No description provided for @planTotalCost.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلفة العلاج كاملًا'**
+  String get planTotalCost;
+
+  /// No description provided for @planVisitCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد المراجعات'**
+  String get planVisitCount;
+
+  /// No description provided for @planLessVisitsTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة أقل'**
+  String get planLessVisitsTooltip;
+
+  /// No description provided for @planMoreVisitsTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة أكثر'**
+  String get planMoreVisitsTooltip;
+
+  /// No description provided for @planEstimateHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'العدد تقديري: تزيده أو تنقصه في أي وقت أثناء العلاج.'**
+  String get planEstimateHint;
+
+  /// No description provided for @planShareHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'حصة كل مراجعة قادمة: {share}. العدد تقديري وتغيّره في أي وقت.'**
+  String planShareHint(String share);
+
+  /// No description provided for @medicalAlertHighLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه طبي عالٍ: {text}'**
+  String medicalAlertHighLabel(String text);
+
+  /// No description provided for @medicalAlertLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه طبي: {text}'**
+  String medicalAlertLabel(String text);
+
+  /// No description provided for @medicalDetailsField.
+  ///
+  /// In ar, this message translates to:
+  /// **'التفاصيل'**
+  String get medicalDetailsField;
+
+  /// No description provided for @patientFieldPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'الهاتف'**
+  String get patientFieldPhone;
+
+  /// No description provided for @patientFieldAge.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمر'**
+  String get patientFieldAge;
+
+  /// No description provided for @patientFieldArea.
+  ///
+  /// In ar, this message translates to:
+  /// **'المنطقة'**
+  String get patientFieldArea;
+
+  /// No description provided for @patientFieldNotes.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملاحظات'**
+  String get patientFieldNotes;
+
+  /// No description provided for @patientFieldSex.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجنس'**
+  String get patientFieldSex;
+
+  /// No description provided for @patientFieldReferral.
+  ///
+  /// In ar, this message translates to:
+  /// **'كيف عرف العيادة'**
+  String get patientFieldReferral;
+
+  /// No description provided for @patientAgeYears.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمر: {years} سنة'**
+  String patientAgeYears(int years);
+
+  /// No description provided for @patientIncompleteWithPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'**
+  String get patientIncompleteWithPhone;
+
+  /// No description provided for @patientIncomplete.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'**
+  String get patientIncomplete;
+
+  /// No description provided for @patientBirthDateApprox.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الميلاد (تقريبي)'**
+  String get patientBirthDateApprox;
+
+  /// No description provided for @patientAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنوان'**
+  String get patientAddress;
+
+  /// No description provided for @patientDetailsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات'**
+  String get patientDetailsTitle;
+
+  /// No description provided for @patientNoDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد بيانات إضافية بعد.'**
+  String get patientNoDetails;
+
+  /// No description provided for @searchPickPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار مريض'**
+  String get searchPickPatient;
+
+  /// No description provided for @searchFieldLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المريض أو رقم الهاتف'**
+  String get searchFieldLabel;
+
+  /// No description provided for @searchAddPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مريض جديد'**
+  String get searchAddPatient;
+
+  /// No description provided for @searchFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر البحث عن المرضى.'**
+  String get searchFailed;
+
+  /// No description provided for @searchNoPatients.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد مرضى بعد.'**
+  String get searchNoPatients;
+
+  /// No description provided for @searchNoMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نجد مريضًا بهذا الاسم أو الرقم.'**
+  String get searchNoMatch;
+
+  /// No description provided for @searchAddAsNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة «{name}» كمريض جديد'**
+  String searchAddAsNew(String name);
+
+  /// No description provided for @searchPrevious.
+  ///
+  /// In ar, this message translates to:
+  /// **'السابق'**
+  String get searchPrevious;
+
+  /// No description provided for @rxDoseOnePill.
+  ///
+  /// In ar, this message translates to:
+  /// **'حبة واحدة'**
+  String get rxDoseOnePill;
+
+  /// No description provided for @rxDoseOneCapsule.
+  ///
+  /// In ar, this message translates to:
+  /// **'كبسولة واحدة'**
+  String get rxDoseOneCapsule;
+
+  /// No description provided for @rxDoseRinse.
+  ///
+  /// In ar, this message translates to:
+  /// **'مضمضة'**
+  String get rxDoseRinse;
+
+  /// No description provided for @rxFreqEvery8Hours.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل 8 ساعات'**
+  String get rxFreqEvery8Hours;
+
+  /// No description provided for @rxFreqEvery12Hours.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل 12 ساعة'**
+  String get rxFreqEvery12Hours;
+
+  /// No description provided for @rxFreqOnceDaily.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرة يوميًا'**
+  String get rxFreqOnceDaily;
+
+  /// No description provided for @rxFreqAsNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'عند اللزوم'**
+  String get rxFreqAsNeeded;
+
+  /// No description provided for @rxQuickDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'{days} أيام'**
+  String rxQuickDays(int days);
+
+  /// No description provided for @rxMedChlorhexidine.
+  ///
+  /// In ar, this message translates to:
+  /// **'Chlorhexidine 0.12% غسول فم'**
+  String get rxMedChlorhexidine;
+
+  /// No description provided for @rxMedNystatin.
+  ///
+  /// In ar, this message translates to:
+  /// **'Nystatin معلق فموي'**
+  String get rxMedNystatin;
+
+  /// No description provided for @rxMedMiconazole.
+  ///
+  /// In ar, this message translates to:
+  /// **'Miconazole جل فموي'**
+  String get rxMedMiconazole;
+
+  /// No description provided for @rxMedAcyclovir.
+  ///
+  /// In ar, this message translates to:
+  /// **'Acyclovir 5% كريم'**
+  String get rxMedAcyclovir;
+
+  /// No description provided for @rxMedLidocaine.
+  ///
+  /// In ar, this message translates to:
+  /// **'Lidocaine جل موضعي'**
+  String get rxMedLidocaine;
+
+  /// No description provided for @rxMedBenzydamine.
+  ///
+  /// In ar, this message translates to:
+  /// **'Benzydamine غسول فم'**
+  String get rxMedBenzydamine;
+
+  /// No description provided for @rxMedFluoride.
+  ///
+  /// In ar, this message translates to:
+  /// **'Fluoride غسول فم'**
+  String get rxMedFluoride;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

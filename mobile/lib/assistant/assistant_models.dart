@@ -1,6 +1,8 @@
 /// Assistant API types. The wire names mirror backend/openapi.yaml.
 library;
 
+import '../l10n/app_strings.dart';
+
 enum AssistantScreen {
   today('TODAY'),
   patientSearch('PATIENT_SEARCH'),
@@ -233,8 +235,8 @@ class AssistantAnswer {
   }
 
   /// Shown when a result carries no usable answer.
-  static const notUnderstood = AssistantAnswer(kind: 'NOT_UNDERSTOOD', title: 'لم أفهم',
-      text: 'لم أفهم الطلب. أعد صياغته أو أكمل يدويًا.');
+  static AssistantAnswer get notUnderstood => AssistantAnswer(kind: 'NOT_UNDERSTOOD',
+      title: appStrings.assistantNotUnderstoodTitle, text: appStrings.assistantNotUnderstoodText);
 
   /// HELP, DATA, GREETING, THANKS, MEDICAL_DECLINED, OUT_OF_SCOPE, NOT_UNDERSTOOD, NO_SPEECH, or PATIENT_NOT_FOUND.
   final String kind;

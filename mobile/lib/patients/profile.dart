@@ -32,7 +32,7 @@ import '../notices.dart';
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
 /// the clinic's country code; numbers with + or 00 keep theirs.
 String? whatsAppLink(String phone, String? countryCode) {
-  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
+  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit parsing
       .replaceAll(RegExp(r'[^0-9+]'), '');
   final String number;
   if (digits.startsWith('+')) {
@@ -267,8 +267,8 @@ class _PatientPageState extends State<PatientPage> {
             avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
             backgroundColor: g.warnSoft,
             side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
-            label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
-                : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد', softWrap: true, maxLines: 2),
+            label: Text(current.phone.isEmpty ? context.strings.patientIncompleteWithPhone
+                : context.strings.patientIncomplete, softWrap: true, maxLines: 2),
             onPressed: () => edit(current),
           )),
           const SizedBox(height: 12),
@@ -489,23 +489,24 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final birth = patient.birthDate;
     final rows = <(IconData, String, String)>[
-      if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? 'تاريخ الميلاد (تقريبي)' : 'تاريخ الميلاد',
+      if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? strings.patientBirthDateApprox : strings.birthDateLabel,
           longDate(birth)),
-      if (patient.address != null) (Icons.place_outlined, 'العنوان', patient.address!),
-      if (patient.occupation != null) (Icons.work_outline, 'المهنة', patient.occupation!),
-      if (patient.referralSource != null) (Icons.campaign_outlined, 'كيف عرف العيادة', patient.referralSource!.label),
-      if (patient.notes != null) (Icons.notes_outlined, 'ملاحظات', patient.notes!),
+      if (patient.address != null) (Icons.place_outlined, strings.patientAddress, patient.address!),
+      if (patient.occupation != null) (Icons.work_outline, strings.occupationLabel, patient.occupation!),
+      if (patient.referralSource != null) (Icons.campaign_outlined, strings.patientFieldReferral, patient.referralSource!.label),
+      if (patient.notes != null) (Icons.notes_outlined, strings.notesLabel, patient.notes!),
     ];
     return Container(decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('البيانات', style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+        Semantics(header: true, child: Text(strings.patientDetailsTitle, style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
         if (rows.isEmpty) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text('لا توجد بيانات إضافية بعد.', style: TextStyle(color: g.ink2)),
+          child: Text(strings.patientNoDetails, style: TextStyle(color: g.ink2)),
         ),
         for (final (icon, label, value) in rows) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:glass_ui/glass_ui.dart';
 
+import 'l10n/app_strings.dart';
+
 // Colours, theme, and glass widgets come from the reusable package (docs/DESIGN_SYSTEM.md).
 // Read colours with `context.glass`; nothing in the app hard-codes one.
 export 'package:glass_ui/glass_ui.dart';
@@ -100,7 +102,7 @@ class InitialAvatar extends StatelessWidget {
     final g = context.glass;
     return ExcludeSemantics(child: CircleAvatar(
       radius: radius, backgroundColor: g.brandSoft,
-      child: Text(name.trim().isEmpty ? '؟' : name.trim().characters.first,
+      child: Text(name.trim().isEmpty ? appStrings.unknownInitial : name.trim().characters.first,
         style: TextStyle(color: g.brandStrong, fontWeight: FontWeight.w700, fontSize: radius * 0.85, height: 1.2)),
     ));
   }

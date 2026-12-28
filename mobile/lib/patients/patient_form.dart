@@ -11,6 +11,7 @@ import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
 import '../list_field.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
 import '../pickers.dart' show FieldBlock, FieldHint, MonthCalendar;
@@ -58,7 +59,7 @@ class PatientFields extends StatelessWidget {
 /// Day/month/year as typed, with any of / - . or spaces between, in either digit script.
 /// YYYY-MM-DD is accepted too. Returns null for an impossible date such as 31/2.
 DateTime? parseBirthDate(String text) {
-  final western = text.trim().replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+  final western = text.trim().replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) { // i18n-ignore: digit parsing
     final code = match[0]!.codeUnitAt(0);
     return String.fromCharCode(0x30 + (code >= 0x6f0 ? code - 0x6f0 : code - 0x660));
   });
@@ -161,16 +162,16 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     if (birthAsTyped != null) ageOnly = false;
     if (draft.fields[AssistantField.age] != null && birthAsTyped == null) ageOnly = true;
     final changes = <FieldChange?>[
-      offerText(suggestions, shown, AssistantField.name, 'الاسم', name),
-      offerText(suggestions, shown, AssistantField.phone, 'الهاتف', phone),
-      offerText(suggestions, shown, AssistantField.birthDate, 'تاريخ الميلاد', birth),
-      offerText(suggestions, shown, AssistantField.age, 'العمر', age),
-      offerText(suggestions, shown, AssistantField.address, 'المنطقة', address),
-      offerText(suggestions, shown, AssistantField.occupation, 'المهنة', occupation),
-      offerText(suggestions, shown, AssistantField.notes, 'الملاحظات', notes),
-      _offerChoice<Sex>(draft, AssistantField.sex, 'الجنس', Sex.parse(draft.fields[AssistantField.sex]), sex,
+      offerText(suggestions, shown, AssistantField.name, appStrings.myName, name),
+      offerText(suggestions, shown, AssistantField.phone, appStrings.patientFieldPhone, phone),
+      offerText(suggestions, shown, AssistantField.birthDate, appStrings.birthDateLabel, birth),
+      offerText(suggestions, shown, AssistantField.age, appStrings.patientFieldAge, age),
+      offerText(suggestions, shown, AssistantField.address, appStrings.patientFieldArea, address),
+      offerText(suggestions, shown, AssistantField.occupation, appStrings.occupationLabel, occupation),
+      offerText(suggestions, shown, AssistantField.notes, appStrings.patientFieldNotes, notes),
+      _offerChoice<Sex>(draft, AssistantField.sex, appStrings.patientFieldSex, Sex.parse(draft.fields[AssistantField.sex]), sex,
           (value) => sex = value, (value) => value.label, (value) => value.wire),
-      _offerChoice<ReferralSource>(draft, AssistantField.referralSource, 'كيف عرف العيادة',
+      _offerChoice<ReferralSource>(draft, AssistantField.referralSource, appStrings.patientFieldReferral,
           ReferralSource.parse(draft.fields[AssistantField.referralSource]), referral,
           (value) => referral = value, (value) => value.label, (value) => value.wire),
     ];
@@ -265,7 +266,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     final date = parseBirthDate(birth.text);
     if (date == null || date.isAfter(today)) return null;
     final years = Patient('', '', '', birthDate: date).ageOn(today);
-    return 'العمر: $years سنة';
+    return context.strings.patientAgeYears(years!);
   }
 
   /// One group of the form on its own card.

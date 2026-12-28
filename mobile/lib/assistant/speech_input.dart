@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 
+import '../l10n/app_strings.dart';
+
 /// What one press produced: text from the device recognizer, or a clip for the server.
 sealed class Utterance {
   const Utterance();
@@ -20,7 +22,7 @@ final class SpokenAudio extends Utterance {
   final Uint8List wav;
 }
 
-/// A capture problem with an Arabic message for the doctor (null when cancelled).
+/// A capture problem with a message for the doctor (null when cancelled).
 class SpeechProblem implements Exception {
   const SpeechProblem(this.message, {this.deviceUnavailable = false});
   final String? message;
@@ -111,7 +113,7 @@ class DeviceSpeech implements SpeechInput {
     _pending = null;
     final error = outcome.error;
     if (error is PlatformException) throw _problem(error.code);
-    if (error != null) throw const SpeechProblem('التعرّف الصوتي غير متاح في هذه النسخة.', deviceUnavailable: true);
+    if (error != null) throw SpeechProblem(appStrings.speechUnavailableInBuild, deviceUnavailable: true);
     final text = outcome.text?.trim() ?? '';
     return text.isEmpty ? null : SpokenText(text);
   }
@@ -133,12 +135,11 @@ class DeviceSpeech implements SpeechInput {
   }
 
   static SpeechProblem _problem(String code) => switch (code) {
-    'permission_granted' => const SpeechProblem('تم السماح بالميكروفون. اضغط مطوّلًا مرة أخرى.'),
-    'permission_denied' => const SpeechProblem('اسمح بالميكروفون من إعدادات التطبيق، أو أكمل يدويًا.'),
-    'language' || 'unavailable' => const SpeechProblem(
-        'التعرّف بالعربية غير متاح على هذا الجهاز. اضغط مرة أخرى وسيُرسل الصوت إلى الخادم.', deviceUnavailable: true),
+    'permission_granted' => SpeechProblem(appStrings.speechMicGranted),
+    'permission_denied' => SpeechProblem(appStrings.speechMicDeniedApp),
+    'language' || 'unavailable' => SpeechProblem(appStrings.speechArabicUnavailable, deviceUnavailable: true),
     'cancelled' => const SpeechProblem(null),
-    _ => const SpeechProblem('لم أسمع طلبًا واضحًا. حاول مرة أخرى.'),
+    _ => SpeechProblem(appStrings.speechNotHeard),
   };
 }
 
@@ -161,7 +162,7 @@ class RecordedSpeech implements SpeechInput {
     final recorder = _recorder = _create();
     if (!await recorder.hasPermission()) {
       await _release();
-      throw const SpeechProblem('اسمح بالميكروفون من إعدادات المتصفح أو الجهاز، أو أكمل يدويًا.');
+      throw SpeechProblem(appStrings.speechMicDeniedBrowser);
     }
     final done = _done = Completer<void>();
     final stream = await recorder.startStream(const RecordConfig(

@@ -293,7 +293,7 @@ class _ToothCell extends StatelessWidget {
     }
     final edgeWidth = picked ? 3.0 : 1.5;
     final label = strings.toothCellSemantics(code, state == null ? strings.notExamined : state.label)
-        + (tooth?.needsTreatment == true ? '، ${strings.needsTreatmentSuffix}' : '');
+        + (tooth?.needsTreatment == true ? '${strings.listSeparator}${strings.needsTreatmentSuffix}' : '');
     final face = Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(_radius),

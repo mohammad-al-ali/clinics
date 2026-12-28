@@ -1,13 +1,19 @@
-/// Coded values with their Arabic labels. Wire names mirror backend/openapi.yaml; a test compares them.
+/// Coded values with their labels. Wire names mirror backend/openapi.yaml; a test compares them.
 library;
 
-enum Sex {
-  male('MALE', 'ذكر'),
-  female('FEMALE', 'أنثى');
+import 'l10n/app_strings.dart';
 
-  const Sex(this.wire, this.label);
+enum Sex {
+  male('MALE'),
+  female('FEMALE');
+
+  const Sex(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    male => appStrings.sexMale,
+    female => appStrings.sexFemale,
+  };
 
   static Sex? parse(Object? value) {
     for (final sex in values) {
@@ -18,17 +24,26 @@ enum Sex {
 }
 
 enum ReferralSource {
-  familyFriend('FAMILY_FRIEND', 'صديق أو قريب'),
-  existingPatient('EXISTING_PATIENT', 'مريض لدينا'),
-  doctor('DOCTOR', 'إحالة طبيب'),
-  socialMedia('SOCIAL_MEDIA', 'وسائل التواصل'),
-  internet('INTERNET', 'بحث أو خرائط'),
-  clinicSign('CLINIC_SIGN', 'لافتة العيادة'),
-  other('OTHER', 'أخرى');
+  familyFriend('FAMILY_FRIEND'),
+  existingPatient('EXISTING_PATIENT'),
+  doctor('DOCTOR'),
+  socialMedia('SOCIAL_MEDIA'),
+  internet('INTERNET'),
+  clinicSign('CLINIC_SIGN'),
+  other('OTHER');
 
-  const ReferralSource(this.wire, this.label);
+  const ReferralSource(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    familyFriend => appStrings.referralFamilyFriend,
+    existingPatient => appStrings.referralExistingPatient,
+    doctor => appStrings.referralDoctor,
+    socialMedia => appStrings.referralSocialMedia,
+    internet => appStrings.referralInternet,
+    clinicSign => appStrings.referralClinicSign,
+    other => appStrings.codeOther,
+  };
 
   static ReferralSource? parse(Object? value) {
     for (final source in values) {
@@ -42,97 +57,170 @@ enum ReferralSource {
 enum AlertLevel { high, caution, record }
 
 enum MedicalGroup {
-  heart('القلب والدم'),
-  endocrine('الغدد'),
-  chest('الصدر'),
-  kidneyLiver('الكلى والكبد'),
-  nerves('الأعصاب والنفس'),
-  treatments('علاجات خاصة'),
-  infections('العدوى'),
-  allergies('الحساسية'),
-  pregnancy('الحمل والإرضاع'),
-  other('أخرى'),
+  heart,
+  endocrine,
+  chest,
+  kidneyLiver,
+  nerves,
+  treatments,
+  infections,
+  allergies,
+  pregnancy,
+  other,
 
   /// Codes that only an answer, a medicine, or an allergy raises (D80). They are never ticked, so the checklist
   /// leaves this group out.
-  derived('');
+  derived;
 
-  const MedicalGroup(this.label);
-  final String label;
+  String get label => switch (this) {
+    heart => appStrings.medGroupHeart,
+    endocrine => appStrings.medGroupEndocrine,
+    chest => appStrings.medGroupChest,
+    kidneyLiver => appStrings.medGroupKidneyLiver,
+    nerves => appStrings.medGroupNerves,
+    treatments => appStrings.medGroupTreatments,
+    infections => appStrings.medGroupInfections,
+    allergies => appStrings.medGroupAllergies,
+    pregnancy => appStrings.medGroupPregnancy,
+    other => appStrings.codeOther,
+    derived => '',
+  };
 }
 
 /// The medical-history checklist. Levels are a proposal for the dentists to review; a test
 /// compares codes and levels with openapi.yaml.
 enum MedicalCondition {
-  hypertension('HYPERTENSION', 'ارتفاع الضغط', MedicalGroup.heart, AlertLevel.caution),
-  heartDisease('HEART_DISEASE', 'مرض قلبي', MedicalGroup.heart, AlertLevel.high),
-  valveOrEndocarditis('VALVE_OR_ENDOCARDITIS', 'صمام صناعي أو التهاب شغاف سابق', MedicalGroup.heart, AlertLevel.high),
-  congenitalHeart('CONGENITAL_HEART', 'عيب قلبي خلقي', MedicalGroup.heart, AlertLevel.caution),
-  pacemakerArrhythmia('PACEMAKER_ARRHYTHMIA', 'ناظم قلب أو اضطراب نظم', MedicalGroup.heart, AlertLevel.caution),
-  stroke('STROKE', 'سكتة دماغية سابقة', MedicalGroup.heart, AlertLevel.caution),
-  anticoagulant('ANTICOAGULANT', 'مميعات دم', MedicalGroup.heart, AlertLevel.high),
-  antiplatelet('ANTIPLATELET', 'أسبرين أو مضاد صفيحات', MedicalGroup.heart, AlertLevel.caution),
-  bleedingDisorder('BLEEDING_DISORDER', 'اضطراب نزف', MedicalGroup.heart, AlertLevel.high),
-  anemia('ANEMIA', 'فقر دم أو تلاسيميا', MedicalGroup.heart, AlertLevel.caution),
-  diabetes('DIABETES', 'سكري', MedicalGroup.endocrine, AlertLevel.caution),
-  thyroid('THYROID', 'أمراض الغدة الدرقية', MedicalGroup.endocrine, AlertLevel.record),
-  longTermSteroids('LONG_TERM_STEROIDS', 'كورتيزون لمدة طويلة', MedicalGroup.endocrine, AlertLevel.caution),
-  asthma('ASTHMA', 'ربو', MedicalGroup.chest, AlertLevel.caution),
-  chronicLung('CHRONIC_LUNG', 'مرض رئوي مزمن', MedicalGroup.chest, AlertLevel.record),
-  tuberculosis('TUBERCULOSIS', 'سل', MedicalGroup.chest, AlertLevel.caution),
-  kidneyDisease('KIDNEY_DISEASE', 'قصور كلوي أو غسيل', MedicalGroup.kidneyLiver, AlertLevel.caution),
-  liverDisease('LIVER_DISEASE', 'مرض كبدي أو يرقان', MedicalGroup.kidneyLiver, AlertLevel.caution),
-  epilepsy('EPILEPSY', 'صرع', MedicalGroup.nerves, AlertLevel.caution),
-  psychiatric('PSYCHIATRIC', 'أدوية نفسية', MedicalGroup.nerves, AlertLevel.record),
-  antiresorptive('ANTIRESORPTIVE', 'أدوية هشاشة العظام', MedicalGroup.treatments, AlertLevel.high),
-  headNeckRadiotherapy('HEAD_NECK_RADIOTHERAPY', 'أشعة على الرأس أو العنق', MedicalGroup.treatments, AlertLevel.high),
-  chemotherapy('CHEMOTHERAPY', 'علاج كيميائي حالي', MedicalGroup.treatments, AlertLevel.high),
-  immunosuppression('IMMUNOSUPPRESSION', 'ضعف مناعة أو زرع عضو', MedicalGroup.treatments, AlertLevel.caution),
-  jointReplacement('JOINT_REPLACEMENT', 'مفصل صناعي', MedicalGroup.treatments, AlertLevel.record),
-  hepatitis('HEPATITIS', 'التهاب كبد B أو C', MedicalGroup.infections, AlertLevel.caution),
-  hiv('HIV', 'نقص المناعة المكتسب', MedicalGroup.infections, AlertLevel.caution),
-  allergyPenicillin('ALLERGY_PENICILLIN', 'حساسية البنسلين', MedicalGroup.allergies, AlertLevel.high),
-  allergyLocalAnesthetic('ALLERGY_LOCAL_ANESTHETIC', 'حساسية المخدر الموضعي', MedicalGroup.allergies, AlertLevel.high),
-  allergyNsaid('ALLERGY_NSAID', 'حساسية المسكنات', MedicalGroup.allergies, AlertLevel.high),
-  allergyLatex('ALLERGY_LATEX', 'حساسية اللاتكس', MedicalGroup.allergies, AlertLevel.high),
-  allergyOther('ALLERGY_OTHER', 'حساسية أخرى', MedicalGroup.allergies, AlertLevel.caution),
-  pregnancy('PREGNANCY', 'حمل', MedicalGroup.pregnancy, AlertLevel.caution),
-  breastfeeding('BREASTFEEDING', 'إرضاع', MedicalGroup.pregnancy, AlertLevel.record),
-  smoking('SMOKING', 'تدخين', MedicalGroup.other, AlertLevel.record),
-  priorComplication('PRIOR_COMPLICATION', 'مضاعفات سابقة مع التخدير أو القلع', MedicalGroup.other, AlertLevel.caution),
+  hypertension('HYPERTENSION', MedicalGroup.heart, AlertLevel.caution),
+  heartDisease('HEART_DISEASE', MedicalGroup.heart, AlertLevel.high),
+  valveOrEndocarditis('VALVE_OR_ENDOCARDITIS', MedicalGroup.heart, AlertLevel.high),
+  congenitalHeart('CONGENITAL_HEART', MedicalGroup.heart, AlertLevel.caution),
+  pacemakerArrhythmia('PACEMAKER_ARRHYTHMIA', MedicalGroup.heart, AlertLevel.caution),
+  stroke('STROKE', MedicalGroup.heart, AlertLevel.caution),
+  anticoagulant('ANTICOAGULANT', MedicalGroup.heart, AlertLevel.high),
+  antiplatelet('ANTIPLATELET', MedicalGroup.heart, AlertLevel.caution),
+  bleedingDisorder('BLEEDING_DISORDER', MedicalGroup.heart, AlertLevel.high),
+  anemia('ANEMIA', MedicalGroup.heart, AlertLevel.caution),
+  diabetes('DIABETES', MedicalGroup.endocrine, AlertLevel.caution),
+  thyroid('THYROID', MedicalGroup.endocrine, AlertLevel.record),
+  longTermSteroids('LONG_TERM_STEROIDS', MedicalGroup.endocrine, AlertLevel.caution),
+  asthma('ASTHMA', MedicalGroup.chest, AlertLevel.caution),
+  chronicLung('CHRONIC_LUNG', MedicalGroup.chest, AlertLevel.record),
+  tuberculosis('TUBERCULOSIS', MedicalGroup.chest, AlertLevel.caution),
+  kidneyDisease('KIDNEY_DISEASE', MedicalGroup.kidneyLiver, AlertLevel.caution),
+  liverDisease('LIVER_DISEASE', MedicalGroup.kidneyLiver, AlertLevel.caution),
+  epilepsy('EPILEPSY', MedicalGroup.nerves, AlertLevel.caution),
+  psychiatric('PSYCHIATRIC', MedicalGroup.nerves, AlertLevel.record),
+  antiresorptive('ANTIRESORPTIVE', MedicalGroup.treatments, AlertLevel.high),
+  headNeckRadiotherapy('HEAD_NECK_RADIOTHERAPY', MedicalGroup.treatments, AlertLevel.high),
+  chemotherapy('CHEMOTHERAPY', MedicalGroup.treatments, AlertLevel.high),
+  immunosuppression('IMMUNOSUPPRESSION', MedicalGroup.treatments, AlertLevel.caution),
+  jointReplacement('JOINT_REPLACEMENT', MedicalGroup.treatments, AlertLevel.record),
+  hepatitis('HEPATITIS', MedicalGroup.infections, AlertLevel.caution),
+  hiv('HIV', MedicalGroup.infections, AlertLevel.caution),
+  allergyPenicillin('ALLERGY_PENICILLIN', MedicalGroup.allergies, AlertLevel.high),
+  allergyLocalAnesthetic('ALLERGY_LOCAL_ANESTHETIC', MedicalGroup.allergies, AlertLevel.high),
+  allergyNsaid('ALLERGY_NSAID', MedicalGroup.allergies, AlertLevel.high),
+  allergyLatex('ALLERGY_LATEX', MedicalGroup.allergies, AlertLevel.high),
+  allergyOther('ALLERGY_OTHER', MedicalGroup.allergies, AlertLevel.caution),
+  pregnancy('PREGNANCY', MedicalGroup.pregnancy, AlertLevel.caution),
+  breastfeeding('BREASTFEEDING', MedicalGroup.pregnancy, AlertLevel.record),
+  smoking('SMOKING', MedicalGroup.other, AlertLevel.record),
+  priorComplication('PRIOR_COMPLICATION', MedicalGroup.other, AlertLevel.caution),
 
   // Added by the interview rework (D80). The diseases show as chips in their group; a test compares the order,
   // the levels, and the sensitive and derived-only codes with openapi.yaml.
-  rheumaticFever('RHEUMATIC_FEVER', 'حمى روماتيزمية', MedicalGroup.heart, AlertLevel.caution),
-  chestPainDyspnea('CHEST_PAIN_DYSPNEA', 'ألم صدر أو ضيق نفس', MedicalGroup.heart, AlertLevel.caution),
-  ankleSwelling('ANKLE_SWELLING', 'تورم الكاحلين', MedicalGroup.heart, AlertLevel.caution),
-  hayFever('HAY_FEVER', 'حمى القش', MedicalGroup.chest, AlertLevel.record),
-  chronicCough('CHRONIC_COUGH', 'سعال مزمن أو نفث دم', MedicalGroup.chest, AlertLevel.caution),
-  pepticUlcer('PEPTIC_ULCER', 'قرحة معدية', MedicalGroup.other, AlertLevel.caution),
-  arthritis('ARTHRITIS', 'التهاب مفاصل', MedicalGroup.other, AlertLevel.record),
-  skinDisease('SKIN_DISEASE', 'أمراض جلدية', MedicalGroup.other, AlertLevel.record),
-  tumourHistory('TUMOUR_HISTORY', 'ورم أو سرطان سابق', MedicalGroup.treatments, AlertLevel.caution),
-  syphilis('SYPHILIS', 'الزهري', MedicalGroup.infections, AlertLevel.caution),
-  bleedAfterExtraction('BLEED_AFTER_EXTRACTION', 'نزف غير طبيعي بعد قلع أو جراحة', MedicalGroup.derived, AlertLevel.high),
-  easyBruising('EASY_BRUISING', 'كدمات بسهولة', MedicalGroup.derived, AlertLevel.caution),
-  nitroglycerin('NITROGLYCERIN', 'نتروغليسرين', MedicalGroup.derived, AlertLevel.high),
-  insulin('INSULIN', 'إنسولين', MedicalGroup.derived, AlertLevel.caution),
-  heartDrug('HEART_DRUG', 'أدوية القلب', MedicalGroup.derived, AlertLevel.caution),
-  sedative('SEDATIVE', 'مهدئات', MedicalGroup.derived, AlertLevel.caution),
-  allergySulfa('ALLERGY_SULFA', 'حساسية السلفا', MedicalGroup.derived, AlertLevel.high),
-  allergyIodine('ALLERGY_IODINE', 'حساسية اليود', MedicalGroup.derived, AlertLevel.caution),
-  allergyCodeineHypnotic('ALLERGY_CODEINE_HYPNOTIC', 'حساسية الكوديين أو المنومات', MedicalGroup.derived, AlertLevel.caution),
-  allergySevere('ALLERGY_SEVERE', 'حساسية دوائية شديدة', MedicalGroup.derived, AlertLevel.high),
-  underTreatment('UNDER_TREATMENT', 'يتلقى علاجًا طبيًا حاليًا', MedicalGroup.derived, AlertLevel.caution),
-  seriousIllness('SERIOUS_ILLNESS', 'مرض خطير سابق', MedicalGroup.derived, AlertLevel.caution),
-  possiblePregnancy('POSSIBLE_PREGNANCY', 'احتمال حمل', MedicalGroup.derived, AlertLevel.caution),
-  reviewWithDoctor('REVIEW_WITH_DOCTOR', 'يتطلب مراجعة الطبيب', MedicalGroup.derived, AlertLevel.caution);
+  rheumaticFever('RHEUMATIC_FEVER', MedicalGroup.heart, AlertLevel.caution),
+  chestPainDyspnea('CHEST_PAIN_DYSPNEA', MedicalGroup.heart, AlertLevel.caution),
+  ankleSwelling('ANKLE_SWELLING', MedicalGroup.heart, AlertLevel.caution),
+  hayFever('HAY_FEVER', MedicalGroup.chest, AlertLevel.record),
+  chronicCough('CHRONIC_COUGH', MedicalGroup.chest, AlertLevel.caution),
+  pepticUlcer('PEPTIC_ULCER', MedicalGroup.other, AlertLevel.caution),
+  arthritis('ARTHRITIS', MedicalGroup.other, AlertLevel.record),
+  skinDisease('SKIN_DISEASE', MedicalGroup.other, AlertLevel.record),
+  tumourHistory('TUMOUR_HISTORY', MedicalGroup.treatments, AlertLevel.caution),
+  syphilis('SYPHILIS', MedicalGroup.infections, AlertLevel.caution),
+  bleedAfterExtraction('BLEED_AFTER_EXTRACTION', MedicalGroup.derived, AlertLevel.high),
+  easyBruising('EASY_BRUISING', MedicalGroup.derived, AlertLevel.caution),
+  nitroglycerin('NITROGLYCERIN', MedicalGroup.derived, AlertLevel.high),
+  insulin('INSULIN', MedicalGroup.derived, AlertLevel.caution),
+  heartDrug('HEART_DRUG', MedicalGroup.derived, AlertLevel.caution),
+  sedative('SEDATIVE', MedicalGroup.derived, AlertLevel.caution),
+  allergySulfa('ALLERGY_SULFA', MedicalGroup.derived, AlertLevel.high),
+  allergyIodine('ALLERGY_IODINE', MedicalGroup.derived, AlertLevel.caution),
+  allergyCodeineHypnotic('ALLERGY_CODEINE_HYPNOTIC', MedicalGroup.derived, AlertLevel.caution),
+  allergySevere('ALLERGY_SEVERE', MedicalGroup.derived, AlertLevel.high),
+  underTreatment('UNDER_TREATMENT', MedicalGroup.derived, AlertLevel.caution),
+  seriousIllness('SERIOUS_ILLNESS', MedicalGroup.derived, AlertLevel.caution),
+  possiblePregnancy('POSSIBLE_PREGNANCY', MedicalGroup.derived, AlertLevel.caution),
+  reviewWithDoctor('REVIEW_WITH_DOCTOR', MedicalGroup.derived, AlertLevel.caution);
 
-  const MedicalCondition(this.wire, this.label, this.group, this.level);
+  const MedicalCondition(this.wire, this.group, this.level);
   final String wire;
-  final String label;
   final MedicalGroup group;
   final AlertLevel level;
+
+  String get label => switch (this) {
+    hypertension => appStrings.condHypertension,
+    heartDisease => appStrings.condHeartDisease,
+    valveOrEndocarditis => appStrings.condValveOrEndocarditis,
+    congenitalHeart => appStrings.condCongenitalHeart,
+    pacemakerArrhythmia => appStrings.condPacemakerArrhythmia,
+    stroke => appStrings.condStroke,
+    anticoagulant => appStrings.condAnticoagulant,
+    antiplatelet => appStrings.condAntiplatelet,
+    bleedingDisorder => appStrings.condBleedingDisorder,
+    anemia => appStrings.condAnemia,
+    diabetes => appStrings.condDiabetes,
+    thyroid => appStrings.condThyroid,
+    longTermSteroids => appStrings.condLongTermSteroids,
+    asthma => appStrings.condAsthma,
+    chronicLung => appStrings.condChronicLung,
+    tuberculosis => appStrings.condTuberculosis,
+    kidneyDisease => appStrings.condKidneyDisease,
+    liverDisease => appStrings.condLiverDisease,
+    epilepsy => appStrings.condEpilepsy,
+    psychiatric => appStrings.condPsychiatric,
+    antiresorptive => appStrings.condAntiresorptive,
+    headNeckRadiotherapy => appStrings.condHeadNeckRadiotherapy,
+    chemotherapy => appStrings.condChemotherapy,
+    immunosuppression => appStrings.condImmunosuppression,
+    jointReplacement => appStrings.condJointReplacement,
+    hepatitis => appStrings.condHepatitis,
+    hiv => appStrings.condHiv,
+    allergyPenicillin => appStrings.condAllergyPenicillin,
+    allergyLocalAnesthetic => appStrings.condAllergyLocalAnesthetic,
+    allergyNsaid => appStrings.condAllergyNsaid,
+    allergyLatex => appStrings.condAllergyLatex,
+    allergyOther => appStrings.condAllergyOther,
+    pregnancy => appStrings.condPregnancy,
+    breastfeeding => appStrings.condBreastfeeding,
+    smoking => appStrings.condSmoking,
+    priorComplication => appStrings.condPriorComplication,
+    rheumaticFever => appStrings.condRheumaticFever,
+    chestPainDyspnea => appStrings.condChestPainDyspnea,
+    ankleSwelling => appStrings.condAnkleSwelling,
+    hayFever => appStrings.condHayFever,
+    chronicCough => appStrings.condChronicCough,
+    pepticUlcer => appStrings.condPepticUlcer,
+    arthritis => appStrings.condArthritis,
+    skinDisease => appStrings.condSkinDisease,
+    tumourHistory => appStrings.condTumourHistory,
+    syphilis => appStrings.condSyphilis,
+    bleedAfterExtraction => appStrings.condBleedAfterExtraction,
+    easyBruising => appStrings.condEasyBruising,
+    nitroglycerin => appStrings.condNitroglycerin,
+    insulin => appStrings.condInsulin,
+    heartDrug => appStrings.condHeartDrug,
+    sedative => appStrings.condSedative,
+    allergySulfa => appStrings.condAllergySulfa,
+    allergyIodine => appStrings.condAllergyIodine,
+    allergyCodeineHypnotic => appStrings.condAllergyCodeineHypnotic,
+    allergySevere => appStrings.condAllergySevere,
+    underTreatment => appStrings.condUnderTreatment,
+    seriousIllness => appStrings.condSeriousIllness,
+    possiblePregnancy => appStrings.condPossiblePregnancy,
+    reviewWithDoctor => appStrings.condReviewWithDoctor,
+  };
 
   /// Only an answer, a medicine, or an allergy raises it; the doctor never ticks it.
   bool get derivedOnly => group == MedicalGroup.derived;
@@ -163,14 +251,20 @@ enum MedicalCondition {
 
 /// An arrival's status (D27). Changing back to [booked] undoes a change.
 enum ArrivalStatus {
-  booked('BOOKED', 'محجوز'),
-  arrived('ARRIVED', 'وصل'),
-  cancelled('CANCELLED', 'ملغى'),
-  noShow('NO_SHOW', 'لم يحضر');
+  booked('BOOKED'),
+  arrived('ARRIVED'),
+  cancelled('CANCELLED'),
+  noShow('NO_SHOW');
 
-  const ArrivalStatus(this.wire, this.label);
+  const ArrivalStatus(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    booked => appStrings.arrivalStatusBooked,
+    arrived => appStrings.arrivalStatusArrived,
+    cancelled => appStrings.arrivalStatusCancelled,
+    noShow => appStrings.arrivalStatusNoShow,
+  };
 
   static ArrivalStatus? parse(Object? value) {
     for (final status in values) {
@@ -194,20 +288,32 @@ enum ArrivalStatus {
 /// The common visit reasons: the first suggestions of the booking form, and the codes the assistant
 /// answers with. An appointment itself holds free text (D69).
 enum AppointmentReason {
-  checkup('CHECKUP', 'فحص'),
-  cleaning('CLEANING', 'تنظيف'),
-  filling('FILLING', 'حشوة'),
-  extraction('EXTRACTION', 'خلع'),
-  rootCanal('ROOT_CANAL', 'علاج عصب'),
-  prosthodontics('PROSTHODONTICS', 'تركيبات'),
-  orthodontics('ORTHODONTICS', 'تقويم'),
-  emergency('EMERGENCY', 'ألم طارئ'),
-  followUp('FOLLOW_UP', 'متابعة'),
-  other('OTHER', 'أخرى');
+  checkup('CHECKUP'),
+  cleaning('CLEANING'),
+  filling('FILLING'),
+  extraction('EXTRACTION'),
+  rootCanal('ROOT_CANAL'),
+  prosthodontics('PROSTHODONTICS'),
+  orthodontics('ORTHODONTICS'),
+  emergency('EMERGENCY'),
+  followUp('FOLLOW_UP'),
+  other('OTHER');
 
-  const AppointmentReason(this.wire, this.label);
+  const AppointmentReason(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    checkup => appStrings.treatCheckup,
+    cleaning => appStrings.treatCleaning,
+    filling => appStrings.treatFilling,
+    extraction => appStrings.treatExtraction,
+    rootCanal => appStrings.treatRootCanal,
+    prosthodontics => appStrings.reasonProsthodontics,
+    orthodontics => appStrings.treatOrthodontics,
+    emergency => appStrings.reasonEmergency,
+    followUp => appStrings.reasonFollowUp,
+    other => appStrings.codeOther,
+  };
 
   static AppointmentReason? parse(Object? value) {
     for (final reason in values) {
@@ -223,28 +329,41 @@ enum AppointmentReason {
   /// What a clinic that has booked nothing yet is offered.
   static List<String> get suggestions => [
     for (final reason in values) if (reason != other) reason.label,
-    'تبييض', 'زراعة',
+    appStrings.reasonWhitening, appStrings.reasonImplant,
   ];
 }
 
-/// Common procedures the visit form offers as one-tap choices (D29). The visit stores the Arabic
+/// Common procedures the visit form offers as one-tap choices (D29). The visit stores the
 /// label as its description; the assistant fills the form with the codes.
 enum VisitProcedure {
-  checkup('CHECKUP', 'فحص'),
-  cleaning('CLEANING', 'تنظيف'),
-  filling('FILLING', 'حشوة'),
-  rootCanal('ROOT_CANAL', 'علاج عصب'),
-  extraction('EXTRACTION', 'خلع'),
-  crown('CROWN', 'تاج'),
-  bridge('BRIDGE', 'جسر'),
-  denture('DENTURE', 'طقم'),
-  orthodontics('ORTHODONTICS', 'تقويم'),
-  xray('XRAY', 'أشعة'),
-  consultation('CONSULTATION', 'استشارة');
+  checkup('CHECKUP'),
+  cleaning('CLEANING'),
+  filling('FILLING'),
+  rootCanal('ROOT_CANAL'),
+  extraction('EXTRACTION'),
+  crown('CROWN'),
+  bridge('BRIDGE'),
+  denture('DENTURE'),
+  orthodontics('ORTHODONTICS'),
+  xray('XRAY'),
+  consultation('CONSULTATION');
 
-  const VisitProcedure(this.wire, this.label);
+  const VisitProcedure(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    checkup => appStrings.treatCheckup,
+    cleaning => appStrings.treatCleaning,
+    filling => appStrings.treatFilling,
+    rootCanal => appStrings.treatRootCanal,
+    extraction => appStrings.treatExtraction,
+    crown => appStrings.treatCrown,
+    bridge => appStrings.treatBridge,
+    denture => appStrings.procDenture,
+    orthodontics => appStrings.treatOrthodontics,
+    xray => appStrings.procXray,
+    consultation => appStrings.procConsultation,
+  };
 
   static VisitProcedure? parse(Object? value) {
     for (final procedure in values) {
@@ -260,7 +379,7 @@ abstract final class Fdi {
 
   /// Western or Arabic-Indic digits, as typed or said.
   static String? parse(String value) {
-    final digits = value.trim().replaceAllMapped(RegExp('[٠-٩]'),
+    final digits = value.trim().replaceAllMapped(RegExp('[٠-٩]'), // i18n-ignore: digit normalization
         (match) => '${match[0]!.codeUnitAt(0) - 0x660}');
     return _code.hasMatch(digits) ? digits : null;
   }
@@ -289,36 +408,60 @@ abstract final class Fdi {
 
   /// «أعلى يمين المريض» and the like, for a quadrant number.
   static String quadrantLabel(int quadrant) => switch (quadrant % 4) {
-    1 => 'أعلى يمين المريض',
-    2 => 'أعلى يسار المريض',
-    3 => 'أسفل يسار المريض',
-    _ => 'أسفل يمين المريض',
+    1 => appStrings.quadrantUpperRight,
+    2 => appStrings.quadrantUpperLeft,
+    3 => appStrings.quadrantLowerLeft,
+    _ => appStrings.quadrantLowerRight,
   };
 }
 
 /// What the examination found on one tooth (D83, C1). The states are a proposal for the two dentists to
 /// review; a test compares codes and the needs-treatment flags with openapi.yaml.
 enum ToothState {
-  sound('SOUND', 'سليم', 'سليم'),
-  caries('CARIES', 'نخر', 'نخور', needsTreatment: true),
-  filled('FILLED', 'محشو', 'محشو'),
-  rootCanal('ROOT_CANAL', 'معالجة جذور', 'معالجة جذور'),
-  crown('CROWN', 'تاج', 'تيجان'),
-  bridge('BRIDGE', 'جسر', 'جسور'),
-  implant('IMPLANT', 'زرعة', 'زرعات'),
-  missing('MISSING', 'مفقود', 'مفقود'),
-  extractionNeeded('EXTRACTION_NEEDED', 'يحتاج قلع', 'يحتاج قلع', needsTreatment: true),
-  fractured('FRACTURED', 'مكسور', 'مكسور', needsTreatment: true),
-  impacted('IMPACTED', 'مطمور', 'مطمور');
+  sound('SOUND'),
+  caries('CARIES', needsTreatment: true),
+  filled('FILLED'),
+  rootCanal('ROOT_CANAL'),
+  crown('CROWN'),
+  bridge('BRIDGE'),
+  implant('IMPLANT'),
+  missing('MISSING'),
+  extractionNeeded('EXTRACTION_NEEDED', needsTreatment: true),
+  fractured('FRACTURED', needsTreatment: true),
+  impacted('IMPACTED');
 
-  const ToothState(this.wire, this.label, this.plural, {this.needsTreatment = false});
+  const ToothState(this.wire, {this.needsTreatment = false});
   final String wire;
 
   /// For one tooth, and in the chips.
-  final String label;
+  String get label => switch (this) {
+    sound => appStrings.toothStateSound,
+    caries => appStrings.toothStateCaries,
+    filled => appStrings.toothStateFilled,
+    rootCanal => appStrings.toothStateRootCanal,
+    crown => appStrings.treatCrown,
+    bridge => appStrings.treatBridge,
+    implant => appStrings.toothStateImplant,
+    missing => appStrings.toothStateMissing,
+    extractionNeeded => appStrings.toothStateExtractionNeeded,
+    fractured => appStrings.toothStateFractured,
+    impacted => appStrings.toothStateImpacted,
+  };
 
   /// After a count of two or more in the summary: «٣ نخور», «٢ محشو».
-  final String plural;
+  String get plural => switch (this) {
+    sound => appStrings.toothPluralSound,
+    caries => appStrings.toothPluralCaries,
+    filled => appStrings.toothPluralFilled,
+    rootCanal => appStrings.toothPluralRootCanal,
+    crown => appStrings.toothPluralCrown,
+    bridge => appStrings.toothPluralBridge,
+    implant => appStrings.toothPluralImplant,
+    missing => appStrings.toothPluralMissing,
+    extractionNeeded => appStrings.toothPluralExtractionNeeded,
+    fractured => appStrings.toothPluralFractured,
+    impacted => appStrings.toothPluralImpacted,
+  };
 
   /// The chart highlights these as work still to do.
   final bool needsTreatment;
@@ -337,16 +480,23 @@ enum ToothState {
 /// The five faces of a tooth. For a front tooth [occlusal] is the incisal edge, [buccal] the labial face,
 /// and [lingual] the palatal face. The Arabic terms are a proposal for the dentists to review.
 enum ToothSurface {
-  mesial('MESIAL', 'M', 'إنسي'),
-  distal('DISTAL', 'D', 'وحشي'),
-  occlusal('OCCLUSAL', 'O', 'إطباقي أو قاطع'),
-  buccal('BUCCAL', 'B', 'دهليزي أو شفوي'),
-  lingual('LINGUAL', 'L', 'لساني أو حنكي');
+  mesial('MESIAL', 'M'),
+  distal('DISTAL', 'D'),
+  occlusal('OCCLUSAL', 'O'),
+  buccal('BUCCAL', 'B'),
+  lingual('LINGUAL', 'L');
 
-  const ToothSurface(this.wire, this.letter, this.label);
+  const ToothSurface(this.wire, this.letter);
   final String wire;
   final String letter;
-  final String label;
+
+  String get label => switch (this) {
+    mesial => appStrings.surfaceMesial,
+    distal => appStrings.surfaceDistal,
+    occlusal => appStrings.surfaceOcclusal,
+    buccal => appStrings.surfaceBuccal,
+    lingual => appStrings.surfaceLingual,
+  };
 
   static ToothSurface? parse(Object? value) {
     for (final surface in values) {
@@ -364,13 +514,21 @@ enum ToothSurface {
 
 /// Syrian pound or US dollar (D28). Each has its own balance; the app never converts.
 enum Currency {
-  syp('SYP', 'ل.س', 'ليرة سورية'),
-  usd('USD', r'$', 'دولار');
+  syp('SYP'),
+  usd('USD');
 
-  const Currency(this.wire, this.symbol, this.label);
+  const Currency(this.wire);
   final String wire;
-  final String symbol;
-  final String label;
+
+  String get symbol => switch (this) {
+    syp => appStrings.currencySypSymbol,
+    usd => r'$',
+  };
+
+  String get label => switch (this) {
+    syp => appStrings.currencySypName,
+    usd => appStrings.currencyUsdName,
+  };
 
   static Currency? parse(Object? value) {
     for (final currency in values) {
@@ -381,15 +539,22 @@ enum Currency {
 }
 
 enum PaymentMethod {
-  cash('CASH', 'نقدًا'),
-  card('CARD', 'بطاقة'),
-  transfer('TRANSFER', 'حوالة'),
-  wallet('WALLET', 'محفظة إلكترونية'),
-  other('OTHER', 'أخرى');
+  cash('CASH'),
+  card('CARD'),
+  transfer('TRANSFER'),
+  wallet('WALLET'),
+  other('OTHER');
 
-  const PaymentMethod(this.wire, this.label);
+  const PaymentMethod(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    cash => appStrings.payMethodCash,
+    card => appStrings.payMethodCard,
+    transfer => appStrings.payMethodTransfer,
+    wallet => appStrings.payMethodWallet,
+    other => appStrings.codeOther,
+  };
 
   static PaymentMethod? parse(Object? value) {
     for (final method in values) {

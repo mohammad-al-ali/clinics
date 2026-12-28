@@ -33,8 +33,8 @@ String diagnosisNumberText(num value) => value == value.roundToDouble() ? '${val
 /// A number typed with Western or Arabic-Indic digits and either decimal separator; null when it is not a plain number.
 num? parseDiagnosisNumber(String raw) {
   final text = raw.trim()
-      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
-      .replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '.');
+      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit parsing
+      .replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '.'); // i18n-ignore: decimal separators
   if (!RegExp(r'^-?\d+(\.\d+)?$').hasMatch(text)) return null;
   return num.tryParse(text);
 }
@@ -457,7 +457,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8), child: Text.rich(
         TextSpan(text: field.label, children: [if (field.required) TextSpan(text: ' *', style: TextStyle(color: g.danger))]),
-        semanticsLabel: field.required ? '${field.label}، ${strings.diagRequiredWord}' : field.label,
+        semanticsLabel: field.required ? '${field.label}${strings.listSeparator}${strings.diagRequiredWord}' : field.label,
         style: TextStyle(color: g.ink2, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.4),
       )),
       switch (field.type) {

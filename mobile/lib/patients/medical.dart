@@ -10,6 +10,7 @@ import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
 import '../main.dart' show clinicDataRevision;
 import '../pickers.dart' show FieldHint;
 import '../theme.dart';
@@ -48,7 +49,7 @@ class _Chip extends StatelessWidget {
     final high = level == AlertLevel.high;
     final tone = context.glass.tone(high ? GlassTone.danger : GlassTone.warn);
     return Semantics(
-      label: '${high ? 'تنبيه طبي عالٍ' : 'تنبيه طبي'}: $text',
+      label: high ? context.strings.medicalAlertHighLabel(text) : context.strings.medicalAlertLabel(text),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(999),
@@ -329,8 +330,8 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
   Future<void> applyDraft(AssistantDraft draft) async {
     final said = MedicalCondition.parseAll(draft.fields[AssistantField.conditions]);
     final changes = [
-      offerText(suggestions, draft, AssistantField.medications, 'الأدوية', medications),
-      offerText(suggestions, draft, AssistantField.details, 'التفاصيل', details),
+      offerText(suggestions, draft, AssistantField.medications, appStrings.rxMedicinesTitle, medications),
+      offerText(suggestions, draft, AssistantField.details, appStrings.medicalDetailsField, details),
     ].whereType<FieldChange>().toList();
     setState(() {
       if (said.isNotEmpty) {
@@ -550,17 +551,17 @@ class _MedicalCardState extends State<MedicalCard> {
               style: TextStyle(color: g.ink2)),
           if (history.allergyNames.isNotEmpty) Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(strings.allergiesLine(history.allergyNames.join('، ')),
+            child: Text(strings.allergiesLine(history.allergyNames.join(strings.listSeparator)),
                 style: TextStyle(color: g.tone(GlassTone.danger).foreground, fontWeight: FontWeight.w700)),
           ),
           if (history.otherConditions.isNotEmpty) Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(strings.diseasesLine(history.otherConditions.join('، ')), style: TextStyle(color: g.ink)),
+            child: Text(strings.diseasesLine(history.otherConditions.join(strings.listSeparator)), style: TextStyle(color: g.ink)),
           ),
           if (history.conditions.any((condition) => condition.level == AlertLevel.record)) Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(strings.alsoRecorded(history.conditions.where((condition) => condition.level == AlertLevel.record)
-                .map((condition) => condition.label).join('، ')), style: TextStyle(color: g.ink2)),
+                .map((condition) => condition.label).join(strings.listSeparator)), style: TextStyle(color: g.ink2)),
           ),
           if (history.medications != null) Padding(
             padding: const EdgeInsets.only(top: 8),

@@ -81,7 +81,9 @@ class _PatientSearchState extends State<PatientSearch> {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final title = widget.pick ? 'اختيار مريض' : widget.asTab ? 'المرضى' : 'بحث عن مريض';
+    final strings = context.strings;
+    final title = widget.pick ? strings.searchPickPatient
+        : widget.asTab ? strings.tabPatients : strings.searchPatient;
     return AssistantScope(
     screen: AssistantScreen.patientSearch,
     filledFields: () => {if (queryField.text.trim().isNotEmpty) AssistantField.query},
@@ -107,7 +109,7 @@ class _PatientSearchState extends State<PatientSearch> {
             focusNode: focus,
             maxLength: 100,
             style: const TextStyle(fontSize: 17),
-            decoration: InputDecoration(labelText: 'اسم المريض أو رقم الهاتف', counterText: '',
+            decoration: InputDecoration(labelText: strings.searchFieldLabel, counterText: '',
               prefixIcon: Icon(Icons.search_rounded, color: g.brandStrong),
               // The card around the field is its outline, so the label stays inside it.
               filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
@@ -126,7 +128,7 @@ class _PatientSearchState extends State<PatientSearch> {
         children: [
         if (!widget.pick) ...[
           const SizedBox(height: 14),
-          PillButton('إضافة مريض جديد', icon: Icons.person_add_alt_1_rounded, height: 50, onTap: () async {
+          PillButton(strings.searchAddPatient, icon: Icons.person_add_alt_1_rounded, height: 50, onTap: () async {
             await open<void>(context, PatientCreatePage(store: widget.store));
             if (mounted) setState(load);
           }),
@@ -135,12 +137,12 @@ class _PatientSearchState extends State<PatientSearch> {
         FutureBuilder<List<Patient>>(future: results, builder: (context, snapshot) {
           if (typing || snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           if (snapshot.hasError) return Column(children: [
-            const Text('تعذّر البحث عن المرضى.'),
-            TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+            Text(strings.searchFailed),
+            TextButton(onPressed: () => setState(load), child: Text(strings.retry)),
           ]);
           final rows = snapshot.data!;
           final typed = query.trim();
-          final looksLikePhone = RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(typed);
+          final looksLikePhone = RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(typed); // i18n-ignore: phone pattern
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (rows.isEmpty) Container(
               decoration: floating(g),
@@ -148,7 +150,7 @@ class _PatientSearchState extends State<PatientSearch> {
               child: Column(children: [
                 Icon(Icons.person_search_rounded, color: IconTint.sky.color, size: 40),
                 const SizedBox(height: 10),
-                Text(typed.isEmpty ? 'لا يوجد مرضى بعد.' : 'لم نجد مريضًا بهذا الاسم أو الرقم.',
+                Text(typed.isEmpty ? strings.searchNoPatients : strings.searchNoMatch,
                     textAlign: TextAlign.center, style: TextStyle(color: g.ink2, fontSize: 16)),
                 // Offer to add whoever the doctor was looking for, with what they typed.
                 if (!widget.pick && typed.isNotEmpty) Padding(
@@ -156,7 +158,7 @@ class _PatientSearchState extends State<PatientSearch> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: pillFill(g), elevation: 0),
                     icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: Text('إضافة «$typed» كمريض جديد'),
+                    label: Text(strings.searchAddAsNew(typed)),
                     onPressed: () async {
                       await open<void>(context, PatientCreatePage(store: widget.store,
                           initialName: looksLikePhone ? '' : typed, initialPhone: looksLikePhone ? typed : ''));
@@ -179,9 +181,9 @@ class _PatientSearchState extends State<PatientSearch> {
             ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               TextButton(onPressed: page == 0 ? null : () => setState(() { page--; load(); }),
-                child: const Text('السابق')),
+                child: Text(strings.searchPrevious)),
               TextButton(onPressed: rows.length < 20 ? null : () => setState(() { page++; load(); }),
-                child: const Text('التالي')),
+                child: Text(strings.diagNext)),
             ]),
           ]);
         }),

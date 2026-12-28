@@ -1,4 +1,5 @@
 import 'codes.dart';
+import 'l10n/app_strings.dart';
 
 // Prescriptions (C4): what a doctor writes for a patient, never edited, cancelled with a reason. The shapes follow
 // `backend/openapi.yaml` (Prescription, PrescriptionLine, PrescriptionWarning); nothing here depends on the order of a
@@ -30,15 +31,21 @@ enum PrescriptionStatus {
 
 /// What the patient's reaction was, as the medical history records it. The words are the dentists' to review.
 enum AllergyReaction {
-  rash('RASH', 'طفح جلدي'),
-  swelling('SWELLING', 'تورم'),
-  breathing('BREATHING_DIFFICULTY', 'ضيق نفس'),
-  anaphylaxis('ANAPHYLAXIS', 'صدمة تحسسية'),
-  other('OTHER', 'تفاعل آخر');
+  rash('RASH'),
+  swelling('SWELLING'),
+  breathing('BREATHING_DIFFICULTY'),
+  anaphylaxis('ANAPHYLAXIS'),
+  other('OTHER');
 
-  const AllergyReaction(this.wire, this.label);
+  const AllergyReaction(this.wire);
   final String wire;
-  final String label;
+  String get label => switch (this) {
+    rash => appStrings.allergyReactionRash,
+    swelling => appStrings.allergyReactionSwelling,
+    breathing => appStrings.allergyReactionBreathing,
+    anaphylaxis => appStrings.allergyReactionAnaphylaxis,
+    other => appStrings.allergyReactionOther,
+  };
 
   static AllergyReaction? parse(Object? value) {
     for (final reaction in values) {
@@ -49,13 +56,17 @@ enum AllergyReaction {
 }
 
 enum AllergySeverity {
-  mild('MILD', 'خفيفة'),
-  moderate('MODERATE', 'متوسطة'),
-  severe('SEVERE', 'شديدة');
+  mild('MILD'),
+  moderate('MODERATE'),
+  severe('SEVERE');
 
-  const AllergySeverity(this.wire, this.label);
+  const AllergySeverity(this.wire);
   final String wire;
-  final String label;
+  String get label => switch (this) {
+    mild => appStrings.allergySeverityMild,
+    moderate => appStrings.allergySeverityModerate,
+    severe => appStrings.allergySeveritySevere,
+  };
 
   static AllergySeverity? parse(Object? value) {
     for (final severity in values) {
@@ -92,11 +103,11 @@ class PrescriptionAllergy {
   final String? note;
 
   /// «حساسية البنسلين»; a class this client does not know is still an allergy.
-  String get label => MedicalCondition.parse(code)?.label ?? 'حساسية مسجّلة';
+  String get label => MedicalCondition.parse(code)?.label ?? appStrings.allergyRecordedUnknown;
 
   /// «حساسية البنسلين (شديدة، طفح جلدي): ملاحظة».
   String get text {
-    final details = [?severity?.label, ?reaction?.label].join('، ');
+    final details = [?severity?.label, ?reaction?.label].join(appStrings.listSeparator);
     return '$label${details.isEmpty ? '' : ' ($details)'}${note == null ? '' : ': $note'}';
   }
 }
@@ -231,15 +242,18 @@ bool prescriptionFits(List<PrescriptionLine> lines, String? note) {
 /// A medicine name or an allergy term without the spelling differences people type: case, Arabic diacritics, hamza
 /// forms, taa marbuta, final yaa, Arabic-Indic digits, and runs of spaces.
 String foldMedicine(String value) => value.trim().toLowerCase()
+    // i18n-ignore-start: Arabic letter and digit folding for matching
     .replaceAll(RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
     .replaceAll(RegExp('[أإآٱ]'), 'ا')
     .replaceAll('ة', 'ه')
     .replaceAll('ى', 'ي')
     .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
     .replaceAllMapped(RegExp('[۰-۹]'), (match) => '${match[0]!.codeUnitAt(0) - 0x6f0}')
+    // i18n-ignore-end
     .replaceAll(RegExp(r'\s+'), ' ');
 
 /// The one substance an allergy class itself names; the others have none.
+// i18n-ignore-start: keywords matched against medicine names
 const _substances = <String, List<String>>{
   'ALLERGY_PENICILLIN': ['penicillin', 'بنسلين', 'بنيسلين'],
   'ALLERGY_SULFA': ['sulfa', 'سلفا'],
@@ -247,6 +261,7 @@ const _substances = <String, List<String>>{
   'ALLERGY_LATEX': ['latex', 'لاتكس'],
   'ALLERGY_CODEINE_HYPNOTIC': ['codeine', 'كوديين'],
 };
+// i18n-ignore-end
 
 bool _enoughLetters(String text) => RegExp(r'\p{L}', unicode: true).allMatches(text).length >= 3;
 
@@ -261,7 +276,7 @@ List<PrescriptionWarning> matchAllergies(List<PrescriptionLine> lines, Iterable<
     if (!_enoughLetters(name)) continue;
     for (final allergy in allergies) {
       final terms = <String>{
-        if (allergy.note case final note?) ...[foldMedicine(note), ...note.split(RegExp(r'[,،;؛/+]')).map(foldMedicine)],
+        if (allergy.note case final note?) ...[foldMedicine(note), ...note.split(RegExp(r'[,،;؛/+]')).map(foldMedicine)], // i18n-ignore: separators in stored notes
         for (final substance in _substances[allergy.code] ?? const <String>[]) foldMedicine(substance),
       };
       if (terms.any((term) => _enoughLetters(term) && (name.contains(term) || term.contains(name)))) {

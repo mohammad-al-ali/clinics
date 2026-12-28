@@ -136,7 +136,7 @@ class _PrescriptionsCardState extends State<PrescriptionsCard> {
           Text('${fullDate(item.issuedAt)} · ${displayTime(context, item.issuedAt)}',
               style: TextStyle(color: g.ink2, fontSize: 14, height: 1.4)),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(
-              '${names.join('، ')}${rest > 0 ? ' ${strings.rxMoreNames(arabicDigits(rest))}' : ''}',
+              '${names.join(strings.listSeparator)}${rest > 0 ? ' ${strings.rxMoreNames(arabicDigits(rest))}' : ''}',
               maxLines: 2, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: g.ink, fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.4))),
           Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, runSpacing: 6,

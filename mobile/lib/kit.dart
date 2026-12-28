@@ -6,7 +6,7 @@ import 'brand_mark.dart';
 
 import 'clinic.dart';
 import 'floating.dart';
-import 'l10n/strings.dart';
+import 'l10n/app_strings.dart';
 import 'theme.dart';
 
 // The pieces that make up a screen of the approved design (D65): the brand header with the account
@@ -134,9 +134,9 @@ class HeaderButton extends StatelessWidget {
 String initialsOf(String name) {
   final words = [for (final word in name.trim().split(RegExp(r'\s+')))
     if (word.isNotEmpty && !word.endsWith('.')) word];
-  if (words.isEmpty) return '؟';
+  if (words.isEmpty) return appStrings.unknownInitial;
   String first(String word) =>
-      (word.startsWith('ال') && word.characters.length > 3 ? word.characters.skip(2) : word.characters).first;
+      (word.startsWith('ال') && word.characters.length > 3 ? word.characters.skip(2) : word.characters).first; // i18n-ignore: article stripped from a name
   // The space keeps Arabic letters from joining.
   return words.length == 1 ? first(words.first) : '${first(words.first)} ${first(words.last)}';
 }
