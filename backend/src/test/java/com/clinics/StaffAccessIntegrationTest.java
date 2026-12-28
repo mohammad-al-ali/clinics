@@ -202,6 +202,12 @@ class StaffAccessIntegrationTest {
                 .param("identifier", f.caller().identifier()).param("password", f.caller().password())));
         matrix.put("POST /api/auth/logout", new Operation(204, EVERYONE,
                 f -> post("/api/auth/logout").session(login(f.caller())).with(csrf())));
+        // Remembering a device and coming back on it (D106): no cookie is sent here, so nobody comes back.
+        matrix.put("POST /api/auth/remember", new Operation(204, EVERYONE,
+                f -> write(post("/api/auth/remember"), f, Map.of("idleMinutes", 15))));
+        matrix.put("DELETE /api/auth/remember", new Operation(204, EVERYONE,
+                f -> delete("/api/auth/remember").session(f.caller().session()).with(csrf())));
+        matrix.put("POST /api/auth/resume", new Operation(401, EVERYONE, f -> post("/api/auth/resume").with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
         // Everyone's own display name, sent as it already is so the rest of the matrix sees the same people. The clinic's
         // name, which only the clinic's doctor changes, is in OwnProfileIntegrationTest.
