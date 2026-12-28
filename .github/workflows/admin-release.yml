@@ -1,7 +1,9 @@
 # The owner's administration app (admin/, D79): checks, then a signed arm64 release APK as a private artifact of the run.
 #
 # - Runs on every push that touches the admin app or the shared UI package, and can be started by hand.
-# - The APK is only for the owner. It is never published: he downloads it from the run's page (repository access needed).
+# - The APK is only for the owner (D79). It is not on the public download page: a run on main puts it on the pilot server
+#   at a private address, /download/<ADMIN_DOWNLOAD_KEY>/mina-admin.apk, which stays the same for every version (D105).
+#   The key is a repository secret, so it is in no file of this public repository.
 # - Signed with the admin app's own key, separate from the doctors' app. The four ADMIN_ANDROID_* secrets are created by
 #   scripts/New-AndroidKeystore.ps1 -App admin; without them the job stops and says so.
 # - The server address is baked in at build time: repository variable ADMIN_API_BASE (https://host), or else the pilot
@@ -171,3 +173,68 @@ jobs:
           path: admin/build/symbols/
           retention-days: 30
           if-no-files-found: error
+
+  publish:
+    name: Publish to the private address
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: pilot
+    concurrency:
+      group: deploy-pilot
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      PILOT_HOST: ${{ vars.PILOT_HOST }}
+      ADMIN_DOWNLOAD_KEY: ${{ secrets.ADMIN_DOWNLOAD_KEY }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clinics-admin-apk
+          path: site
+
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          for name in DEPLOY_HOST PILOT_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS ADMIN_DOWNLOAD_KEY; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "$name is not set. See deploy/pilot/README.md, section Pipeline." >&2
+              exit 1
+            fi
+          done
+          printf '%s' "$ADMIN_DOWNLOAD_KEY" | grep -Eqx '[0-9a-f]{32}' || { echo "ADMIN_DOWNLOAD_KEY must be 32 hex characters." >&2; exit 1; }
+          umask 077
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+
+      - name: Upload and switch
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          apk="$(ls site/clinics-admin-*.apk)"
+          ssh "${ssh_options[@]}" "$target" 'rm -rf ~/releases/admin && mkdir -p ~/releases/admin'
+          scp "${ssh_options[@]}" "$apk" "$target:releases/admin/mina-admin.apk"
+          ssh "${ssh_options[@]}" "$target" "bash -s -- $ADMIN_DOWNLOAD_KEY" <<'REMOTE'
+          set -euo pipefail
+          dest=~/clinics/download/"$1"
+          mkdir -p "$dest"
+          # Renamed into place, so a download in progress never sees half a file.
+          install -m 644 ~/releases/admin/mina-admin.apk "$dest/.mina-admin.apk.new"
+          mv -f "$dest/.mina-admin.apk.new" "$dest/mina-admin.apk"
+          rm -rf ~/releases/admin
+          REMOTE
+
+      - name: Check the private address from outside
+        run: |
+          set -euo pipefail
+          url="https://$PILOT_HOST/download/$ADMIN_DOWNLOAD_KEY/mina-admin.apk"
+          curl -fsS --max-time 300 --output "$RUNNER_TEMP/public.apk" "$url"
+          cmp "$RUNNER_TEMP/public.apk" "$(ls site/clinics-admin-*.apk)"
+          curl -sI --max-time 20 "$url" | tr -d '\r' | grep -i '^content-type:'

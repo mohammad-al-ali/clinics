@@ -69,4 +69,5 @@ repository can download it.
 - **Updates:** the app has no in-app update check (and no `version.json`): there is one user and no public host for
   it. To update, download the newer APK from GitHub and install it over the old one.
 - **To get the APK on the phone:** `gh run download <run id> --name clinics-admin-apk`, or the run's page in a
-  browser signed in to GitHub; compare the file with its `.sha256` before installing.
+  browser signed in to GitHub; compare the file with its `.sha256` before installing. A run on main also publishes it
+  at the private address `https://<PILOT_HOST>/download/<ADMIN_DOWNLOAD_KEY>/mina-admin.apk`, the same for every version (D105).
