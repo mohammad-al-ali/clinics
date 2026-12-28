@@ -127,6 +127,11 @@ final class RouteTable {
         // The new name keeps the mark, so the lists that show the staff still show the clinic's own words.
         routes.add(account("PATCH", "/api/auth/me", OWN_ACCOUNT, 200, null,
                 (w, a) -> () -> w.json(patch("/api/auth/me"), Map.of("name", MARK + " renamed"))));
+        // Remembering a device and coming back on it (D106); without the cookie nobody comes back.
+        routes.add(account("POST", "/api/auth/remember", PERSON, 204, null,
+                (w, a) -> () -> w.json(post("/api/auth/remember"), Map.of("idleMinutes", 15))));
+        routes.add(open("DELETE", "/api/auth/remember", PERSON, 204, (w, a) -> () -> RouteTable.request("DELETE", "/api/auth/remember")));
+        routes.add(open("POST", "/api/auth/resume", PERSON, 401, (w, a) -> () -> post("/api/auth/resume")));
         // A wrong current password, so the accounts of the test keep their PINs.
         routes.add(account("POST", "/api/auth/password", OWN_ACCOUNT, 400, "INVALID_CURRENT_PASSWORD",
                 (w, a) -> () -> w.json(post("/api/auth/password"),

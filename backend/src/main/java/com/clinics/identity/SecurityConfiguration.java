@@ -104,7 +104,8 @@ public class SecurityConfiguration {
     SecurityFilterChain security(HttpSecurity http, ClinicContext clinics, SessionStamp stamps, LoginThrottle throttle,
                                  AuditService audit, SecurityProperties security,
                                  RegistrationProperties registration, LicenseService licenses,
-                                 BuildReports buildReports, PlatformSettings platform) throws Exception {
+                                 BuildReports buildReports, PlatformSettings platform,
+                                 RememberedLogins remembered) throws Exception {
         http.headers(headers -> headers
                     // On every response. Strict-Transport-Security is written by Spring Security only when
                     // the request is secure, which behind a proxy comes from X-Forwarded-Proto.
@@ -120,6 +121,9 @@ public class SecurityConfiguration {
                             "/assets/**", "/canvaskit/**", "/icons/**", "/manifest.json", "/favicon.png",
                             "/version.json").permitAll()
                     .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/health", "/error").permitAll()
+                    // A remembered device comes back, or forgets itself, without a session (D106).
+                    .requestMatchers(HttpMethod.POST, "/api/auth/resume").permitAll()
+                    .requestMatchers(HttpMethod.DELETE, "/api/auth/remember").permitAll()
                     // /api/app/legal: the terms and the privacy policy, read before an account exists (D103).
                     .requestMatchers(HttpMethod.GET, "/api/app/policy", "/api/app/legal").permitAll()
                     .requestMatchers("/api/statistics/**").access(anyOf(clinics, STATISTICS_READ))
@@ -154,7 +158,7 @@ public class SecurityConfiguration {
                         .access(anyOf(clinics, PATIENTS_WRITE))
                     .requestMatchers("/api/patients", "/api/patients/*").access(anyOf(clinics, PATIENTS_READ, PATIENTS_WRITE))
                     .anyRequest().authenticated())
-                .addFilterBefore(new ActiveMembershipFilter(clinics, stamps), AuthorizationFilter.class)
+                .addFilterBefore(new ActiveMembershipFilter(clinics, stamps, remembered), AuthorizationFilter.class)
                 // The build the doctors' app says it is, kept per clinic for the owner's adoption count.
                 .addFilterAfter(new BuildReportFilter(clinics, buildReports), ActiveMembershipFilter.class)
                 // After the caller is known to be a current member: the clinic's licence (P2 of docs/PLATFORM_READINESS.md).
@@ -181,6 +185,7 @@ public class SecurityConfiguration {
                     }))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
                     .deleteCookies("JSESSIONID")
+                    .addLogoutHandler((req, res, auth) -> remembered.forget(RememberController.token(req)))
                     .logoutSuccessHandler((req, res, auth) -> {
                         if (auth != null) {
                             clinics.find(auth).ifPresent(actor ->

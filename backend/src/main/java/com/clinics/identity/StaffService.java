@@ -192,6 +192,9 @@ public class StaffService {
             jdbc.sql("UPDATE clinic_memberships SET status = :status WHERE clinic_id = :clinic AND id = :id")
                     .param("status", change.active() ? "ACTIVE" : "DISABLED")
                     .param("clinic", actor.clinicId()).param("id", member.id()).update();
+            // A disabled member's remembered devices go too, so enabling them again later asks for the code (D106).
+            if (!change.active()) jdbc.sql("DELETE FROM remembered_logins WHERE account_id = :account")
+                    .param("account", member.accountId()).update();
             audit.record(actor, change.active() ? AuditService.Action.STAFF_ENABLED : AuditService.Action.STAFF_DISABLED,
                     member.id(), 0);
         }

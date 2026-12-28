@@ -228,6 +228,50 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /api/auth/remember:
+    post:
+      operationId: rememberDevice
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session. Remembers this device (D106): sets the HttpOnly cookie
+        clinics_remember (SameSite=Strict, path /api/auth, at most 30 days) with which /api/auth/resume opens a new
+        session without the code, as long as the device was not left unused longer than idleMinutes and the password
+        is unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idleMinutes]
+              properties:
+                idleMinutes: {type: integer, enum: [15, 60, 43200]}
+      responses:
+        '204': {description: The device is remembered.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: forgetDevice
+      tags: [Identity]
+      security: []
+      description: Requires CSRF and no session. Forgets this device and clears its cookie; also done by signing out.
+      responses:
+        '204': {description: The device is forgotten.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/resume:
+    post:
+      operationId: resumeSession
+      tags: [Identity]
+      security: []
+      description: >-
+        Requires CSRF and the clinics_remember cookie. Opens a new session for a remembered device (D106). Every
+        refusal is the same 401 and clears the cookie. Records LOGIN.
+      responses:
+        '204': {description: A new session is open; fetch a new CSRF token.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/auth/password:
     post:
       operationId: changeOwnPassword

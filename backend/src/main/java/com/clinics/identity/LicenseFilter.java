@@ -38,7 +38,7 @@ final class LicenseFilter extends OncePerRequestFilter {
      */
     static final java.util.Set<String> OPEN = java.util.Set.of("/api/health", "/api/auth/csrf", "/api/auth/register",
             "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/license/activate", "/api/auth/password",
-            "/api/auth/photo", "/api/app/policy", "/api/app/legal", "/api/legal/pending", "/api/legal/acceptances");
+            "/api/auth/photo", "/api/auth/remember", "/api/auth/resume", "/api/app/policy", "/api/app/legal", "/api/legal/pending", "/api/legal/acceptances");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
