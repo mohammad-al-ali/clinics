@@ -14,6 +14,7 @@ import 'money.dart';
 import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// The currency used last, offered first next time (D28). Kept for the session only.
 Currency lastCurrency = Currency.syp;
@@ -33,7 +34,7 @@ Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Pa
       : await open<LedgerEntry>(context, page);
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+  Notices.of(context).showSnackBar(SnackBar(
       content: Text(refund ? context.strings.refundAdded
           : charge ? context.strings.chargeAdded : context.strings.paymentAdded)));
   return saved;
@@ -396,7 +397,7 @@ class _AccountCardState extends State<AccountCard> {
     final text = reason.text;
     reason.dispose();
     if (confirm != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final strings = context.strings;
     try {
       await widget.store.reverseEntry(widget.patient.id, entry.id, reason: text);

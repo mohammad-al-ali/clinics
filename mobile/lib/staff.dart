@@ -8,6 +8,7 @@ import 'kit.dart';
 import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 // Staff management (D55, D60 to D63): the clinic's doctor sees the team, adds a member with a name,
 // a phone number (her sign-in name) and an eight-digit PIN, chooses what she may do from ready
@@ -96,7 +97,7 @@ class _StaffPageState extends State<StaffPage> {
     }
   }
 
-  void _tell(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _tell(String message) => Notices.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   void _replace(StaffMember member) =>
       members = [for (final item in members!) item.id == member.id ? member : item];

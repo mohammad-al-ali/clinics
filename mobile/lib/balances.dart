@@ -10,6 +10,7 @@ import 'money.dart';
 import 'patients/profile.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Who owes the clinic and whom the clinic owes (D95): one total per currency and the patients behind it,
 /// largest first. A tap opens the patient's record, where a payment is recorded.
@@ -50,7 +51,7 @@ class _BalancesPageState extends State<BalancesPage> {
   }
 
   Future<void> _open(PatientBalance row) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final failed = context.strings.balancesLoadFailed;
     try {
       final patient = await widget.store.getPatient(row.patientId);

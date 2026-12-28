@@ -12,6 +12,7 @@ import '../prescriptions.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// Opens the new-prescription form: a dialog over the record on wide windows, a page on phones, as booking does. Returns
 /// the issued prescription, or null when the form was closed without issuing one.
@@ -25,7 +26,7 @@ Future<Prescription?> openPrescriptionForm(BuildContext context, ClinicStore sto
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 860), child: page)))
       : await open<Prescription>(context, page);
   if (saved == null || !context.mounted) return saved;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}'))));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}'))));
   return saved;
 }
 

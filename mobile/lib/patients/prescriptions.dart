@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'prescription_form.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// The tab «الوصفات» of the patient record (C4): the patient's prescriptions, newest first, and the way to write a
 /// new one for accounts that may issue them. A prototype for the owner's review (D59) on demo data.
@@ -235,7 +236,7 @@ class _PrescriptionSheetState extends State<PrescriptionSheet> {
 
   Future<void> cancel() async {
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final cancelled = await showDialog<Prescription>(context: context,
         builder: (_) => _CancelDialog(store: widget.store, patient: widget.patient, prescription: current));
     if (cancelled == null) return;

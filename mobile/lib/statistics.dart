@@ -11,6 +11,7 @@ import 'main.dart' show clinicNow;
 import 'money.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// The ranges the statistics screen offers. Weeks start on Saturday, as in the week strip.
 enum StatsPeriod {
@@ -78,7 +79,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
         initialDateRange: DateTimeRange(start: days.$1, end: days.$2));
     if (picked == null || !mounted) return;
     if (picked.duration.inDays >= 93) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.statsMaxRange)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.statsMaxRange)));
       return;
     }
     setState(() { period = StatsPeriod.custom; days = (picked.start, picked.end); activity = _load(); });

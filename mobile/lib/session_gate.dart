@@ -20,6 +20,7 @@ import 'pickers.dart';
 import 'pin_suggestion.dart';
 import 'theme.dart';
 import 'update.dart';
+import 'notices.dart';
 
 class SessionGate extends StatefulWidget {
   const SessionGate({super.key, required this.builder, this.api});
@@ -83,6 +84,7 @@ class _SessionGateState extends State<SessionGate> {
   void expire({bool signedOut = false}) {
     if (!mounted) return;
     AssistantHost.maybeOf(context)?.detach();
+    clinicHasPlan.value = false;
     Navigator.of(context).popUntil((route) => route.isFirst);
     // Several requests can fail together when a session ends; the later ones keep the reason.
     setState(() { expired = (expired || store != null) && !signedOut; store = null; loading = false; });
@@ -114,6 +116,7 @@ class _SessionGateState extends State<SessionGate> {
       final pending = await api.pendingLegal();
       if (!mounted) return;
       final found = ClinicLicense.of(clinic);
+      clinicHasPlan.value = found.status == 'ACTIVE';
       final signedIn = ApiClinicStore(api, clinic)..trialEndsAt = found.trialEndsAt;
       setState(() {
         store = signedIn; loading = false; expired = false; browsing = false;
@@ -137,7 +140,7 @@ class _SessionGateState extends State<SessionGate> {
       expire(signedOut: true);
     } on ApiFailure catch (failure) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(failure.message)));
     }
   }
 
@@ -322,7 +325,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
     final failed = context.strings.cannotOpenApp;
     final url = Uri.parse('https://wa.me/${number.replaceAll(RegExp('[^0-9]'), '')}');
     final opened = await (widget.open ?? (url) => launchUrl(url, mode: LaunchMode.externalApplication))(url);
-    if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failed)));
+    if (!opened && mounted) Notices.of(context).showSnackBar(SnackBar(content: Text(failed)));
   }
 
   @override
@@ -520,7 +523,7 @@ class _AuthFormState extends State<AuthForm> {
     final failedText = context.strings.cannotOpenApp;
     final opened = await launchUrl(Uri.parse('https://wa.me/${number.replaceAll(RegExp('[^0-9]'), '')}'),
         mode: LaunchMode.externalApplication);
-    if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failedText)));
+    if (!opened && mounted) Notices.of(context).showSnackBar(SnackBar(content: Text(failedText)));
   }
 
   void _forgotPin() => showDialog<void>(context: context, builder: (dialog) => AlertDialog(

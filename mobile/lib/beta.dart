@@ -26,7 +26,10 @@ String trialDaysText(Strings strings, int days) => switch (days) {
   _ => strings.trialDaysMany('$days'),
 };
 
-/// Tells a tester not to type a real patient's data. Nothing outside a beta build.
+/// Set from the licence: a clinic with a plan is no longer on trial (D106).
+final clinicHasPlan = ValueNotifier<bool>(false);
+
+/// Tells a tester not to type a real patient's data. Nothing outside a beta build, or once the clinic has a plan.
 class BetaWarning extends StatelessWidget {
   const BetaWarning({super.key, this.padding = EdgeInsets.zero});
 
@@ -34,8 +37,9 @@ class BetaWarning extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => !isBetaBuild ? const SizedBox.shrink() : Padding(padding: padding,
-      child: _Note(icon: Icons.warning_amber_rounded, text: context.strings.betaWarning, amber: true));
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(valueListenable: clinicHasPlan,
+      builder: (context, hasPlan, _) => !isBetaBuild || hasPlan ? const SizedBox.shrink() : Padding(padding: padding,
+          child: _Note(icon: Icons.warning_amber_rounded, text: context.strings.betaWarning, amber: true)));
 }
 
 /// The days left while the signed-in clinic's trial runs, and nothing otherwise. The device's clock is enough

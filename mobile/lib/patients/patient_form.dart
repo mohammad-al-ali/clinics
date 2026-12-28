@@ -19,6 +19,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
 import 'profile.dart';
+import '../notices.dart';
 
 /// Name and phone, as booking asks for a new patient. The full form below asks for more.
 class PatientFields extends StatelessWidget {
@@ -638,7 +639,7 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       clinicDataRevision.value++;
       if (!mounted) return;
       rememberLists();
-      final messenger = ScaffoldMessenger.of(context);
+      final messenger = Notices.of(context);
       // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(
           GlassPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));

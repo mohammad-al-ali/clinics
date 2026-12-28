@@ -11,6 +11,7 @@ import 'clinic.dart';
 import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
 import 'kit.dart';
 import 'l10n/strings.dart';
+import 'notices.dart';
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
 import 'patients/profile.dart';
@@ -108,7 +109,7 @@ class _ClinicsAppState extends State<ClinicsApp> {
       scaffoldMessengerKey: assistant.messengerKey,
       navigatorObservers: [assistant.observer],
       builder: (context, child) => UpdateGate(service: widget.updates,
-          child: AssistantHost(assistant: assistant, child: child!)),
+          child: NoticeHost(child: AssistantHost(assistant: assistant, child: child!))),
       // Pages are transparent, so each route paints the backdrop behind itself.
       home: GlassBackdrop(child: widget.connected ? SessionGate(
         builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),

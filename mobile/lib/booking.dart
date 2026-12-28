@@ -16,6 +16,7 @@ import 'patients/medical.dart';
 import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Opens the booking form: a dialog over the list on wide windows, a page on phones.
 Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime day,
@@ -33,7 +34,7 @@ Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime d
   if (saved == null || !context.mounted) return saved;
   if (store is ApiClinicStore) store.bookingAccepted();
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.appointmentBooked)));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.appointmentBooked)));
   return saved;
 }
 

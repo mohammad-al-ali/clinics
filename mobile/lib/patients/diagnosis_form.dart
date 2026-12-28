@@ -16,6 +16,7 @@ import '../tooth_picker.dart';
 import '../ui.dart';
 import 'diagnosis_suggest.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// From this width the sections lie side by side instead of one step at a time.
 const diagnosisWideFrom = 900.0;
@@ -305,7 +306,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final current = template;
     if (saving || !editing || current == null) return;
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final navigator = Navigator.of(context);
     for (final field in current.fields) {
       final problem = numberProblem(field);
@@ -371,7 +372,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final current = template;
     if (current == null || !current.fields.any((field) => field.type == FieldType.toothFindings)) return;
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final ToothChart fresh;
     try {
       fresh = await widget.store.toothChart(widget.patient.id);
@@ -386,7 +387,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
   }
 
   Future<void> reloadForm() async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final strings = context.strings;
     await load();
     if (mounted && !loadFailed) messenger.showSnackBar(SnackBar(content: Text(strings.diagReloaded)));
@@ -419,7 +420,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final option = await chooseFinding(context, field: field, tooth: code);
     if (option == null || !mounted) return;
     if (duplicate(field, code, option.value, null)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
       return;
     }
     setState(() {
@@ -432,7 +433,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final option = await chooseFinding(context, field: field, tooth: row.tooth, current: row.finding);
     if (option == null || !mounted || option.value == row.finding) return;
     if (duplicate(field, row.tooth, option.value, row)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
       return;
     }
     setState(() { row.finding = option.value; error = null; });

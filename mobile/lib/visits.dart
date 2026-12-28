@@ -15,6 +15,7 @@ import 'money.dart';
 import 'pickers.dart';
 import 'tooth_picker.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Opens the visit form: a dialog on wide windows, a page on phones. Refreshes lists after a save.
 ///
@@ -34,7 +35,7 @@ Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Pati
       : await open<DentalVisit>(context, page);
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.visitSaved)));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.visitSaved)));
   return saved;
 }
 
@@ -297,7 +298,7 @@ class _VisitPageState extends State<VisitPage> {
       if (feeAmount != null || paidAmount != null) lastCurrency = feeCurrency;
       if (paidAmount != null) {
         // The visit is saved whatever happens next: a payment that fails is said, and recorded from the record.
-        final messenger = mounted ? ScaffoldMessenger.of(context) : null;
+        final messenger = mounted ? Notices.of(context) : null;
         final failed = mounted ? context.strings.visitPaymentFailed : null;
         try {
           await store.recordPayment(widget.patient.id, amount: paidAmount, currency: feeCurrency, date: day);

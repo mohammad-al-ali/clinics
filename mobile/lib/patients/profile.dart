@@ -27,6 +27,7 @@ import 'patient_form.dart';
 import 'plan.dart';
 import 'prescriptions.dart';
 import 'tooth_chart.dart';
+import '../notices.dart';
 
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
 /// the clinic's country code; numbers with + or 00 keep theirs.
@@ -130,7 +131,7 @@ class _PatientPageState extends State<PatientPage> {
   Future<void> launch(String url) async {
     final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
     }
   }
 

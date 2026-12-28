@@ -13,6 +13,7 @@ import 'main.dart' show clinicDataRevision, clinicNow;
 import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// The arrival's clinic-local day is today or earlier, so it can be marked arrived or missed (D27).
 bool arrivalDayHasCome(DateTime at, DateTime today) => !DateUtils.dateOnly(at).isAfter(DateUtils.dateOnly(today));
@@ -148,17 +149,16 @@ Future<void> runArrivalAction(BuildContext context, ClinicStore store, Arrival a
   }
 }
 
-/// Saves a status change. When the arrival was BOOKED, «تراجع» stays for five seconds, because
+/// Saves a status change. When the arrival was BOOKED, «تراجع» stays for six seconds, because
 /// the large «وصل» button is easy to press by mistake (D27).
 Future<Arrival?> changeArrivalStatus(BuildContext context, ClinicStore store, Arrival arrival, ArrivalStatus status,
     {String? statusNote}) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final messenger = Notices.of(context);
   final name = arrival.patient.name;
   try {
     final changed = await store.changeStatus(arrival, status, statusNote: statusNote);
     clinicDataRevision.value++;
-    messenger
-      ..hideCurrentSnackBar()
+    messenger
       ..showSnackBar(SnackBar(
         content: Text(switch (status) {
           ArrivalStatus.arrived => '$name: سُجّل الوصول.',
@@ -166,8 +166,8 @@ Future<Arrival?> changeArrivalStatus(BuildContext context, ClinicStore store, Ar
           ArrivalStatus.cancelled => '$name: أُلغي الموعد.',
           ArrivalStatus.booked => '$name: عاد الموعد «محجوزًا».',
         }),
-        duration: const Duration(seconds: 5),
-        // A snack bar with an action stays by default; the undo window is five seconds.
+        duration: noticeActionTime,
+        // A snack bar with an action stays by default.
         persist: false,
         action: arrival.status == ArrivalStatus.booked
             ? SnackBarAction(label: 'تراجع', onPressed: () => unawaited(_undo(messenger, store, changed)))
@@ -177,15 +177,14 @@ Future<Arrival?> changeArrivalStatus(BuildContext context, ClinicStore store, Ar
   } on Exception catch (failure) {
     // Show the current state, which someone may have changed meanwhile.
     clinicDataRevision.value++;
-    messenger
-      ..hideCurrentSnackBar()
+    messenger
       ..showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message
           : 'تعذّر تغيير حالة الموعد. حاول مجددًا.')));
     return null;
   }
 }
 
-Future<void> _undo(ScaffoldMessengerState messenger, ClinicStore store, Arrival changed) async {
+Future<void> _undo(Notices messenger, ClinicStore store, Arrival changed) async {
   try {
     await store.changeStatus(changed, ArrivalStatus.booked);
     messenger.showSnackBar(const SnackBar(content: Text('تم التراجع.')));
@@ -280,8 +279,7 @@ Future<Arrival?> showReschedule(BuildContext context, ClinicStore store, Arrival
   // Before the mounted check: the menu that opened this window may be gone, and the lists must still reload.
   clinicDataRevision.value++;
   if (!context.mounted) return moved;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
+  Notices.of(context)
     ..showSnackBar(SnackBar(content: Text(
         '${arrival.patient.name}: الموعد الجديد ${fullDate(moved.at)} · ${displayTime(context, moved.at)}')));
   return moved;

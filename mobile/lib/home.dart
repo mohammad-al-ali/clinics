@@ -23,6 +23,7 @@ import 'statistics.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'visits.dart';
+import 'notices.dart';
 
 /// «450 ألف» or «1.2 مليون» for a tile: one decimal at most, cut and never rounded up. The exact amount
 /// is in the statistics.
@@ -119,7 +120,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _call(String phone) async {
     final opened = await launchUrl(Uri(scheme: 'tel', path: phone), mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
     }
   }
 

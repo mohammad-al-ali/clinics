@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../tooth_picker.dart';
 import '../ui.dart';
 import '../visits.dart';
+import '../notices.dart';
 
 /// The most sessions one treatment may have, as the server allows.
 const maxPlanVisits = 50;
@@ -61,7 +62,7 @@ class _PlanCardState extends State<PlanCard> {
   Future<void> change(PlanItem item, String done) async {
     if (busy) return;
     setState(() => busy = true);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     try {
       await store.savePlanItem(widget.patient.id, item);
       messenger.showSnackBar(SnackBar(content: Text(done)));

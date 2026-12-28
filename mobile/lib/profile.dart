@@ -12,6 +12,7 @@ import 'floating.dart';
 import 'kit.dart';
 import 'main.dart' show clinicDataRevision;
 import 'theme.dart';
+import 'notices.dart';
 
 /// «حسابي»: who is signed in, the look of the app, the PIN, and sign-out.
 class AccountPage extends StatelessWidget {
@@ -41,7 +42,7 @@ class AccountPage extends StatelessWidget {
   Future<void> _changePin(BuildContext context) async {
     final changed = await showDialog<bool>(context: context, builder: (_) => ChangePinDialog(store: store));
     if (changed == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.pinChanged)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.pinChanged)));
     }
   }
 
@@ -58,7 +59,7 @@ class AccountPage extends StatelessWidget {
       ])),
     ));
     if (choice == null || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
     try {
       if (choice == _PhotoChoice.remove) {
@@ -83,7 +84,7 @@ class AccountPage extends StatelessWidget {
     if (saved == true && context.mounted) {
       // Every screen that shows the name reads it again.
       clinicDataRevision.value++;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.detailsSaved)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.detailsSaved)));
     }
   }
 

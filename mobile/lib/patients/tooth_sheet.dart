@@ -9,6 +9,7 @@ import '../kit.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// What the sheet asks of the screen under it when it closes.
 enum ToothSheetOutcome { recordVisit }
@@ -92,7 +93,7 @@ class _ToothSheetState extends State<ToothSheet> {
     final chosen = state;
     if (chosen == null || saving) return;
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final navigator = Navigator.of(context);
     setState(() { saving = true; error = null; notice = null; });
     try {

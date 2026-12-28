@@ -13,6 +13,7 @@ import 'main.dart' show clinicDataRevision;
 import 'open_bytes_native.dart' if (dart.library.js_interop) 'open_bytes_web.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Where a new file comes from. The picker is injected so tests need no device.
 typedef PickedFile = ({String name, Uint8List bytes});
@@ -64,8 +65,7 @@ class AttachmentsCard extends StatefulWidget {
 class _AttachmentsCardState extends State<AttachmentsCard> {
   bool uploading = false;
 
-  void say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
+  void say(String text) => Notices.of(context)
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> add() async {
@@ -110,7 +110,7 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
   }
 
   Future<void> view(Attachment attachment) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final navigator = Navigator.of(context);
     try {
       final bytes = await widget.store.downloadAttachment(widget.patient.id, attachment);

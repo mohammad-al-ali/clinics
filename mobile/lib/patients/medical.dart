@@ -14,6 +14,7 @@ import '../main.dart' show clinicDataRevision;
 import '../pickers.dart' show FieldHint;
 import '../theme.dart';
 import '../ui.dart';
+import '../notices.dart';
 
 /// Medical alerts as chips: red for a high alert, amber for caution, always with an icon and a
 /// word, never color alone. [compact] shows the first alert and how many more, for list rows.
@@ -142,7 +143,7 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
     widget.onNamesChanged(disease ? {...widget.diseases, entry} : widget.diseases,
         disease ? widget.allergies : {...widget.allergies, entry});
     setState(search.clear);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final failed = context.strings.listAddFailed;
     try {
       final list = await widget.store.addToClinicList(kind, entry);
@@ -510,11 +511,11 @@ class _MedicalCardState extends State<MedicalCard> {
           otherConditions: history.otherConditions, allergies: history.allergies);
       clinicDataRevision.value++;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.medicalReviewSaved)));
+        Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.medicalReviewSaved)));
       }
     } on Exception catch (failure) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        Notices.of(context).showSnackBar(SnackBar(
             content: Text(failure is ApiFailure ? failure.message : context.strings.saveFailedRetry)));
       }
     } finally {
