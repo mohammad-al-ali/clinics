@@ -41,7 +41,7 @@ tied to the biometrics enrolled when it was created), but a stolen phone with th
 authenticator on the same phone could. The revoke list and the 90-day rule limit a lost phone; the owner should still revoke it at once.
 
 ## Increments
-1. **Server (written, unverified):** migration V31 (`admin_device`, `admin_device_challenge`, `admin_user.must_change_password`, a
+1. **Server (written, unverified):** migration V36 (`admin_device`, `admin_device_challenge`, `admin_user.must_change_password`, a
    `PASSWORD_CHANGE` session kind; the status ACTIVE or DISABLED already existed). Under `/admin/api`: `POST/GET /admins`, `POST /admins/{id}/disable|enable`;
    `POST /auth/password/initial` (the forced first password change: login answers `PASSWORD_CHANGE_REQUIRED`, then enrolment as before);
    `POST/GET /devices`, `DELETE /devices/{id}`; `POST /auth/device/challenge`, `/auth/device/login`, `/auth/device/step-up`. Tests and openapi done.
