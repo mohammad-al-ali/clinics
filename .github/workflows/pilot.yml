@@ -106,6 +106,8 @@ jobs:
           cp "$jar" "$stage/clinics.jar"
           cp -r mobile/build/web-connected "$stage/web"
           cp deploy/pilot/compose.yaml deploy/pilot/Caddyfile "$stage/"
+          docker run --rm -e PILOT_HOST=example.invalid -v "$PWD/deploy/pilot/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           bash deploy/pilot/images/build-caddy.sh
           cp -r deploy/pilot/images "$stage/images"
           {
