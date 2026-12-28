@@ -22,7 +22,7 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
 
 ## State
 
-- Branch `feature/i18n` (2026-12-28, from `c6fb0d1`; not merged, not deployed): every interface text of the doctors' app
+- `feature/i18n` (2026-12-28) is merged into `main`, which deploys the web client: every interface text of the doctors' app
   is a translation key, guarded by `mobile/test/i18n_test.dart`. The Arabic is unchanged. What was left on purpose and
   what a second language still needs: [I18N](I18N.md).
 
