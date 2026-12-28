@@ -1,3 +1,5 @@
+import 'device_lock.dart';
+import 'lock_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'assistant/assistant_controller.dart';

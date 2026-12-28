@@ -192,7 +192,7 @@ class ClinicApi {
       if (response.statusCode == 401 && !anonymous) {
         // Nothing was done for a refused request, so a remembered device may send it again.
         if (resumable && !retried && await _resume()) {
-          return _send(method, path, build: build, raw: raw, timeout: timeout, retried: true);
+          return await _send(method, path, build: build, raw: raw, timeout: timeout, retried: true);
         }
         _generation++;
         _csrf = null;
