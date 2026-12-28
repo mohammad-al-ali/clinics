@@ -93,7 +93,8 @@ class NoticeHostState extends State<NoticeHost> {
 
   @override
   Widget build(BuildContext context) => Stack(children: [
-    widget.child,
+    // Filled, so the screens keep the whole window: the stack must not hand them loose constraints.
+    Positioned.fill(child: widget.child),
     if (_entries.isNotEmpty) Positioned(
       top: MediaQuery.paddingOf(context).top + 8, left: 10, right: 10,
       child: Center(child: ConstrainedBox(
