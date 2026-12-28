@@ -91,13 +91,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.balances('1')[Currency.syp], '-50000.00');
+    // The confirmation floats over the top of the page, the tabs included, until it times out.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
     await openMoneyTab(tester);
     await scrollTo(tester, find.text('له 50,000 ل.س').first);
     expect(find.text('له 50,000 ل.س'), findsWidgets);
 
-    // The confirmation of the payment floats over the bottom of the page until it times out.
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
     await scrollTo(tester, find.byTooltip('عكس القيد'));
     await tester.tap(find.byTooltip('عكس القيد'));
     await tester.pumpAndSettle();
