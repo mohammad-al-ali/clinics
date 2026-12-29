@@ -140,7 +140,8 @@ void main() {
     expect(store.expenseCategories().map((each) => each.name), contains('رواتب'));
 
     await tester.tap(find.bySemanticsLabel('حذف إيجار'));
-    await tester.pumpAndSettle();
+    // The notice is at the top, over the back button (D106), until it leaves.
+    await tester.pumpAndSettle(const Duration(seconds: 7));
     await tester.tap(find.descendant(of: page, matching: find.byTooltip('رجوع')));
     await tester.pumpAndSettle();
     expect(find.text('ضيافة'), findsOneWidget, reason: 'The form offers the new one at once');

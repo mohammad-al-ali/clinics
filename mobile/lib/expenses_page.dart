@@ -322,12 +322,12 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       decoration: floating(g, radius: 22), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Semantics(label: '$title: $main', excludeSemantics: true, child: Row(children: [
+        // The amount goes below its title where the two do not fit side by side, as with large text.
+        Semantics(label: '$title: $main', excludeSemantics: true, child: Wrap(spacing: 10,
+            alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(title, style: TextStyle(color: g.ink2, fontSize: 15, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 10),
-          Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: FittedBox(fit: BoxFit.scaleDown,
-              child: _Amount(main, size: 24,
-                  color: !whole && toCents(net) < 0 ? g.tone(GlassTone.danger).foreground : g.ink)))),
+          FittedBox(fit: BoxFit.scaleDown, child: _Amount(main, size: 24,
+              color: !whole && toCents(net) < 0 ? g.tone(GlassTone.danger).foreground : g.ink)),
         ])),
         if (!whole) ...[
           const SizedBox(height: 10),
