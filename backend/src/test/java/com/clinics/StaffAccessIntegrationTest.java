@@ -133,10 +133,10 @@ class StaffAccessIntegrationTest {
 
     /** Records of one clinic for one request, and the person making it. */
     private record Fixture(Caller caller, String patient, String appointment, String attachment, String entry,
-                           String member, String form, String prescription) {
+                           String member, String form, String prescription, String expense) {
         /** The same records, with a spare staff member the staff operations of the matrix may change. */
         Fixture withMember(String spare) {
-            return new Fixture(caller, patient, appointment, attachment, entry, spare, form, prescription);
+            return new Fixture(caller, patient, appointment, attachment, entry, spare, form, prescription, expense);
         }
     }
 
@@ -154,6 +154,10 @@ class StaffAccessIntegrationTest {
 
     private static Map<String, Object> prescriptionBody() {
         return Map.of("lines", List.of(Map.of("medicine", "Amoxicillin 500 mg", "frequency", "كل ٨ ساعات")));
+    }
+
+    private static Map<String, Object> expense() {
+        return Map.of("amount", "7", "currency", "USD", "category", "إيجار");
     }
 
     private interface Request {
@@ -365,6 +369,30 @@ class StaffAccessIntegrationTest {
                         .header("Idempotency-Key", UUID.randomUUID().toString())));
         matrix.put("GET /api/finance/balances", new Operation(200, WITH_FINANCE,
                 f -> get("/api/finance/balances").session(f.caller().session())));
+        matrix.put("GET /api/finance/payments", new Operation(200, WITH_FINANCE,
+                f -> get("/api/finance/payments").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        // What the clinic spends is the doctor's until granted: its keys are in no template, and the finance keys do not
+        // open it (D107).
+        matrix.put("GET /api/expenses", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        matrix.put("GET /api/expenses/summary", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses/summary").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        matrix.put("POST /api/expenses", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/expenses"), f, expense()).header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("POST /api/expenses/{id}/correction", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/expenses/" + f.expense() + "/correction"), f, expense())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("POST /api/expenses/{id}/cancel", new Operation(200, DOCTOR_ONLY,
+                f -> post("/api/expenses/" + f.expense() + "/cancel").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses/categories").session(f.caller().session())));
+        matrix.put("POST /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/expenses/categories"), f, Map.of("name", "ضيافة"))));
+        matrix.put("DELETE /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/expenses/categories").param("name", "ضيافة").session(f.caller().session()).with(csrf())));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));
@@ -861,7 +889,7 @@ class StaffAccessIntegrationTest {
             if (round == 2) grant(mine, Permission.FINANCE_READ, Permission.FINANCE_WRITE);
             Caller caller = round == 0 ? mine.doctor() : round == 1 ? mine.secretary() : mine.secretary().as(SECRETARY_WITH_FINANCE);
             Actor actor = actor(caller);
-            Fixture own = new Fixture(caller, null, null, null, null, null, null, null);
+            Fixture own = new Fixture(caller, null, null, null, null, null, null, null, null);
             for (Foreign attempt : attempts) {
                 // With the permission the record is simply not there; without it the answer is 403 either way.
                 int expected = actor.permissions().containsAll(attempt.needs()) ? 404 : 403;
@@ -1372,7 +1400,8 @@ class StaffAccessIntegrationTest {
         expect(201, write(post("/api/patients/" + patient + "/prescriptions"), doctor, prescriptionBody())
                 .header("Idempotency-Key", prescription));
         return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null, form,
-                prescription);
+                prescription, body(expect(201, write(post("/api/expenses"), doctor, expense())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))).path("id").asString());
     }
 
     private String patient(Caller caller, String name, String phone) throws Exception {
