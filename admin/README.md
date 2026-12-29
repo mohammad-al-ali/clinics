@@ -45,6 +45,15 @@ behind `DeviceKeys` (`lib/device_keys.dart`). `PlatformDeviceKeys` calls the cha
 the Android side must implement (increment 3); until it exists the app reports no fingerprint and shows no option. The
 review build and the tests use `DemoDeviceKeys`, which keeps everything in memory.
 
+## The app's own update (D108)
+
+After sign-in the app asks `GET /admin/api/app-update` for the newest build. When it is higher than its own, a window
+offers it: the APK is downloaded from the private address, checked against its size and SHA-256, and handed to Android's
+installer, which asks to confirm (the first time, Android also asks to allow installs from this app). The
+`admin-release` workflow gives each build its number (`ADMIN_BUILD`) and, on main, writes the description to
+`~/clinics/admin-release/latest.json` on the server. A build made by hand has no number and offers nothing. A phone with
+an older app installs the first build that has this from the private link, once.
+
 ## Releases and the update policy
 
 The «الإصدارات» tab lists the builds of the doctors' app and decides which update is optional or mandatory (server

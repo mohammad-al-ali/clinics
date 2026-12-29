@@ -2612,6 +2612,42 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'بصمتي مطابقة'**
   String get demoFingerprintMatch;
+
+  /// No description provided for @updateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتوفر تحديث'**
+  String get updateTitle;
+
+  /// No description provided for @updateAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'صدرت نسخة أحدث من تطبيق الإدارة. حدّث الآن من هنا، وسيطلب منك أندرويد تأكيد التثبيت.'**
+  String get updateAbout;
+
+  /// No description provided for @updateAllow.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمح لتطبيق الإدارة بتثبيت التطبيقات من الإعدادات التي فُتحت، ثم ارجع واضغط «تحديث».'**
+  String get updateAllow;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنزيل التحديث. تحقق من الاتصال وحاول مجددًا.'**
+  String get updateFailed;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقًا'**
+  String get updateLater;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث'**
+  String get updateNow;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

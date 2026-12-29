@@ -7,12 +7,17 @@ import 'devices.dart';
 import 'more.dart';
 import 'plans.dart';
 import 'releases.dart';
+import 'update.dart';
 import 'widgets.dart';
 
 /// The five parts of the app, phone first.
 class Home extends StatefulWidget {
-  const Home({super.key, required this.api, required this.onSignOut});
+  const Home({super.key, required this.api, required this.onSignOut, this.installer, this.build = builtNumber});
   final AdminApi api;
+
+  /// Replaced in tests, as [build] is; the app uses the device's.
+  final UpdateInstaller? installer;
+  final int build;
   final Future<void> Function() onSignOut;
 
   @override
@@ -25,7 +30,25 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _offerFingerprint());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _offerFingerprint();
+      await _offerUpdate();
+    });
+  }
+
+  /// A newer build than this one is offered in a window at every sign-in until it is installed (D108). A check that
+  /// fails says nothing: it is not a reason to disturb the owner.
+  Future<void> _offerUpdate() async {
+    final installer = widget.installer ?? deviceInstaller();
+    if (installer == null || widget.build <= 0) return;
+    final AppUpdate? update;
+    try {
+      update = await widget.api.appUpdate();
+    } on Object {
+      return;
+    }
+    if (!mounted || update == null || update.build <= widget.build) return;
+    await showUpdate(context, update, installer);
   }
 
   /// After a full sign-in with the password and the code, a phone that has a fingerprint and is not trusted yet is offered

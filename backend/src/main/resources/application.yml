@@ -73,6 +73,8 @@ clinics:
     bootstrap-username: ${CLINICS_ADMIN_USERNAME:}
     bootstrap-password: ${CLINICS_ADMIN_PASSWORD:}
     secret-key: ${CLINICS_SECRET_KEY:}
+    # The description of the newest admin app (D108), written by the admin-release workflow. Blank: no update is offered.
+    release-file: ${CLINICS_ADMIN_RELEASE_FILE:}
   registration:
     # A doctor registers the clinic himself and starts a trial (D81). CLINICS_REGISTRATION_ENABLED=false closes it;
     # the administrator can still create clinics. One client address registers at most this many clinics a day.

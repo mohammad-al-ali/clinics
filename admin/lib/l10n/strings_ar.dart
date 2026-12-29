@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'strings.dart';
 
 // ignore_for_file: type=lint
@@ -1390,4 +1391,25 @@ class StringsAr extends Strings {
 
   @override
   String get demoFingerprintMatch => 'بصمتي مطابقة';
+
+  @override
+  String get updateTitle => 'يتوفر تحديث';
+
+  @override
+  String get updateAbout =>
+      'صدرت نسخة أحدث من تطبيق الإدارة. حدّث الآن من هنا، وسيطلب منك أندرويد تأكيد التثبيت.';
+
+  @override
+  String get updateAllow =>
+      'اسمح لتطبيق الإدارة بتثبيت التطبيقات من الإعدادات التي فُتحت، ثم ارجع واضغط «تحديث».';
+
+  @override
+  String get updateFailed =>
+      'تعذّر تنزيل التحديث. تحقق من الاتصال وحاول مجددًا.';
+
+  @override
+  String get updateLater => 'لاحقًا';
+
+  @override
+  String get updateNow => 'تحديث';
 }

@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The in-app update (D108): lets the app ask Android to install the APK it downloaded. The user still allows
+         installs from this app once, and confirms every install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- allowBackup is off: nothing of this app belongs in a Google account backup (docs/PLATFORM_READINESS.md, F4). -->
     <application
         android:label="إدارة مينا"
@@ -34,6 +37,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Lends the downloaded APK to Android's installer (UpdateFileProvider.kt). -->
+        <provider android:name=".UpdateFileProvider" android:authorities="${applicationId}.updates"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

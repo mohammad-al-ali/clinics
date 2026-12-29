@@ -205,6 +205,8 @@ jobs:
           rm -rf ~/clinics/web
           tar -xzf clinics-pilot-release.tgz -C ~/clinics
           cd ~/clinics
+          # Made here as the deploy user, or Docker would make it as root and admin-release could not write to it (D108).
+          mkdir -p admin-release
           docker compose config --quiet
           docker compose up -d --wait --wait-timeout 300
           # The jar and the web folder are bind-mounted, so compose sees no change: recreate the server explicitly.

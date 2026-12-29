@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'device_keys.dart';
 import 'models.dart';
+import 'update.dart';
 
 /// The owner-facing message for a server error code, or null for a code without its own.
 String? adminMessage(String code) => switch (code) {
@@ -166,6 +167,14 @@ class AdminApi {
     } finally {
       _token = null;
     }
+  }
+
+  // ---- the app's own update (D108) ----
+
+  /// The newest build the server knows of, or null when it has none.
+  Future<AppUpdate?> appUpdate() async {
+    final answer = await _send('GET', '/admin/api/app-update');
+    return answer == null ? null : AppUpdate.fromJson(answer as Map);
   }
 
   // ---- administrators ----

@@ -434,7 +434,7 @@ final class RouteTable {
                 {"POST", "/admin/api/auth/password/initial"}, {"POST", "/admin/api/auth/device/step-up"},
                 {"GET", "/admin/api/devices"}, {"POST", "/admin/api/devices"}, {"DELETE", "/admin/api/devices/{id}"},
                 {"GET", "/admin/api/admins"}, {"POST", "/admin/api/admins"}, {"POST", "/admin/api/admins/{id}/disable"},
-                {"POST", "/admin/api/admins/{id}/enable"}}) {
+                {"POST", "/admin/api/admins/{id}/enable"}, {"GET", "/admin/api/app-update"}}) {
             String url = route[1].replace("{id}", id).replace("{codeId}", id).replace("{app}", "DOCTOR").replace("{build}", "1")
                     .replace("{kind}", "terms");
             routes.add(new Route(route[0], route[1], null, Kind.ADMIN, OWNER, 401, "AUTHENTICATION_REQUIRED", Set.of(),

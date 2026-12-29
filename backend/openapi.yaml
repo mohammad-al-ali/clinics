@@ -2434,6 +2434,28 @@ paths:
                   id: {type: string, format: uuid}
                   username: {type: string}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/app-update:
+    get:
+      operationId: adminAppUpdate
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: The newest build of the administration app (D108), for the app to update itself.
+      responses:
+        '200':
+          description: The newest build. The app offers it when its build number is higher than its own.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [build, versionName, apkUrl, sha256, sizeBytes]
+                properties:
+                  build: {type: integer, minimum: 1}
+                  versionName: {type: string}
+                  apkUrl: {type: string, format: uri}
+                  sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  sizeBytes: {type: integer, format: int64, minimum: 1}
+        '204': {description: There is nothing to offer.}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
   /admin/api/audit:
     get:
       operationId: adminAudit

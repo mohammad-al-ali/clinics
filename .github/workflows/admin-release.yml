@@ -116,7 +116,8 @@ jobs:
           # hold no secret and are kept as a short-lived artifact (below).
           flutter build apk --release --no-pub --target-platform android-arm64 \
             --build-number="$GITHUB_RUN_NUMBER" --obfuscate --split-debug-info=build/symbols \
-            --dart-define=CLINICS_API_BASE="$ADMIN_API_BASE" --dart-define=ADMIN_DEMO=false
+            --dart-define=CLINICS_API_BASE="$ADMIN_API_BASE" --dart-define=ADMIN_DEMO=false \
+            --dart-define=ADMIN_BUILD="$GITHUB_RUN_NUMBER"
 
       - name: Check the signature and pack
         env:
@@ -230,6 +231,25 @@ jobs:
           mv -f "$dest/.mina-admin.apk.new" "$dest/mina-admin.apk"
           rm -rf ~/releases/admin
           REMOTE
+
+      # The installed app asks the server for this (D108). Written after the APK, so it never names a build that is not there.
+      - name: Tell the app about the build
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          apk="$(ls site/clinics-admin-*.apk)"
+          name="$(basename "$apk" .apk)"      # clinics-admin-<version>-<build>
+          build="${name##*-}"
+          version="${name#clinics-admin-}"; version="${version%-*}"
+          jq -n --argjson build "$build" --arg versionName "$version" \
+            --arg apkUrl "https://$PILOT_HOST/download/$ADMIN_DOWNLOAD_KEY/mina-admin.apk" \
+            --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" --argjson sizeBytes "$(stat -c %s "$apk")" \
+            '{build: $build, versionName: $versionName, apkUrl: $apkUrl, sha256: $sha256, sizeBytes: $sizeBytes}' > latest.json
+          ssh "${ssh_options[@]}" "$target" 'mkdir -p ~/clinics/admin-release'
+          scp "${ssh_options[@]}" latest.json "$target:clinics/admin-release/.latest.json.new"
+          ssh "${ssh_options[@]}" "$target" \
+            'cd ~/clinics/admin-release && chmod 644 .latest.json.new && mv -f .latest.json.new latest.json'
 
       - name: Check the private address from outside
         run: |
