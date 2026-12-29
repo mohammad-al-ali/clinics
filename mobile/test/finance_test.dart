@@ -1,6 +1,5 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
-import 'package:clinics_mobile/finance.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/money.dart';
 import 'package:clinics_mobile/theme.dart' show appearance;
