@@ -6,15 +6,18 @@ import 'api.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
+import 'beta.dart';
 import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'patients/medical.dart';
 import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Opens the booking form: a dialog over the list on wide windows, a page on phones.
 Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime day,
@@ -32,7 +35,7 @@ Future<Arrival?> openBooking(BuildContext context, ClinicStore store, DateTime d
   if (saved == null || !context.mounted) return saved;
   if (store is ApiClinicStore) store.bookingAccepted();
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.appointmentBooked)));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.appointmentBooked)));
   return saved;
 }
 
@@ -163,12 +166,13 @@ class _BookingPageState extends State<BookingPage> {
       if ((typedName.isEmpty && phone.text.trim().isEmpty) || selected?.id == patient.id) {
         choose();
       } else {
-        changes.add(FieldChange('المريض', typedName, [patient.name, if (patient.phone.isNotEmpty) patient.phone]
+        changes.add(FieldChange(appStrings.patient, typedName, [patient.name, if (patient.phone.isNotEmpty) patient.phone]
             .join(' — '), choose));
       }
     } else if (spokenName != null || spokenPhone != null) {
       if (selected != null) {
-        changes.add(FieldChange('المريض', selected!.name, 'مريض جديد ${spokenName ?? ''}'.trim(), () {
+        changes.add(FieldChange(appStrings.patient, selected!.name,
+            appStrings.bookingNewPatientNamed(spokenName ?? '').trim(), () {
           selected = null;
           name.clear();
           for (final (field, controller) in [(AssistantField.name, name), (AssistantField.phone, phone)]) {
@@ -181,8 +185,8 @@ class _BookingPageState extends State<BookingPage> {
         }));
       } else {
         changes.addAll([
-          offerText(suggestions, draft, AssistantField.name, 'الاسم', name),
-          offerText(suggestions, draft, AssistantField.phone, 'الهاتف', phone),
+          offerText(suggestions, draft, AssistantField.name, appStrings.bookingFieldName, name),
+          offerText(suggestions, draft, AssistantField.phone, appStrings.bookingFieldPhone, phone),
         ].whereType<FieldChange>());
       }
     }
@@ -196,7 +200,7 @@ class _BookingPageState extends State<BookingPage> {
       if (!dayEdited) {
         move();
       } else {
-        changes.add(FieldChange('اليوم', fullDate(day), fullDate(date), move));
+        changes.add(FieldChange(appStrings.day, fullDate(day), fullDate(date), move));
       }
     }
     if (draft.time case final spoken?) {
@@ -209,7 +213,7 @@ class _BookingPageState extends State<BookingPage> {
       if (!timeEdited) {
         set();
       } else if (proposed != time) {
-        changes.add(FieldChange('وقت الوصول', clockText(context, time), clockText(context, proposed), set));
+        changes.add(FieldChange(appStrings.arrivalTime, clockText(context, time), clockText(context, proposed), set));
       }
     }
     final spokenReason = AppointmentReason.textOf(draft.fields[AssistantField.reason]);
@@ -221,10 +225,10 @@ class _BookingPageState extends State<BookingPage> {
       if (suggestions.untouched(AssistantField.reason, reason.text)) {
         set();
       } else {
-        changes.add(FieldChange('سبب الزيارة', reason.text, spokenReason, set));
+        changes.add(FieldChange(appStrings.bookingFieldReason, reason.text, spokenReason, set));
       }
     }
-    if (offerText(suggestions, draft, AssistantField.note, 'ملاحظة الموعد', note) case final change?) {
+    if (offerText(suggestions, draft, AssistantField.note, appStrings.bookingFieldNote, note) case final change?) {
       changes.add(change);
     }
     return changes;
@@ -380,14 +384,17 @@ class _BookingPageState extends State<BookingPage> {
                 suggested(AssistantField.name),
               ]),
             ),
-            if (selected == null && typedName.isNotEmpty) ...[
+            // The patient's number is always there to fill, and never required; a known patient shows theirs above.
+            if (selected == null) ...[
               const SizedBox(height: 16),
+              // A booking can also create a patient (D91).
+              if (typedName.isNotEmpty) const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
               FieldBlock(label: strings.newPatientPhone, below: suggested(AssistantField.phone),
                 child: Semantics(label: strings.newPatientPhone, child: TextField(
                   key: const ValueKey('new-patient-phone'),
                   controller: phone, enabled: !locked, maxLength: 40, keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 17),
-                  decoration: InputDecoration(counterText: '', hintText: '09xx xxx xxx',
+                  decoration: InputDecoration(counterText: '', hintText: strings.optionalHint, hintTextDirection: TextDirection.rtl,
                       prefixIcon: Icon(Icons.call_rounded, color: g.brandStrong)),
                   onChanged: (_) => _edited(AssistantField.phone),
                 ))),

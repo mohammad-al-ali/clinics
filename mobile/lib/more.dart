@@ -1,9 +1,15 @@
+import 'device_lock.dart';
+import 'lock_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
+import 'balances.dart';
+import 'expenses_page.dart';
 import 'kit.dart';
+import 'legal.dart';
+import 'profile.dart';
 import 'shell.dart';
 import 'staff.dart';
 import 'statistics.dart';
@@ -28,8 +34,20 @@ class MorePage extends StatelessWidget {
         header: HeaderBar(leading: const AccountButton(), title: context.strings.tabMore, subtitle: store.me.clinicName),
         children: [
           SettingCard(children: [
+            // The account's look, password and sign-out, also reached from the picture at the top (D100).
+            if (ShellScope.maybeOf(context) case final shell?) SettingRow(icon: Icons.manage_accounts_rounded,
+                title: context.strings.myAccount, onTap: shell.openAccount),
             if (store.can('STAFF_MANAGE')) SettingRow(icon: Icons.groups_rounded, title: context.strings.staffTitle,
                 subtitle: context.strings.staffRowHint, onTap: () => open<void>(context, StaffPage(store: store))),
+            if (store.can('FINANCE_READ') && store.can('PATIENTS_READ')) SettingRow(
+                icon: Icons.account_balance_wallet_rounded, tone: GlassTone.warn, title: context.strings.balancesTitle,
+                subtitle: context.strings.balancesRowHint,
+                onTap: () => open<void>(context, BalancesPage(store: store))),
+            if (store.can('EXPENSES_READ')) SettingRow(icon: Icons.receipt_long_rounded,
+                title: store.can('FINANCE_READ') ? context.strings.expensesTitle : context.strings.expensesOnlyTitle,
+                subtitle: store.can('FINANCE_READ') ? context.strings.expensesRowHint
+                    : context.strings.expensesOnlyRowHint,
+                onTap: () => open<void>(context, ExpensesPage(store: store))),
             SettingRow(icon: Icons.bar_chart_rounded, tone: GlassTone.ok, title: context.strings.statsTitle,
                 subtitle: context.strings.statsRowHint,
                 onTap: () => open<void>(context, StatisticsPage(store: store))),
@@ -47,6 +65,15 @@ class MorePage extends StatelessWidget {
           const SizedBox(height: 14),
           SettingCard(children: [
             if (updates != null && updates.active) _UpdateRow(service: updates),
+            if (DeviceLockScope.maybeOf(context) case final lock?) SettingRow(icon: Icons.lock_clock_rounded,
+                title: context.strings.securityTitle,
+                subtitle: '${context.strings.lockTitle} ${lockName(context.strings, lock.minutes)}',
+                onTap: () => open<void>(context, const LockPage())),
+            SettingRow(icon: Icons.palette_rounded, title: context.strings.appearanceTitle,
+                subtitle: context.strings.appearanceHint,
+                onTap: () => open<void>(context, const AppearancePage())),
+            SettingRow(icon: Icons.gavel_rounded, title: context.strings.legalTitle,
+                onTap: () => open<void>(context, LegalPage(store: store))),
             SettingRow(icon: Icons.info_rounded, title: context.strings.aboutApp, onTap: () => showAboutDialog(
               context: context,
               applicationName: context.strings.appName,
@@ -72,11 +99,18 @@ class _UpdateRow extends StatelessWidget {
   final UpdateService service;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: service, builder: (context, _) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: Listenable.merge([service, service.downloader]), builder: (context, _) {
     final offer = service.offer;
     final newer = offer != null && (service.status == UpdateStatus.optional || service.status == UpdateStatus.mandatory);
     final strings = context.strings;
-    final subtitle = service.checking ? strings.updateChecking
+    final download = service.inApp ? service.downloader : null;
+    final total = download?.total;
+    // A hidden download is still followed here; a tap on the row brings the card back.
+    final subtitle = download != null && download.busy && total != null
+        ? strings.updateProgress((download.received / (1024 * 1024)).toStringAsFixed(1),
+            (total / (1024 * 1024)).toStringAsFixed(1))
+        : service.checking ? strings.updateChecking
         : newer ? strings.updateAvailable(offer.versionName)
         : service.failed ? strings.updateCheckFailed
         : service.status == UpdateStatus.current ? strings.updateCurrent : strings.updateTapToCheck;

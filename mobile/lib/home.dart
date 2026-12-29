@@ -5,6 +5,7 @@ import 'api.dart';
 import 'appointments.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
+import 'beta.dart';
 import 'booking.dart';
 import 'clinic.dart';
 import 'codes.dart';
@@ -15,11 +16,14 @@ import 'main.dart' show clinicDataRevision;
 import 'money.dart';
 import 'patients/medical.dart';
 import 'patients/profile.dart';
+import 'patients/search.dart';
 import 'quick_actions.dart';
 import 'shell.dart';
 import 'statistics.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'visits.dart';
+import 'notices.dart';
 
 /// «450 ألف» or «1.2 مليون» for a tile: one decimal at most, cut and never rounded up. The exact amount
 /// is in the statistics.
@@ -116,7 +120,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _call(String phone) async {
     final opened = await launchUrl(Uri(scheme: 'tel', path: phone), mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
     }
   }
 
@@ -158,7 +162,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _quick() {
-    final actions = quickActions(this, store, () => openBooking(context, store, widget.now()));
+    // On a phone «+» in the bar already books, so the tile is left to wider screens (D100). Where the
+    // microphone takes the place of «+», the tile stays.
+    final assistant = AssistantHost.maybeOf(context);
+    final microphone = AssistantHost.microphoneInBar && (assistant?.capabilities.enabled ?? false);
+    final phone = !microphone && windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact;
+    final actions = [for (final action in quickActions(this, store, () => openBooking(context, store, widget.now())))
+      if (!phone || !action.primary) action];
+    // On a phone «+» already offers every one of them from any tab: the tiles would only repeat it.
+    if (phone || actions.isEmpty) return const SizedBox.shrink();
     final g = context.glass;
     return Row(children: [
       for (final (index, action) in actions.indexed) ...[
@@ -228,12 +240,15 @@ class _HomePageState extends State<HomePage> {
 
   Widget _row(Arrival arrival) {
     final g = context.glass;
+    final strings = context.strings;
+    // Arrived and nothing written yet: the next step is offered here, so it is not forgotten (D100).
+    final toRecord = arrival.status == ArrivalStatus.arrived && !arrival.visitRecorded && store.can('VISITS_WRITE');
     return Padding(padding: const EdgeInsets.only(bottom: 10), child: Pressable(radius: 24,
       onTap: () => _openPatient(arrival.patient),
       child: Container(
         decoration: floating(g),
         padding: const EdgeInsets.all(12),
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Row(children: [
           TimePill(arrival.at, muted: arrival.status != ArrivalStatus.booked),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -247,11 +262,19 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 8),
           ArrivalStatusTag(arrival.status, visitRecorded: arrival.visitRecorded),
         ]),
+          if (toRecord) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(strings.recordVisitAction,
+              filled: true, height: 44, icon: Icons.medical_services_rounded,
+              onTap: () async {
+                await openVisitForm(context, store, arrival.patient);
+                refresh();
+              })),
+        ]),
       ),
     ));
   }
 
-  /// The next patient, then the quick actions, then the rest of the day.
+  /// The next patient, then the rest of the day, then the quick actions: the day comes first, and «+» in the bar
+  /// offers the same actions from any tab.
   List<Widget> _body(_Day? data, Object? error) {
     final strings = context.strings;
     final shell = ShellScope.maybeOf(context);
@@ -269,15 +292,15 @@ class _HomePageState extends State<HomePage> {
             hint: store.can('APPOINTMENTS_WRITE') ? strings.noAppointmentsTodayHint : null)
         else StateCard(icon: Icons.task_alt_rounded, tone: GlassTone.ok, title: strings.allSeenToday,
             hint: strings.allSeenTodayHint),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
       ],
-      _quick(),
       if (rest.isNotEmpty) ...[
-        const SizedBox(height: 10),
         SectionTitle(strings.todayAppointments, action: strings.showAll,
             onAction: () => shell?.showDay(widget.now())),
         for (final arrival in rest.take(5)) _row(arrival),
       ],
+      const SizedBox(height: 8),
+      _quick(),
     ];
   }
 
@@ -297,13 +320,17 @@ class _HomePageState extends State<HomePage> {
         final error = snapshot.connectionState == ConnectionState.done ? snapshot.error : null;
         return RefreshIndicator(onRefresh: _reload, child: HeaderPage(
           maxWidth: 820,
+          watermark: true,
           header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             HeaderBar(
               leading: const AccountButton(),
               overline: today.hour < 12 ? strings.goodMorning : strings.goodEvening,
               title: store.me.name,
               actions: [if (store.can('PATIENTS_READ')) HeaderButton(icon: Icons.search_rounded,
-                  tooltip: strings.searchPatient, onTap: () => shell?.go(ShellTab.patients))],
+                  tooltip: strings.searchPatient, onTap: () {
+                    shell?.go(ShellTab.patients);
+                    patientSearchFocus.value++;
+                  })],
             ),
             const SizedBox(height: 10),
             Row(children: [
@@ -311,9 +338,16 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(width: 6),
               Text(fullDate(today), style: TextStyle(color: g.onBrand.withValues(alpha: 0.88), fontSize: 14.5)),
             ]),
+            // Under the search and account buttons, so the greeting is the first thing read.
+            const BetaWarning(padding: EdgeInsets.only(top: 12)),
           ]),
           overlap: _seesDay ? _tiles(data) : null,
-          children: [if (_seesDay) const SizedBox(height: 14), ..._body(data, error)],
+          children: [
+            if (_seesDay) const SizedBox(height: 14),
+            // Only when the end is near; the count is always on the account page.
+            TrialDaysLeft(store, onlySoon: true, padding: const EdgeInsets.only(bottom: 14)),
+            ..._body(data, error),
+          ],
         ));
       })),
     );

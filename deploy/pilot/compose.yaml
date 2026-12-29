@@ -11,7 +11,8 @@ x-logging: &logging
 
 services:
   proxy:
-    image: caddy:2
+    image: clinics-proxy:pilot # images/proxy.Dockerfile
+    pull_policy: never
     restart: unless-stopped
     environment:
       PILOT_HOST: ${PILOT_HOST:?Set the public HTTPS hostname}
@@ -32,7 +33,8 @@ services:
     mem_limit: 96m
     logging: *logging
   app:
-    image: eclipse-temurin:21-jre
+    image: clinics-app:pilot # images/app.Dockerfile
+    pull_policy: never
     restart: unless-stopped
     command: ['java', '-jar', '/opt/clinics/clinics.jar', '--spring.web.resources.static-locations=file:/opt/clinics/web/']
     environment:
@@ -44,8 +46,8 @@ services:
       DB_POOL_MAX: '5'
       # A small heap for a 1 GiB host. Raise both this and mem_limit together on a bigger one.
       JAVA_TOOL_OPTIONS: '-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+ExitOnOutOfMemoryError'
-      # Public registration (D81) stays closed unless .env opens it; open it only while testing with fictional data.
-      CLINICS_REGISTRATION_ENABLED: ${CLINICS_REGISTRATION_ENABLED:-false}
+      # Public registration (D81) is open (owner, D106): anyone may create a clinic and gets the trial. To close it, set'false' here and deploy.
+      CLINICS_REGISTRATION_ENABLED: 'true'
       # base64 of 32 random bytes; seals the administrators' authenticator secrets. Losing it makes them unreadable.
       CLINICS_SECRET_KEY: ${CLINICS_SECRET_KEY:?Set the secret key (README)}
       # The first administrator is created once, only when none exists. Remove the password from .env afterwards.
@@ -66,7 +68,8 @@ services:
     mem_limit: 512m
     logging: *logging
   db:
-    image: mysql:8.4
+    image: clinics-db:pilot # images/db.Dockerfile
+    pull_policy: never
     restart: unless-stopped
     # Smaller than the defaults, for a 1 GiB host. No binary log: this pilot holds fictional data and has no
     # point-in-time recovery. Real data needs backups (D52, ROADMAP 1.6) and a different configuration.

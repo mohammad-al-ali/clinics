@@ -28,7 +28,7 @@ Future<void> pumpApp(WidgetTester tester, {ClinicStore? store, Size size = const
 
 final addButton = find.byTooltip('موعد جديد');
 final tray = find.byKey(const Key('quick-add-tray'));
-const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة'];
+const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة', 'مصروف'];
 Finder inTray(String label) => find.descendant(of: tray, matching: find.text(label));
 
 /// Whether the action named [label] is the lit one: the choice a finger lifted now would take.
@@ -39,7 +39,7 @@ bool lit(WidgetTester tester, String label) =>
 Future<TestGesture> hold(WidgetTester tester) async {
   final finger = await tester.startGesture(tester.getCenter(addButton));
   await tester.pump(const Duration(milliseconds: 450));
-  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pump(const Duration(milliseconds: 300));
   return finger;
 }
 
@@ -57,7 +57,7 @@ void main() {
     final finger = await hold(tester);
     expect(tray, findsOneWidget);
     for (final label in labels) {
-      expect(inTray(label), findsOneWidget, reason: 'The doctor sees all four');
+      expect(inTray(label), findsOneWidget, reason: 'The doctor sees all five');
     }
     expect(find.byType(BookingPage), findsNothing, reason: 'Holding alone does not book');
 
@@ -88,7 +88,7 @@ void main() {
     await pumpApp(tester);
     final finger = await hold(tester);
     expect(lit(tester, 'موعد جديد'), isTrue, reason: 'The default is chosen before the finger moves');
-    for (final other in ['مريض جديد', 'دفعة', 'زيارة']) {
+    for (final other in labels.skip(1)) {
       expect(lit(tester, other), isFalse, reason: other);
     }
     await finger.up();
@@ -203,6 +203,7 @@ void main() {
     expect(inTray('مريض جديد'), findsOneWidget);
     expect(inTray('دفعة'), findsNothing, reason: 'D33: a secretary never starts or sees a payment');
     expect(inTray('زيارة'), findsNothing);
+    expect(inTray('مصروف'), findsNothing, reason: 'D107: only whom the doctor grants it');
     await finger.up();
     await tester.pumpAndSettle();
   });
@@ -238,13 +239,15 @@ void main() {
     for (var i = 1; i < spots.length; i++) {
       expect(spots[i].dx, lessThan(spots[i - 1].dx), reason: 'Right to left: the list order of the home tiles');
     }
-    // A circle: the two in the middle are higher than the two at the ends, and the ends are level.
+    // A circle: it rises to the one in the middle and comes down again, and the ends are level.
     expect(spots[1].dy, lessThan(spots[0].dy));
+    expect(spots[2].dy, lessThan(spots[1].dy));
     expect(spots[2].dy, lessThan(spots[3].dy));
+    expect(spots[3].dy, lessThan(spots[4].dy));
     // (The lit first action is scaled up about its own centre, so its label sits a little lower.)
-    expect((spots[0].dy - spots[3].dy).abs(), lessThan(6));
+    expect((spots[0].dy - spots[4].dy).abs(), lessThan(6));
     // (Labels that are too wide for their tile are scaled down, so their centres differ by a few pixels.)
-    expect((spots[1].dy - spots[2].dy).abs(), lessThan(8));
+    expect((spots[1].dy - spots[3].dy).abs(), lessThan(8));
     // Neighbouring labels do not touch.
     for (var i = 1; i < tiles.length; i++) {
       expect(tiles[i].overlaps(tiles[i - 1]), isFalse, reason: 'Neighbours do not overlap');

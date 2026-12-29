@@ -10,10 +10,12 @@ import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
 import '../main.dart' show clinicDataRevision;
 import '../pickers.dart' show FieldHint;
 import '../theme.dart';
 import '../ui.dart';
+import '../notices.dart';
 
 /// Medical alerts as chips: red for a high alert, amber for caution, always with an icon and a
 /// word, never color alone. [compact] shows the first alert and how many more, for list rows.
@@ -47,7 +49,7 @@ class _Chip extends StatelessWidget {
     final high = level == AlertLevel.high;
     final tone = context.glass.tone(high ? GlassTone.danger : GlassTone.warn);
     return Semantics(
-      label: '${high ? 'تنبيه طبي عالٍ' : 'تنبيه طبي'}: $text',
+      label: high ? context.strings.medicalAlertHighLabel(text) : context.strings.medicalAlertLabel(text),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(999),
@@ -69,35 +71,167 @@ class _Chip extends StatelessWidget {
 
 /// The grouped checklist, as pills to tick. Pregnancy and breastfeeding are hidden for male patients.
 /// High-alert conditions are marked in red, before and after ticking, so they stand out.
-class MedicalChecklist extends StatelessWidget {
-  const MedicalChecklist({super.key, required this.selected, required this.onChanged, this.sex,
-    this.enabled = true});
+class MedicalChecklist extends StatefulWidget {
+  const MedicalChecklist({super.key, required this.store, required this.selected, required this.onChanged,
+    required this.diseases, required this.allergies, required this.onNamesChanged, this.sex, this.enabled = true});
 
+  final ClinicStore store;
   final Set<MedicalCondition> selected;
   final ValueChanged<Set<MedicalCondition>> onChanged;
+
+  /// Diseases and allergies ticked by name (D99), beside the built-in conditions.
+  final Set<String> diseases, allergies;
+  final void Function(Set<String> diseases, Set<String> allergies) onNamesChanged;
   final Sex? sex;
   final bool enabled;
 
   @override
+  State<MedicalChecklist> createState() => _MedicalChecklistState();
+}
+
+class _MedicalChecklistState extends State<MedicalChecklist> {
+  final search = TextEditingController();
+  final searchFocus = FocusNode();
+
+  /// What the clinic added before; a failure to load leaves the built-in choices.
+  List<String> addedDiseases = const [], addedAllergies = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final diseases = await widget.store.clinicList(ListKind.disease);
+      final allergies = await widget.store.clinicList(ListKind.allergy);
+      if (mounted) setState(() { addedDiseases = diseases; addedAllergies = allergies; });
+    } on Exception {
+      // The built-in conditions work without them.
+    }
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    searchFocus.dispose();
+    super.dispose();
+  }
+
+  Iterable<MedicalGroup> get _groups => MedicalGroup.values.where(
+      (group) => group != MedicalGroup.derived && !(group == MedicalGroup.pregnancy && widget.sex == Sex.male));
+
+  /// Ticks what was typed: a built-in condition with that name, or a new entry of the clinic's list.
+  Future<void> _add(ListKind kind) async {
+    final name = search.text.trim();
+    if (name.isEmpty) {
+      searchFocus.requestFocus();
+      return;
+    }
+    final key = foldName(name);
+    for (final condition in MedicalCondition.values) {
+      if (_groups.contains(condition.group) && foldName(condition.label) == key) {
+        widget.onChanged({...widget.selected, condition});
+        setState(search.clear);
+        return;
+      }
+    }
+    final disease = kind == ListKind.disease;
+    final ticked = disease ? widget.diseases : widget.allergies;
+    final known = [...disease ? addedDiseases : addedAllergies, ...ticked];
+    final entry = known.firstWhere((item) => foldName(item) == key, orElse: () => name);
+    widget.onNamesChanged(disease ? {...widget.diseases, entry} : widget.diseases,
+        disease ? widget.allergies : {...widget.allergies, entry});
+    setState(search.clear);
+    final messenger = Notices.of(context);
+    final failed = context.strings.listAddFailed;
+    try {
+      final list = await widget.store.addToClinicList(kind, entry);
+      if (mounted) setState(() => disease ? addedDiseases = list : addedAllergies = list);
+    } on Exception {
+      // It is still ticked for this patient and saved with them.
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
+  }
+
+  bool _matches(String label) => foldName(label).contains(foldName(search.text));
+
+  Widget _named(String name, Set<String> ticked, ValueChanged<Set<String>> changed) {
+    final selected = ticked.contains(name);
+    return FilterChip(
+      label: Text(name), selected: selected,
+      onSelected: !widget.enabled ? null
+          : (_) => changed(selected ? ticked.difference({name}) : {...ticked, name}),
+    );
+  }
+
+  /// The sections the person folded away, by title.
+  final _folded = <String>{};
+
+  @override
   Widget build(BuildContext context) {
-    final groups = [
-      for (final group in MedicalGroup.values)
-        if (group != MedicalGroup.derived && !(group == MedicalGroup.pregnancy && sex == Sex.male)) group,
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (index, group) in groups.indexed) ...[
-        Padding(
-          padding: EdgeInsets.only(top: index == 0 ? 0 : 16, bottom: 8),
-          child: Semantics(header: true, child: Text(group.label,
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.glass.brandStrong))),
-        ),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final condition in MedicalCondition.values.where((condition) => condition.group == group))
-            _ConditionPill(condition: condition, selected: selected.contains(condition),
-              onTap: !enabled ? null : () => onChanged(selected.contains(condition)
-                  ? selected.difference({condition}) : {...selected, condition}),
-            ),
+    final strings = context.strings;
+    final g = context.glass;
+    final searching = search.text.trim().isNotEmpty;
+    // A section's title folds and opens it; a search opens them all, and a folded one still says how many are ticked.
+    Widget title(String text, {required bool first, required bool open, required int ticked}) => Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 8, bottom: 4),
+      child: Semantics(header: true, button: true, expanded: open, child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: searching ? null : () => setState(() => open ? _folded.add(text) : _folded.remove(text)),
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Row(children: [
+          Expanded(child: Text(text,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: g.brandStrong))),
+          if (ticked > 0) Container(
+            margin: const EdgeInsetsDirectional.only(end: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(color: g.brandSoft, borderRadius: BorderRadius.circular(12)),
+            child: Text('$ticked', style: TextStyle(color: g.brandStrong, fontSize: 13,
+                fontWeight: FontWeight.w700)),
+          ),
+          if (!searching) Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: g.ink2),
+        ])),
+      )),
+    );
+    final diseases = <String>{...addedDiseases, ...widget.diseases}.where(_matches).toList();
+    final allergies = <String>{...addedAllergies, ...widget.allergies}.where(_matches).toList();
+    final sections = <(String, int, List<Widget>)>[
+      for (final group in _groups)
+        (group.label, widget.selected.where((condition) => condition.group == group).length
+            + (group == MedicalGroup.allergies ? widget.allergies.length : 0), [
+          for (final condition in MedicalCondition.values)
+            if (condition.group == group && _matches(condition.label))
+              _ConditionPill(condition: condition, selected: widget.selected.contains(condition),
+                onTap: !widget.enabled ? null : () => widget.onChanged(widget.selected.contains(condition)
+                    ? widget.selected.difference({condition}) : {...widget.selected, condition}),
+              ),
+          if (group == MedicalGroup.allergies)
+            for (final name in allergies)
+              _named(name, widget.allergies, (value) => widget.onNamesChanged(widget.diseases, value)),
         ]),
+      (strings.otherDiseases, widget.diseases.length, [
+        for (final name in diseases)
+          _named(name, widget.diseases, (value) => widget.onNamesChanged(value, widget.allergies)),
+      ]),
+    ].where((section) => section.$3.isNotEmpty).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(controller: search, focusNode: searchFocus, enabled: widget.enabled, maxLength: 80,
+          decoration: InputDecoration(labelText: strings.searchMedical, counterText: '',
+              prefixIcon: const Icon(Icons.search_rounded)),
+          onChanged: (_) => setState(() {})),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(icon: const Icon(Icons.add_rounded, size: 18), label: Text(strings.addDisease),
+            onPressed: widget.enabled ? () => _add(ListKind.disease) : null),
+        OutlinedButton.icon(icon: const Icon(Icons.add_rounded, size: 18), label: Text(strings.addAllergy),
+            onPressed: widget.enabled ? () => _add(ListKind.allergy) : null),
+      ]),
+      const SizedBox(height: 14),
+      for (final (index, section) in sections.indexed) ...[
+        title(section.$1, first: index == 0, open: searching || !_folded.contains(section.$1), ticked: section.$2),
+        if (searching || !_folded.contains(section.$1)) Padding(padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: section.$3)),
       ],
     ]);
   }
@@ -157,6 +291,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
   final details = TextEditingController();
   final suggestions = SuggestedFields();
   Set<MedicalCondition> selected = {};
+  Set<String> diseases = {}, allergies = {};
   bool noneKnown = false;
   MedicalHistory? history;
   String? error;
@@ -176,7 +311,9 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
       setState(() {
         history = current;
         selected = current.conditions.toSet();
-        noneKnown = current.recorded && current.conditions.isEmpty;
+        diseases = current.otherConditions.toSet();
+        allergies = current.allergyNames.toSet();
+        noneKnown = current.recorded && current.conditions.isEmpty && diseases.isEmpty && allergies.isEmpty;
         medications.text = current.medications ?? '';
         details.text = current.details ?? '';
         suggestions.start(AssistantField.medications, medications.text);
@@ -193,8 +330,8 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
   Future<void> applyDraft(AssistantDraft draft) async {
     final said = MedicalCondition.parseAll(draft.fields[AssistantField.conditions]);
     final changes = [
-      offerText(suggestions, draft, AssistantField.medications, 'الأدوية', medications),
-      offerText(suggestions, draft, AssistantField.details, 'التفاصيل', details),
+      offerText(suggestions, draft, AssistantField.medications, appStrings.rxMedicinesTitle, medications),
+      offerText(suggestions, draft, AssistantField.details, appStrings.medicalDetailsField, details),
     ].whereType<FieldChange>().toList();
     setState(() {
       if (said.isNotEmpty) {
@@ -210,14 +347,16 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
   Future<void> save() async {
     final current = history;
     if (current == null) return;
-    if (selected.isEmpty && !noneKnown && medications.text.trim().isEmpty && details.text.trim().isEmpty) {
+    if (selected.isEmpty && diseases.isEmpty && allergies.isEmpty && !noneKnown && medications.text.trim().isEmpty && details.text.trim().isEmpty) {
       setState(() => error = context.strings.medicalPick);
       return;
     }
     setState(() { busy = true; error = null; });
     try {
       await widget.store.saveMedicalHistory(widget.patient.id, conditions: noneKnown ? const [] : selected.toList(),
-          medications: medications.text, details: details.text, version: current.version);
+          medications: medications.text, details: details.text, version: current.version,
+          otherConditions: noneKnown ? const [] : diseases.toList(),
+          allergies: current.allergiesNamed(noneKnown ? const [] : allergies));
       clinicDataRevision.value++;
       if (!mounted) return;
       setState(() => dirty = false);
@@ -294,7 +433,7 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
                   value: noneKnown,
                   onChanged: busy ? null : (checked) => setState(() {
                     noneKnown = checked == true;
-                    if (noneKnown) selected = {};
+                    if (noneKnown) { selected = {}; diseases = {}; allergies = {}; }
                     dirty = true;
                     error = null;
                   }),
@@ -311,7 +450,9 @@ class _MedicalHistoryPageState extends State<MedicalHistoryPage> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: FieldHint(hint),
                     ),
-                    MedicalChecklist(selected: selected, sex: widget.patient.sex, enabled: !busy,
+                    MedicalChecklist(store: widget.store, selected: selected, sex: widget.patient.sex, enabled: !busy,
+                        diseases: diseases, allergies: allergies,
+                        onNamesChanged: (d, a) => setState(() { diseases = d; allergies = a; dirty = true; error = null; }),
                         onChanged: (value) => setState(() { selected = value; dirty = true; error = null; })),
                   ]),
                 ),
@@ -367,14 +508,15 @@ class _MedicalCardState extends State<MedicalCard> {
     setState(() => busy = true);
     try {
       await widget.store.saveMedicalHistory(widget.patient.id, conditions: history.conditions,
-          medications: history.medications, details: history.details, version: history.version);
+          medications: history.medications, details: history.details, version: history.version,
+          otherConditions: history.otherConditions, allergies: history.allergies);
       clinicDataRevision.value++;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.medicalReviewSaved)));
+        Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.medicalReviewSaved)));
       }
     } on Exception catch (failure) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        Notices.of(context).showSnackBar(SnackBar(
             content: Text(failure is ApiFailure ? failure.message : context.strings.saveFailedRetry)));
       }
     } finally {
@@ -404,12 +546,22 @@ class _MedicalCardState extends State<MedicalCard> {
           PillButton(strings.recordMedical, icon: Icons.playlist_add_check_rounded, height: 48, onTap: edit),
         ] else ...[
           if (history.alerts.isNotEmpty) AlertChips(history.alerts)
-          else Text(history.conditions.isEmpty ? strings.noKnownConditionsDot : strings.noAlerts,
+          else if (history.allergyNames.isEmpty) Text(history.conditions.isEmpty && history.otherConditions.isEmpty
+                  ? strings.noKnownConditionsDot : strings.noAlerts,
               style: TextStyle(color: g.ink2)),
+          if (history.allergyNames.isNotEmpty) Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(strings.allergiesLine(history.allergyNames.join(strings.listSeparator)),
+                style: TextStyle(color: g.tone(GlassTone.danger).foreground, fontWeight: FontWeight.w700)),
+          ),
+          if (history.otherConditions.isNotEmpty) Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(strings.diseasesLine(history.otherConditions.join(strings.listSeparator)), style: TextStyle(color: g.ink)),
+          ),
           if (history.conditions.any((condition) => condition.level == AlertLevel.record)) Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(strings.alsoRecorded(history.conditions.where((condition) => condition.level == AlertLevel.record)
-                .map((condition) => condition.label).join('، ')), style: TextStyle(color: g.ink2)),
+                .map((condition) => condition.label).join(strings.listSeparator)), style: TextStyle(color: g.ink2)),
           ),
           if (history.medications != null) Padding(
             padding: const EdgeInsets.only(top: 8),

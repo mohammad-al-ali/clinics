@@ -62,14 +62,16 @@ owner confirms them (DECISIONS, pending 13). The server side is built; see
 | `FILES_WRITE` | Upload attachments |
 | `FINANCE_READ` | See fees, balances, the ledger, and money in statistics |
 | `FINANCE_WRITE` | Record payments, charges, and reversals |
+| `FINANCE_REFUND` | Hand money back to a patient (D95), and undo a refund. In no template |
+| `EXPENSES_READ` | See the clinic's expenses and their totals (D107); income and net need `FINANCE_READ` too. In no template |
+| `EXPENSES_WRITE` | Record expenses and manage their categories; correcting or cancelling needs `EXPENSES_READ` too. In no template |
 | `STATISTICS_READ` | See counts of appointments, visits, and patients |
 | `ASSISTANT_USE` | Use the assistant; its answers still obey the other keys |
 | `STAFF_MANAGE` | Add staff and edit their permissions |
 
 Medical alerts shown on appointment cards and patient rows need `MEDICAL_READ`.
 
-The catalogue gains keys for expenses when the expenses feature is built. No key
-exists before the feature that uses it.
+No key exists before the feature that uses it.
 
 ## Proposed preset (owner to confirm)
 The clinic's doctor holds every key. A new secretary starts with:
@@ -80,7 +82,7 @@ The clinic's doctor holds every key. A new secretary starts with:
 | `MEDICAL_READ`, `VISITS_READ`, `FILES_READ` | yes |
 | `MEDICAL_WRITE`, `VISITS_WRITE`, `FILES_WRITE` | no |
 | `PRESCRIPTIONS_READ`, `PRESCRIPTIONS_WRITE` | no (the NURSE template holds `PRESCRIPTIONS_READ`; the doctor grants more per person, C4) |
-| `FINANCE_READ`, `FINANCE_WRITE` | no |
+| `FINANCE_READ`, `FINANCE_WRITE`, `FINANCE_REFUND`, `EXPENSES_READ`, `EXPENSES_WRITE` | no |
 | `STATISTICS_READ`, `ASSISTANT_USE` | yes |
 | `STAFF_MANAGE` | no |
 
@@ -130,7 +132,6 @@ pending 11).
   see [Implemented](#implemented).
 - Further doctors in a clinic and treating-doctor attribution (1.3, after the first sale, D56).
 - A doctor with several clinics, and choosing between them.
-- Expenses and their permission keys.
 - Branches: no table yet; added when a branch feature is built.
 - Closing public registration, subscriptions, and super admins (1.4, 1.5).
   Registration keeps creating a clinic with its doctor.

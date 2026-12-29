@@ -2,9 +2,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_mark.dart';
+
 import 'clinic.dart';
 import 'floating.dart';
-import 'l10n/strings.dart';
+import 'l10n/app_strings.dart';
 import 'theme.dart';
 
 // The pieces that make up a screen of the approved design (D65): the brand header with the account
@@ -23,7 +25,10 @@ double pageGutter(double width) => switch (windowClass(width)) {
 /// A scrolling page under a brand header. [overlap] sits half on the header, half below it.
 class HeaderPage extends StatelessWidget {
   const HeaderPage({super.key, required this.header, required this.children, this.overlap, this.maxWidth = 1200,
-    this.bodyGutter});
+    this.bodyGutter, this.watermark = false});
+
+  /// A large faint tooth, tilted, behind the header: it breaks the flat colour of the home page.
+  final bool watermark;
 
   final Widget header;
   final Widget? overlap;
@@ -51,11 +56,20 @@ class HeaderPage extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(gradient: g.fill,
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34))),
-            child: SafeArea(bottom: false, child: column(
-              EdgeInsets.fromLTRB(gutter, 14, gutter, overlap == null ? 22 : 18 + _rise),
-              IconTheme.merge(data: IconThemeData(color: g.onBrand), child: DefaultTextStyle.merge(
-                  style: TextStyle(color: g.onBrand), child: header)),
-            )),
+            child: Stack(children: [
+              if (watermark) Positioned.fill(child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+                child: OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity,
+                  alignment: const AlignmentDirectional(1.25, -0.1),
+                  child: Transform.rotate(angle: -0.38,
+                      child: ToothShape(size: 300, color: g.onBrand.withValues(alpha: 0.09)))),
+              )),
+              SafeArea(bottom: false, child: column(
+                EdgeInsets.fromLTRB(gutter, 14, gutter, overlap == null ? 22 : 18 + _rise),
+                IconTheme.merge(data: IconThemeData(color: g.onBrand), child: DefaultTextStyle.merge(
+                    style: TextStyle(color: g.onBrand), child: header)),
+              )),
+            ]),
           ),
           if (overlap case final child?) column(EdgeInsets.symmetric(horizontal: gutter), child),
         ]),
@@ -120,9 +134,9 @@ class HeaderButton extends StatelessWidget {
 String initialsOf(String name) {
   final words = [for (final word in name.trim().split(RegExp(r'\s+')))
     if (word.isNotEmpty && !word.endsWith('.')) word];
-  if (words.isEmpty) return '؟';
+  if (words.isEmpty) return appStrings.unknownInitial;
   String first(String word) =>
-      (word.startsWith('ال') && word.characters.length > 3 ? word.characters.skip(2) : word.characters).first;
+      (word.startsWith('ال') && word.characters.length > 3 ? word.characters.skip(2) : word.characters).first; // i18n-ignore: article stripped from a name
   // The space keeps Arabic letters from joining.
   return words.length == 1 ? first(words.first) : '${first(words.first)} ${first(words.last)}';
 }

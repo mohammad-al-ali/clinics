@@ -22,7 +22,7 @@ info:
     clinic account, the doctor's and the staff's alike, is a PIN of exactly eight digits, not obvious (D60, D61),
     wherever it is chosen and whoever sets it: 400 WEAK_PASSWORD with reason PIN_FORMAT or PIN_OBVIOUS. An
     account that still has a longer password from before keeps signing in with it and chooses a PIN at its
-    next change. Phone numbers are Syrian mobiles
+    next change. Phone numbers are mobile numbers of any country (D101)
     only (400 INVALID_PHONE otherwise) and are stored and shown as +9639XXXXXXXX.
     Arrival writes support UTC years 1001 through 9998 and store microsecond precision.
 
@@ -30,16 +30,28 @@ info:
     and the server enforces it. The app sends X-Clinics-Build (its build number, a whole number), X-Clinics-App (DOCTOR when
     absent) and X-Clinics-Install (the UUID of the install, which places it in a staged rollout) on every /api request. When the
     policy says the build must update, the server answers 426 UPGRADE_REQUIRED with the policy (schema UpgradeRequiredProblem)
-    before it looks at the session, for every route except GET /api/app/policy, GET /api/health and POST /api/app/releases (CI's
+    before it looks at the session, for every route except GET /api/app/policy, GET /api/health, GET /api/app/legal (the public
+    text of the terms and the privacy policy) and POST /api/app/releases (CI's
     registration of a STAGED release). While the owner's maintenance
-    window runs, every route except those three answers 503 MAINTENANCE, with or without the headers. A request without a usable
+    window runs, every route except those four answers 503 MAINTENANCE, with or without the headers. A request without a usable
     X-Clinics-Build (the web client, builds from before this existed, tools) is never refused for its build, which is why the
     app also blocks itself from the policy it reads. The administrator routes under /admin/api are never affected.
+
+    Terms of use and privacy policy (D103). Two separate documents (TERMS, PRIVACY) that the owner writes at
+    PUT /admin/api/legal/{kind}; every save is a new numbered version, starting at 1, and the current document of a kind is
+    its highest version. GET /api/app/legal shows the current ones to anybody. A doctor who registers a clinic himself must
+    name the current versions (acceptedTerms, acceptedPrivacy), otherwise 400 LEGAL_ACCEPTANCE_REQUIRED. Every other
+    account (staff the doctor added, a doctor whose clinic the owner created) and everybody after a text changed is asked
+    by the app at sign-in: GET /api/legal/pending says what this account has not accepted, POST /api/legal/acceptances
+    records it. The acceptance is kept per account with its version and time. The server does not refuse the other routes
+    to an account with something pending; the app asks before it lets the person in. The three /api legal routes answer
+    whatever the clinic's licence says.
 servers:
   - url: http://localhost:8080
 security:
   - session: []
 tags:
+  - name: Clinic lists
   - name: Identity
   - name: Patients
   - name: Appointments
@@ -84,11 +96,12 @@ paths:
         length is zero, and the owner activates it later. One client address registers a bounded number of clinics in
         24 hours (10 unless configured): 429 TOO_MANY_ATTEMPTS beyond it. When the server sets
         clinics.registration.enabled=false (CLINICS_REGISTRATION_ENABLED) it answers 403 REGISTRATION_CLOSED before
-        anything else, even before the CSRF check, and creates nothing; the administrator can still create a clinic
+        anything else, even before the CSRF check, with the support number in supportWhatsapp, and creates nothing; the administrator can still create a clinic
         (POST /admin/api/clinics). The doctor signs in by email or by phone:
         send email, phone, or both; with neither the answer is 400 VALIDATION_FAILED. The doctor's name is
         required (D63): a missing or blank one answers 400 VALIDATION_FAILED. 400 INVALID_PHONE when the
-        phone is not a Syrian mobile number, 409 PHONE_TAKEN when it already has an account (a secretary's
+        phone is not a mobile number (D101: any country, with its code after a plus or 00; Syrian and Iraqi
+        numbers also in their local form; landlines refused), 409 PHONE_TAKEN when it already has an account (a secretary's
         included), 409 DATA_CONFLICT for a taken email. An email is compared in its canonical form: lower case, with
         any +tag removed from the local part, and for gmail.com and googlemail.com with the dots removed as well, so
         another spelling of a mailbox that already has an account, of any clinic and in any licence state, is refused
@@ -96,7 +109,12 @@ paths:
         trial that way. Sign-in still takes the address as it was typed. The password is the doctor's PIN (D61): 400 WEAK_PASSWORD
         with reason PIN_FORMAT when it is not exactly eight digits, or PIN_OBVIOUS when it is one digit repeated,
         a plain ascending or descending run, or the last eight digits of the phone sent; the response never
-        repeats it.
+        repeats it. Terms of use and privacy policy (D103): for each of the two that has a published document
+        (GET /api/app/legal), acceptedTerms or acceptedPrivacy must equal its current version; a missing or different
+        number answers 400 LEGAL_ACCEPTANCE_REQUIRED and creates nothing. This is checked before the address limit and
+        before the other fields' rules (the PIN, the phone, the timezone), and after the request's own shape
+        (VALIDATION_FAILED). The number of a kind with no published document is ignored. On success the acceptance is
+        stored for the new account in the same transaction, so GET /api/legal/pending is empty for it.
       requestBody:
         required: true
         content:
@@ -109,10 +127,12 @@ paths:
               properties:
                 name: {type: string, minLength: 1, maxLength: 80, description: 'The doctor''s display name, required (D63): 1 to 80 characters after trimming; a blank one answers 400 VALIDATION_FAILED. The staff list and the audit trail show the doctor by it.'}
                 email: {type: string, format: email, maxLength: 254, description: ASCII email; stored lowercase. Optional when phone is sent.}
-                phone: {type: string, maxLength: 40, description: 'A Syrian mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Optional when email is sent.'}
+                phone: {type: string, maxLength: 40, description: 'A mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Optional when email is sent.'}
                 password: {type: string, format: password, maxLength: 72, description: 'The PIN: exactly eight digits, not obvious (400 WEAK_PASSWORD with PIN_FORMAT or PIN_OBVIOUS). Arabic-Indic and Persian digits are read as Western digits. Never returned.'}
                 clinicName: {type: string, minLength: 1, maxLength: 160}
                 timezone: {type: string, example: Asia/Baghdad, description: IANA timezone identifier.}
+                acceptedTerms: {type: integer, nullable: true, minimum: 1, description: 'The version of the terms of use the doctor read and accepted. Required, and equal to the current version, when terms are published (400 LEGAL_ACCEPTANCE_REQUIRED otherwise); ignored when none are.'}
+                acceptedPrivacy: {type: integer, nullable: true, minimum: 1, description: 'The same for the privacy policy.'}
       responses:
         '201':
           description: Registered; password hashes are never returned.
@@ -137,7 +157,7 @@ paths:
       security: []
       description: >-
         Requires CSRF. Rotates the session ID; fetch a new CSRF token after login. Send identifier: a phone
-        (a Syrian mobile number in any spelling, for example 0944000101, 944000101, +963944000101, or
+        (a mobile number in any spelling, for example 0944000101, 944000101, +963944000101, or
         00963944000101, with spaces or dashes and Western, Arabic-Indic, or Persian digits) or an email (it
         contains an at sign; trimmed and lower-cased). The old email field still works and means the same as
         identifier. An account whose clinic membership is disabled, an identifier nobody has, and text that is
@@ -208,6 +228,50 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /api/auth/remember:
+    post:
+      operationId: rememberDevice
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session. Remembers this device (D106): sets the HttpOnly cookie
+        clinics_remember (SameSite=Strict, path /api/auth, at most 30 days) with which /api/auth/resume opens a new
+        session without the code, as long as the device was not left unused longer than idleMinutes and the password
+        is unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idleMinutes]
+              properties:
+                idleMinutes: {type: integer, enum: [15, 60, 43200]}
+      responses:
+        '204': {description: The device is remembered.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: forgetDevice
+      tags: [Identity]
+      security: []
+      description: Requires CSRF and no session. Forgets this device and clears its cookie; also done by signing out.
+      responses:
+        '204': {description: The device is forgotten.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/auth/resume:
+    post:
+      operationId: resumeSession
+      tags: [Identity]
+      security: []
+      description: >-
+        Requires CSRF and the clinics_remember cookie. Opens a new session for a remembered device (D106). Every
+        refusal is the same 401 and clears the cookie. Records LOGIN.
+      responses:
+        '204': {description: A new session is open; fetch a new CSRF token.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/auth/password:
     post:
       operationId: changeOwnPassword
@@ -255,6 +319,32 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CurrentMember'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      operationId: updateMe
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session, and no permission: everyone changes their own display name (name).
+        The clinic's name (clinicName) is changed by the clinic's doctor only: anyone else who sends it gets 403
+        ACCESS_DENIED and nothing is changed, the name included. A field that is absent stays as it is; at least one
+        is needed. Both are trimmed; 400 VALIDATION_FAILED for an empty body, an unknown field, a value that is not
+        text (null included), a blank value, or one that is too long. The phone and the e-mail are sign-in
+        identifiers and cannot be changed here. The changes are stored together or not at all. Records an audit event
+        only for what changed, with ids only: ACCOUNT_PROFILE_CHANGED (the account) and CLINIC_RENAMED (the clinic).
+        Like the caller's own password and photo, it answers whatever the clinic's licence says.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnProfileChange'}
+      responses:
+        '200':
+          description: What GET /api/auth/me answers after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurrentMember'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/auth/photo:
     get:
       operationId: getOwnPhoto
@@ -698,6 +788,7 @@ paths:
       operationId: recordDentalVisit
       tags: [Dental visits]
       description: >-
+        A procedure that names a tooth and is حشوة, علاج عصب, خلع, تاج or جسر also saves that tooth in the chart (D100), unless the chart entry is from after the day of the visit.
         Requires VISITS_WRITE, a patient of the caller's clinic, and CSRF; a request with a fee also requires
         FINANCE_WRITE and is refused whole without it. Atomically records a completed visit, its procedures, and
         an optional fee charge. Without an Idempotency-Key there is no retry: another POST creates another visit.
@@ -1294,6 +1385,410 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/patients/{id}/refunds:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: refundPatient
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_REFUND, a patient of the caller's clinic, CSRF, and a UUID Idempotency-Key. Records money
+        handed back to the patient in cash (D95): the entry raises the balance and comes off what was collected. The
+        reason is required and is stored as the entry's note. Retries behave as for recordPayment. A refund is undone
+        with a reversal, which then also needs FINANCE_REFUND.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RefundInput'}
+            example: {amount: '25000', currency: SYP, reason: دفع زيادة}
+      responses:
+        '201':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/finance/balances:
+    get:
+      operationId: listOutstandingBalances
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ and PATIENTS_READ. The patients of the caller's clinic whose balance is not zero, largest
+        first (D95): side OWES lists those who owe the clinic, CREDIT those who paid ahead. A patient with a balance
+        in both currencies appears once per currency; nothing is converted. The totals cover every patient on that
+        side, whatever the page or the currency filter.
+      parameters:
+        - {in: query, name: side, schema: {type: string, enum: [OWES, CREDIT], default: OWES}}
+        - {in: query, name: currency, schema: {$ref: '#/components/schemas/Currency'}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: The totals per currency and one page of patients.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Outstanding'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/finance/payments:
+    get:
+      operationId: listClinicPayments
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ and PATIENTS_READ. The payments and refunds of every patient of the caller's clinic over
+        inclusive clinic-local days (at most 366), the latest day first (D107). These are the entries behind the income of
+        the expense summary: a refund, and the reversal of a payment, count against it.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: A page of entries, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ClinicPayment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/expenses:
+    get:
+      operationId: listExpenses
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ. The clinic's expenses over inclusive clinic-local days (at most 366), the latest day first.
+        Cancelled ones are included and marked; they count in no total.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: A page of expenses, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Expense'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: recordExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE, CSRF, and a UUID Idempotency-Key, which becomes the expense's id. The same request sent
+        again returns the same expense; a different one under that key returns 409. An expense is never edited or deleted:
+        correct or cancel it. The category is one of the clinic's list; one removed from it is still accepted.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseInput'}
+            example: {amount: '75000', currency: SYP, category: مواد طبية}
+      responses:
+        '201':
+          description: The saved expense.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/expenses/{id}/correction:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: correctExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and EXPENSES_READ, CSRF, and a UUID Idempotency-Key. Cancels the expense and records the
+        right one together; the new one names it in correctsId. Retries behave as for recordExpense. An expense already
+        cancelled or corrected returns 409 ALREADY_CANCELLED.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseInput'}
+      responses:
+        '201':
+          description: The expense that replaces it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/expenses/{id}/cancel:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: cancelExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and EXPENSES_READ, and CSRF. The expense stays in the list, marked, and stops counting on its
+        own day. Repeating it changes nothing.
+      responses:
+        '200':
+          description: The cancelled expense.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/expenses/summary:
+    get:
+      operationId: getExpenseSummary
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ. What was spent over inclusive clinic-local days (at most 366), in all and by category, per
+        currency with no conversion. Income (payments less refunds, as in the statistics) and net are included only for a
+        caller with FINANCE_READ. Net may be negative.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The totals; income and net are absent without FINANCE_READ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/expenses/categories:
+    get:
+      operationId: listExpenseCategories
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ or EXPENSES_WRITE. The clinic's categories in the order they are offered: the built-in ones it
+        kept, its own, and أخرى last.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addExpenseCategory
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and CSRF. Adds one name; a name already listed (ignoring hamza and similar forms) changes
+        nothing, and one that was removed comes back. At most 60.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewExpenseCategory'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeExpenseCategory
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and CSRF. Takes one name out of the choices. Expenses already recorded keep it and still
+        count under it. A name that is not listed changes nothing; أخرى cannot be removed (400).
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 40}}
+      responses:
+        '200':
+          description: The list without the name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/procedures:
+    get:
+      operationId: listProcedures
+      tags: [Clinic lists]
+      description: Requires VISITS_WRITE. The procedure names the clinic added to the built-in choices (D99), oldest first.
+      responses:
+        '200':
+          description: The clinic's own entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addProcedures
+      tags: [Clinic lists]
+      description: Requires VISITS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/diseases:
+    get:
+      operationId: listDiseases
+      tags: [Clinic lists]
+      description: Requires MEDICAL_WRITE. The disease names the clinic added to the built-in choices (D99), oldest first.
+      responses:
+        '200':
+          description: The clinic's own entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addDiseases
+      tags: [Clinic lists]
+      description: Requires MEDICAL_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/allergies:
+    get:
+      operationId: listAllergies
+      tags: [Clinic lists]
+      description: Requires MEDICAL_WRITE. The allergy names the clinic added to the built-in choices (D99), oldest first.
+      responses:
+        '200':
+          description: The clinic's own entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addAllergies
+      tags: [Clinic lists]
+      description: Requires MEDICAL_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/areas:
+    get:
+      operationId: listAreas
+      tags: [Clinic lists]
+      description: Requires PATIENTS_WRITE. The neighbourhood and town names the clinic typed for its patients' addresses (D99), oldest first.
+      responses:
+        '200':
+          description: The clinic's own entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addArea
+      tags: [Clinic lists]
+      description: Requires PATIENTS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/occupations:
+    get:
+      operationId: listOccupations
+      tags: [Clinic lists]
+      description: Requires PATIENTS_WRITE. The occupations the clinic typed for its patients (D99), oldest first.
+      responses:
+        '200':
+          description: The clinic's own entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addOccupation
+      tags: [Clinic lists]
+      description: Requires PATIENTS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/statistics/activity:
     get:
       operationId: getClinicActivity
@@ -1443,7 +1938,7 @@ paths:
         membership in one transaction. She signs in at once with her phone and the PIN, and has no email. The
         keys are permissions when sent, else those of template, else those of the SECRETARY template; the job
         title defaults to the label of the template that was used (none when only permissions were sent).
-        Records an audit event (STAFF_ADDED). 400 INVALID_PHONE when the phone is not a Syrian mobile number,
+        Records an audit event (STAFF_ADDED). 400 INVALID_PHONE when the phone is not a mobile number,
         400 WEAK_PASSWORD when the PIN is not eight digits (PIN_FORMAT) or is obvious (PIN_OBVIOUS: one digit
         repeated, a plain ascending or descending run, the last eight digits of her own phone), 400
         UNKNOWN_TEMPLATE, 400 PERMISSION_NOT_GRANTABLE when permissions includes STAFF_MANAGE, 400
@@ -1679,6 +2174,69 @@ paths:
           headers:
             Retry-After: {schema: {type: integer, minimum: 1}, description: Seconds to wait.}
           content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  /api/app/legal:
+    get:
+      operationId: getLegalDocuments
+      tags: [Operations]
+      security: []
+      description: >-
+        The current terms of use and privacy policy (D103), as the owner published them. Public: no session, no CSRF, no
+        patient or clinic data. The registration screen reads it to show the text and to learn the version numbers it
+        sends as acceptedTerms and acceptedPrivacy. A kind that was never published is null. It answers whatever a
+        clinic's licence says, and, like GET /api/app/policy, also during the owner's maintenance window and to a build
+        that must update. Not cacheable (Cache-Control: no-store), not rate limited.
+      responses:
+        '200':
+          description: The current documents.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegalDocuments'}
+  /api/legal/pending:
+    get:
+      operationId: getPendingLegalDocuments
+      tags: [Identity]
+      description: >-
+        What the signed-in account still has to accept (D103): for each kind, the current document when this account has
+        not accepted exactly that version, otherwise null (also null when nothing is published). Any member of a clinic,
+        with no permission, each for their own account: the doctor's acceptance does not count for the staff. The app
+        asks after sign-in and shows the documents before anything else. It answers whatever the clinic's licence says.
+      responses:
+        '200':
+          description: The documents to accept; both null when there is nothing to do.
+          headers:
+            Cache-Control: {schema: {type: string, example: "no-store"}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegalDocuments'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/legal/acceptances:
+    post:
+      operationId: acceptLegalDocuments
+      tags: [Identity]
+      description: >-
+        Requires CSRF and a signed-in session, and no permission. Records that the caller's account accepted the named
+        versions (D103), with the time. At least one of terms and privacy is given (400 VALIDATION_FAILED otherwise). Each
+        number given must be that kind's current version; otherwise 409 LEGAL_VERSION_STALE and nothing is recorded, not
+        even the other kind: read GET /api/legal/pending again and show the new text. Accepting a version again is
+        accepted and keeps the first time. It answers whatever the clinic's licence says, a read-only clinic included.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                terms: {type: integer, nullable: true, minimum: 1, description: The version of the terms of use that was shown.}
+                privacy: {type: integer, nullable: true, minimum: 1, description: The version of the privacy policy that was shown.}
+      responses:
+        '204': {description: Recorded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/app/releases:
     post:
       operationId: registerReleaseFromCi
@@ -2754,7 +3312,7 @@ paths:
         Sets the lowest build that may still work (minBuild, not above the highest PUBLISHED build: 409
         MIN_BUILD_ABOVE_PUBLISHED) and the maintenance window. A window needs a message and an end that is in the future and
         within seven days; leaving the end out clears the window and its message. While a window runs, every /api route except
-        the policy and the health check answers 503 MAINTENANCE, whatever the caller sends. Any change needs the second factor
+        the policy, the health check and the public legal text answers 503 MAINTENANCE, whatever the caller sends. Any change needs the second factor
         proven in the last five minutes (401 STEP_UP_REQUIRED); sending what is stored changes nothing and asks for nothing. With
         dryRun=true nothing is written and the second factor is not asked; the answer says how many clinics a new minBuild
         would force. A stale version answers 409 STALE_VERSION. Recorded as APP_POLICY_CHANGED.
@@ -2772,6 +3330,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AdminAppPolicyResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/api/legal:
+    get:
+      operationId: adminGetLegal
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: The current version of the terms of use and of the privacy policy (D103); null for one never published.
+      responses:
+        '200':
+          description: The current documents.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegalDocuments'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+  /admin/api/legal/{kind}:
+    put:
+      operationId: adminPublishLegal
+      tags: [Administrator]
+      security: [{adminToken: []}]
+      description: >-
+        Publishes a new version of one document (D103). The text is trimmed and must then be 1 to 60000 characters
+        (400 VALIDATION_FAILED). The new version is the current one plus one (1 for the first), and it is what every
+        clinic account is asked to accept from then on, those who accepted the version before included. Text identical
+        to the current version answers 409 DATA_CONFLICT and makes no version. An older version is never changed or
+        removed. Like the settings, it needs a FULL token and no second factor proven again. Recorded as
+        LEGAL_PUBLISHED with the kind and the version, never the text.
+      parameters:
+        - {in: path, name: kind, required: true, schema: {type: string, enum: [terms, privacy]}, description: 'In lower case; anything else answers 404.'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: {type: string, minLength: 1, maxLength: 60000, description: Counted after trimming.}
+      responses:
+        '200':
+          description: The version just published.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegalDocument'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/AdminUnauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -2809,7 +3414,26 @@ components:
   schemas:
     AdminAuditAction:
       type: string
-      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED, RELEASE_REGISTERED, RELEASE_PUBLISHED, RELEASE_PAUSED, RELEASE_RESUMED, RELEASE_REVOKED, RELEASE_REQUIREMENT_SET, APP_POLICY_CHANGED, ADMIN_DISABLED, ADMIN_ENABLED, ADMIN_DEVICE_ENROLLED, ADMIN_DEVICE_REVOKED, ADMIN_DEVICE_LOGIN, ADMIN_DEVICE_STEP_UP]
+      enum: [ADMIN_CREATED, ADMIN_LOGIN, ADMIN_LOGOUT, ADMIN_MFA_ENROLLED, ADMIN_STEP_UP, ADMIN_RECOVERY_CODE_USED, CLINIC_CREATED, LICENSE_CHANGED, SETTINGS_CHANGED, PLAN_CREATED, PLAN_UPDATED, CLINIC_ACTIVATED, ACTIVATION_CODE_CREATED, PAYMENT_VOIDED, ACTIVATION_CODE_CANCELLED, DOCTOR_PIN_RESET, ADMIN_PASSWORD_CHANGED, ADMIN_RECOVERY_CODES_RENEWED, RELEASE_REGISTERED, RELEASE_PUBLISHED, RELEASE_PAUSED, RELEASE_RESUMED, RELEASE_REVOKED, RELEASE_REQUIREMENT_SET, APP_POLICY_CHANGED, ADMIN_DISABLED, ADMIN_ENABLED, ADMIN_DEVICE_ENROLLED, ADMIN_DEVICE_REVOKED, ADMIN_DEVICE_LOGIN, ADMIN_DEVICE_STEP_UP, LEGAL_PUBLISHED]
+    LegalDocument:
+      type: object
+      description: One published version of the terms of use or of the privacy policy (D103).
+      required: [version, publishedAt, body]
+      properties:
+        version: {type: integer, minimum: 1, description: 'Starts at 1 and grows by one with every publication of that kind.'}
+        publishedAt: {type: string, format: date-time, description: UTC.}
+        body: {type: string, minLength: 1, maxLength: 60000, description: 'Plain text as the owner wrote it, trimmed. The server does not interpret it.'}
+    LegalDocuments:
+      type: object
+      description: One document of each kind; null where there is none (never published, or, for the pending ones, already accepted).
+      required: [terms, privacy]
+      properties:
+        terms:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/LegalDocument'}]
+        privacy:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/LegalDocument'}]
     AppId:
       type: string
       enum: [DOCTOR, ADMIN]
@@ -3256,7 +3880,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -3318,6 +3942,7 @@ components:
         procedures: {type: array, nullable: true, maxItems: 50, items: {$ref: '#/components/schemas/DentalProcedure'}}
         fee: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Optional. Adds a charge to the patient account in the same transaction (D28).'}
         feeEntryId: {type: string, format: uuid, nullable: true, description: 'Optional id for the fee charge, so a device that recorded the visit offline can refer to the charge before it hears back. Part of the compared request.'}
+        planItemId: {type: string, format: uuid, nullable: true, description: 'Optional (D97). The treatment plan item of the same patient this visit is a session of; another patient''s or clinic''s item is a 404. The plan then counts the visit and its fee.'}
     DentalVisit:
       type: object
       required: [id, occurredAt, createdAt, notes, procedures]
@@ -3535,10 +4160,11 @@ components:
         sortOrder: {type: integer, minimum: 0, maximum: 1000000, description: 'Items are shown by this number, then by when they were created.'}
         visitId: {type: string, format: uuid, nullable: true, description: 'A visit of the same patient in the same clinic, the one that did the work.'}
         version: {type: integer, format: int64, minimum: 0, description: '0 for a new item, then the version last read.'}
+        plannedVisits: {type: integer, nullable: true, minimum: 1, maximum: 50, description: 'How many visits the item is expected to take (D97). Left out, it stays as stored: 1 for a new item. The doctor raises or lowers it freely; the estimate does not change with it.'}
     TreatmentPlanItem:
       type: object
-      description: Null fields are absent. estimate is absent for a caller without FINANCE_READ, and also when the item has none.
-      required: [id, description, status, sortOrder, version, createdAt, updatedAt]
+      description: Null fields are absent. estimate, charged and nextShare are absent for a caller without FINANCE_READ, and also when the item has no estimate.
+      required: [id, description, status, sortOrder, version, createdAt, updatedAt, plannedVisits, visitsDone]
       properties:
         id: {type: string, format: uuid}
         tooth: {type: string, pattern: '^([1-4][1-8]|[5-8][1-5])$'}
@@ -3552,6 +4178,10 @@ components:
         version: {type: integer, format: int64, minimum: 1}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        plannedVisits: {type: integer, minimum: 1, maximum: 50, description: 'How many visits the item is expected to take (D97).'}
+        visitsDone: {type: integer, minimum: 0, description: 'The visits recorded as sessions of the item (planItemId of recordVisit). It may pass plannedVisits.'}
+        charged: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Financial (D33). What the fees of those visits add up to in the estimate''s currency; a reversed fee does not count.'}
+        nextShare: {allOf: [{$ref: '#/components/schemas/Money'}], description: 'Financial (D33). A suggestion for the next session''s fee: the rest of the estimate spread evenly over the sessions left, and all of it once the planned sessions are used up. Syrian pounds are whole. Absent when nothing is left.'}
     TreatmentPlanCurrencyTotal:
       type: object
       required: [currency, remaining, done]
@@ -3727,6 +4357,7 @@ components:
         whole interview. The sensitive conditions are named only to the clinic's doctor; for anyone else REVIEW_WITH_DOCTOR
         stands in for them.
       properties:
+        otherConditions: {$ref: '#/components/schemas/OtherConditions'}
         patientId: {type: string, format: uuid}
         conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}}
         alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes, in checklist order.'}
@@ -3754,7 +4385,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
-        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        kind: {type: string, enum: [CHARGE, PAYMENT, REFUND]}
         amount: {type: string}
         currency: {type: string, enum: [SYP, USD]}
         date: {type: string, format: date}
@@ -3829,10 +4460,11 @@ components:
         medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. PRESCRIPTIONS_READ: read a
         patient's prescriptions. PRESCRIPTIONS_WRITE: issue and cancel prescriptions and read the medicine suggestions. FILES_READ: list
         and open attachments. FILES_WRITE: upload attachments. FINANCE_READ: fees, balances, the ledger, and money
-        in statistics. FINANCE_WRITE: record payments, charges, and reversals. STATISTICS_READ: counts of
+        in statistics. FINANCE_WRITE: record payments, charges, and reversals. FINANCE_REFUND: hand money back to a patient. EXPENSES_READ: what the clinic
+        spends. EXPENSES_WRITE: record, correct, and cancel expenses and manage their categories. STATISTICS_READ: counts of
         appointments, visits, and patients. ASSISTANT_USE: use the assistant, whose answers obey the other keys.
         STAFF_MANAGE: add staff and edit their permissions.
-      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
+      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, FINANCE_REFUND, EXPENSES_READ, EXPENSES_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
     Role:
       type: string
       description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.
@@ -3859,7 +4491,7 @@ components:
       required: [name, phone, pin]
       properties:
         name: {type: string, minLength: 1, maxLength: 80, description: Trimmed.}
-        phone: {type: string, maxLength: 40, description: 'A Syrian mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Her sign-in name.'}
+        phone: {type: string, maxLength: 40, description: 'A mobile number in any spelling the login accepts; stored as +9639XXXXXXXX. Her sign-in name.'}
         pin: {type: string, format: password, maxLength: 72, description: 'Exactly eight digits, not obvious (400 WEAK_PASSWORD with PIN_FORMAT or PIN_OBVIOUS). Arabic-Indic and Persian digits are read as Western digits. Never returned.'}
         template: {$ref: '#/components/schemas/PermissionTemplateId'}
         permissions:
@@ -3894,6 +4526,14 @@ components:
           items: {$ref: '#/components/schemas/Permission'}
           description: The full set the member holds afterwards; it replaces the old one. STAFF_MANAGE is refused.
         status: {type: string, enum: [ACTIVE, DISABLED], description: DISABLED is the removal; ACTIVE restores a disabled member.}
+    OwnProfileChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Send either field or both; a field that is absent stays as it is.
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80, description: 'The caller''s own display name, 1 to 80 characters after trimming. It cannot be cleared.'}
+        clinicName: {type: string, minLength: 1, maxLength: 160, description: 'The clinic''s name, 1 to 160 characters after trimming. The clinic''s doctor only; 403 for anyone else.'}
     CurrentMember:
       description: The caller's clinic, then who the caller is in it.
       allOf:
@@ -3921,7 +4561,7 @@ components:
       description: >-
         What an unusable licence does. READ_ONLY keeps every read and refuses every write (LICENSE_READ_ONLY); a POST that
         only reads, such as the assistant's, is refused too. BLOCK refuses every route except the account routes: sign-in
-        and sign-out, GET /api/auth/me, the activation code, the caller's own password and photo, the CSRF token, and the
+        and sign-out, GET and PATCH /api/auth/me, the activation code, the caller's own password and photo, the CSRF token, and the
         health check (LICENSE_BLOCKED). Any other route under /api/auth is checked like a record route. An EXPIRED licence
         is READ_ONLY for the owner's expiredReadOnlyDays and then BLOCK, unless the owner set an enforcement for the clinic.
         Neither deletes data.
@@ -4123,10 +4763,27 @@ components:
         reaction: {$ref: '#/components/schemas/AllergyReaction'}
         severity: {$ref: '#/components/schemas/AllergySeverity'}
         note: {type: string, maxLength: 200}
+    ClinicList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {type: string}}
+    NewClinicListItem:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+    OtherConditions:
+      type: array
+      maxItems: 20
+      description: Diseases added by name (D99), beside the coded conditions. A save that leaves it out clears it.
+      items: {type: string, minLength: 1, maxLength: 80}
     MedicalHistory:
       type: object
       required: [recorded, conditions, alerts, answers, steps, medicines, allergies, version]
       properties:
+        otherConditions: {$ref: '#/components/schemas/OtherConditions'}
         recorded: {type: boolean, description: False until the first save.}
         conditions: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'The conditions the doctor ticked. For anyone but the clinic''s doctor, the sensitive ones are replaced by one REVIEW_WITH_DOCTOR.'}
         alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes, in checklist order: the ticked conditions plus what the yes answers, medicines, and allergies raise.'}
@@ -4145,6 +4802,7 @@ components:
       description: >-
         The whole history. answers, steps, medicines, and allergies are optional, and one that is left out is cleared by the save.
       properties:
+        otherConditions: {$ref: '#/components/schemas/OtherConditions'}
         conditions: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'Only codes that are not x-derived-only. Someone other than the clinic''s doctor cannot set the x-sensitive ones: they are ignored and the stored ones kept.'}
         answers: {$ref: '#/components/schemas/MedicalAnswers'}
         steps: {$ref: '#/components/schemas/MedicalSteps'}
@@ -4156,10 +4814,10 @@ components:
     PatientInput:
       type: object
       additionalProperties: false
-      required: [name, phone, sex, birthDate]
+      required: [name, sex]
       properties:
         name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
-        phone: {type: string, minLength: 1, maxLength: 40, example: '+9640000000000'}
+        phone: {type: string, maxLength: 40, example: '+9640000000000'}
         sex: {$ref: '#/components/schemas/Sex'}
         birthDate: {type: string, format: date, description: From 1900 to the clinic's today.}
         birthDateEstimated: {type: boolean, default: false, description: True when the doctor entered an age, not a date.}
@@ -4178,10 +4836,10 @@ components:
     PatientUpdate:
       type: object
       additionalProperties: false
-      required: [name, phone, sex, birthDate, version]
+      required: [name, sex, version]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
-        phone: {type: string, minLength: 1, maxLength: 40}
+        phone: {type: string, maxLength: 40}
         sex: {$ref: '#/components/schemas/Sex'}
         birthDate: {type: string, format: date}
         birthDateEstimated: {type: boolean, default: false}
@@ -4204,7 +4862,7 @@ components:
         occupation: {type: string}
         referralSource: {$ref: '#/components/schemas/ReferralSource'}
         notes: {type: string}
-        profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking.}
+        profileIncomplete: {type: boolean, description: Sex or birth date is missing, as after a quick booking or a form saved without a birth date.}
         alerts: {type: array, items: {$ref: '#/components/schemas/MedicalCondition'}, description: 'HIGH, then CAUTION codes from the medical history, including what its answers, medicines, and allergies raise. Absent for a caller without MEDICAL_READ. Sensitive conditions are named only to the clinic''s doctor; anyone else sees REVIEW_WITH_DOCTOR.'}
         medicalHistoryRecorded: {type: boolean}
         createdAt: {type: string, format: date-time}
@@ -4264,12 +4922,118 @@ components:
       additionalProperties: false
       properties:
         reason: {type: string, maxLength: 200}
+    RefundInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, reason]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date, description: Not after the clinic-local today. Defaults to today.}
+        reason: {type: string, minLength: 1, maxLength: 200}
+    Outstanding:
+      type: object
+      required: [totals, patients]
+      properties:
+        totals: {type: array, items: {$ref: '#/components/schemas/Balance'}}
+        patients: {type: array, items: {$ref: '#/components/schemas/PatientBalance'}}
+    ClinicPayment:
+      type: object
+      required: [id, patientId, patientName, kind, amount, currency, date, reversal, reversed, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        patientName: {type: string}
+        kind: {type: string, enum: [PAYMENT, REFUND]}
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date}
+        method: {$ref: '#/components/schemas/PaymentMethod'}
+        reversal: {type: boolean, description: 'This entry undoes another, so it counts the other way.'}
+        reversed: {type: boolean, description: A later entry undid this one.}
+        createdAt: {type: string, format: date-time}
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, category]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: 'Text, so no binary floating-point number changes it. More than zero.'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        category: {type: string, minLength: 1, maxLength: 40}
+        date: {type: string, format: date, description: Not after the clinic-local today. Defaults to today.}
+        note: {type: string, maxLength: 200}
+    Expense:
+      type: object
+      required: [id, amount, currency, category, date, cancelled, recordedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        category: {type: string, description: 'The name as it was when recorded, even if the category was removed since.'}
+        date: {type: string, format: date}
+        note: {type: string}
+        cancelled: {type: boolean, description: Cancelled or corrected. It counts in no total.}
+        correctsId: {type: string, format: uuid, description: The cancelled expense this one replaces.}
+        recordedBy: {type: string, description: Display name of the account that recorded it.}
+        createdAt: {type: string, format: date-time}
+    CurrencyTotal:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: string}
+    ExpenseSummary:
+      type: object
+      required: [from, to, expenses, categories]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        expenses: {type: array, items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        categories:
+          type: array
+          description: Only the categories with an expense in the range.
+          items:
+            type: object
+            required: [category, totals]
+            properties:
+              category: {type: string}
+              totals: {type: array, items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        income: {type: array, description: Absent without FINANCE_READ., items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        net: {type: array, description: Income less expenses. Absent without FINANCE_READ., items: {$ref: '#/components/schemas/CurrencyTotal'}}
+    NewExpenseCategory:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 40}
+    ExpenseCategories:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [name, removable]
+            properties:
+              name: {type: string}
+              removable: {type: boolean}
+    PatientBalance:
+      type: object
+      required: [patientId, name, currency, amount, lastEntry]
+      properties:
+        patientId: {type: string, format: uuid}
+        name: {type: string}
+        phone: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: string, description: Signed as in Balance.}
+        lastEntry: {type: string, format: date, description: The date of the newest entry in that currency.}
     LedgerEntry:
       type: object
       required: [id, kind, amount, currency, date, reversed, createdAt]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [CHARGE, PAYMENT]}
+        kind: {type: string, enum: [CHARGE, PAYMENT, REFUND]}
         amount: {type: string}
         currency: {$ref: '#/components/schemas/Currency'}
         date: {type: string, format: date}
@@ -4493,7 +5257,8 @@ components:
         detail: {type: string}
         code:
           type: string
-          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, FORM_COMPLETED, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy, /api/health and POST /api/app/releases can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED. POST /api/app/releases (CI) adds UNAUTHORIZED (401, no detail), PAYLOAD_TOO_LARGE (413) and RATE_LIMITED (429).
+          description: VALIDATION_FAILED, WEAK_PASSWORD, INVALID_CURRENT_PASSWORD, TOO_MANY_ATTEMPTS, REGISTRATION_CLOSED, UNKNOWN_PERMISSION, UNKNOWN_TEMPLATE, PERMISSION_NOT_GRANTABLE, INVALID_PHONE, AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS, ACCESS_DENIED, NOT_FOUND, DATA_CONFLICT, EMAIL_TAKEN (no longer returned, staff have no email), PHONE_TAKEN, CLINIC_DOCTOR_PROTECTED, IDEMPOTENCY_CONFLICT, ALREADY_REVERSED, STALE_VERSION, FORM_COMPLETED, INVALID_STATUS_TRANSITION, ATTACHMENT_TOO_LARGE, PHOTO_TOO_LARGE, UNSUPPORTED_PHOTO_TYPE, AUDIO_TOO_LARGE, UNSUPPORTED_AUDIO, ASSISTANT_RATE_LIMITED, ASSISTANT_PROVIDER_ERROR, ASSISTANT_UNAVAILABLE, or ASSISTANT_TIMEOUT. INVALID_ACTIVATION_CODE, LICENSE_READ_ONLY, LICENSE_BLOCKED. LEGAL_ACCEPTANCE_REQUIRED (400, a registration that does not name the current versions of the published terms of use and privacy policy) and LEGAL_VERSION_STALE (409, an acceptance that names a version which is not the current one). INVALID_PATH (400, any /api or /admin path that contains a percent-encoded character; ids, tooth numbers and the like never need one, and a query string may still be encoded). The administrator routes add INVALID_CODE, STEP_UP_REQUIRED, and ALREADY_VOIDED, and for releases RELEASE_EXISTS, INVALID_RELEASE_STATE, MIN_BUILD_ABOVE_PUBLISHED and STALE_VERSION. Every /api route except /api/app/policy, /api/health, /api/app/legal and POST /api/app/releases can answer 426 UPGRADE_REQUIRED and 503 MAINTENANCE (see the Updates paragraph of the description); the public policy route can answer 429 RATE_LIMITED. POST /api/app/releases (CI) adds UNAUTHORIZED (401, no detail), PAYLOAD_TOO_LARGE (413) and RATE_LIMITED (429).
+        supportWhatsapp: {type: string, description: Only with REGISTRATION_CLOSED. Whom to ask for an account.}
         reason:
           allOf: [{$ref: '#/components/schemas/WeakPasswordReason'}]
           description: Only with WEAK_PASSWORD. A generic category; it never says which list matched and never repeats the password.

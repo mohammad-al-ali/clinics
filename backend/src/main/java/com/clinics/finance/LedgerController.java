@@ -35,6 +35,13 @@ public class LedgerController {
         return ledger.addCharge(clinics.current(auth), id, key, request);
     }
 
+    @PostMapping("/refunds")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LedgerService.Entry refund(Authentication auth, @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody LedgerService.RefundInput request) {
+        return ledger.refund(clinics.current(auth), id, key, request);
+    }
+
     @PostMapping("/ledger/{entryId}/reversal")
     @ResponseStatus(HttpStatus.CREATED)
     public LedgerService.Entry reverse(Authentication auth, @PathVariable UUID id, @PathVariable UUID entryId,

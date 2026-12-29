@@ -5,9 +5,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#124A54">
-  <title>دفتر العيادة</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="مينا">
+  <!-- Added to the home screen, it opens like an app, without the browser bar (D35). -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>مينا</title>
+  <!-- Shown until the app draws itself: on a slow connection that takes minutes, and a white page looks broken. -->
+  <style>
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 24px; text-align: center; background: #085041; color: #fff; font-family: system-ui, sans-serif; }
+    #loading img { width: 96px; height: 96px; border-radius: 24px; }
+    #loading .spin { width: 32px; height: 32px; border-radius: 50%; border: 4px solid rgba(255,255,255,.3);
+      border-top-color: #fff; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    body:has(flutter-view) #loading, body:has(flt-glass-pane) #loading { display: none; }
+  </style>
 </head>
 <body>
+  <div id="loading" role="status">
+    <img src="icons/Icon-192.png" alt="">
+    <div class="spin"></div>
+    <div>جارٍ تحميل مينا…</div>
+    <small>قد يستغرق التحميل الأول دقائق على الإنترنت البطيء</small>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -3,15 +3,16 @@
 library;
 
 import 'codes.dart';
+import 'l10n/app_strings.dart';
 
 /// «١٢٫٥٠» or «12,5» as the server's text «12.50», or null when it is not a positive amount of at
 /// most 12 digits and 2 decimals.
 String? parseAmount(String input) {
   final digits = input.trim()
-      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
-      .replaceAllMapped(RegExp('[۰-۹]'), (match) => '${match[0]!.codeUnitAt(0) - 0x6f0}')
-      .replaceAll('٫', '.')
-      .replaceAll('٬', '')
+      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit normalization
+      .replaceAllMapped(RegExp('[۰-۹]'), (match) => '${match[0]!.codeUnitAt(0) - 0x6f0}') // i18n-ignore: digit normalization
+      .replaceAll('٫', '.') // i18n-ignore: digit normalization
+      .replaceAll('٬', '') // i18n-ignore: digit normalization
       .replaceAll(' ', '');
   // A comma is a thousands separator, or a decimal comma when it is the only separator before 1-2 digits.
   final normalized = RegExp(r'^\d+,\d{1,2}$').hasMatch(digits) ? digits.replaceAll(',', '.') : digits.replaceAll(',', '');
@@ -49,7 +50,7 @@ String formatMoney(String amount, Currency currency) {
 /// What a balance means for the doctor: positive is owed by the patient.
 String balanceText(String amount, Currency currency) {
   final cents = toCents(amount);
-  if (cents == 0) return 'لا رصيد';
+  if (cents == 0) return appStrings.balanceNone;
   final shown = formatMoney(fromCents(cents.abs()), currency);
-  return cents > 0 ? 'عليه $shown' : 'له $shown';
+  return cents > 0 ? appStrings.balanceOwes(shown) : appStrings.balanceCredit(shown);
 }

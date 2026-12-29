@@ -9,10 +9,12 @@ import 'api.dart';
 import 'clinic.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicDataRevision;
 import 'open_bytes_native.dart' if (dart.library.js_interop) 'open_bytes_web.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// Where a new file comes from. The picker is injected so tests need no device.
 typedef PickedFile = ({String name, Uint8List bytes});
@@ -26,9 +28,9 @@ FilePicker attachmentPicker = pickFromDevice;
 /// The device's pickers. Photos are scaled down and re-encoded so a phone photo stays under 5 MiB.
 Future<PickedFile?> pickFromDevice(FileSource source) async {
   if (source == FileSource.files) {
-    final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'PDF أو صورة', extensions: ['pdf', 'jpg', 'jpeg', 'png'],
-          mimeTypes: ['application/pdf', 'image/jpeg', 'image/png']),
+    final file = await openFile(acceptedTypeGroups: [
+      XTypeGroup(label: appStrings.filesPdfOrImage, extensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+          mimeTypes: const ['application/pdf', 'image/jpeg', 'image/png']),
     ]);
     return file == null ? null : (name: file.name, bytes: await file.readAsBytes());
   }
@@ -39,8 +41,8 @@ Future<PickedFile?> pickFromDevice(FileSource source) async {
 }
 
 String sizeText(int bytes) => bytes >= 1024 * 1024
-    ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب'
-    : '${(bytes / 1024).ceil()} ك.ب';
+    ? appStrings.filesSizeMegabytes((bytes / (1024 * 1024)).toStringAsFixed(1))
+    : appStrings.filesSizeKilobytes((bytes / 1024).ceil());
 
 /// A patient's files: add from the camera, the gallery, or the device's files; open images in a
 /// zoomable viewer and PDFs in the browser.
@@ -64,8 +66,7 @@ class AttachmentsCard extends StatefulWidget {
 class _AttachmentsCardState extends State<AttachmentsCard> {
   bool uploading = false;
 
-  void say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
+  void say(String text) => Notices.of(context)
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> add() async {
@@ -110,7 +111,7 @@ class _AttachmentsCardState extends State<AttachmentsCard> {
   }
 
   Future<void> view(Attachment attachment) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final navigator = Navigator.of(context);
     try {
       final bytes = await widget.store.downloadAttachment(widget.patient.id, attachment);

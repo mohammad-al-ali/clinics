@@ -90,14 +90,20 @@ rm -rf ~/clinics/web && mkdir -p ~/clinics && tar -xzf ~/clinics-pilot-release.t
     '<ip with dashes>.sslip.io' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -base64 32)" > .env
 )
 docker compose config --quiet
+bash images/build.sh
 docker compose up -d --wait --wait-timeout 300
 ```
+
+The three images are built on the host (`images/`): the published Caddy, Java and MySQL images with the operating system's
+security updates, and a Caddy binary that the pipeline compiles with current libraries (the release archive carries it).
+Every deployment rebuilds them from the newest base images before it changes anything, and the `security` workflow builds
+and scans the same ones weekly.
 
 `.env` is made once and kept next to the database volume between releases (extracting a new release does not
 touch it). Never print it or the output of `docker compose config` without `--quiet`; both contain secrets.
 
 `CLINICS_REGISTRATION_ENABLED=true` lets anyone who reaches the address create a clinic (D81), which the pilot
-needs to be tested. Set it to `false` in `.env` and run `docker compose up -d` when you are not testing.
+needs to be tested. It is set in `compose.yaml` (D106); the value in `.env` is no longer read.
 To create the first administrator, add `CLINICS_ADMIN_USERNAME` and `CLINICS_ADMIN_PASSWORD` once, restart,
 and remove the password from `.env`.
 `scripts/Pilot-Admin.ps1` does this without the password appearing anywhere (`-Action Enable`, then `-Action Disable`).
@@ -165,6 +171,58 @@ Not covered: loss of the private key (no dump can then be read), loss of the hos
 **The 8 GiB disk was 96% full on 2026-12-20** (the OS, Docker's images and the 2 GiB swap file): a larger volume
 or a smaller swap file is needed before the data grows.
 
+## Alerts
+
+The owner gets an e-mail when the pilot stops answering or the nightly backup fails. It uses the free plan of
+[Healthchecks.io](https://healthchecks.io), a dead man's switch: the host pings a secret URL, and the service sends the
+e-mail when a failure ping arrives or the pings stop. A ping is a plain request with no body and no data; the service sees
+the host's address and the time.
+
+Create two checks there, with the e-mail integration enabled on both:
+
+| Check | Pinged by | Period | Grace |
+|---|---|---|---|
+| Server | `alerts.sh alive`, every 5 minutes, after `https://<PILOT_HOST>/api/health` answered 200 | 5 minutes | 10 minutes |
+| Backup | `alerts.sh backup`, the nightly 02:30 UTC line that runs `backup.sh` | 1 day | 2 hours |
+
+Then, from the owner's computer (after the backup setup above):
+
+```powershell
+scripts/Pilot-Alerts.ps1 -Action Setup  -SshKey $env:USERPROFILE\.ssh\clinics_deploy   # asks for the two ping URLs, hidden
+scripts/Pilot-Alerts.ps1 -Action Test   -SshKey $env:USERPROFILE\.ssh\clinics_deploy   # a "DOWN" e-mail, then "UP"
+scripts/Pilot-Alerts.ps1 -Action Status -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+scripts/Pilot-Alerts.ps1 -Action Remove -SshKey $env:USERPROFILE\.ssh\clinics_deploy
+```
+
+The URLs are secrets (anyone holding one can fake or hide an alert). They are typed at a hidden prompt, travel over SSH on
+standard input and are kept only in `~/clinics/backup/ping-urls` (mode 600) on the host. Setup takes one backup, so the
+first ping of the backup check is a real result. A later `Pilot-Backup.ps1 -Action Setup` keeps the alerting line.
+
+**What an alert means, and first steps** (run `-Action Status` first):
+
+- **Server, failure:** the host is running but health did not answer 200 in three tries. On the host:
+  `cd ~/clinics && docker compose ps`, `docker compose logs --tail 100 app proxy db`, `free -m`, `df -h /`. Read logs on the
+  host; do not paste them elsewhere without checking them for private data. A long deployment or restart can cause one.
+- **Server, no ping:** the host, its network or cron is down. Check the instance's state and the plan's credits in the AWS
+  console, then try `https://<host>/api/health` and SSH.
+- **Backup, failure or no ping:** read the end of `~/clinics/backup/backup.log` (exit 2: under 100 MB free; exit 3: not set
+  up). Fix the cause, then `scripts/Pilot-Backup.ps1 -Action Run`. A manual run does not ping, so the check stays red until
+  the next nightly run or another `Pilot-Alerts.ps1 -Action Setup`.
+
+**Limits.** The server check runs **on** the host: it detects a dead host or a broken stack, but not every problem of the
+network outside it (a user's provider, a block, some DNS faults). It does not watch disk space, memory or certificate
+expiry until they break a request or a backup. A successful backup ping says a valid encrypted file was made, not that it
+was pulled off the host or can be restored. An alert that is not read helps nobody, and free-plan terms can change: check
+them before relying on the service.
+
+## Second copy of the secrets
+
+`scripts/Pilot-SecondCopy.ps1` puts the dump key and its passphrase, the Android signing keys, the release token, the server SSH
+key and the host `.env` into one file encrypted with a passphrase the owner chooses (gpg, AES-256), then opens it again to
+check it. Copy the file off the owner's computer and keep the passphrase apart from it (on paper). Run it again after any of
+those secrets changes. The dumps themselves are in `.local\backups` and are copied separately (they are already encrypted).
+To open the file (Git Bash): `gpg --decrypt <file> | tar -xzf -`.
+
 ## Rollback of a deployment (fictional data only until the owner says otherwise)
 
 Kept before the 2026-12-22 deployment of 0abe06f, nothing deleted: `~/clinics/clinics.jar.previous` (the jar that ran before),
@@ -202,14 +260,14 @@ fresh dump first whenever the database still works. The encrypted snapshot is a 
 
 ## Inviting a doctor (closed beta)
 
-Registration is closed on the pilot (`CLINICS_REGISTRATION_ENABLED=false`), so a doctor only gets in when the owner creates
+Registration is open since D106 (`deploy/pilot/compose.yaml`), so this section applies only if it is closed again: then a doctor gets in when the owner creates
 the clinic and the doctor's account himself, through the tested administrator route `POST /admin/api/clinics` (no step-up
 is required for it; it records `CLINIC_CREATED` in the administrator audit). The admin app has no screen for it yet, so
 `scripts/New-BetaClinic.ps1` does it from the owner's Windows computer (Windows PowerShell 5.1, no modules).
 
-**Needs:** the administrator account with its authenticator already enrolled. On the pilot that account **does not exist yet**:
-the owner and the infra session create it first with the bootstrap variables and enrol the authenticator (see the first
-administrator in `backend/README.md`). **The script has not been run against any server**; it was only parsed and read.
+**Needs:** the administrator account with its authenticator already enrolled (created once with the bootstrap variables; see
+the first administrator in `backend/README.md`). The owner has run the invitation script against the pilot
+(`docs/LAUNCH_READINESS.md`); the sample-data option described below has **not been run against any server**.
 
 ```powershell
 $env:CLINICS_PILOT_HOST = 'https://<host>'      # or pass -Server each time; anything that is not https is refused
@@ -230,6 +288,31 @@ PIN rules:
   change it after signing in. If the screen was lost before the PIN was sent, do not guess: reset it with
   `PUT /admin/api/clinics/{id}/doctor-pin` (needs a step-up) and send the new one.
 - A phone number already used by another account answers 409; a locked address answers 429 with the seconds to wait.
+
+### Fictional sample data
+
+`scripts/Add-BetaSampleData.ps1` signs in **as the doctor** (session cookie and CSRF token, like the app) and adds a small
+fictional set: 12 patients (names ending in «تجريبي», phones `+963900000xxx`), 4 medical histories (one penicillin allergy),
+10 appointments today and over the next 5 days, 4 visits, 6 teeth, 4 charges, 3 payments and 2 prescriptions (one raises the
+allergy warning).
+
+```powershell
+# Invite and fill in one go (the new PIN is printed first and passed on in memory)
+.\scripts\New-BetaClinic.ps1 -ClinicName '...' -DoctorName '...' -Phone '+9639XXXXXXXX' -WithSampleData
+
+# Or fill an existing clinic later (asks for the doctor's PIN, hidden)
+.\scripts\Add-BetaSampleData.ps1 -Phone '+9639XXXXXXXX'
+.\scripts\Add-BetaSampleData.ps1 -Server https://<host> -Phone '+9639XXXXXXXX' -WhatIf   # prints the plan, calls nothing
+```
+
+- **The data stays:** the API has no route that deletes a patient. Use it only for a clinic meant for fictional data, never one
+  where a doctor will keep real records.
+- Running it again adds only what is missing and changes nothing that is there; dates stay those of the first run.
+- It stops at the first unexpected answer and names the step. It needs a licence that allows writing, the doctor's account
+  (not a staff member's) and a clinic time zone it knows (`Asia/Damascus` and other all-year UTC+3 zones).
+- With `-WithSampleData`, exit code 2 means the clinic was created but the sample data is incomplete: run
+  `Add-BetaSampleData.ps1` with the printed PIN.
+- The script holds Arabic text; keep it saved as UTF-8 with a byte order mark.
 
 ## Memory
 

@@ -12,10 +12,34 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// «موعد جديد» on the home page sits under the day's list, so on a small phone it is scrolled to first.
+Future<void> tapNewAppointment(WidgetTester tester) async {
+  // On a phone the tile is gone and «+» in the bar books (D100).
+  if (find.byTooltip('موعد جديد').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('موعد جديد'));
+    await tester.pumpAndSettle();
+    return;
+  }
+  final target = find.text('موعد جديد');
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+  }
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 /// The patient field, which finds a patient or names a new one.
 final patientField = find.descendant(of: find.byType(SuggestField<Patient>), matching: find.byType(TextField));
 final reasonField = find.descendant(of: find.byType(SuggestField<String>), matching: find.byType(TextField));
 final phoneField = find.byKey(const ValueKey('new-patient-phone'));
+
+/// Brings a field up the page, clear of the booking bar, as a person scrolls before tapping it.
+Future<void> reveal(WidgetTester tester, Finder field) async {
+  await Scrollable.ensureVisible(tester.element(field), alignment: 0.3);
+  await tester.pumpAndSettle();
+}
 
 Future<void> type(WidgetTester tester, Finder field, String text) async {
   await tester.ensureVisible(field);
@@ -43,7 +67,7 @@ Future<DemoClinicStore> pumpBooking(WidgetTester tester, {DemoClinicStore? store
   final used = store ?? DemoClinicStore(day);
   await tester.pumpWidget(ClinicsApp(now: () => day, store: used));
   await tester.pumpAndSettle();
-  await tapText(tester, 'موعد جديد');
+  await tapNewAppointment(tester);
   return used;
 }
 
@@ -51,7 +75,7 @@ void main() {
   testWidgets('books a new patient by name alone at an occupied arrival time and opens their record', (tester) async {
     final store = await pumpBooking(tester);
     expect(Directionality.of(tester.element(find.byType(BookingPage))), TextDirection.rtl);
-    expect(phoneField, findsNothing, reason: 'Only a new patient needs a phone');
+    expect(phoneField, findsOneWidget, reason: 'The number is there from the start, and optional');
     await type(tester, patientField, 'مريض تجريبي');
     expect(find.text('مريض جديد: سيُحفظ بهذا الاسم'), findsOneWidget);
     expect(phoneField, findsOneWidget);
@@ -131,8 +155,8 @@ void main() {
     await tapText(tester, 'حجز الموعد');
     expect(store.today(day).map((arrival) => arrival.reason), contains('تلبيسة مؤقتة'));
 
-    await tapText(tester, 'موعد جديد');
-    await tester.ensureVisible(reasonField);
+    await tapNewAppointment(tester);
+    await reveal(tester, reasonField);
     await tester.tap(reasonField);
     await tester.pumpAndSettle();
     expect(find.text('أسباب الزيارة'), findsOneWidget);
@@ -145,7 +169,7 @@ void main() {
   testWidgets('what opens under a field is scrolled clear of the bottom bar', (tester) async {
     await pumpBooking(tester);
     final bar = tester.getTopLeft(find.byKey(const ValueKey('booking-summary'))).dy;
-    await tester.ensureVisible(reasonField);
+    await reveal(tester, reasonField);
     await tester.tap(reasonField);
     await tester.pumpAndSettle();
     expect(tester.getBottomLeft(find.text('فحص')).dy, lessThan(bar));
@@ -240,7 +264,7 @@ void main() {
       tester.view.physicalSize = size;
       await tester.pumpWidget(ClinicsApp(key: ValueKey(size), now: () => day, store: DemoClinicStore(day)));
       await tester.pumpAndSettle();
-      await tapText(tester, 'موعد جديد');
+      await tapNewAppointment(tester);
       expect(find.byType(Dialog), findsNWidgets(dialogs));
       expect(find.text('حجز الموعد'), findsOneWidget);
       // The arrival list stays on screen only behind the dialog.

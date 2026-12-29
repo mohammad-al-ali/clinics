@@ -14,6 +14,15 @@
 	}
 
 	handle {
+		# The web app's own files may be kept by the browser and only checked for a change (a 304 costs nothing). The
+		# server marks every response "no-store", which would download megabytes at each opening. The API keeps it.
+		@web path / /index.html /main.dart.js /flutter.js /flutter_bootstrap.js /canvaskit/* /assets/* /icons/* /favicon.png /manifest.json
+		header @web {
+			Cache-Control "no-cache"
+			-Pragma
+			-Expires
+			defer
+		}
 		reverse_proxy app:8080
 	}
 }

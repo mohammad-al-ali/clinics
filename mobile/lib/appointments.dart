@@ -9,26 +9,36 @@ import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'pickers.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// The arrival's clinic-local day is today or earlier, so it can be marked arrived or missed (D27).
 bool arrivalDayHasCome(DateTime at, DateTime today) => !DateUtils.dateOnly(at).isAfter(DateUtils.dateOnly(today));
 
 /// What the doctor can do with an arrival, from its card button or its menu.
 enum ArrivalAction {
-  arrived('وصل', Icons.how_to_reg_rounded),
-  lateArrival('وصل متأخرًا', Icons.how_to_reg_rounded),
-  noShow('لم يحضر', Icons.person_off_rounded),
-  reschedule('تغيير الوقت', Icons.schedule_rounded),
-  cancel('إلغاء الموعد', Icons.event_busy_rounded),
-  restore('إرجاع إلى «محجوز»', Icons.undo_rounded);
+  arrived(Icons.how_to_reg_rounded),
+  lateArrival(Icons.how_to_reg_rounded),
+  noShow(Icons.person_off_rounded),
+  reschedule(Icons.schedule_rounded),
+  cancel(Icons.event_busy_rounded),
+  restore(Icons.undo_rounded);
 
-  const ArrivalAction(this.label, this.icon);
-  final String label;
+  const ArrivalAction(this.icon);
   final IconData icon;
+
+  String get label => switch (this) {
+    arrived => appStrings.apptActionArrived,
+    lateArrival => appStrings.apptActionLateArrival,
+    noShow => appStrings.apptActionNoShow,
+    reschedule => appStrings.apptActionReschedule,
+    cancel => appStrings.apptActionCancel,
+    restore => appStrings.apptActionRestore,
+  };
 }
 
 /// The menu actions for [arrival], following the server's rules. The day list shows «وصل» as a
@@ -78,12 +88,12 @@ class ArrivalStatusTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-    ArrivalStatus.booked => const Tag('محجوز', icon: Icons.schedule_rounded, tone: GlassTone.brand),
+    ArrivalStatus.booked => Tag(status.label, icon: Icons.schedule_rounded, tone: GlassTone.brand),
     ArrivalStatus.arrived => visitRecorded
-        ? const Tag('تمت الزيارة', icon: Icons.task_alt_rounded, tone: GlassTone.ok)
-        : const Tag('وصل', icon: Icons.how_to_reg_rounded, tone: GlassTone.ok),
-    ArrivalStatus.noShow => const Tag('لم يحضر', icon: Icons.person_off_rounded, tone: GlassTone.warn),
-    ArrivalStatus.cancelled => const Tag('ملغى', icon: Icons.event_busy_rounded),
+        ? Tag(context.strings.apptVisitDone, icon: Icons.task_alt_rounded, tone: GlassTone.ok)
+        : Tag(status.label, icon: Icons.how_to_reg_rounded, tone: GlassTone.ok),
+    ArrivalStatus.noShow => Tag(status.label, icon: Icons.person_off_rounded, tone: GlassTone.warn),
+    ArrivalStatus.cancelled => Tag(status.label, icon: Icons.event_busy_rounded),
   };
 }
 
@@ -104,7 +114,7 @@ class ArrivalMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     return PopupMenuButton<ArrivalAction>(
-      tooltip: 'إجراءات الموعد',
+      tooltip: context.strings.apptActionsTooltip,
       // A soft round button on the floating card.
       style: IconButton.styleFrom(backgroundColor: g.background, minimumSize: const Size(44, 44)),
       icon: Icon(Icons.more_horiz_rounded, color: g.ink2),
@@ -148,50 +158,49 @@ Future<void> runArrivalAction(BuildContext context, ClinicStore store, Arrival a
   }
 }
 
-/// Saves a status change. When the arrival was BOOKED, «تراجع» stays for five seconds, because
+/// Saves a status change. When the arrival was BOOKED, «تراجع» stays for six seconds, because
 /// the large «وصل» button is easy to press by mistake (D27).
 Future<Arrival?> changeArrivalStatus(BuildContext context, ClinicStore store, Arrival arrival, ArrivalStatus status,
     {String? statusNote}) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final messenger = Notices.of(context);
+  final strings = context.strings;
   final name = arrival.patient.name;
   try {
     final changed = await store.changeStatus(arrival, status, statusNote: statusNote);
     clinicDataRevision.value++;
-    messenger
-      ..hideCurrentSnackBar()
+    messenger
       ..showSnackBar(SnackBar(
         content: Text(switch (status) {
-          ArrivalStatus.arrived => '$name: سُجّل الوصول.',
-          ArrivalStatus.noShow => '$name: سُجّل أنه لم يحضر.',
-          ArrivalStatus.cancelled => '$name: أُلغي الموعد.',
-          ArrivalStatus.booked => '$name: عاد الموعد «محجوزًا».',
+          ArrivalStatus.arrived => strings.apptArrivedNotice(name),
+          ArrivalStatus.noShow => strings.apptNoShowNotice(name),
+          ArrivalStatus.cancelled => strings.apptCancelledNotice(name),
+          ArrivalStatus.booked => strings.apptRebookedNotice(name),
         }),
-        duration: const Duration(seconds: 5),
-        // A snack bar with an action stays by default; the undo window is five seconds.
+        duration: noticeActionTime,
+        // A snack bar with an action stays by default.
         persist: false,
         action: arrival.status == ArrivalStatus.booked
-            ? SnackBarAction(label: 'تراجع', onPressed: () => unawaited(_undo(messenger, store, changed)))
+            ? SnackBarAction(label: strings.apptUndo, onPressed: () => unawaited(_undo(messenger, store, changed)))
             : null,
       ));
     return changed;
   } on Exception catch (failure) {
     // Show the current state, which someone may have changed meanwhile.
     clinicDataRevision.value++;
-    messenger
-      ..hideCurrentSnackBar()
+    messenger
       ..showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message
-          : 'تعذّر تغيير حالة الموعد. حاول مجددًا.')));
+          : strings.apptStatusChangeFailed)));
     return null;
   }
 }
 
-Future<void> _undo(ScaffoldMessengerState messenger, ClinicStore store, Arrival changed) async {
+Future<void> _undo(Notices messenger, ClinicStore store, Arrival changed) async {
   try {
     await store.changeStatus(changed, ArrivalStatus.booked);
-    messenger.showSnackBar(const SnackBar(content: Text('تم التراجع.')));
+    messenger.showSnackBar(SnackBar(content: Text(appStrings.apptUndone)));
   } on Exception catch (failure) {
     messenger.showSnackBar(SnackBar(content: Text(failure is ApiFailure ? failure.message
-        : 'تعذّر التراجع. غيّر الحالة من قائمة الموعد.')));
+        : appStrings.apptUndoFailed)));
   }
   clinicDataRevision.value++;
 }
@@ -243,7 +252,7 @@ class _CancelDialogState extends State<_CancelDialog> {
     final at = widget.arrival.at;
     return AlertDialog(
       shape: _windowShape,
-      title: Text('إلغاء موعد ${widget.arrival.patient.name}؟'),
+      title: Text(context.strings.apptCancelTitle(widget.arrival.patient.name)),
       content: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,19 +260,19 @@ class _CancelDialogState extends State<_CancelDialog> {
           Text('${fullDate(at)} · ${displayTime(context, at)}', style: TextStyle(color: g.ink2)),
           const SizedBox(height: 16),
           TextField(controller: reason, maxLength: 120,
-              decoration: const InputDecoration(labelText: 'سبب الإلغاء (اختياري)')),
-          Text('إن كان المريض سيأتي في وقت آخر، فغيّر الوقت بدل الإلغاء.',
+              decoration: InputDecoration(labelText: context.strings.apptCancelReasonOptional)),
+          Text(context.strings.apptCancelRescheduleHint,
               style: TextStyle(color: g.ink2, fontSize: 13)),
           Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
             icon: const Icon(Icons.schedule_rounded),
-            label: const Text('تغيير الوقت بدلًا من ذلك'),
+            label: Text(context.strings.apptRescheduleInstead),
             onPressed: () => Navigator.pop(context, const _RescheduleInstead()),
           )),
         ],
       )),
       actions: [_pills(
-        PillButton('رجوع', height: 50, onTap: () => Navigator.pop(context)),
-        PillButton('إلغاء الموعد', filled: true, fill: g.danger, height: 50,
+        PillButton(context.strings.back, height: 50, onTap: () => Navigator.pop(context)),
+        PillButton(context.strings.apptActionCancel, filled: true, fill: g.danger, height: 50,
             onTap: () => Navigator.pop(context, _Cancel(reason.text.trim().isEmpty ? null : reason.text.trim()))),
       )],
     );
@@ -276,12 +285,13 @@ Future<Arrival?> showReschedule(BuildContext context, ClinicStore store, Arrival
     {AssistantDraft? draft}) async {
   final moved = await showDialog<Arrival>(context: context, barrierDismissible: false,
       builder: (_) => RescheduleDialog(store: store, arrival: arrival, draft: draft));
-  if (moved == null || !context.mounted) return moved;
+  if (moved == null) return null;
+  // Before the mounted check: the menu that opened this window may be gone, and the lists must still reload.
   clinicDataRevision.value++;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
+  if (!context.mounted) return moved;
+  Notices.of(context)
     ..showSnackBar(SnackBar(content: Text(
-        '${arrival.patient.name}: الموعد الجديد ${fullDate(moved.at)} · ${displayTime(context, moved.at)}')));
+        context.strings.apptMovedNotice(arrival.patient.name, fullDate(moved.at), displayTime(context, moved.at)))));
   return moved;
 }
 
@@ -346,7 +356,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = failure is ApiFailure ? failure.message : 'تعذّر تغيير الوقت. حاول مجددًا.';
+          error = failure is ApiFailure ? failure.message : appStrings.apptRescheduleFailed;
         });
       }
     }
@@ -359,14 +369,14 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
     final strings = context.strings;
     return AlertDialog(
       shape: _windowShape,
-      title: const Text('تغيير وقت الموعد'),
+      title: Text(strings.apptRescheduleTitle),
       insetPadding: const EdgeInsets.all(16),
       content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(widget.arrival.patient.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          Text('الموعد الحالي: ${fullDate(current)} · ${displayTime(context, current)}',
+          Text(strings.apptCurrentTime(fullDate(current), displayTime(context, current)),
               style: TextStyle(color: g.ink2, fontSize: 13)),
           const SizedBox(height: 16),
           DayField(label: strings.day, day: day, today: clinicNow(widget.store), enabled: !saving,
@@ -386,14 +396,14 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
               error = null;
             }),
           )),
-          if (timeKept) const SuggestionHint('لم يُذكر وقت، فأبقيتُ الوقت الحالي. غيّره إن لزم.')
+          if (timeKept) SuggestionHint(strings.apptTimeKeptHint)
           else if (suggestions.hint(AssistantField.time) case final hint?) SuggestionHint(hint),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
         ],
       ))),
       actions: [_pills(
-        PillButton('رجوع', height: 50, onTap: saving ? null : () => Navigator.pop(context)),
-        PillButton(saving ? 'جارٍ الحفظ' : 'حفظ الوقت الجديد', filled: true, height: 50,
+        PillButton(strings.back, height: 50, onTap: saving ? null : () => Navigator.pop(context)),
+        PillButton(saving ? strings.saving : strings.apptSaveNewTime, filled: true, height: 50,
             onTap: saving || !changed ? null : save),
       )],
     );
@@ -412,7 +422,7 @@ Future<void> openStatusDraft(BuildContext context, ClinicStore store, AssistantD
     for (final arrival in await store.today(draft.date ?? today))
       if (arrival.patient.id == draft.patientId) arrival,
   ];
-  if (own.isEmpty) throw const ApiFailure('NOT_FOUND', 'لم أجد موعدًا لهذا المريض في ذلك اليوم.');
+  if (own.isEmpty) throw ApiFailure('NOT_FOUND', appStrings.apptNoneForDay);
   if (!context.mounted) return;
   unawaited(() async {
     final pick = await showModalBottomSheet<_StatusPick>(context: context, showDragHandle: true,
@@ -444,7 +454,7 @@ Future<void> openRescheduleDraft(BuildContext context, ClinicStore store, Assist
     }
   }
   if (arrival == null || arrival.status != ArrivalStatus.booked) {
-    throw const ApiFailure('NOT_FOUND', 'لا يوجد موعد محجوز لهذا المريض لتغيير وقته.');
+    throw ApiFailure('NOT_FOUND', appStrings.apptNoBookedToReschedule);
   }
   if (!context.mounted) return;
   final found = arrival;
@@ -484,11 +494,11 @@ class _StatusSheetState extends State<_StatusSheet> {
 
   String why(Arrival arrival) {
     final status = options.first;
-    if (options.length == 1 && arrival.status == status) return 'مسجّل «${status.label}» مسبقًا.';
+    if (options.length == 1 && arrival.status == status) return context.strings.apptAlreadyStatus(status.label);
     if (!arrivalDayHasCome(arrival.at, widget.today) && arrival.status == ArrivalStatus.booked) {
-      return 'لم يحن يوم هذا الموعد بعد.';
+      return context.strings.apptDayNotCome;
     }
-    return 'لا يمكن هذا التغيير وحالة الموعد «${arrival.status.label}».';
+    return context.strings.apptChangeNotAllowed(arrival.status.label);
   }
 
   void pick(Arrival arrival, ArrivalStatus status) {
@@ -507,9 +517,9 @@ class _StatusSheetState extends State<_StatusSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('تأكيد حالة الموعد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(context.strings.apptStatusSheetTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text('جهّزه المساعد، ولن يُحفظ حتى تضغط زر التأكيد.',
+          Text(context.strings.apptStatusSheetHint,
               style: TextStyle(color: g.ink2, fontSize: 13)),
           for (final arrival in widget.arrivals) ...[
             const SizedBox(height: 16),
@@ -526,7 +536,7 @@ class _StatusSheetState extends State<_StatusSheet> {
               for (final (index, status) in choices.indexed) Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: index == 0
-                    ? PillButton('تأكيد: ${_verb(status)}', filled: true, height: 50, onTap: () => pick(arrival, status))
+                    ? PillButton(context.strings.apptConfirmAction(_verb(status)), filled: true, height: 50, onTap: () => pick(arrival, status))
                     : PillButton(_verb(status), height: 50, onTap: () => pick(arrival, status)),
               )
             else Padding(padding: const EdgeInsets.only(top: 8), child: Notice(why(arrival))),
@@ -534,10 +544,10 @@ class _StatusSheetState extends State<_StatusSheet> {
           if (cancelling) ...[
             const SizedBox(height: 12),
             TextField(controller: reason, maxLength: 120,
-                decoration: const InputDecoration(labelText: 'سبب الإلغاء (اختياري)')),
+                decoration: InputDecoration(labelText: context.strings.apptCancelReasonOptional)),
           ],
           const SizedBox(height: 12),
-          PillButton('إغلاق', height: 50, onTap: () => Navigator.pop(context)),
+          PillButton(context.strings.close, height: 50, onTap: () => Navigator.pop(context)),
         ],
       )),
     );
@@ -545,10 +555,10 @@ class _StatusSheetState extends State<_StatusSheet> {
 }
 
 String _verb(ArrivalStatus status) => switch (status) {
-  ArrivalStatus.arrived => 'وصل',
-  ArrivalStatus.noShow => 'لم يحضر',
-  ArrivalStatus.cancelled => 'إلغاء الموعد',
-  ArrivalStatus.booked => 'إرجاع إلى «محجوز»',
+  ArrivalStatus.arrived => appStrings.apptActionArrived,
+  ArrivalStatus.noShow => appStrings.apptActionNoShow,
+  ArrivalStatus.cancelled => appStrings.apptActionCancel,
+  ArrivalStatus.booked => appStrings.apptActionRestore,
 };
 
 /// The record's appointments: upcoming soonest first, then the latest past ones.
@@ -604,11 +614,12 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
     // With the 2 px border of the floating look, the same insets as the surface it replaced.
     padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
     child: FutureBuilder<(List<Arrival>, List<Arrival>)>(future: widget.appointments, builder: (context, snapshot) {
-      const title = Text('المواعيد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800));
+      final strings = context.strings;
+      final title = Text(strings.tabAppointments, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800));
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           title,
-          Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 24, height: 24,
+          const Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 24, height: 24,
               child: CircularProgressIndicator(strokeWidth: 2)))),
         ]);
       }
@@ -616,11 +627,15 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           title,
           const SizedBox(height: 8),
-          const Text('تعذّر تحميل المواعيد.'),
-          TextButton(onPressed: widget.onRetry, child: const Text('إعادة المحاولة')),
+          Text(strings.loadFailed),
+          TextButton(onPressed: widget.onRetry, child: Text(strings.retry)),
         ]);
       }
-      final (upcoming, past) = snapshot.data!;
+      // A cancelled appointment is not one the patient is coming to, so it is listed with the earlier ones.
+      final (ahead, earlier) = snapshot.data!;
+      final upcoming = [for (final arrival in ahead) if (arrival.status != ArrivalStatus.cancelled) arrival];
+      final past = [for (final arrival in ahead.reversed) if (arrival.status == ArrivalStatus.cancelled) arrival,
+          ...earlier];
       final shownPast = allPast ? past : past.take(_pastShown).toList();
       final g = context.glass;
       final label = TextStyle(color: g.ink2, fontSize: 13, fontWeight: FontWeight.w700);
@@ -628,19 +643,19 @@ class _PatientAppointmentsState extends State<PatientAppointments> {
         title,
         if (upcoming.isEmpty && past.isEmpty) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text('لا توجد مواعيد بعد.', style: TextStyle(color: g.ink2)),
+          child: Text(strings.apptNoneYet, style: TextStyle(color: g.ink2)),
         ),
         if (upcoming.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('القادمة', style: label)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(strings.apptUpcoming, style: label)),
           for (final arrival in upcoming) row(arrival),
         ],
         if (past.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('السابقة', style: label)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(strings.apptPast, style: label)),
           for (final arrival in shownPast) row(arrival),
           if (shownPast.length < past.length) Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(onPressed: () => setState(() => allPast = true),
-                child: Text('عرض كل المواعيد السابقة (${past.length})')),
+                child: Text(strings.apptShowAllPast(past.length))),
           ),
         ],
       ]);

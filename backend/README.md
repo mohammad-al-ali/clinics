@@ -264,8 +264,8 @@ complete OpenAPI schema linter. See [verification record](../docs/BACKEND_MILEST
 - **Licence enforcement.** An expired clinic (a trial or paid period that ended, or EXPIRED set by the owner) is read-only for
   `expiredReadOnlyDays` after that date (default 30, set at `PUT /admin/api/settings`, 0 blocks at once) and then blocked.
   SUSPENDED and REVOKED are blocked at once. An enforcement the owner set on the clinic itself is kept as it is. A blocked
-  clinic reaches only the exact account routes in `LicenseFilter.OPEN` (CSRF token, register, login, logout, `me`, activation
-  code, password, photo, health); any other route, `/api/auth/*` included, answers the licence's 403. A read-only clinic is
+  clinic reaches only the exact account routes in `LicenseFilter.OPEN` (CSRF token, register, login, logout, `me` for the read and for `PATCH /api/auth/me`, the caller's own name and the doctor's clinic name, activation
+  code, password, photo, health, the update policy, and the three legal routes of D103); any other route, `/api/auth/*` included, answers the licence's 403. A read-only clinic is
   refused every POST, the assistant's included, although the assistant writes nothing. `GET /api/auth/me` shows `blocksAt`
   while the clinic is read-only.
 - **One person, one trial (L3).** `accounts.email_canonical` (V26, unique) holds the e-mail in canonical form (lower case, `+tag`
@@ -337,6 +337,19 @@ no cookie, no CSRF token. A clinic session never works there, and an administrat
   token; 404 unless `CLINICS_RELEASE_TOKEN_SHA256`, the SHA-256 of the token from `scripts/New-ReleaseToken.ps1`, is set; 10 wrong
   tokens and 30 calls a minute per address; 16 KiB body). See
   [RELEASES](../docs/RELEASES.md#registering-a-release-from-ci-stage-c3-2026-12-20-d86-addendum).
+- **Terms of use and privacy policy (D103):** two documents, `TERMS` and `PRIVACY` (tables `legal_documents` and
+  `legal_acceptances`, V34). The owner publishes at `PUT /admin/api/legal/{terms|privacy}` (body `{"body": "..."}`, 1 to 60000
+  characters after trimming); each save is the next numbered version, identical text answers 409 `DATA_CONFLICT`, and the audit
+  row (`LEGAL_PUBLISHED`) names the kind and the version, never the text. No second factor is asked, as for the settings.
+  `GET /admin/api/legal` and the public `GET /api/app/legal` return the current version of each (`null` when never published).
+  `POST /api/auth/register` must name the current versions in `acceptedTerms` and `acceptedPrivacy` for each kind that is
+  published (400 `LEGAL_ACCEPTANCE_REQUIRED`); a clinic the owner creates at `POST /admin/api/clinics` asks nothing. Every
+  account, staff included, is asked by the app at sign-in: `GET /api/legal/pending` (what this account has not accepted) and
+  `POST /api/legal/acceptances` (`{"terms": n, "privacy": n}`; a number that is not the current version answers 409
+  `LEGAL_VERSION_STALE` and records nothing). The three `/api` routes are in `LicenseFilter.OPEN`, so a read-only or blocked
+  clinic still reaches them; only `GET /api/app/legal` is exempt from the maintenance window and the mandatory-update refusal.
+  The server does not refuse other routes to an account with a pending document: the app asks before it lets the person in.
+  The public route reads the database on each call and has no rate limit.
 - There is no admin application yet (P3c): use the routes directly with synthetic data.
 
 ## Before a real-data deployment

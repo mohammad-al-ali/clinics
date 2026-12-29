@@ -20,9 +20,9 @@ String foldArabic(String text) {
   for (final code in text.trim().toLowerCase().runes) {
     switch (code) {
       case >= 0x64b && <= 0x65f || 0x670 || 0x640: break;
-      case 0x622 || 0x623 || 0x625: out.write('ا');
-      case 0x629: out.write('ه');
-      case 0x649: out.write('ي');
+      case 0x622 || 0x623 || 0x625: out.write('ا'); // i18n-ignore: letter folding
+      case 0x629: out.write('ه'); // i18n-ignore: letter folding
+      case 0x649: out.write('ي'); // i18n-ignore: letter folding
       case >= 0x660 && <= 0x669: out.write(code - 0x660);
       case >= 0x6f0 && <= 0x6f9: out.write(code - 0x6f0);
       default: out.writeCharCode(code);
@@ -288,10 +288,13 @@ class _SuggestFieldState<T extends Object> extends State<SuggestField<T>> {
 /// outside [first]..[last] are off. Pressing the title chooses a year.
 class MonthCalendar extends StatefulWidget {
   const MonthCalendar({super.key, required this.selected, required this.today, required this.first,
-    required this.last, required this.onChosen});
+    required this.last, required this.onChosen, this.startWithYears = false});
 
   final DateTime selected, today, first, last;
   final ValueChanged<DateTime> onChosen;
+
+  /// Opens on the years, for a date far back such as a birth date.
+  final bool startWithYears;
 
   @override
   State<MonthCalendar> createState() => _MonthCalendarState();
@@ -299,7 +302,7 @@ class MonthCalendar extends StatefulWidget {
 
 class _MonthCalendarState extends State<MonthCalendar> {
   late DateTime month = DateTime(widget.selected.year, widget.selected.month);
-  bool years = false;
+  late bool years = widget.startWithYears;
 
   bool _allowed(int by) {
     final target = DateTime(month.year, month.month + by);

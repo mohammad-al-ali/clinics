@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -44,7 +45,8 @@ public class DentalVisitService implements VisitLookup {
     private final SyncLog sync;
 
     public DentalVisitService(JdbcClient jdbc, PatientService patients, LedgerService ledger, AuditService audit,
-            ObjectMapper json, SyncLog sync) {
+            ObjectMapper json, SyncLog sync, ToothChartService chart) {
+        this.chart = chart;
         this.sync = sync;
         this.json = json;
         this.jdbc = jdbc;
@@ -54,14 +56,21 @@ public class DentalVisitService implements VisitLookup {
     }
 
     private final ObjectMapper json;
+    private final ToothChartService chart;
+
+    /** The built-in procedures that say what the tooth is afterwards. */
+    private static final Map<String, ToothState> LEAVES = Map.of("حشوة", ToothState.FILLED,
+            "علاج عصب", ToothState.ROOT_CANAL, "خلع", ToothState.MISSING, "تاج", ToothState.CROWN,
+            "جسر", ToothState.BRIDGE);
 
     /**
      * {@code fee} adds a charge to the patient's account in the same transaction (D28). The visit
      * itself never carries the fee back: it is read from the ledger, which needs FINANCE_READ.
+     * {@code planItemId} names the treatment plan item this visit is a session of (D97), when it is one.
      */
     public record Input(@NotNull JsonNode occurredAt, JsonNode notes,
                         @Size(max = 50) List<@NotNull ProcedureInput> procedures,
-                        @jakarta.validation.Valid LedgerService.Money fee, UUID feeEntryId) {}
+                        @jakarta.validation.Valid LedgerService.Money fee, UUID feeEntryId, UUID planItemId) {}
     public record ProcedureInput(JsonNode description, JsonNode toothCode) {}
     public record Procedure(String description, String toothCode) {}
     public record Visit(String id, Instant occurredAt, Instant createdAt, String notes, List<Procedure> procedures) {}
@@ -83,6 +92,14 @@ public class DentalVisitService implements VisitLookup {
             throw ApiException.invalid("Enter notes or at least one performed procedure.");
         }
 
+        // A session belongs to a plan item of this patient in this clinic; any other id is a 404.
+        String planItem = request.planItemId() == null ? null : request.planItemId().toString();
+        if (planItem != null) {
+            jdbc.sql("SELECT 1 FROM treatment_plan_items WHERE clinic_id = :clinic AND patient_id = :patient AND id = :id")
+                    .param("clinic", clinic).param("patient", patient.toString()).param("id", planItem)
+                    .query(Integer.class).optional().orElseThrow(ApiException::notFound);
+        }
+
         // With a key the visit's id is the key; the same request sent again returns the stored visit.
         String id = key == null ? UUID.randomUUID().toString() : key.toString();
         String hash = key == null ? null : Fingerprints.of(json, request);
@@ -92,13 +109,14 @@ public class DentalVisitService implements VisitLookup {
         }
         try {
         jdbc.sql("""
-                INSERT INTO dental_visits (id, clinic_id, patient_id, occurred_at, created_at, notes, request_hash)
-                VALUES (:id, :clinic, :patient, :occurred, :created, :notes, :hash)
+                INSERT INTO dental_visits (id, clinic_id, patient_id, occurred_at, created_at, notes, request_hash,
+                    plan_item_id)
+                VALUES (:id, :clinic, :patient, :occurred, :created, :notes, :hash, :planItem)
                 """)
                 .param("id", id).param("clinic", clinic).param("patient", patient.toString())
                 .param("occurred", LocalDateTime.ofInstant(occurred, ZoneOffset.UTC))
                 .param("created", LocalDateTime.ofInstant(created, ZoneOffset.UTC))
-                .param("notes", notes).param("hash", hash).update();
+                .param("notes", notes).param("hash", hash).param("planItem", planItem).update();
         } catch (DuplicateKeyException taken) {
             return repeat(clinic, patient, id, hash).orElseThrow(Fingerprints::idInUse);
         }
@@ -111,8 +129,16 @@ public class DentalVisitService implements VisitLookup {
                     .param("visit", id).param("position", index)
                     .param("description", procedure.description()).param("tooth", procedure.toothCode()).update();
         }
+        for (Procedure procedure : procedures) {
+            ToothState state = LEAVES.get(procedure.description());
+            if (state != null && procedure.toothCode() != null) {
+                chart.performed(actor, patient.toString(), procedure.toothCode(), state, occurred);
+            }
+        }
         if (request.fee() != null) ledger.chargeVisit(actor, patient, id, request.feeEntryId(), request.fee(), occurred);
         sync.record(actor, SyncLog.Kind.VISIT, id);
+        // The plan's sessions and amounts are read from its visits, so the plan changed too.
+        if (planItem != null) sync.record(actor, SyncLog.Kind.TREATMENT_PLAN, patient.toString());
         audit.record(actor, AuditService.Action.VISIT_RECORDED, id, 0);
         return new Visit(id, occurred, created, notes, procedures);
     }

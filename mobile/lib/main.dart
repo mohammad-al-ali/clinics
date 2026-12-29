@@ -8,9 +8,11 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'booking.dart';
 import 'clinic.dart';
+import 'device_lock.dart';
 import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
 import 'kit.dart';
-import 'l10n/strings.dart';
+import 'l10n/app_strings.dart';
+import 'notices.dart';
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
 import 'patients/profile.dart';
@@ -22,6 +24,7 @@ import 'ui.dart';
 import 'finance.dart';
 import 'statistics.dart';
 import 'update.dart';
+import 'update_download_native.dart' if (dart.library.js_interop) 'update_download_web.dart';
 import 'visits.dart';
 
 // Re-exported so code that imports main.dart, such as the tests, still reaches the screens.
@@ -29,6 +32,8 @@ export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
 export 'update.dart';
+export 'expenses.dart';
+export 'expenses_page.dart';
 export 'finance.dart';
 export 'statistics.dart';
 export 'attachments.dart';
@@ -48,19 +53,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appearance.load(readAppearance, writeAppearance);
   runApp(ClinicsApp(now: DateTime.now,
+    lock: isDemoBuild ? null : DeviceLock(readLock, writeLock),
     // Fails closed: a build made without the define is the connected app with sign-in. The
     // no-login fictional-data demo exists only with --dart-define=CLINICS_DEMO=true.
     connected: !isDemoBuild,
     // The server's update policy and maintenance window. The browser always loads the newest build and a local
     // build is build 0, so those never check or prompt; they still hear of maintenance (503). The demo has no server.
-    updates: isDemoBuild ? null : UpdateService(source: HttpUpdateSource())));
+    // On Android «تحديث» downloads inside the app (D94); elsewhere there is no downloader and it opens the link.
+    updates: isDemoBuild ? null : UpdateService(source: HttpUpdateSource(), downloader: deviceDownloader())));
 }
 
 /// Bumped after every save, so lists underneath refresh when they are shown again.
 final clinicDataRevision = ValueNotifier<int>(0);
 
 class ClinicsApp extends StatefulWidget {
-  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant, this.updates})
+  ClinicsApp({super.key, required this.now, ClinicStore? store, this.connected = false, this.assistant, this.updates, this.lock})
     : store = store ?? DemoClinicStore(now());
 
   final DateTime Function() now;
@@ -73,6 +80,9 @@ class ClinicsApp extends StatefulWidget {
 
   /// The server's update policy and maintenance window. Null in the demo and in most tests.
   final UpdateService? updates;
+
+  /// When this device asks for the code again (D106). Null in the demo and in most tests.
+  final DeviceLock? lock;
 
   @override
   State<ClinicsApp> createState() => _ClinicsAppState();
@@ -90,6 +100,9 @@ class _ClinicsAppState extends State<ClinicsApp> {
     super.dispose();
   }
 
+  Widget _locked(Widget child) =>
+      widget.lock == null ? child : DeviceLockScope(lock: widget.lock!, child: child);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: appearance,
@@ -99,16 +112,19 @@ class _ClinicsAppState extends State<ClinicsApp> {
       locale: const Locale('ar'),
       supportedLocales: Strings.supportedLocales,
       localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
-      theme: clinicsTheme(Brightness.light, hue: appearance.hue),
-      darkTheme: clinicsTheme(Brightness.dark, hue: appearance.hue),
+      theme: clinicsTheme(Brightness.light, hue: appearance.hue, solid: appearance.solid),
+      darkTheme: clinicsTheme(Brightness.dark, hue: appearance.hue, solid: appearance.solid),
       themeMode: appearance.mode,
       navigatorKey: assistant.navigatorKey,
       scaffoldMessengerKey: assistant.messengerKey,
       navigatorObservers: [assistant.observer],
-      builder: (context, child) => UpdateGate(service: widget.updates,
-          child: AssistantHost(assistant: assistant, child: child!)),
+      builder: (context, child) {
+        appStrings = context.strings;
+        return UpdateGate(service: widget.updates,
+            child: NoticeHost(child: _locked(AssistantHost(assistant: assistant, child: child!))));
+      },
       // Pages are transparent, so each route paints the backdrop behind itself.
-      home: GlassBackdrop(child: widget.connected ? SessionGate(
+      home: GlassBackdrop(child: widget.connected ? SessionGate(lock: widget.lock,
         builder: (store, signOut) => AppShell(store: store, now: store.now, signOut: signOut),
       ) : AppShell(store: widget.store, now: widget.now)),
     ),
@@ -128,11 +144,11 @@ final Map<AssistantScreen, AssistantDestination> assistantDestinations = {
     if (navigator == null || context == null) return;
     if (navigator.canPop()) {
       final leave = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-        title: const Text('العودة إلى قائمة المواعيد؟'),
-        content: const Text('ستُغلق الشاشات المفتوحة، وما لم يُحفظ فيها لن يُحفظ.'),
+        title: Text(dialog.strings.assistantLeaveTitle),
+        content: Text(dialog.strings.assistantLeaveBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('البقاء هنا')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('العودة')),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.assistantLeaveStay)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.assistantLeaveReturn)),
         ],
       ));
       if (leave != true) return;

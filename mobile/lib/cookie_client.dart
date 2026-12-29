@@ -2,10 +2,16 @@ import 'package:http/http.dart' as http;
 
 /// Keeps the session cookie for native builds, where no browser cookie jar exists.
 ///
-/// Cookies live in memory only, so closing the app ends the session. A Secure cookie
-/// is never sent over plain HTTP.
+/// Cookies live in memory only, so closing the app ends the session; the one that remembers the device (D106) is
+/// also handed to [keep] and read back from [kept]. A Secure cookie is never sent over plain HTTP.
 class SessionCookieClient extends http.BaseClient {
-  SessionCookieClient(this._inner);
+  SessionCookieClient(this._inner, {this.kept, this.keep});
+
+  static const remembered = 'clinics_remember';
+
+  final Future<String?> Function()? kept;
+  final Future<void> Function(String? value)? keep;
+  bool _loaded = false;
 
   final http.Client _inner;
   final Map<String, _Cookie> _cookies = {};
@@ -17,8 +23,16 @@ class SessionCookieClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final secure = request.url.scheme == 'https';
+    if (!_loaded) {
+      _loaded = true;
+      final value = await kept?.call();
+      // It was Secure when it was set, and stays so.
+      if (value != null && value.isNotEmpty) _cookies[remembered] = _Cookie(remembered, value, true);
+    }
     final header = _cookies.values
         .where((cookie) => secure || !cookie.secure)
+        // Only the sign-in routes read it.
+        .where((cookie) => cookie.name != remembered || request.url.path.startsWith('/api/auth/'))
         .map((cookie) => '${cookie.name}=${cookie.value}')
         .join('; ');
     if (header.isNotEmpty) request.headers['cookie'] = header;
@@ -28,6 +42,7 @@ class SessionCookieClient extends http.BaseClient {
       for (final raw in setCookie.split(_separator)) {
         _store(raw.trim());
       }
+      if (setCookie.contains('$remembered=')) await keep?.call(_cookies[remembered]?.value);
     }
     return response;
   }

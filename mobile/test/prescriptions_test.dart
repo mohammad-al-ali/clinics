@@ -686,22 +686,22 @@ void main() {
       await openForm(tester, RxStore());
       await tester.tap(medicineField(1));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsOneWidget);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsOneWidget);
       expect(tester.getCenter(find.text('Ibuprofen 400 mg')).dy, lessThan(tester.getCenter(find.text('Penicillin V 500')).dy),
           reason: 'The most used first');
-      expect(find.text('Amoxicillin 500 mg'), findsNothing, reason: 'It is only on a cancelled prescription');
+      expect(find.text('Amoxicillin 500 mg'), findsOneWidget, reason: 'Common medicines follow the clinic\'s own');
 
       await write(tester, medicineField(1), 'pen');
       expect(find.text('Ibuprofen 400 mg'), findsNothing);
       expect(find.text('Penicillin V 500'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('إخفاء القائمة'));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsNothing);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsNothing);
       await write(tester, medicineField(1), 'peni');
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsNothing, reason: 'Typing does not bring it back');
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsNothing, reason: 'Typing does not bring it back');
       await tester.tap(medicineField(1));
       await tester.pumpAndSettle();
-      expect(find.text('أدوية سبق وصفها في عيادتك'), findsOneWidget);
+      expect(find.text('أدوية عيادتك وأدوية شائعة'), findsOneWidget);
     });
 
     testWidgets('a new name is accepted as typed, and the doctor\'s own words are sent as written', (tester) async {
@@ -903,14 +903,16 @@ void main() {
       expect(results, [null]);
 
       await openForm(tester, store);
-      await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tester.tap(find.byTooltip('رجوع'));
+      await write(tester, medicineField(1), 'Cefalexin 500 mg');
+      // The longer form may have scrolled its back button away: the system's back asks the same question.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('تجاهل التغييرات؟'), findsOneWidget);
       expect(find.text('لم تُصدر هذه الوصفة بعد. إن خرجت الآن فسيضيع ما كتبته.'), findsOneWidget);
       await tapText(tester, 'متابعة التعديل');
-      expect(find.text('Amoxicillin 500 mg'), findsOneWidget);
-      await tester.tap(find.byTooltip('رجوع'));
+      expect(find.text('Cefalexin 500 mg'), findsOneWidget);
+      // The longer form may have scrolled its back button away: the system's back asks the same question.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tapText(tester, 'تجاهل');
       expect(results, [null]);

@@ -37,3 +37,22 @@ Future<void> writeInstallId(String id) async {
     // Private windows may refuse storage; the id then lasts for this page only.
   }
 }
+
+// The browser keeps the cookie that remembers the device itself, out of the page's reach (D106).
+const _lockKey = 'clinics.lock';
+
+Future<String?> readLock() async {
+  try {
+    return web.window.localStorage.getItem(_lockKey);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> writeLock(String text) async {
+  try {
+    web.window.localStorage.setItem(_lockKey, text);
+  } catch (_) {
+    // Private windows may refuse storage; the choice then lasts for this page only.
+  }
+}

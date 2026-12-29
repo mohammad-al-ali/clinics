@@ -15,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,10 +27,13 @@ import java.util.OptionalLong;
 import com.clinics.licensing.LicenseService;
 import com.clinics.licensing.PlatformSettings;
 import com.clinics.shared.ApiException;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private static final java.util.Set<String> ME_FIELDS = java.util.Set.of("name", "clinicName");
+
     private final RegistrationService registrations;
     private final ClinicContext clinics;
     private final PasswordService passwords;
@@ -128,7 +132,30 @@ public class AuthController {
 
     @GetMapping("/me")
     public Me me(Authentication authentication) {
+        return me(clinics.current(authentication));
+    }
+
+    /**
+     * The caller changes their own display name ({@code name}) and, the clinic's doctor only, the clinic's name
+     * ({@code clinicName}); a field that is absent stays as it is, and at least one is needed. Read from the tree,
+     * as the staff change is, so that a null or a number is refused rather than read as text. Needs a signed-in
+     * session and no permission. Answers what GET /me answers after the change.
+     */
+    @PatchMapping("/me")
+    public Me updateMe(Authentication authentication, @RequestBody JsonNode body) {
+        if (!body.isObject() || body.isEmpty()) throw ApiException.invalid("Send at least one field to change.");
+        body.properties().forEach(field -> {
+            if (!ME_FIELDS.contains(field.getKey())) throw ApiException.invalid("Check the request fields and formats.");
+            if (!field.getValue().isString()) throw ApiException.invalid("The name must be text.");
+        });
         Actor actor = clinics.current(authentication);
+        profiles.update(actor, body.has("name") ? body.get("name").asString() : null,
+                body.has("clinicName") ? body.get("clinicName").asString() : null);
+        // The caller of this request was read before the change; the answer is what is stored now.
+        return me(clinics.find(actor.accountId()).orElseThrow(ApiException::unauthenticated));
+    }
+
+    private Me me(Actor actor) {
         ClinicContext.Clinic clinic = actor.clinic();
         AccountProfileService.Profile profile = profiles.profile(actor);
         return new Me(clinic.id(), clinic.doctorId(), clinic.name(), clinic.timezone(), actor.accountId(), profile.name(),

@@ -6,7 +6,6 @@ import java.util.Optional;
  * The fixed catalogue of what a clinic member may do (docs/STAFF_ACCESS.md). A membership stores
  * the keys it holds; the clinic's doctor holds all of them. Mirrors the enum in openapi.yaml.
  * Removing or renaming a key needs a migration of membership_permissions; adding one does not.
- * Keys for expenses arrive with the expenses feature.
  */
 public enum Permission {
     /** Search patients and open basic details. */
@@ -37,6 +36,12 @@ public enum Permission {
     FINANCE_READ,
     /** Record payments, charges, and reversals. */
     FINANCE_WRITE,
+    /** Hand money back to a patient (D95), and undo a refund. In no template: the doctor grants it. */
+    FINANCE_REFUND,
+    /** See what the clinic spends (D107). Income and net beside it need FINANCE_READ too. In no template. */
+    EXPENSES_READ,
+    /** Record, correct, and cancel expenses, and manage their categories. In no template. */
+    EXPENSES_WRITE,
     /** See counts of appointments, visits, and patients. */
     STATISTICS_READ,
     /** Use the assistant; its answers still obey the other keys. */

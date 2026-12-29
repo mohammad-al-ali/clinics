@@ -91,7 +91,7 @@ void main() {
 
         await tester.tap(find.byTooltip('حسابي').first);
         await tester.pumpAndSettle();
-        expect(find.byType(HueWheel), findsOneWidget);
+        expect(find.byType(AccountPage), findsOneWidget);
         expect(tester.takeException(), isNull, reason: '$size $mode account');
         await tester.tap(find.byTooltip('رجوع'));
         await tester.pumpAndSettle();
@@ -173,9 +173,20 @@ void main() {
     expect(find.text('+963944000100'), findsOneWidget);
     expect(find.text('تسجيل الخروج'), findsNothing, reason: 'The demo has no sign-in');
 
+    // The look of the app is under «المزيد» now.
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المزيد'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('المظهر والألوان'));
+    await tester.tap(find.text('المظهر والألوان'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('زمردي'));
+    await tester.pumpAndSettle();
+    expect((appearance.hue, appearance.solid), (162, true));
     await tester.tap(find.bySemanticsLabel('أخضر'));
     await tester.pumpAndSettle();
-    expect(appearance.hue, 150);
+    expect((appearance.hue, appearance.solid), (150, false));
 
     await tester.ensureVisible(find.byType(HueWheel));
     await tester.pumpAndSettle();
@@ -255,7 +266,11 @@ void main() {
     expect((look.mode, look.hue), (ThemeMode.dark, 55));
     look.hue = 370;
     look.mode = ThemeMode.light;
-    expect(saved, ['dark 10', 'light 10']);
+    look.pick(162, solid: true);
+    expect(saved, ['dark 10', 'light 10', 'light 162 solid']);
+    final again = Appearance();
+    await again.load(() async => 'light 162 solid', (_) async {});
+    expect((again.hue, again.solid), (162, true));
   });
 }
 

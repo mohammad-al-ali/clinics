@@ -20,6 +20,7 @@ import com.clinics.patients.PatientService;
 import com.clinics.shared.ApiException;
 import com.clinics.sync.SyncLog;
 import com.clinics.shared.Fingerprints;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -42,7 +43,32 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class LedgerService implements LedgerLookup {
-    public enum Kind { CHARGE, PAYMENT }
+    /**
+     * A charge and a refund raise what the patient owes; a payment lowers it. A payment and a refund are money
+     * that changed hands, so they are what counts in what was collected.
+     */
+    public enum Kind { CHARGE, PAYMENT, REFUND }
+
+    /** The sign of an entry in the balance, before a reversal flips it. Kept in one place for every query. */
+    private static final String SIGN = "CASE WHEN kind = 'PAYMENT' THEN -1 ELSE 1 END";
+    /** What one entry does to the balance: its sign, flipped when it is a reversal, times its amount. */
+    private static final String SIGNED = SIGN + " * CASE WHEN reverses_id IS NULL THEN 1 ELSE -1 END * amount";
+
+    /** Which patients to list: those who owe the clinic, or those the clinic owes (paid ahead). */
+    public enum Side { OWES, CREDIT }
+    /** One patient's balance in one currency; the amount is signed as in {@link Balance}. */
+    public record PatientBalance(String patientId, String name, String phone, Currency currency, String amount,
+            LocalDate lastEntry) {}
+    /** The side's total per currency over every patient, and one page of the patients behind it. */
+    public record Outstanding(List<Balance> totals, List<PatientBalance> patients) {}
+
+    /**
+     * Money that changed hands, with whose it was: a payment, or a refund handed back. {@code reversal} marks the entry
+     * that undoes another, so it counts the other way; {@code reversed} one that a later entry undid.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Received(String id, String patientId, String patientName, Kind kind, String amount, Currency currency,
+            LocalDate date, PaymentMethod method, boolean reversal, boolean reversed, Instant createdAt) {}
 
     private static final String AMOUNT = "^\\d{1,12}(\\.\\d{1,2})?$";
 
@@ -52,6 +78,9 @@ public class LedgerService implements LedgerLookup {
             PaymentMethod method, LocalDate date, @Size(max = 200) String note) {}
     public record ChargeInput(@NotNull @Pattern(regexp = AMOUNT) String amount, @NotNull Currency currency,
             LocalDate date, @Size(max = 200) String note) {}
+    /** Money handed back. The reason is required: it is what the account statement shows for the entry. */
+    public record RefundInput(@NotNull @Pattern(regexp = AMOUNT) String amount, @NotNull Currency currency,
+            LocalDate date, @NotBlank @Size(max = 200) String reason) {}
     public record ReversalInput(@Size(max = 200) String reason) {}
     public record Entry(String id, Kind kind, String amount, Currency currency, LocalDate date, PaymentMethod method,
             String visitId, String reversesId, boolean reversed, String note, Instant createdAt) {}
@@ -103,6 +132,17 @@ public class LedgerService implements LedgerLookup {
         actor.require(Permission.FINANCE_WRITE);
         return add(actor, patient, key, null, Kind.CHARGE, input.amount(), input.currency(), null, input.date(),
                 input.note(), null, AuditService.Action.CHARGE_ADDED);
+    }
+
+    /**
+     * Money handed back to the patient, in cash (D95). It has its own key, FINANCE_REFUND, so recording payments
+     * does not by itself allow paying money out.
+     */
+    @Transactional
+    public Entry refund(Actor actor, UUID patient, UUID key, RefundInput input) {
+        actor.require(Permission.FINANCE_REFUND);
+        return add(actor, patient, key, null, Kind.REFUND, input.amount(), input.currency(), PaymentMethod.CASH,
+                input.date(), input.reason(), null, AuditService.Action.REFUND_PAID);
     }
 
     /** The fee of a visit, added in the visit's own transaction. */
@@ -185,6 +225,8 @@ public class LedgerService implements LedgerLookup {
                 .param("clinic", clinic).param("patient", patient.toString()).param("id", entryId.toString())
                 .query(MAPPER).optional().orElseThrow(ApiException::notFound);
         if (original.reversesId() != null) throw ApiException.invalid("A reversal cannot be reversed.");
+        // Undoing a refund changes money paid out, so it needs the refund key too.
+        if (original.kind() == Kind.REFUND) actor.require(Permission.FINANCE_REFUND);
         if (original.reversed()) throw ApiException.conflict("ALREADY_REVERSED", "This entry was already reversed.");
         String id = key == null ? UUID.randomUUID().toString() : key.toString();
         try {
@@ -231,8 +273,8 @@ public class LedgerService implements LedgerLookup {
         var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
         for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
         jdbc.sql("""
-                SELECT currency, SUM(CASE WHEN kind = 'CHARGE' THEN 1 ELSE -1 END
-                                   * CASE WHEN reverses_id IS NULL THEN 1 ELSE -1 END * amount) AS total
+                SELECT currency, SUM(""" + SIGNED + """
+                 ) AS total
                 FROM ledger_entries WHERE clinic_id = :clinic AND patient_id = :patient GROUP BY currency
                 """).param("clinic", clinic).param("patient", patient.toString())
                 .query((rs, row) -> {
@@ -244,7 +286,41 @@ public class LedgerService implements LedgerLookup {
         return balances;
     }
 
-    /** Payments received on the clinic-local days from..to, net of reversals, per currency. */
+    /**
+     * Who owes the clinic, or whom the clinic owes, largest first (D95). A patient with a balance in both
+     * currencies appears once per currency; nothing is converted. Needs the money key and the patient key,
+     * because it names patients.
+     */
+    @Transactional(readOnly = true)
+    public Outstanding outstanding(Actor actor, Side side, Currency currency, int page, int size) {
+        actor.require(Permission.FINANCE_READ, Permission.PATIENTS_READ);
+        String clinic = actor.clinicId();
+        String grouped = "SELECT patient_id, currency, SUM(" + SIGNED + ") AS total, MAX(entry_date) AS last_entry "
+                + "FROM ledger_entries WHERE clinic_id = :clinic GROUP BY patient_id, currency HAVING "
+                + (side == Side.OWES ? "total > 0" : "total < 0");
+        var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
+        for (Currency each : Currency.values()) totals.put(each, BigDecimal.ZERO.setScale(2));
+        jdbc.sql("SELECT t.currency, SUM(t.total) AS total FROM (" + grouped + ") t GROUP BY t.currency")
+                .param("clinic", clinic)
+                .query((rs, row) -> {
+                    totals.put(Currency.valueOf(rs.getString("currency")), rs.getBigDecimal("total").setScale(2));
+                    return null;
+                }).list();
+        var sums = new ArrayList<Balance>();
+        totals.forEach((each, total) -> sums.add(new Balance(each, total.toPlainString())));
+        var rows = jdbc.sql("SELECT p.id, p.name, p.phone, t.currency, t.total, t.last_entry FROM (" + grouped + ") t "
+                        + "JOIN patients p ON p.clinic_id = :clinic AND p.id = t.patient_id "
+                        + (currency == null ? "" : "WHERE t.currency = :currency ")
+                        + "ORDER BY ABS(t.total) DESC, p.id, t.currency LIMIT :size OFFSET :offset")
+                .param("clinic", clinic).param("size", size).param("offset", (long) page * size);
+        if (currency != null) rows = rows.param("currency", currency.name());
+        return new Outstanding(sums, rows.query((rs, row) -> new PatientBalance(rs.getString("id"),
+                rs.getString("name"), rs.getString("phone"), Currency.valueOf(rs.getString("currency")),
+                rs.getBigDecimal("total").setScale(2).toPlainString(), rs.getObject("last_entry", LocalDate.class)))
+                .list());
+    }
+
+    /** Payments received on the clinic-local days from..to, less refunds handed back, net of reversals, per currency. */
     @Transactional(readOnly = true)
     public List<Balance> collected(Actor actor, LocalDate from, LocalDate to) {
         actor.require(Permission.FINANCE_READ);
@@ -252,8 +328,10 @@ public class LedgerService implements LedgerLookup {
         var totals = new EnumMap<Currency, BigDecimal>(Currency.class);
         for (Currency currency : Currency.values()) totals.put(currency, BigDecimal.ZERO.setScale(2));
         jdbc.sql("""
-                SELECT currency, SUM(CASE WHEN reverses_id IS NULL THEN amount ELSE -amount END) AS total
-                FROM ledger_entries WHERE clinic_id = :clinic AND kind = 'PAYMENT' AND entry_date BETWEEN :from AND :to
+                SELECT currency, SUM(CASE WHEN kind = 'PAYMENT' THEN 1 ELSE -1 END
+                                   * CASE WHEN reverses_id IS NULL THEN 1 ELSE -1 END * amount) AS total
+                FROM ledger_entries
+                WHERE clinic_id = :clinic AND kind IN ('PAYMENT', 'REFUND') AND entry_date BETWEEN :from AND :to
                 GROUP BY currency
                 """).param("clinic", clinic).param("from", from).param("to", to)
                 .query((rs, row) -> {
@@ -265,6 +343,30 @@ public class LedgerService implements LedgerLookup {
         return result;
     }
 
+    /** The entries behind {@link #collected}, the latest day first. Needs the patient key too, because it names patients. */
+    @Transactional(readOnly = true)
+    public List<Received> received(Actor actor, LocalDate from, LocalDate to, int page, int size) {
+        actor.require(Permission.FINANCE_READ, Permission.PATIENTS_READ);
+        if (from.getYear() < 2000 || to.getYear() > 9998 || from.isAfter(to)
+                || java.time.temporal.ChronoUnit.DAYS.between(from, to) >= 366) {
+            throw ApiException.invalid("Choose a valid date range of at most 366 days.");
+        }
+        return jdbc.sql("""
+                SELECT e.id, e.patient_id, p.name, e.kind, e.amount, e.currency, e.entry_date, e.method, e.reverses_id,
+                       e.created_at, EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_id = e.id) AS reversed
+                FROM ledger_entries e JOIN patients p ON p.clinic_id = e.clinic_id AND p.id = e.patient_id
+                WHERE e.clinic_id = :clinic AND e.kind IN ('PAYMENT', 'REFUND') AND e.entry_date BETWEEN :from AND :to
+                ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC LIMIT :size OFFSET :offset
+                """).param("clinic", actor.clinicId()).param("from", from).param("to", to)
+                .param("size", size).param("offset", (long) page * size)
+                .query((rs, row) -> new Received(rs.getString("id"), rs.getString("patient_id"), rs.getString("name"),
+                        Kind.valueOf(rs.getString("kind")), rs.getBigDecimal("amount").toPlainString(),
+                        Currency.valueOf(rs.getString("currency")), rs.getObject("entry_date", LocalDate.class),
+                        rs.getString("method") == null ? null : PaymentMethod.valueOf(rs.getString("method")),
+                        rs.getString("reverses_id") != null, rs.getBoolean("reversed"),
+                        rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC))).list();
+    }
+
     private Entry get(String clinic, UUID patient, String id) {
         return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id")
                 .param("clinic", clinic).param("patient", patient.toString()).param("id", id)
@@ -272,7 +374,7 @@ public class LedgerService implements LedgerLookup {
     }
 
     /** A positive amount with at most two decimals; the pattern on the input already limits the digits. */
-    static BigDecimal amount(String text) {
+    public static BigDecimal amount(String text) {
         BigDecimal amount = new BigDecimal(text);
         amount = amount.scale() < 2 ? amount.setScale(2) : amount;
         if (amount.signum() <= 0) throw ApiException.invalid("The amount must be more than zero.");

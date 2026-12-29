@@ -10,6 +10,7 @@ import 'kit.dart';
 import 'theme.dart';
 import 'transport_native.dart' if (dart.library.js_interop) 'transport_web.dart';
 import 'ui.dart';
+import 'update_download.dart';
 import 'update_policy.dart';
 
 export 'update_policy.dart';
@@ -57,13 +58,21 @@ class HttpUpdateSource implements UpdateSource {
 /// that was read, or a 426 the server itself sent, blocks. A build that reports no number (the web, a local build)
 /// is never blocked and never prompted; it only hears of maintenance.
 class UpdateService extends ChangeNotifier {
-  UpdateService({required this.source, int? build, Future<bool> Function(Uri)? open})
+  UpdateService({required this.source, int? build, Future<bool> Function(Uri)? open, this.downloader})
       : build = build ?? reportedBuild,
-        _open = open ?? ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
+        _open = open ?? ((url) => launchUrl(url, mode: LaunchMode.externalApplication)) {
+    downloader?.addListener(_downloadChanged);
+  }
 
   final UpdateSource source;
   final int build;
   final Future<bool> Function(Uri) _open;
+
+  /// The in-app download (D94). Null on the web and in most tests, where «تحديث» opens the link.
+  final ApkDownloader? downloader;
+
+  /// The card was hidden while the file was on its way; it returns when there is something to install.
+  bool _hiddenWhileBusy = false;
 
   UpdateStatus status = UpdateStatus.unknown;
   UpdateReason? reason;
@@ -131,6 +140,7 @@ class UpdateService extends ChangeNotifier {
       _mandatoryFrom = policy.mandatoryFrom;
     }
     reason = policy.reason;
+    downloader?.show(offer, build);
   }
 
   /// The server answered 426 to a request of this build. [policy] is its body; without a usable link the screen
@@ -142,6 +152,7 @@ class UpdateService extends ChangeNotifier {
     reason = policy?.reason;
     _mandatoryFrom = null;
     failed = false;
+    downloader?.show(offer, build);
     notifyListeners();
   }
 
@@ -163,12 +174,42 @@ class UpdateService extends ChangeNotifier {
 
   void postpone() {
     _postponed = offer?.build;
+    final download = downloader;
+    if (download != null) {
+      // Nothing may pop up over the doctor's work once the card is put away.
+      download.autoInstall = false;
+      _hiddenWhileBusy = download.busy;
+    }
     notifyListeners();
   }
 
-  /// Opens the APK link in the browser, which downloads it; Android then asks before installing. The in-app
-  /// installer comes later.
-  Future<bool> install() => offer == null ? Future.value(false) : _open(offer!.apkUrl);
+  /// Whether «تحديث» downloads inside the app.
+  bool get inApp => downloader != null && offer != null && ApkDownloader.supports(offer!);
+
+  /// Starts, continues or installs the in-app download; without one, opens the link.
+  Future<bool> install() {
+    if (!inApp) return openInBrowser();
+    _postponed = null;
+    _hiddenWhileBusy = false;
+    downloader!
+      ..autoInstall = true
+      ..start();
+    notifyListeners();
+    return Future.value(true);
+  }
+
+  /// Opens the APK link in the browser, which downloads it; Android then asks before installing.
+  Future<bool> openInBrowser() => offer == null ? Future.value(false) : _open(offer!.apkUrl);
+
+  /// The app is on screen again: a waiting download tries at once.
+  void resumed() => downloader?.resumed();
+
+  void _downloadChanged() {
+    if (!_hiddenWhileBusy || downloader!.stage != DownloadStage.ready) return;
+    _hiddenWhileBusy = false;
+    _postponed = null;
+    notifyListeners();
+  }
 }
 
 /// Gives screens the service without passing it through every constructor.
@@ -216,6 +257,7 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final service = widget.service;
     if (state != AppLifecycleState.resumed || service == null) return;
+    service.resumed();
     final last = service.lastChecked;
     // A mandatory update or a maintenance window is checked on every return, so a fix lifts it at once.
     if (last == null || service.holding || DateTime.now().difference(last) > UpdateGate.recheckAfter) {
@@ -280,16 +322,148 @@ class _OptionalCard extends StatelessWidget {
             if (from != null) Padding(padding: const EdgeInsets.only(top: 10),
                 child: Notice(strings.updateMandatoryFrom(fullDate(from.toLocal()),
                     clockText(context, TimeOfDay.fromDateTime(from.toLocal()))))),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: PillButton(strings.updateLater, height: 44, onTap: service.postpone)),
-              const SizedBox(width: 10),
-              Expanded(child: PillButton(strings.updateButton, height: 44, filled: true, onTap: service.install)),
-            ]),
+            if (service.inApp)
+              ListenableBuilder(listenable: service.downloader!, builder: (context, _) => _CardDownload(service: service))
+            else ...[
+              const SizedBox(height: 12),
+              _Pair(
+                PillButton(strings.updateLater, height: 44, onTap: service.postpone),
+                PillButton(strings.updateButton, height: 44, filled: true, onTap: service.install),
+              ),
+            ],
           ]),
         ),
       ),
     ));
+  }
+}
+
+class _Pair extends StatelessWidget {
+  const _Pair(this.first, this.second);
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(children: [Expanded(child: first), const SizedBox(width: 10), Expanded(child: second)]);
+}
+
+/// The optional card's part of the in-app download: where it stands, and what can be done now.
+class _CardDownload extends StatelessWidget {
+  const _CardDownload({required this.service});
+  final UpdateService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    final download = service.downloader!;
+    Widget quiet(String label) => PillButton(label, height: 44, onTap: service.postpone);
+    Widget primary(String label) => PillButton(label, height: 44, filled: true, onTap: service.install);
+    final buttons = switch (download.stage) {
+      DownloadStage.idle => _Pair(quiet(strings.updateLater), primary(strings.updateButton)),
+      DownloadStage.downloading || DownloadStage.verifying => _Pair(quiet(strings.updateHide),
+          PillButton(strings.cancel, height: 44, onTap: download.cancel)),
+      DownloadStage.waiting => _Pair(quiet(strings.updateHide), primary(strings.updateRetryNow)),
+      DownloadStage.ready => _Pair(quiet(strings.updateLater), primary(strings.updateInstall)),
+      DownloadStage.failed => _Pair(quiet(strings.updateLater), primary(strings.updateRetryNow)),
+    };
+    final stopped = download.stage == DownloadStage.waiting || download.stage == DownloadStage.failed
+        || download.stage == DownloadStage.ready;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _DownloadStatus(download: download),
+      const SizedBox(height: 12),
+      buttons,
+      if (stopped) Wrap(alignment: WrapAlignment.center, children: [
+        if (download.stage == DownloadStage.waiting)
+          TextButton(onPressed: download.cancel, child: Text(strings.updateStop)),
+        TextButton(onPressed: service.openInBrowser, child: Text(strings.updateFromBrowser)),
+      ]),
+    ]);
+  }
+}
+
+String _downloaded(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+/// The progress bar and the sentence about it, on the card and on the blocking screen.
+class _DownloadStatus extends StatelessWidget {
+  const _DownloadStatus({required this.download});
+  final ApkDownloader download;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    final total = download.total;
+    final received = download.received;
+    final stage = download.stage;
+    final small = TextStyle(color: g.ink3, fontSize: 13);
+
+    if (stage == DownloadStage.idle) {
+      if (received == 0 || total == null) return const SizedBox.shrink();
+      return Padding(padding: const EdgeInsets.only(top: 10),
+          child: Text(strings.updateResumeNote(_downloaded(received), _downloaded(total)),
+              textAlign: TextAlign.center, style: small));
+    }
+
+    final bar = stage == DownloadStage.downloading || stage == DownloadStage.waiting;
+    final note = switch ((stage, download.problem)) {
+      (DownloadStage.verifying, _) => strings.updateVerifying,
+      (DownloadStage.waiting, DownloadProblem.server) => strings.updateWaitingServer,
+      (DownloadStage.waiting, _) => strings.updateWaitingConnection,
+      (DownloadStage.failed, DownloadProblem.storage) => strings.updateStorageFailed,
+      (DownloadStage.failed, DownloadProblem.mismatch) => strings.updateMismatch,
+      (DownloadStage.failed, _) => strings.updateServerFailed,
+      (DownloadStage.ready, DownloadProblem.install) => strings.updateInstallFailed,
+      (DownloadStage.ready, _) => download.needsPermission ? strings.updateAllowInstall : strings.updateReady,
+      _ => null,
+    };
+    return Padding(padding: const EdgeInsets.only(top: 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (bar && total != null && total > 0) ...[
+        LinearProgressIndicator(value: (received / total).clamp(0.0, 1.0), minHeight: 8,
+            borderRadius: BorderRadius.circular(4)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: Text(strings.updateProgress(_downloaded(received), _downloaded(total)), style: small)),
+          // Left to right, so the percent sign stays after the number.
+          Text('${received * 100 ~/ total}%', textDirection: TextDirection.ltr, style: small),
+        ]),
+      ],
+      if (note != null) Padding(padding: const EdgeInsets.only(top: 6),
+          child: Notice(note, error: stage == DownloadStage.failed || download.problem == DownloadProblem.install)),
+    ]));
+  }
+}
+
+/// The blocking screen's part of the in-app download. The browser stays one tap away whatever happens.
+class _RequiredDownload extends StatelessWidget {
+  const _RequiredDownload({required this.service});
+  final UpdateService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    final download = service.downloader!;
+    Widget primary(String label) => PillButton(label, filled: true, onTap: service.install);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _DownloadStatus(download: download),
+      const SizedBox(height: 12),
+      switch (download.stage) {
+        DownloadStage.idle => primary(strings.updateNowButton),
+        DownloadStage.downloading || DownloadStage.verifying => PillButton(strings.updateStop, onTap: download.cancel),
+        DownloadStage.waiting || DownloadStage.failed => primary(strings.updateRetryNow),
+        DownloadStage.ready => primary(strings.updateInstall),
+      },
+      if (download.stage == DownloadStage.idle) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Text(strings.updateInAppHint, textAlign: TextAlign.center,
+              style: TextStyle(color: g.ink3, fontSize: 13))),
+      if (download.stage == DownloadStage.waiting)
+        TextButton(onPressed: download.cancel, child: Text(strings.updateStop)),
+      TextButton(onPressed: service.openInBrowser, child: Text(strings.updateFromBrowser)),
+      const SizedBox(height: 6),
+    ]);
   }
 }
 
@@ -346,7 +520,10 @@ class _RequiredScreen extends StatelessWidget {
         if (offer?.sizeBytes case final size?) Padding(padding: const EdgeInsets.only(bottom: 14),
             child: Text(strings.updateSize(_megabytes(size)), textAlign: TextAlign.center,
                 style: TextStyle(color: g.ink3, fontSize: 13.5))),
-        if (offer != null) ...[
+        if (service.inApp)
+          ListenableBuilder(listenable: service.downloader!,
+              builder: (context, _) => _RequiredDownload(service: service))
+        else if (offer != null) ...[
           PillButton(strings.updateNowButton, filled: true, onTap: service.install),
           Padding(padding: const EdgeInsets.only(top: 8, bottom: 10), child: Text(strings.updateDownloadHint,
               textAlign: TextAlign.center, style: TextStyle(color: g.ink3, fontSize: 13))),

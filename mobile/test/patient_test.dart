@@ -135,7 +135,7 @@ void main() {
     expect(find.text('تسجيل زيارة'), findsNothing, reason: 'No VISITS_WRITE');
   });
 
-  testWidgets('the full patient form asks for the four required fields and saves the rest', (tester) async {
+  testWidgets('the full patient form requires only the name, starts male, and saves the rest', (tester) async {
     final store = await pumpApp(tester);
     await openNewPatientForm(tester);
     expect(find.text('الاسم الكامل *'), findsOneWidget);
@@ -143,27 +143,41 @@ void main() {
 
     await tapText(tester, 'حفظ المريض');
     expect(find.text('أدخل اسم المريض.'), findsOneWidget);
-    expect(find.text('أدخل رقم الهاتف.'), findsOneWidget);
-    expect(find.text('اختر الجنس.'), findsOneWidget);
-    expect(find.text('أدخل تاريخ الميلاد، أو اختر «أعرف العمر فقط».'), findsOneWidget);
+    expect(find.text('أدخل رقم الهاتف.'), findsNothing);
+    expect(find.text('اختر الجنس.'), findsNothing, reason: 'A new patient starts as male');
 
     await tester.enterText(find.widgetWithText(TextFormField, 'الاسم الكامل *'), 'سلمى ناصر');
-    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف *'), '0944777000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'رقم الهاتف'), '0944777000');
     await tapText(tester, 'أنثى');
     await tapText(tester, 'أعرف العمر فقط');
-    await tester.enterText(find.widgetWithText(TextFormField, 'العمر بالسنوات *'), '34');
+    await tester.enterText(find.widgetWithText(TextFormField, 'العمر بالسنوات'), '34');
     await tapText(tester, 'بيانات إضافية (اختيارية)');
-    await tester.enterText(find.widgetWithText(TextFormField, 'المدينة أو المنطقة'), 'المزة');
+    // The governorate starts as الحسكة; the area is typed, or picked from its list.
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('patient-area')),
+        matching: find.byType(EditableText)), 'المزة');
     await tapText(tester, 'حفظ المريض');
 
     final saved = store.search('سلمى').single;
     expect(saved.sex, Sex.female);
     expect(saved.birthDateEstimated, isTrue);
-    expect(saved.address, 'المزة');
+    expect(saved.address, 'الحسكة، المزة');
+    expect(store.clinicList(ListKind.area), ['المزة'], reason: 'A typed area is offered next time');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('34 سنة تقريبًا · أنثى'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('المزة'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('المزة'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('الحسكة، المزة'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('الحسكة، المزة'), findsOneWidget);
+  });
+
+  testWidgets('a patient is saved with a name alone', (tester) async {
+    final store = await pumpApp(tester);
+    await openNewPatientForm(tester);
+    await tester.enterText(find.widgetWithText(TextFormField, 'الاسم الكامل *'), 'هادي بلا هاتف');
+    await tapText(tester, 'حفظ المريض');
+
+    final saved = store.search('هادي').single;
+    expect(saved.sex, Sex.male);
+    expect(saved.birthDate, isNull);
+    expect(saved.profileIncomplete, isTrue);
   });
 
   testWidgets('leaving a form with unsaved changes asks first', (tester) async {
@@ -222,7 +236,7 @@ void main() {
     await pumpApp(tester);
     await openNewPatientForm(tester);
     await tester.enterText(find.widgetWithText(TextFormField, 'الاسم الكامل *'), 'نور سالم');
-    await tester.tap(find.widgetWithText(TextFormField, 'رقم الهاتف *'));
+    await tester.tap(find.widgetWithText(TextFormField, 'رقم الهاتف'));
     await tester.pumpAndSettle();
     expect(find.textContaining('يوجد مريض بالاسم نفسه'), findsOneWidget);
     expect(find.text('فتح ملفه'), findsOneWidget);

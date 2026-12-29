@@ -45,7 +45,7 @@ class Accounts {
             throw ApiException.invalid("Email must be ASCII.");
         }
         String phone = rawPhone == null || rawPhone.isBlank() ? null : PhoneNumbers.normalise(rawPhone).orElseThrow(() ->
-                new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a Syrian mobile number."));
+                new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a mobile number."));
         if (email == null && phone == null) throw ApiException.invalid("An email or a phone number is required.");
         String shown = displayName(name);
         try {

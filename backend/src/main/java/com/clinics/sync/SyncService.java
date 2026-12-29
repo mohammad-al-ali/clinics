@@ -61,7 +61,8 @@ public class SyncService {
     public record SyncMedicalHistory(String patientId, List<MedicalCondition> conditions,
             List<MedicalCondition> alerts, Map<String, QuestionAnswer> answers, Map<String, StepState> steps,
             List<Medicine> medicines, List<Allergy> allergies, String medications, String details, Instant reviewedAt,
-            long version) {}
+            long version,
+            List<String> otherConditions) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SyncTooth(String tooth, String state, List<String> surfaces, String note, Instant updatedAt,
@@ -237,8 +238,8 @@ public class SyncService {
                             rs.getString("reason"), rs.getString("note"), rs.getString("status_note"),
                             utc(rs.getObject("created_at", LocalDateTime.class))));
             case MEDICAL_HISTORY -> run("SELECT patient_id, conditions, answers, steps, medicines, allergies, "
-                    + "COALESCE(alert_codes, conditions) AS alert_codes, medications, details, reviewed_at, version "
-                    + "FROM patient_medical_histories " + where, clinic, ids, after, limit,
+                    + "COALESCE(alert_codes, conditions) AS alert_codes, medications, details, reviewed_at, version, "
+                    + "other_conditions FROM patient_medical_histories " + where, clinic, ids, after, limit,
                     (rs, row) -> {
                         var data = MedicalInterview.read(rs.getString("answers"), rs.getString("steps"),
                                 rs.getString("medicines"), rs.getString("allergies"));
@@ -248,7 +249,7 @@ public class SyncService {
                                         MedicalCondition.parse(rs.getString("alert_codes")), doctor)),
                                 data.answers(), data.steps(), data.medicines(), data.allergies(),
                                 rs.getString("medications"), rs.getString("details"),
-                                utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version"));
+                                utc(rs.getObject("reviewed_at", LocalDateTime.class)), rs.getLong("version"), MedicalInterview.names(rs.getString("other_conditions")));
                     });
             case VISIT -> visits(clinic, where, ids, after, limit);
             case TOOTH_CHART -> toothCharts(clinic, ids, after, limit);

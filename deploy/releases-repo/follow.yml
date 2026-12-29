@@ -1,0 +1,58 @@
+name: follow
+
+# Keeps https://github.com/<owner>/clinics-releases/releases/latest/download/clinics.apk on the newest build that is
+# PUBLISHED to everyone in the admin app, so nothing has to be promoted by hand. It reads the public policy endpoint
+# (no secret); a pause or revoke in the admin app moves the link back the same way.
+#
+# This file lives in the public repository as .github/workflows/follow.yml; the copy to edit is
+# deploy/releases-repo/follow.yml in the private repository. It needs the repository variable SERVER_URL.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: follow
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Point the permanent link at the published build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "$SERVER_URL" ] || { echo "The repository variable SERVER_URL is not set."; exit 1; }
+          # A stopped server is not a failure: the link stays where it is until the next run.
+          if ! policy="$(curl -fsS --max-time 30 "$SERVER_URL/api/app/policy?app=DOCTOR&build=0")"; then
+            echo "::notice::The server did not answer; nothing changed."
+            exit 0
+          fi
+          build="$(jq -r '.latest.build // empty' <<<"$policy")"
+          if [ -z "$build" ]; then
+            echo "Nothing is published; nothing changed."
+            exit 0
+          fi
+          [[ "$build" =~ ^[0-9]+$ ]] || { echo "Unexpected build number."; exit 1; }
+          tag="clinics-$build"
+          current="$(gh release view --repo "$REPO" --json tagName -q .tagName)"
+          if [ "$current" = "$tag" ]; then
+            echo "The link already serves $tag."
+            exit 0
+          fi
+          # Only a release of this repository whose file is the one the server published.
+          sha="$(jq -r '.latest.sha256' <<<"$policy")"
+          digest="$(gh release view "$tag" --repo "$REPO" --json assets -q '.assets[] | select(.name=="clinics.apk") | .digest')"
+          [ "$digest" = "sha256:$sha" ] || { echo "Release $tag does not hold the published file."; exit 1; }
+          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest
+          got="$(curl -fsSL "https://github.com/$REPO/releases/latest/download/clinics.apk" | sha256sum | cut -d' ' -f1)"
+          [ "$got" = "$sha" ] || { echo "The permanent link does not serve $tag."; exit 1; }
+          echo "The link now serves $tag (it served $current)."

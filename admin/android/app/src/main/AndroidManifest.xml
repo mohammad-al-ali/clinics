@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- allowBackup is off: nothing of this app belongs in a Google account backup (docs/PLATFORM_READINESS.md, F4). -->
     <application
-        android:label="إدارة دفتر العيادة"
+        android:label="إدارة مينا"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

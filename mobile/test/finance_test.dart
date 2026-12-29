@@ -19,13 +19,19 @@ Future<DemoClinicStore> pumpApp(WidgetTester tester) async {
   return store;
 }
 
+/// The page's own scroll: on a narrow record the row of tabs scrolls too, sideways.
+final pageScroll = find.byWidgetPredicate(
+    (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down).first;
+
 Future<void> scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(finder, 200, scrollable: pageScroll);
   await tester.pumpAndSettle();
 }
 
 /// The record shows its parts as tabs; the accounts are on «المال».
 Future<void> openMoneyTab(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('المال'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('المال'));
   await tester.pumpAndSettle();
 }
@@ -85,13 +91,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.balances('1')[Currency.syp], '-50000.00');
+    // The confirmation floats over the top of the page, the tabs included, until it times out.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
     await openMoneyTab(tester);
     await scrollTo(tester, find.text('له 50,000 ل.س').first);
     expect(find.text('له 50,000 ل.س'), findsWidgets);
 
-    // The confirmation of the payment floats over the bottom of the page until it times out.
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byTooltip('عكس القيد'));
     await tester.tap(find.byTooltip('عكس القيد'));
     await tester.pumpAndSettle();
     expect(find.textContaining('لن يُحذف شيء'), findsOneWidget);
@@ -101,11 +108,38 @@ void main() {
     expect(store.ledger('1'), hasLength(2), reason: 'the original stays');
   });
 
+  testWidgets('a payment opens on the only currency owed, else on the last one used', (tester) async {
+    addTearDown(() => lastCurrency = Currency.syp);
+    for (final (owed, last, expected) in const [
+      (<Currency>[Currency.usd], Currency.syp, Currency.usd),
+      (<Currency>[Currency.syp], Currency.usd, Currency.syp),
+      (<Currency>[Currency.syp, Currency.usd], Currency.usd, Currency.usd),
+      (<Currency>[], Currency.usd, Currency.usd),
+    ]) {
+      lastCurrency = last;
+      final store = await pumpApp(tester);
+      for (final currency in owed) {
+        store.addCharge('1', amount: '30.00', currency: currency);
+      }
+      await openRecord(tester);
+      await scrollTo(tester, find.text('تسجيل دفعة'));
+      await tester.tap(find.text('تسجيل دفعة'));
+      await tester.pumpAndSettle();
+      final choice = tester.widget<CurrencyChoice>(find.byType(CurrencyChoice));
+      expect(choice.value, expected, reason: 'owed $owed');
+      expect(choice.first ?? lastCurrency, expected, reason: 'listed first, owed $owed');
+      // A fresh app for the next case.
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('an invalid amount is refused with a message', (tester) async {
     final store = await pumpApp(tester);
     await openRecord(tester);
     await openMoneyTab(tester);
-    await scrollTo(tester, find.text('إضافة مستحق'));
+    await scrollTo(tester, find.text('تعديل الحساب'));
+    await tester.tap(find.text('تعديل الحساب'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة مستحق'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '1.234');
@@ -180,6 +214,11 @@ void main() {
     await tester.enterText(fee, '75');
     await tester.tap(find.text('دولار'));
     await tester.pumpAndSettle();
+    // The fee is taken as paid now unless the doctor says otherwise (D97).
+    expect(find.widgetWithText(TextField, '75'), findsNWidgets(2), reason: 'the fee and «المدفوع الآن»');
+    await tester.ensureVisible(find.text('لم يدفع الآن'));
+    await tester.tap(find.text('لم يدفع الآن'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ الزيارة'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'سيُضاف أجر 75 $'), findsOneWidget);
@@ -187,5 +226,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.balances('1')[Currency.usd], '75.00');
     expect(store.ledger('1').single.visitId, store.visits('1').single.id);
+  });
+
+  testWidgets('a visit fee is paid in the same visit unless the doctor says otherwise', (tester) async {
+    final store = await pumpApp(tester);
+    await openRecord(tester);
+    await scrollTo(tester, find.text('تسجيل زيارة'));
+    await tester.tap(find.text('تسجيل زيارة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فحص'));
+    await tester.pumpAndSettle();
+    final fee = find.widgetWithText(TextField, 'أجر الزيارة (اختياري)');
+    await tester.ensureVisible(fee);
+    await tester.enterText(fee, '75');
+    await tester.tap(find.text('دولار'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ الزيارة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'وستُسجَّل دفعة 75 $'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.pumpAndSettle();
+    expect(store.balances('1')[Currency.usd], '0.00');
+    expect(store.ledger('1').map((entry) => entry.kind), unorderedEquals([LedgerKind.charge, LedgerKind.payment]));
   });
 }

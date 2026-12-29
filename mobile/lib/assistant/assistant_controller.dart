@@ -8,6 +8,7 @@ import '../clinic.dart';
 import '../shell.dart' show ShellBar;
 import '../floating.dart';
 import '../kit.dart' show StringsContext;
+import '../l10n/app_strings.dart';
 import '../theme.dart';
 import 'assistant_client.dart';
 import 'assistant_models.dart';
@@ -137,7 +138,7 @@ class AssistantController extends ChangeNotifier {
     final input = await speech.next();
     if (attempt != _generation) return;
     if (input.needsServerAudio && !_capabilities.audioInput) {
-      _finish(attempt, 'التعرّف بالعربية غير متاح على هذا الجهاز، والخادم لا يقبل الصوت حاليًا. أكمل يدويًا.');
+      _finish(attempt, appStrings.assistantNoServerAudio);
       return;
     }
     _input = input;
@@ -148,7 +149,7 @@ class AssistantController extends ChangeNotifier {
       _finish(attempt, problem.message);
       return;
     } on Exception {
-      _finish(attempt, 'تعذّر تشغيل الميكروفون. أكمل يدويًا.');
+      _finish(attempt, appStrings.assistantMicStartFailed);
       return;
     }
     if (attempt != _generation) {
@@ -178,12 +179,12 @@ class AssistantController extends ChangeNotifier {
       _finish(attempt, problem.message);
       return;
     } on Exception {
-      _finish(attempt, 'تعذّر إنهاء التسجيل. حاول مرة أخرى.');
+      _finish(attempt, appStrings.assistantRecordingStopFailed);
       return;
     }
     if (attempt != _generation) return;
     if (utterance == null) {
-      _finish(attempt, 'لم أسمع طلبًا واضحًا. اضغط مطوّلًا وتكلّم.');
+      _finish(attempt, appStrings.assistantNothingHeard);
       return;
     }
     await _interpret(attempt, capture, utterance);
@@ -195,8 +196,8 @@ class AssistantController extends ChangeNotifier {
     final context = dialogContext;
     if (context == null) return;
     final pick = await showAssistantAnswer(context, answer: AssistantAnswer(kind: 'HELP',
-        title: 'ماذا أستطيع أن أفعل؟',
-        text: 'اضغط على الميكروفون مطوّلًا وتكلّم. أجهّز لك الشاشة وتراجعها أنت وتحفظ. اضغط مثالًا لتجربته:',
+        title: appStrings.assistantCanDoTitle,
+        text: appStrings.assistantHelpText,
         items: _capabilities.help));
     if (pick is SendRequest) await ask(pick.text);
   }
@@ -256,7 +257,7 @@ class AssistantController extends ChangeNotifier {
     _phase = AssistantPhase.idle;
     _changed();
     if (!capture.scope.mounted || !capture.scope.isCurrentRoute) {
-      await _tell('تغيّرت الشاشة أثناء التحليل، فلم أفتح شيئًا. أعد الطلب إن لزم.', title: 'لم أكمل الطلب',
+      await _tell(appStrings.assistantScreenChanged, title: appStrings.assistantUnfinishedTitle,
           retry: capture.text);
       return;
     }
@@ -271,7 +272,7 @@ class AssistantController extends ChangeNotifier {
       case AssistantStatus.needsClarification:
         if (result.question != null) {
           // A question about a patient whose name several records share.
-          final choice = await _choose('أي مريض تقصد؟', heard, result.choices, capture.typed);
+          final choice = await _choose(appStrings.assistantWhichPatient, heard, result.choices, capture.typed);
           final patientId = choice?.patientId;
           final client = _client;
           if (patientId == null || client == null) return;
@@ -291,10 +292,10 @@ class AssistantController extends ChangeNotifier {
           return;
         }
         if (result.reason == 'INTENT_AMBIGUOUS') {
-          final choice = await _choose('ماذا تقصد؟', heard, result.choices, capture.typed);
+          final choice = await _choose(appStrings.assistantWhatMean, heard, result.choices, capture.typed);
           if (choice?.action == null) return;
           if (heard.isEmpty) {
-            await _tell('أعد الطلب بصوتك أو اكتبه من فضلك.', title: 'لم أسمع الطلب كاملًا');
+            await _tell(appStrings.assistantRepeatRequest, title: appStrings.assistantPartlyHeardTitle);
             return;
           }
           _phase = AssistantPhase.analyzing;
@@ -304,7 +305,7 @@ class AssistantController extends ChangeNotifier {
         }
         final draft = result.draft;
         if (draft == null) return;
-        final choice = await _choose('يوجد أكثر من مريض بهذا الاسم. اختر المقصود:', heard, result.choices,
+        final choice = await _choose(appStrings.assistantSeveralPatients, heard, result.choices,
             capture.typed);
         if (choice == null) return;
         final picked = choice.kind == 'PATIENT' && choice.patientId != null
@@ -329,16 +330,16 @@ class AssistantController extends ChangeNotifier {
       List<AssistantFollowUp> followUps) {
     final warning = reason == 'PATIENT_NOT_FOUND' || reason == 'SIMILAR_PATIENT_EXISTS';
     final message = switch (reason) {
-      'PATIENT_NOT_FOUND' => 'لم أجد مريضًا بهذا الاسم، ففتحت البحث.',
-      'SIMILAR_PATIENT_EXISTS' => 'يوجد مريض بالاسم نفسه. تأكّد قبل الحفظ.',
+      'PATIENT_NOT_FOUND' => appStrings.assistantPatientNotFound,
+      'SIMILAR_PATIENT_EXISTS' => appStrings.assistantSimilarPatient,
       _ => switch (draft.target) {
-        AssistantScreen.today => 'عرضتُ مواعيد اليوم المطلوب.',
-        AssistantScreen.patientSearch => 'بحثتُ لك في المرضى.',
-        AssistantScreen.patientRecord => 'فتحتُ ملف المريض.',
-        AssistantScreen.more => 'فتحتُ قسم المزيد.',
-        AssistantScreen.appointmentStatus => 'جهّزتُ تغيير حالة الموعد. لن يُحفظ حتى تضغط زر التأكيد.',
-        AssistantScreen.appointmentReschedule => 'جهّزتُ الوقت الجديد. راجِعه ثم احفظ بنفسك.',
-        _ => 'جهّزتُ الشاشة. راجِع الحقول المقترحة ثم احفظ بنفسك.',
+        AssistantScreen.today => appStrings.assistantShowedDay,
+        AssistantScreen.patientSearch => appStrings.assistantSearchedPatients,
+        AssistantScreen.patientRecord => appStrings.assistantOpenedRecord,
+        AssistantScreen.more => appStrings.assistantOpenedMore,
+        AssistantScreen.appointmentStatus => appStrings.assistantPreparedStatus,
+        AssistantScreen.appointmentReschedule => appStrings.assistantPreparedTime,
+        _ => appStrings.assistantPreparedScreen,
       },
     };
     _note = AssistantNote(heard: heard, typed: capture.typed, message: message, warning: warning,
@@ -411,7 +412,7 @@ class AssistantController extends ChangeNotifier {
     }
     final destination = destinations[draft.target];
     if (destination == null) {
-      await _tell('لا توجد شاشة لهذا الطلب بعد. أكمل يدويًا.');
+      await _tell(appStrings.assistantNoScreenYet);
       return false;
     }
     try {
@@ -430,11 +431,11 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// A problem or a notice, in a window the doctor closes. A typed request can be sent again.
-  Future<void> _tell(String message, {String title = 'تعذّر تنفيذ الطلب', String? retry}) async {
+  Future<void> _tell(String message, {String? title, String? retry}) async {
     final context = dialogContext;
     if (context == null) return;
     final pick = await showAssistantAnswer(context, retry: retry,
-        answer: AssistantAnswer(kind: 'ERROR', title: title, text: message));
+        answer: AssistantAnswer(kind: 'ERROR', title: title ?? appStrings.assistantRequestFailedTitle, text: message));
     if (pick is SendRequest) await ask(pick.text);
   }
 
@@ -779,7 +780,8 @@ class _AssistantButtonState extends State<AssistantButton> {
     final assistant = widget.assistant;
     final listening = assistant.phase == AssistantPhase.listening;
     final analyzing = assistant.phase == AssistantPhase.analyzing;
-    final status = listening ? 'أستمع… ${assistant.seconds} ث' : analyzing ? 'أجهّز الطلب…' : null;
+    final status = listening ? context.strings.assistantListening(assistant.seconds)
+        : analyzing ? context.strings.assistantPreparing : null;
     final gap = widget.docked ? const EdgeInsets.only(bottom: 8) : const EdgeInsetsDirectional.only(start: 10);
     final parts = [
       // container: its own node. Without it the label merges into the screen's root node,
@@ -788,7 +790,7 @@ class _AssistantButtonState extends State<AssistantButton> {
         container: true,
         button: true,
         excludeSemantics: true,
-        label: listening ? 'إيقاف الاستماع وإرسال الطلب' : 'المساعد الصوتي: اضغط مطوّلًا وتكلّم',
+        label: listening ? context.strings.assistantStopAndSend : context.strings.assistantMicLabel,
         onTap: analyzing ? null : () => listening ? assistant.stop() : assistant.start(),
         child: Listener(
           onPointerDown: (_) => _pointerDown(),
@@ -813,7 +815,7 @@ class _AssistantButtonState extends State<AssistantButton> {
           container: true,
           button: true,
           excludeSemantics: true,
-          label: 'كتابة طلب للمساعد',
+          label: context.strings.assistantTypeButton,
           onTap: assistant.openInput,
           child: Material(
             key: const ValueKey('assistant-keyboard'),
@@ -839,7 +841,7 @@ class _AssistantButtonState extends State<AssistantButton> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Semantics(container: true, liveRegion: true, child: Text(status, style: TextStyle(color: g.background))),
               // No tooltip: tooltips need an overlay, which this layer above the navigator lacks.
-              if (listening) Semantics(container: true, label: 'إلغاء الاستماع', button: true, excludeSemantics: true,
+              if (listening) Semantics(container: true, label: context.strings.assistantCancelListening, button: true, excludeSemantics: true,
                 child: IconButton(
                   onPressed: assistant.cancel,
                   icon: Icon(Icons.close_rounded, color: g.background, size: 20),

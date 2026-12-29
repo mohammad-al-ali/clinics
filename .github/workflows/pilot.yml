@@ -93,7 +93,7 @@ jobs:
           flutter analyze
           flutter test --reporter expanded
           # Connected mode, same origin as the server: no API address is baked in (deploy/pilot/README.md).
-          flutter build web --release --dart-define=CLINICS_DEMO=false --output=build/web-connected \
+          flutter build web --release --dart-define=CLINICS_DEMO=false --dart-define=CLINICS_BETA=true --output=build/web-connected \
             --no-web-resources-cdn --no-wasm-dry-run --no-pub
 
       - name: Pack the release
@@ -106,6 +106,10 @@ jobs:
           cp "$jar" "$stage/clinics.jar"
           cp -r mobile/build/web-connected "$stage/web"
           cp deploy/pilot/compose.yaml deploy/pilot/Caddyfile "$stage/"
+          docker run --rm -e PILOT_HOST=example.invalid -v "$PWD/deploy/pilot/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          bash deploy/pilot/images/build-caddy.sh
+          cp -r deploy/pilot/images "$stage/images"
           {
             echo "built:  $(date -u '+%Y-%m-%d %H:%M') UTC"
             echo "commit: $GITHUB_SHA"
@@ -188,8 +192,16 @@ jobs:
           fi
           cd ~/releases
           sha256sum --check clinics-pilot-release.tgz.sha256
+          # The images first, while everything still runs as it was: a failed build changes nothing.
+          rm -rf ~/releases/next && mkdir -p ~/releases/next
+          tar -xzf clinics-pilot-release.tgz -C ~/releases/next ./images
+          bash ~/releases/next/images/build.sh
+          rm -rf ~/releases/next
           # Keep the previous jar for a manual rollback, then replace the release. .env and the data volumes stay.
           [ -f ~/clinics/clinics.jar ] && cp -f ~/clinics/clinics.jar ~/clinics/clinics.jar.previous
+          # The previous web client too, for the same rollback (deploy/pilot/README.md).
+          rm -rf ~/clinics/web.previous
+          [ -d ~/clinics/web ] && cp -a ~/clinics/web ~/clinics/web.previous
           rm -rf ~/clinics/web
           tar -xzf clinics-pilot-release.tgz -C ~/clinics
           cd ~/clinics

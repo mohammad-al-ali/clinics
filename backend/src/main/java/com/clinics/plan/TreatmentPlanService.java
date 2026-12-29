@@ -56,6 +56,7 @@ public class TreatmentPlanService {
     static final String TOOTH_CODE = "^([1-4][1-8]|[5-8][1-5])$";
     /** The most items one patient's plan holds, so a list stays small. */
     static final int MAX_ITEMS = 200;
+    static final int MAX_VISITS = 50;
     static final int MAX_DESCRIPTION = 120;
     static final int MAX_NOTE = 300;
 
@@ -79,18 +80,31 @@ public class TreatmentPlanService {
     /**
      * The whole item, which the request replaces; {@code version} is 0 for an item that is not stored yet, then the
      * version last read. {@code estimate} follows the money rule of the service: only FINANCE_WRITE sets or clears it.
+     * {@code plannedVisits} is how many visits the item is expected to take (D97); left out, it stays as stored, 1 for
+     * a new item.
      */
     public record Input(@Pattern(regexp = TOOTH_CODE) String tooth, VisitProcedure procedure,
                         @NotBlank @Size(max = MAX_DESCRIPTION) String description, @NotNull PlanStatus status,
                         @Valid Estimate estimate, @Size(max = MAX_NOTE) String note,
                         @NotNull @Min(0) @Max(1_000_000) Integer sortOrder, UUID visitId,
-                        @NotNull @Min(0) Long version) {}
+                        @NotNull @Min(0) Long version, @Min(1) @Max(MAX_VISITS) Integer plannedVisits) {}
 
-    /** Null fields are left out; {@code estimate} is also left out for a caller without FINANCE_READ. */
+    /**
+     * Null fields are left out; {@code estimate} is also left out for a caller without FINANCE_READ, and so are the
+     * two amounts of the sessions (D97). {@code visitsDone} counts the visits recorded as sessions of the item.
+     * {@code charged} is what those visits' fees add up to in the estimate's currency. {@code nextShare} is what the
+     * next session would charge to spread the rest of the estimate evenly over the sessions left: a suggestion the
+     * doctor may change, and absent when nothing is left.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Item(String id, String tooth, VisitProcedure procedure, String description, PlanStatus status,
                        Estimate estimate, String note, int sortOrder, String visitId, long version, Instant createdAt,
-                       Instant updatedAt) {}
+                       Instant updatedAt, int plannedVisits, int visitsDone, Estimate charged, Estimate nextShare) {}
+
+    /** What the visits recorded as sessions of an item add up to: how many, and their fees by currency. */
+    private record Progress(int visits, Map<String, BigDecimal> charged) {
+        static final Progress NONE = new Progress(0, Map.of());
+    }
 
     /** What is left to do and what is done in one currency, as amounts; no other money moves between currencies. */
     public record CurrencyTotal(Currency currency, String remaining, String done) {}
@@ -112,7 +126,7 @@ public class TreatmentPlanService {
 
     private record Row(String id, String patientId, String tooth, String procedure, String description, String status,
                        BigDecimal estimateAmount, String estimateCurrency, String note, int sortOrder, String visitId,
-                       long version, LocalDateTime createdAt, LocalDateTime updatedAt) {
+                       long version, LocalDateTime createdAt, LocalDateTime updatedAt, int plannedVisits) {
         Money money() {
             return estimateAmount == null ? null : new Money(estimateAmount, Currency.valueOf(estimateCurrency));
         }
@@ -120,19 +134,20 @@ public class TreatmentPlanService {
 
     /** What a request stores, after it was cleaned and the money rule was applied. */
     private record Fields(String tooth, String procedure, String description, PlanStatus status, Money money,
-                          String note, int sortOrder, String visitId) {
+                          String note, int sortOrder, String visitId, int plannedVisits) {
         boolean matches(Row row) {
             Money stored = row.money();
             return Objects.equals(row.tooth(), tooth) && Objects.equals(row.procedure(), procedure)
                     && row.description().equals(description) && row.status().equals(status.name())
                     && (stored == null ? money == null : stored.same(money)) && Objects.equals(row.note(), note)
-                    && row.sortOrder() == sortOrder && Objects.equals(row.visitId(), visitId);
+                    && row.sortOrder() == sortOrder && Objects.equals(row.visitId(), visitId)
+                    && row.plannedVisits() == plannedVisits;
         }
     }
 
     private static final String COLUMNS = "SELECT id, patient_id, tooth, procedure_code, description, status, "
-            + "estimate_amount, estimate_currency, note, sort_order, visit_id, version, created_at, updated_at "
-            + "FROM treatment_plan_items ";
+            + "estimate_amount, estimate_currency, note, sort_order, visit_id, version, created_at, updated_at, "
+            + "planned_visits FROM treatment_plan_items ";
 
     @Transactional(readOnly = true)
     public Plan plan(Actor actor, String patientId) {
@@ -143,6 +158,8 @@ public class TreatmentPlanService {
                 + "ORDER BY sort_order, created_at, id LIMIT " + MAX_ITEMS)
                 .param("clinic", actor.clinicId()).param("patient", patientId)
                 .query((rs, n) -> row(rs)).list();
+
+        Map<String, Progress> progress = progress(actor.clinicId(), patientId, null, money);
 
         var counts = new LinkedHashMap<String, Integer>();
         for (PlanStatus status : PlanStatus.values()) counts.put(status.name(), 0);
@@ -161,7 +178,7 @@ public class TreatmentPlanService {
                 if (status == PlanStatus.DONE) done.merge(estimate.currency(), estimate.amount(), BigDecimal::add);
                 else if (status.pending()) remaining.merge(estimate.currency(), estimate.amount(), BigDecimal::add);
             }
-            items.add(toItem(row, money));
+            items.add(toItem(row, money, progress.getOrDefault(row.id(), Progress.NONE)));
         }
         Totals totals = null;
         if (money) {
@@ -218,28 +235,31 @@ public class TreatmentPlanService {
         } else {
             estimate = mayWrite && mayRead ? null : stored;
         }
+        int plannedVisits = input.plannedVisits() != null ? input.plannedVisits()
+                : current.map(Row::plannedVisits).orElse(1);
         var fields = new Fields(tooth, input.procedure() == null ? null : input.procedure().name(), description,
-                input.status(), estimate, note, input.sortOrder(), visit);
+                input.status(), estimate, note, input.sortOrder(), visit, plannedVisits);
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long version = input.version() + 1;
         if (current.isPresent()) {
             Row existing = current.get();
             if (existing.version() != input.version()) {
-                if (fields.matches(existing)) return toItem(existing, mayRead);
+                if (fields.matches(existing)) return toItem(existing, mayRead, progress(clinic, patientId, itemId, mayRead));
                 throw stale();
             }
             int changed = jdbc.sql("""
                     UPDATE treatment_plan_items SET tooth = :tooth, procedure_code = :procedure,
                         description = :description, status = :status, estimate_amount = :amount,
                         estimate_currency = :currency, note = :note, sort_order = :sort, visit_id = :visit,
-                        version = version + 1, updated_at = :now, updated_by = :account
+                        planned_visits = :planned, version = version + 1, updated_at = :now, updated_by = :account
                     WHERE clinic_id = :clinic AND patient_id = :patient AND id = :id AND version = :version
                     """)
                     .param("tooth", fields.tooth()).param("procedure", fields.procedure())
                     .param("description", fields.description()).param("status", fields.status().name())
                     .param("amount", amount(fields.money())).param("currency", currency(fields.money()))
                     .param("note", fields.note()).param("sort", fields.sortOrder()).param("visit", fields.visitId())
+                    .param("planned", fields.plannedVisits())
                     .param("now", now).param("account", actor.accountId()).param("clinic", clinic)
                     .param("patient", patientId).param("id", itemId).param("version", input.version()).update();
             if (changed == 0) throw stale();
@@ -254,15 +274,16 @@ public class TreatmentPlanService {
                 jdbc.sql("""
                         INSERT INTO treatment_plan_items (id, clinic_id, patient_id, tooth, procedure_code, description,
                             status, estimate_amount, estimate_currency, note, sort_order, visit_id, version, created_at,
-                            created_by, updated_at, updated_by)
+                            created_by, updated_at, updated_by, planned_visits)
                         VALUES (:id, :clinic, :patient, :tooth, :procedure, :description, :status, :amount, :currency,
-                            :note, :sort, :visit, 1, :now, :account, :now, :account)
+                            :note, :sort, :visit, 1, :now, :account, :now, :account, :planned)
                         """)
                         .param("id", itemId).param("clinic", clinic).param("patient", patientId)
                         .param("tooth", fields.tooth()).param("procedure", fields.procedure())
                         .param("description", fields.description()).param("status", fields.status().name())
                         .param("amount", amount(fields.money())).param("currency", currency(fields.money()))
                         .param("note", fields.note()).param("sort", fields.sortOrder()).param("visit", fields.visitId())
+                    .param("planned", fields.plannedVisits())
                         .param("now", now).param("account", actor.accountId()).update();
             } catch (DuplicateKeyException taken) {
                 // Another request made the item first, or the id belongs to another clinic's item.
@@ -275,20 +296,67 @@ public class TreatmentPlanService {
         jdbc.sql("""
                 INSERT INTO treatment_plan_item_history (item_id, version, clinic_id, patient_id, tooth, procedure_code,
                     description, status, estimate_amount, estimate_currency, note, sort_order, visit_id, saved_at,
-                    saved_by)
+                    saved_by, planned_visits)
                 VALUES (:item, :version, :clinic, :patient, :tooth, :procedure, :description, :status, :amount,
-                    :currency, :note, :sort, :visit, :now, :account)
+                    :currency, :note, :sort, :visit, :now, :account, :planned)
                 """)
                 .param("item", itemId).param("version", version).param("clinic", clinic).param("patient", patientId)
                 .param("tooth", fields.tooth()).param("procedure", fields.procedure())
                 .param("description", fields.description()).param("status", fields.status().name())
                 .param("amount", amount(fields.money())).param("currency", currency(fields.money()))
                 .param("note", fields.note()).param("sort", fields.sortOrder()).param("visit", fields.visitId())
+                    .param("planned", fields.plannedVisits())
                 .param("now", now).param("account", actor.accountId()).update();
         sync.record(actor, SyncLog.Kind.TREATMENT_PLAN, patientId);
         // The event names the patient and the new version, never the item, its wording, or its estimate.
         audit.record(actor, AuditService.Action.TREATMENT_PLAN_SAVED, patientId, version);
-        return toItem(load(clinic, itemId).orElseThrow(), mayRead);
+        return toItem(load(clinic, itemId).orElseThrow(), mayRead, progress(clinic, patientId, itemId, mayRead));
+    }
+
+    /**
+     * The sessions of the patient's items, or of one item: the visits that name each item, and, when the caller may
+     * read money, what their fees add up to per currency. A fee that was reversed does not count.
+     */
+    private Map<String, Progress> progress(String clinicId, String patientId, String itemId, boolean withMoney) {
+        var visits = new LinkedHashMap<String, Integer>();
+        var query = jdbc.sql("SELECT plan_item_id, COUNT(*) AS visits FROM dental_visits WHERE clinic_id = :clinic "
+                + "AND patient_id = :patient AND plan_item_id IS NOT NULL"
+                + (itemId == null ? "" : " AND plan_item_id = :item") + " GROUP BY plan_item_id")
+                .param("clinic", clinicId).param("patient", patientId);
+        if (itemId != null) query = query.param("item", itemId);
+        query.query((rs, n) -> visits.put(rs.getString("plan_item_id"), rs.getInt("visits"))).list();
+        if (visits.isEmpty()) return Map.of();
+        var charged = new LinkedHashMap<String, Map<String, BigDecimal>>();
+        if (withMoney) {
+            jdbc.sql("""
+                    SELECT v.plan_item_id, e.currency, SUM(e.amount) AS total
+                    FROM ledger_entries e JOIN dental_visits v ON v.id = e.visit_id
+                    WHERE e.clinic_id = :clinic AND v.patient_id = :patient AND v.plan_item_id IN (:items)
+                      AND e.kind = 'CHARGE' AND e.reverses_id IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_id = e.id)
+                    GROUP BY v.plan_item_id, e.currency
+                    """)
+                    .param("clinic", clinicId).param("patient", patientId).param("items", List.copyOf(visits.keySet()))
+                    .query((rs, n) -> charged.computeIfAbsent(rs.getString("plan_item_id"), id -> new LinkedHashMap<>())
+                            .put(rs.getString("currency"), rs.getBigDecimal("total"))).list();
+        }
+        var result = new LinkedHashMap<String, Progress>();
+        visits.forEach((id, count) -> result.put(id, new Progress(count, charged.getOrDefault(id, Map.of()))));
+        return result;
+    }
+
+    /**
+     * What the next session would charge: the rest of the estimate spread evenly over the sessions left, and all of it
+     * once the planned sessions are used up. Syrian pounds are rounded to whole pounds. Null when nothing is left.
+     */
+    static BigDecimal share(BigDecimal estimate, BigDecimal charged, int plannedVisits, int visitsDone, Currency currency) {
+        BigDecimal rest = estimate.subtract(charged);
+        if (rest.signum() <= 0) return null;
+        int left = Math.max(1, plannedVisits - visitsDone);
+        int scale = currency == Currency.SYP ? 0 : 2;
+        BigDecimal share = rest.divide(BigDecimal.valueOf(left), scale, java.math.RoundingMode.HALF_UP);
+        if (share.signum() <= 0 || share.compareTo(rest) > 0) share = rest;
+        return share.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     /** The visit's id when it is a visit of this patient in this clinic; another clinic's or patient's is a 404. */
@@ -331,17 +399,31 @@ public class TreatmentPlanService {
                 rs.getString("procedure_code"), rs.getString("description"), rs.getString("status"),
                 rs.getBigDecimal("estimate_amount"), rs.getString("estimate_currency"), rs.getString("note"),
                 rs.getInt("sort_order"), rs.getString("visit_id"), rs.getLong("version"),
-                rs.getObject("created_at", LocalDateTime.class), rs.getObject("updated_at", LocalDateTime.class));
+                rs.getObject("created_at", LocalDateTime.class), rs.getObject("updated_at", LocalDateTime.class),
+                rs.getInt("planned_visits"));
     }
 
     /** The estimate leaves here only for a caller who may read money. */
-    private static Item toItem(Row row, boolean withMoney) {
+    private static Item toItem(Row row, boolean withMoney, Map<String, Progress> progress) {
+        return toItem(row, withMoney, progress.getOrDefault(row.id(), Progress.NONE));
+    }
+
+    /** The estimate and the amounts of the sessions leave here only for a caller who may read money. */
+    private static Item toItem(Row row, boolean withMoney, Progress progress) {
         Money money = withMoney ? row.money() : null;
+        Estimate charged = null;
+        Estimate nextShare = null;
+        if (money != null) {
+            BigDecimal sum = progress.charged().getOrDefault(money.currency().name(), BigDecimal.ZERO).setScale(2);
+            charged = new Estimate(sum.toPlainString(), money.currency());
+            BigDecimal share = share(money.amount(), sum, row.plannedVisits(), progress.visits(), money.currency());
+            if (share != null) nextShare = new Estimate(share.toPlainString(), money.currency());
+        }
         return new Item(row.id(), row.tooth(), procedure(row.procedure()), row.description(),
                 PlanStatus.valueOf(row.status()),
                 money == null ? null : new Estimate(money.amount().toPlainString(), money.currency()), row.note(),
                 row.sortOrder(), row.visitId(), row.version(), row.createdAt().toInstant(ZoneOffset.UTC),
-                row.updatedAt().toInstant(ZoneOffset.UTC));
+                row.updatedAt().toInstant(ZoneOffset.UTC), row.plannedVisits(), progress.visits(), charged, nextShare);
     }
 
     /** The code as the enum has it; a code the list no longer has is shown as none. */

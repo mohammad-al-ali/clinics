@@ -230,6 +230,11 @@ public final class MedicalInterview {
         return empty ? null : JSON.writeValueAsString(value);
     }
 
+    /** The diseases added by name (D99), as {@link #store} wrote them. */
+    public static List<String> names(String stored) {
+        return stored == null ? List.of() : JSON.readValue(stored, new TypeReference<List<String>>() {});
+    }
+
     /** Reads what {@link #store} wrote; a missing column reads as nothing recorded. Keys come back in catalogue order. */
     public static Data read(String answers, String steps, String medicines, String allergies) {
         Map<String, QuestionAnswer> storedAnswers = answers == null ? Map.of()

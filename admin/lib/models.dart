@@ -284,6 +284,29 @@ class PlatformSettings {
   Map<String, Object> toJson() => {'trialDays': trialDays, 'supportWhatsapp': supportWhatsapp.trim()};
 }
 
+/// One published version of a legal document (D103). A version is never edited: a change is a new version.
+class LegalDocument {
+  const LegalDocument(this.version, this.publishedAt, this.body);
+  factory LegalDocument.fromJson(Map input) =>
+      LegalDocument(input['version'] as int, _time(input['publishedAt'])!, input['body'] as String);
+  final int version;
+  final DateTime publishedAt;
+  final String body;
+}
+
+/// The current version of each legal document; null when it was never published.
+class LegalDocuments {
+  const LegalDocuments(this.terms, this.privacy);
+  factory LegalDocuments.fromJson(Map input) => LegalDocuments(
+      input['terms'] == null ? null : LegalDocument.fromJson(input['terms'] as Map),
+      input['privacy'] == null ? null : LegalDocument.fromJson(input['privacy'] as Map));
+  final LegalDocument? terms;
+  final LegalDocument? privacy;
+
+  /// [kind] is 'terms' or 'privacy', as in the server's paths.
+  LegalDocument? of(String kind) => kind == 'terms' ? terms : privacy;
+}
+
 class Money {
   const Money(this.currency, this.amount, this.payments);
   factory Money.fromJson(Map input) =>

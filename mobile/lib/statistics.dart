@@ -7,22 +7,31 @@ import 'clinic.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'l10n/app_strings.dart';
 import 'main.dart' show clinicNow;
 import 'money.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'notices.dart';
 
 /// The ranges the statistics screen offers. Weeks start on Saturday, as in the week strip.
 enum StatsPeriod {
-  today('TODAY', 'اليوم'),
-  thisWeek('THIS_WEEK', 'هذا الأسبوع'),
-  thisMonth('THIS_MONTH', 'هذا الشهر'),
-  lastMonth('LAST_MONTH', 'الشهر الماضي'),
-  custom('', 'فترة محددة');
+  today('TODAY'),
+  thisWeek('THIS_WEEK'),
+  thisMonth('THIS_MONTH'),
+  lastMonth('LAST_MONTH'),
+  custom('');
 
-  const StatsPeriod(this.wire, this.label);
+  const StatsPeriod(this.wire);
   final String wire;
-  final String label;
+
+  String get label => switch (this) {
+    StatsPeriod.today => appStrings.today,
+    StatsPeriod.thisWeek => appStrings.statsThisWeek,
+    StatsPeriod.thisMonth => appStrings.statsThisMonth,
+    StatsPeriod.lastMonth => appStrings.statsLastMonth,
+    StatsPeriod.custom => appStrings.statsCustomRange,
+  };
 
   static StatsPeriod? parse(Object? value) {
     for (final period in values) {
@@ -78,7 +87,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
         initialDateRange: DateTimeRange(start: days.$1, end: days.$2));
     if (picked == null || !mounted) return;
     if (picked.duration.inDays >= 93) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.statsMaxRange)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.statsMaxRange)));
       return;
     }
     setState(() { period = StatsPeriod.custom; days = (picked.start, picked.end); activity = _load(); });

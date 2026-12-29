@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'legal.dart' show LegalDocuments;
+import 'clinic_lists.dart';
+export 'clinic_lists.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +10,8 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'expenses.dart';
+import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
 
@@ -51,7 +56,7 @@ class Patient {
   String summary(DateTime today) {
     final age = ageOn(today);
     return [
-      if (age != null) '$age سنة${birthDateEstimated ? ' تقريبًا' : ''}',
+      if (age != null) birthDateEstimated ? appStrings.patientSummaryAgeAbout(age) : appStrings.patientSummaryAge(age),
       if (sex != null) sex!.label,
     ].join(' · ');
   }
@@ -78,7 +83,7 @@ class Patient {
 /// The optional medical history (D25). Version 0 until the first save.
 class MedicalHistory {
   const MedicalHistory({required this.recorded, this.conditions = const [], this.medications, this.details,
-    this.reviewedAt, this.version = 0});
+    this.reviewedAt, this.version = 0, this.otherConditions = const [], this.allergies = const []});
 
   factory MedicalHistory.fromJson(Map input) => MedicalHistory(
     recorded: input['recorded'] == true,
@@ -87,6 +92,8 @@ class MedicalHistory {
     details: input['details'] as String?,
     reviewedAt: input['reviewedAt'] is String ? DateTime.parse(input['reviewedAt'] as String) : null,
     version: input['version'] as int? ?? 0,
+    otherConditions: [for (final name in input['otherConditions'] as List? ?? const []) name as String],
+    allergies: [for (final entry in input['allergies'] as List? ?? const []) Map<String, dynamic>.from(entry as Map)],
   );
 
   static const none = MedicalHistory(recorded: false);
@@ -100,28 +107,49 @@ class MedicalHistory {
   final DateTime? reviewedAt;
   final int version;
 
+  /// Diseases added by name (D99).
+  final List<String> otherConditions;
+
+  /// The allergy entries as the server holds them, sent back unchanged by a save.
+  final List<Map<String, dynamic>> allergies;
+
+  static bool _named(Map<String, dynamic> entry) => entry['class'] == 'ALLERGY_OTHER' && entry['note'] is String;
+
+  /// Allergies added by name: the ALLERGY_OTHER entries that carry one.
+  List<String> get allergyNames => [for (final entry in allergies) if (_named(entry)) entry['note'] as String];
+
+  /// The entries to save when the named allergies are [names]: the rest stay, and a kept name keeps its details.
+  List<Map<String, dynamic>> allergiesNamed(Iterable<String> names) => [
+    for (final entry in allergies) if (!_named(entry)) entry,
+    for (final name in names)
+      allergies.firstWhere((entry) => _named(entry) && entry['note'] == name,
+          orElse: () => {'class': 'ALLERGY_OTHER', 'note': name}),
+  ];
+
   List<MedicalCondition> get alerts => MedicalCondition.alertsOf(conditions);
 }
 
 /// Compares names as the server does: hamza forms, ة/ه, ى/ي, diacritics, and spaces are folded.
 String foldName(String value) => value.trim()
+    // i18n-ignore-start: Arabic letter folding for name matching
     .replaceAll(RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
     .replaceAll(RegExp('[أإآٱ]'), 'ا')
     .replaceAll('ة', 'ه')
     .replaceAll(RegExp('[ىئ]'), 'ي')
     .replaceAll('ؤ', 'و')
+    // i18n-ignore-end
     .replaceAll(RegExp(r'\s+'), ' ')
     .toLowerCase();
 
 /// What the full patient form saves (D24). Name, phone, sex, and birth date are required.
 class PatientDetails {
-  const PatientDetails({required this.name, required this.phone, required this.sex, required this.birthDate,
+  const PatientDetails({required this.name, this.phone = '', required this.sex, this.birthDate,
     this.birthDateEstimated = false, this.address, this.occupation, this.referralSource, this.notes});
 
   final String name;
   final String phone;
   final Sex sex;
-  final DateTime birthDate;
+  final DateTime? birthDate;
   final bool birthDateEstimated;
   final String? address;
   final String? occupation;
@@ -134,9 +162,9 @@ class PatientDetails {
     'name': name.trim(),
     'phone': phone.trim(),
     'sex': sex.wire,
-    'birthDate': '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-'
-        '${birthDate.day.toString().padLeft(2, '0')}',
-    'birthDateEstimated': birthDateEstimated,
+    if (birthDate case final date?) 'birthDate': '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+    'birthDateEstimated': birthDate != null && birthDateEstimated,
     if (_optional(address) != null) 'address': _optional(address)!,
     if (_optional(occupation) != null) 'occupation': _optional(occupation)!,
     if (referralSource != null) 'referralSource': referralSource!.wire,
@@ -144,7 +172,7 @@ class PatientDetails {
   };
 
   Patient applyTo(String id, {int version = 0}) => Patient(id, name.trim(), phone.trim(), version: version,
-      sex: sex, birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+      sex: sex, birthDate: birthDate == null ? null : DateTime(birthDate!.year, birthDate!.month, birthDate!.day),
       birthDateEstimated: birthDateEstimated, address: _optional(address), occupation: _optional(occupation),
       referralSource: referralSource, notes: _optional(notes));
 }
@@ -270,9 +298,9 @@ String? attachmentType(Uint8List bytes) {
 
 /// The message to show before uploading, or null when the file may be sent.
 String? attachmentProblem(Uint8List bytes) {
-  if (bytes.isEmpty) return 'الملف فارغ.';
-  if (bytes.length > maxAttachmentBytes) return 'حجم الملف أكبر من 5 ميغابايت. صغّر الصورة أو اختر ملفًا أصغر.';
-  if (attachmentType(bytes) == null) return 'الأنواع المقبولة: PDF وJPG وPNG.';
+  if (bytes.isEmpty) return appStrings.attachmentCheckEmpty;
+  if (bytes.length > maxAttachmentBytes) return appStrings.attachmentCheckTooLarge;
+  if (attachmentType(bytes) == null) return appStrings.attachmentCheckType;
   return null;
 }
 
@@ -285,14 +313,114 @@ class Money {
   Map<String, Object> toJson() => {'amount': amount, 'currency': currency.wire};
 }
 
+/// Where a treatment of the plan stands. A finished or cancelled one is closed and leaves the open list.
+enum PlanStatus {
+  proposed('PROPOSED'),
+  accepted('ACCEPTED'),
+  inProgress('IN_PROGRESS'),
+  done('DONE'),
+  declined('DECLINED');
+
+  const PlanStatus(this.wire);
+  final String wire;
+  String get label => switch (this) {
+    proposed => appStrings.planStatusProposed,
+    accepted => appStrings.planStatusAccepted,
+    inProgress => appStrings.planStatusInProgress,
+    done => appStrings.planStatusDone,
+    declined => appStrings.planStatusDeclined,
+  };
+
+  bool get open => this != done && this != declined;
+
+  static PlanStatus parse(Object? wire) =>
+      values.firstWhere((status) => status.wire == wire, orElse: () => proposed);
+}
+
+/// One treatment of a patient's plan (D97): what is done, the agreed cost, and how many sessions («مراجعات») it is
+/// expected to take. The sessions done and the amounts are worked out by the server from the visits recorded as
+/// sessions of it; the money fields are null for an account that may not read money.
+class PlanItem {
+  const PlanItem({required this.id, required this.description, this.tooth, this.procedure,
+    this.status = PlanStatus.accepted, this.estimate, this.note, this.sortOrder = 0, this.visitId, this.version = 0,
+    this.plannedVisits = 1, this.visitsDone = 0, this.charged, this.nextShare});
+
+  factory PlanItem.fromJson(Map<dynamic, dynamic> item) {
+    Money? money(Object? value) => value is Map
+        ? Money(value['amount'] as String, Currency.parse(value['currency']) ?? Currency.syp) : null;
+    return PlanItem(id: item['id'] as String, description: item['description'] as String,
+        tooth: item['tooth'] as String?, procedure: item['procedure'] as String?,
+        status: PlanStatus.parse(item['status']), estimate: money(item['estimate']), note: item['note'] as String?,
+        sortOrder: item['sortOrder'] as int? ?? 0, visitId: item['visitId'] as String?,
+        version: item['version'] as int? ?? 0, plannedVisits: item['plannedVisits'] as int? ?? 1,
+        visitsDone: item['visitsDone'] as int? ?? 0, charged: money(item['charged']),
+        nextShare: money(item['nextShare']));
+  }
+
+  final String id;
+  final String description;
+  final String? tooth;
+
+  /// The procedure's code as the server has it, kept so a save does not clear it.
+  final String? procedure;
+  final PlanStatus status;
+
+  /// The agreed cost of the whole treatment.
+  final Money? estimate;
+  final String? note;
+  final int sortOrder;
+  final String? visitId;
+
+  /// 0 for an item the server does not have yet, then the version last read.
+  final int version;
+  final int plannedVisits;
+  final int visitsDone;
+
+  /// What the sessions so far charged.
+  final Money? charged;
+
+  /// What the next session would charge to spread the rest evenly; null when nothing is left.
+  final Money? nextShare;
+
+  /// The cost not charged yet, in cents; 0 without a cost.
+  int get restCents {
+    if (estimate == null) return 0;
+    final rest = toCents(estimate!.amount) - toCents(charged?.amount ?? '0.00');
+    return rest > 0 ? rest : 0;
+  }
+
+  PlanItem copyWith({String? description, String? tooth, PlanStatus? status, Money? estimate, bool clearEstimate = false,
+      int? plannedVisits}) => PlanItem(id: id, description: description ?? this.description,
+      tooth: tooth ?? this.tooth, procedure: procedure, status: status ?? this.status,
+      estimate: clearEstimate ? null : estimate ?? this.estimate, note: note, sortOrder: sortOrder, visitId: visitId,
+      version: version, plannedVisits: plannedVisits ?? this.plannedVisits, visitsDone: visitsDone, charged: charged,
+      nextShare: nextShare);
+
+  /// The whole item, which a save replaces.
+  Map<String, Object?> toJson() => {
+    if (tooth != null) 'tooth': tooth,
+    if (procedure != null) 'procedure': procedure,
+    'description': description,
+    'status': status.wire,
+    if (estimate != null) 'estimate': estimate!.toJson(),
+    if (note != null) 'note': note,
+    'sortOrder': sortOrder,
+    if (visitId != null) 'visitId': visitId,
+    'version': version,
+    'plannedVisits': plannedVisits,
+  };
+}
+
 /// One line of a patient's account. Entries are append-only: a mistake is corrected by a reversal.
 class LedgerEntry {
-  const LedgerEntry({required this.id, required this.isPayment, required this.amount, required this.currency,
-    required this.date, this.method, this.visitId, this.reversesId, this.reversed = false, this.note});
+  const LedgerEntry({required this.id, required bool isPayment, LedgerKind? kind, required this.amount,
+    required this.currency, required this.date, this.method, this.visitId, this.reversesId, this.reversed = false,
+    this.note}) : kind = kind ?? (isPayment ? LedgerKind.payment : LedgerKind.charge);
 
   factory LedgerEntry.fromJson(Map json) => LedgerEntry(
     id: json['id'] as String,
     isPayment: json['kind'] == 'PAYMENT',
+    kind: LedgerKind.parse(json['kind']),
     amount: json['amount'] as String,
     currency: Currency.parse(json['currency']) ?? Currency.syp,
     date: DateTime.parse(json['date'] as String),
@@ -304,7 +432,10 @@ class LedgerEntry {
   );
 
   final String id;
-  final bool isPayment;
+  final LedgerKind kind;
+
+  /// Money the patient paid.
+  bool get isPayment => kind == LedgerKind.payment;
   final String amount;
   final Currency currency;
   final DateTime date;
@@ -320,13 +451,66 @@ class LedgerEntry {
 
   bool get isReversal => reversesId != null;
 
-  /// What it does to the balance: charges and reversed payments add, payments and reversed charges subtract.
-  int get effectCents => (isPayment ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
+  /// What it does to the balance: a charge and a refund add, a payment subtracts, and a reversal
+  /// does the opposite of the entry it reverses.
+  int get effectCents => (kind.lowers ? -1 : 1) * (isReversal ? -1 : 1) * toCents(amount);
 
-  String get title => isReversal ? 'عكس ${isPayment ? 'دفعة' : 'مستحق'}' : isPayment ? 'دفعة' : 'مستحق';
+  String get title => isReversal ? appStrings.ledgerKindReversalOf(kind.label) : kind.label;
 
-  LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, amount: amount, currency: currency,
-      date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true, note: note);
+  LedgerEntry markReversed() => LedgerEntry(id: id, isPayment: isPayment, kind: kind, amount: amount,
+      currency: currency, date: date, method: method, visitId: visitId, reversesId: reversesId, reversed: true,
+      note: note);
+}
+
+/// The kinds of account entry. A refund is money handed back (D95): it needs a written reason.
+enum LedgerKind {
+  charge('CHARGE', lowers: false),
+  payment('PAYMENT', lowers: true),
+  refund('REFUND', lowers: false);
+
+  const LedgerKind(this.wire, {required this.lowers});
+  final String wire;
+  String get label => switch (this) {
+    charge => appStrings.ledgerKindCharge,
+    payment => appStrings.payment,
+    refund => appStrings.ledgerKindRefund,
+  };
+
+  /// It lowers what the patient owes.
+  final bool lowers;
+
+  /// A kind this version does not know is read as a charge, as before.
+  static LedgerKind parse(Object? wire) =>
+      values.firstWhere((kind) => kind.wire == wire, orElse: () => LedgerKind.charge);
+}
+
+/// One patient's balance in one currency, in the list of who owes whom. The amount is signed: positive owes.
+class PatientBalance {
+  const PatientBalance({required this.patientId, required this.name, this.phone, required this.currency,
+    required this.amount, required this.lastEntry});
+
+  factory PatientBalance.fromJson(Map json) => PatientBalance(
+    patientId: json['patientId'] as String,
+    name: json['name'] as String,
+    phone: json['phone'] as String?,
+    currency: Currency.parse(json['currency']) ?? Currency.syp,
+    amount: json['amount'] as String,
+    lastEntry: DateTime.parse(json['lastEntry'] as String),
+  );
+
+  final String patientId;
+  final String name;
+  final String? phone;
+  final Currency currency;
+  final String amount;
+  final DateTime lastEntry;
+}
+
+/// The totals of one side per currency, and the patients behind them, largest first.
+class Outstanding {
+  const Outstanding({required this.totals, required this.patients});
+  final Map<Currency, String> totals;
+  final List<PatientBalance> patients;
 }
 
 /// One performed procedure: what was done and, optionally, the FDI tooth.
@@ -439,7 +623,8 @@ class ToothChange {
 /// doctor's own and never granted.
 const grantablePermissions = [
   'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ', 'MEDICAL_WRITE',
-  'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ',
+  'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'FINANCE_REFUND',
+  'EXPENSES_READ', 'EXPENSES_WRITE', 'STATISTICS_READ',
   'ASSISTANT_USE',
 ];
 
@@ -515,37 +700,36 @@ PermissionTemplate? templateOf(Set<String> keys, List<PermissionTemplate> templa
   return null;
 }
 
-/// A Syrian mobile number as `+9639XXXXXXXX`, or null. Mirrors the server's rule (D60).
+/// A mobile number in its international form, or null. Syrian and Iraqi numbers follow the server's rule
+/// (D60, D101); another country's number needs its code and is only checked for its length here, the server
+/// decides whether it is a real mobile number.
 String? normalizePhone(String input) {
   var s = input.trim();
-  const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹';
+  const arabic = '٠١٢٣٤٥٦٧٨٩', persian = '۰۱۲۳۴۵۶۷۸۹'; // i18n-ignore: digit normalization
   for (var i = 0; i < 10; i++) {
     s = s.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
   }
   s = s.replaceAll(RegExp(r'[\s\-().]'), '');
-  if (s.startsWith('00963')) {
-    s = s.substring(5);
-  } else if (s.startsWith('+963')) {
-    s = s.substring(4);
-  } else if (s.startsWith('963') && s.length == 12) {
-    s = s.substring(3);
-  } else if (s.startsWith('0')) {
-    s = s.substring(1);
-  }
-  return RegExp(r'^9\d{8}$').hasMatch(s) ? '+963$s' : null;
+  final syrian = RegExp(r'^(?:\+963|00963|963(?=\d{9}$)|0)?(9\d{8})$').firstMatch(s);
+  if (syrian != null) return '+963${syrian[1]}';
+  final iraqi = RegExp(r'^(?:\+964|00964|964(?=\d{10}$)|0)?(7[3-9]\d{8})$').firstMatch(s);
+  if (iraqi != null) return '+964${iraqi[1]}';
+  final other = RegExp(r'^(?:\+|00)([1-9]\d{6,14})$').firstMatch(s);
+  if (other == null || other[1]!.startsWith('963') || other[1]!.startsWith('964')) return null;
+  return '+${other[1]}';
 }
 
 /// Why a PIN is refused, or null when it is acceptable or still empty. The server's rules (D60, D61):
 /// exactly eight digits, not one digit repeated, not a plain run, not the end of the phone number.
 String? pinProblem(String pin, String? phone) {
   if (pin.isEmpty) return null;
-  if (!RegExp(r'^\d{8}$').hasMatch(pin)) return 'ثمانية أرقام بالضبط';
+  if (!RegExp(r'^\d{8}$').hasMatch(pin)) return appStrings.pinCheckLength;
   final digits = pin.codeUnits.map((c) => c - 48).toList();
   final steps = {for (var i = 1; i < 8; i++) digits[i] - digits[i - 1]};
   if (steps.length == 1 && (steps.first == 0 || steps.first == 1 || steps.first == -1)) {
-    return 'رمز سهل التخمين، اختر أرقاماً غير متكررة أو متتابعة';
+    return appStrings.pinCheckEasy;
   }
-  if (phone != null && phone.endsWith(pin)) return 'لا تستعمل رقم الهاتف نفسه';
+  if (phone != null && phone.endsWith(pin)) return appStrings.pinCheckPhone;
   return null;
 }
 
@@ -563,6 +747,9 @@ class Account {
 abstract interface class ClinicStore {
   /// The signed-in account, as it was at sign-in.
   Account get me;
+
+  /// Changes the caller's own name, and for the clinic's doctor the clinic's name; null leaves one as it is.
+  FutureOr<void> updateAccount({String? name, String? clinicName});
 
   /// The caller's own picture once [loadPhoto] has read it; null shows the initials.
   ValueListenable<Uint8List?> get photo;
@@ -626,7 +813,7 @@ abstract interface class ClinicStore {
   /// Saves a completed visit. Never retried automatically: another call records another visit.
   /// A [fee] adds a charge to the account in the same save.
   FutureOr<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes, Money? fee});
+      List<VisitItem> procedures = const [], String? notes, Money? fee, String? planItemId});
 
   /// Counts over [from]..[to], inclusive clinic-local days, at most 93.
   FutureOr<ClinicActivity> activity(DateTime from, DateTime to);
@@ -641,6 +828,12 @@ abstract interface class ClinicStore {
   /// Owed minus paid for each currency, as the server's amount text. Positive: the patient owes.
   FutureOr<Map<Currency, String>> balances(String patientId);
 
+  /// The patient's treatment plan in order (D97). Needs VISITS_READ; the amounts come only with FINANCE_READ.
+  FutureOr<List<PlanItem>> treatmentPlan(String patientId);
+
+  /// Creates the item (version 0) or replaces it. Needs VISITS_WRITE; the cost needs FINANCE_WRITE.
+  FutureOr<PlanItem> savePlanItem(String patientId, PlanItem item);
+
   /// Newest first, reversals included.
   FutureOr<List<LedgerEntry>> ledger(String patientId, {int page = 0});
 
@@ -651,9 +844,54 @@ abstract interface class ClinicStore {
       DateTime? date, String? note});
   FutureOr<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason});
 
+  /// Money handed back to the patient in cash (D95). The reason is required.
+  FutureOr<LedgerEntry> refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason});
+
+  /// Who owes the clinic, or with [credit] whom the clinic owes, largest first.
+  FutureOr<Outstanding> outstanding({bool credit = false});
+
+  /// What was spent over inclusive clinic-local days (at most 366), with the income and the net for someone who may
+  /// see them. Needs EXPENSES_READ.
+  FutureOr<ExpenseSummary> expenseSummary(DateTime from, DateTime to);
+
+  /// The expenses of the same days, the latest day first, cancelled ones included; [listPage] per page.
+  FutureOr<List<Expense>> expenses(DateTime from, DateTime to, {int page = 0});
+
+  /// The payments and refunds behind the income. Needs FINANCE_READ and PATIENTS_READ.
+  FutureOr<List<ReceivedPayment>> receivedPayments(DateTime from, DateTime to, {int page = 0});
+
+  /// How many rows a full page of the two lists above holds.
+  static const listPage = 50;
+
+  /// Records an expense, or with [corrects] cancels that one and records this in its place. Needs EXPENSES_WRITE, and
+  /// a correction EXPENSES_READ too.
+  FutureOr<Expense> recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects});
+
+  /// Cancels an expense: it stays in the list and stops counting. Repeating it changes nothing.
+  FutureOr<Expense> cancelExpense(String id);
+
+  /// The clinic's categories in the order they are offered.
+  FutureOr<List<ExpenseCategory>> expenseCategories();
+
+  /// Both return the list as it is afterwards. Adding a removed name brings it back.
+  FutureOr<List<ExpenseCategory>> addExpenseCategory(String name);
+  FutureOr<List<ExpenseCategory>> removeExpenseCategory(String name);
+
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version});
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []});
+
+  /// The current terms of use and privacy policy (D103).
+  Future<LegalDocuments> legalDocuments();
+
+  /// The names the clinic added to a pick list (D99), oldest first.
+  FutureOr<List<String>> clinicList(ListKind kind);
+
+  /// Adds a name to a pick list; one already there changes nothing. Returns the list.
+  FutureOr<List<String>> addToClinicList(ListKind kind, String name);
 
   /// The examined teeth. A tooth that is not in the answer was never examined, which is not the same as sound.
   /// Needs VISITS_READ.
@@ -734,8 +972,16 @@ class DemoClinicStore implements ClinicStore {
   int _arrivalIds = 2;
 
   @override
-  Account get me => Account(name: _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
-      clinicName: 'عيادة الأسنان التجريبية');
+  Account get me => Account(name: _myName ?? _staff.first.name, phone: _staff.first.phone, isClinicDoctor: true,
+      clinicName: _clinicName);
+  String? _myName;
+  String _clinicName = 'عيادة الأسنان التجريبية'; // i18n-ignore: demo record
+
+  @override
+  void updateAccount({String? name, String? clinicName}) {
+    if (name != null) _myName = name.trim();
+    if (clinicName != null) _clinicName = clinicName.trim();
+  }
 
   @override
   final ValueNotifier<Uint8List?> photo = ValueNotifier(null);
@@ -758,6 +1004,7 @@ class DemoClinicStore implements ClinicStore {
   bool can(String permission) => true;
 
   // The server's templates, written out so the demo runs alone.
+  // i18n-ignore-start: the server's templates, demo data
   static const _templates = [
     PermissionTemplate(id: 'SECRETARY', label: 'سكرتيرة', description: 'تدير المرضى والمواعيد، وتقرأ السجل. بلا مال',
         permissions: {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ',
@@ -767,9 +1014,11 @@ class DemoClinicStore implements ClinicStore {
           'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'ASSISTANT_USE'}),
     PermissionTemplate(id: 'ACCOUNTANT', label: 'محاسب', description: 'يدير المال والإحصاءات. لا يرى السجل الطبي',
         permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'FINANCE_READ', 'FINANCE_WRITE', 'STATISTICS_READ'}),
+  // i18n-ignore-end
   ];
 
   // Fictional. The doctor first, as on the server; one member is disabled.
+  // i18n-ignore-start: fictional demo records
   final _staff = <StaffMember>[
     const StaffMember(id: 's0', name: 'د. سامر الخطيب', phone: '+963944000100', isClinicDoctor: true,
         permissions: {...grantablePermissions, 'STAFF_MANAGE'}),
@@ -777,6 +1026,7 @@ class DemoClinicStore implements ClinicStore {
         permissions: _templates[0].permissions),
     StaffMember(id: 's2', name: 'ليلى حسن', phone: '+963955000102', jobTitle: _templates[1].label, active: false,
         permissions: _templates[1].permissions),
+  // i18n-ignore-end
   ];
   int _staffIds = 2;
 
@@ -837,11 +1087,13 @@ class DemoClinicStore implements ClinicStore {
   }
 
   // Fictional. One record is incomplete, as after a quick booking.
+  // i18n-ignore-start: fictional demo records
   final _patients = <Patient>[
     Patient('1', 'نور سالم', '000-000-0101', sex: Sex.female, birthDate: DateTime(1992, 4, 12),
         address: 'المزة', occupation: 'مهندسة', referralSource: ReferralSource.familyFriend),
     Patient('2', 'نور سالم', '000-000-0202', sex: Sex.male, birthDate: DateTime(1987, 1, 1), birthDateEstimated: true),
     const Patient('3', 'عمر عادل', '000-000-0303'),
+  // i18n-ignore-end
   ];
   final _arrivals = <Arrival>[];
   final _histories = <String, MedicalHistory>{
@@ -859,13 +1111,30 @@ class DemoClinicStore implements ClinicStore {
 
   @override
   MedicalHistory saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version}) {
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []}) {
     if (medicalHistory(patientId).version != version) throw StateError('Reload the medical history before saving.');
     String? optional(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
     return _histories[patientId] = MedicalHistory(recorded: true,
         conditions: MedicalCondition.values.where(conditions.toSet().contains).toList(),
         medications: optional(medications), details: optional(details), reviewedAt: DateTime.now(),
-        version: version + 1);
+        version: version + 1, otherConditions: List.of(otherConditions), allergies: List.of(allergies));
+  }
+
+  final _lists = <ListKind, List<String>>{};
+
+  @override
+  Future<LegalDocuments> legalDocuments() async => LegalDocuments.none;
+
+  @override
+  List<String> clinicList(ListKind kind) => List.of(_lists[kind] ?? const []);
+
+  @override
+  List<String> addToClinicList(ListKind kind, String name) {
+    final list = _lists[kind] ??= [];
+    final cleaned = name.trim();
+    if (cleaned.isNotEmpty && !list.any((item) => foldName(item) == foldName(cleaned))) list.add(cleaned);
+    return List.of(list);
   }
 
   // The tooth chart (C1): the current entry of each examined tooth, and its changes, newest first.
@@ -873,6 +1142,7 @@ class DemoClinicStore implements ClinicStore {
   final _toothChanges = <String, Map<String, List<ToothChange>>>{};
 
   /// Fictional findings for the first demo patient, from two earlier examinations.
+  // i18n-ignore-start: fictional demo records
   void _seedChart() {
     const doctor = 'د. سامر الخطيب';
     final spring = _now.subtract(const Duration(days: 240));
@@ -890,6 +1160,7 @@ class DemoClinicStore implements ClinicStore {
     record('47', ToothState.caries, autumn, surfaces: const [ToothSurface.mesial]);
     record('38', ToothState.extractionNeeded, autumn);
     record('25', ToothState.implant, autumn);
+  // i18n-ignore-end
   }
 
   Tooth _record(String patientId, String code, ToothState state, List<ToothSurface> surfaces, String? note,
@@ -954,6 +1225,7 @@ class DemoClinicStore implements ClinicStore {
     final earlier = _now.subtract(const Duration(days: 60));
     final recent = _now.subtract(const Duration(days: 2));
     _diagnosisForms['1'] = {
+      // i18n-ignore-start: fictional demo records
       'f1': form('f1', {
         'chiefComplaint': 'ألم في الأسفل عند الأكل',
         'duration': 'WEEKS', 'pain': 'MODERATE', 'painKind': ['ON_COLD', 'ON_BITING'],
@@ -973,6 +1245,7 @@ class DemoClinicStore implements ClinicStore {
           {'tooth': '16', 'finding': 'FRACTURE'},
         ],
       }, recent),
+      // i18n-ignore-end
     };
   }
 
@@ -1047,6 +1320,7 @@ class DemoClinicStore implements ClinicStore {
       return cancelReason == null ? issued
           : issued.cancelledWith(reason: cancelReason, at: at.add(const Duration(hours: 3)), by: _staff.first.id);
     }
+    // i18n-ignore-start: fictional demo records
     _prescriptions['1'] = [
       seed(3, 3, const [
         PrescriptionLine(medicine: 'Penicillin V 500', dose: 'حبة', frequency: 'كل ٦ ساعات', duration: '٥ أيام',
@@ -1060,6 +1334,7 @@ class DemoClinicStore implements ClinicStore {
         PrescriptionLine(medicine: 'Ibuprofen 400 mg', frequency: 'عند الألم', duration: 'ثلاثة أيام'),
         PrescriptionLine(medicine: 'Chlorhexidine 0.2%', dose: 'مضمضة', frequency: 'مرتين يوميًا', note: 'دقيقة واحدة'),
         PrescriptionLine(medicine: 'Paracetamol 500 mg', frequency: 'عند الحاجة'),
+    // i18n-ignore-end
       ]),
     ];
   }
@@ -1202,8 +1477,10 @@ class DemoClinicStore implements ClinicStore {
     final collected = {for (final currency in Currency.values) currency: 0};
     for (final entries in _ledgers.values) {
       for (final entry in entries) {
-        if (entry.isPayment && within(entry.date)) {
-          collected[entry.currency] = collected[entry.currency]! + (entry.isReversal ? -1 : 1) * toCents(entry.amount);
+        // Money that changed hands: payments in, refunds out.
+        if ((entry.isPayment || entry.kind == LedgerKind.refund) && within(entry.date)) {
+          collected[entry.currency] = collected[entry.currency]! +
+              (entry.isPayment ? 1 : -1) * (entry.isReversal ? -1 : 1) * toCents(entry.amount);
         }
       }
     }
@@ -1291,16 +1568,198 @@ class DemoClinicStore implements ClinicStore {
     if (original.isReversal) throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
     if (original.reversed) throw ApiFailure('ALREADY_REVERSED', apiMessage('ALREADY_REVERSED')!);
     entries[index] = original.markReversed();
-    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: original.isPayment, amount: original.amount,
-        currency: original.currency, date: _now, method: original.method, reversesId: original.id,
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: original.isPayment, kind: original.kind,
+        amount: original.amount, currency: original.currency, date: _now, method: original.method,
+        reversesId: original.id, note: _clean(reason)));
+  }
+
+  @override
+  LedgerEntry refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason}) {
+    _checkMoney(amount, date);
+    if (_clean(reason) == null) {
+      throw ApiFailure('VALIDATION_FAILED', apiMessage('VALIDATION_FAILED')!);
+    }
+    return _addEntry(patientId, (id) => LedgerEntry(id: id, isPayment: false, kind: LedgerKind.refund,
+        amount: amount, currency: currency, date: date ?? _now, method: PaymentMethod.cash,
         note: _clean(reason)));
+  }
+
+  @override
+  Outstanding outstanding({bool credit = false}) {
+    final totals = {for (final currency in Currency.values) currency: 0};
+    final rows = <PatientBalance>[];
+    for (final patient in _patients) {
+      final entries = _ledgers[patient.id] ?? const <LedgerEntry>[];
+      for (final currency in Currency.values) {
+        final mine = entries.where((entry) => entry.currency == currency).toList();
+        final cents = mine.fold(0, (sum, entry) => sum + entry.effectCents);
+        if (credit ? cents >= 0 : cents <= 0) continue;
+        totals[currency] = totals[currency]! + cents;
+        rows.add(PatientBalance(patientId: patient.id, name: patient.name, phone: patient.phone, currency: currency,
+            amount: fromCents(cents), lastEntry: mine.map((entry) => entry.date).reduce((a, b) => a.isAfter(b) ? a : b)));
+      }
+    }
+    rows.sort((a, b) => toCents(b.amount).abs().compareTo(toCents(a.amount).abs()));
+    return Outstanding(totals: {for (final entry in totals.entries) entry.key: fromCents(entry.value)}, patients: rows);
+  }
+
+  final _expenses = <Expense>[];
+  final _ownCategories = <String>[];
+  final _removedCategories = <String>{};
+
+  static bool _within(DateTime date, DateTime from, DateTime to) {
+    final day = DateTime(date.year, date.month, date.day);
+    return !day.isBefore(from) && !day.isAfter(to);
+  }
+
+  @override
+  ExpenseSummary expenseSummary(DateTime from, DateTime to) {
+    final counted = _expenses.where((each) => !each.cancelled && _within(each.date, from, to)).toList();
+    Map<Currency, String> spent(Iterable<Expense> rows) => {
+      for (final currency in Currency.values) currency: fromCents(rows.where((each) => each.currency == currency)
+          .fold(0, (sum, each) => sum + toCents(each.amount))),
+    };
+    final expenses = spent(counted);
+    final income = activity(from, to).collected;
+    final seesIncome = can('FINANCE_READ');
+    return ExpenseSummary(
+      expenses: expenses,
+      categories: [for (final name in {for (final each in counted) each.category}.toList()..sort())
+        (name: name, totals: spent(counted.where((each) => each.category == name)))],
+      income: seesIncome ? {for (final currency in Currency.values) currency: income[currency] ?? '0.00'} : null,
+      net: seesIncome ? {for (final currency in Currency.values)
+        currency: fromCents(toCents(income[currency] ?? '0.00') - toCents(expenses[currency]!))} : null,
+    );
+  }
+
+  @override
+  List<Expense> expenses(DateTime from, DateTime to, {int page = 0}) =>
+      (_expenses.reversed.where((each) => _within(each.date, from, to)).toList()
+        ..sort((a, b) => b.date.compareTo(a.date)))
+          .skip(page * ClinicStore.listPage).take(ClinicStore.listPage).toList();
+
+  @override
+  List<ReceivedPayment> receivedPayments(DateTime from, DateTime to, {int page = 0}) => ([
+    for (final patient in _patients)
+      for (final entry in (_ledgers[patient.id] ?? const <LedgerEntry>[]).reversed)
+        if (entry.kind != LedgerKind.charge && _within(entry.date, from, to))
+          ReceivedPayment(id: entry.id, patientId: patient.id, patientName: patient.name,
+              refund: entry.kind == LedgerKind.refund, amount: entry.amount, currency: entry.currency, date: entry.date,
+              method: entry.method, reversal: entry.isReversal, reversed: entry.reversed),
+  ]..sort((a, b) => b.date.compareTo(a.date)))
+      .skip(page * ClinicStore.listPage).take(ClinicStore.listPage).toList();
+
+  @override
+  Expense recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects}) {
+    _checkMoney(amount, date);
+    final known = [...builtInExpenseCategories, ..._ownCategories, otherExpenseCategory]
+        .where((name) => foldName(name) == foldName(category));
+    if (known.isEmpty) _refuse('VALIDATION_FAILED');
+    if (corrects != null) {
+      final index = _expenses.indexWhere((each) => each.id == corrects);
+      if (index < 0) _refuse('HTTP_404');
+      if (_expenses[index].cancelled) _refuse('ALREADY_CANCELLED');
+      _expenses[index] = _expenses[index].cancel();
+    }
+    final saved = Expense(id: 'e${_expenses.length + 1}', amount: amount, currency: currency, category: known.first,
+        date: date, note: _clean(note), correctsId: corrects, recordedBy: me.name, createdAt: _now);
+    _expenses.add(saved);
+    return saved;
+  }
+
+  @override
+  Expense cancelExpense(String id) {
+    final index = _expenses.indexWhere((each) => each.id == id);
+    if (index < 0) _refuse('HTTP_404');
+    return _expenses[index] = _expenses[index].cancel();
+  }
+
+  @override
+  List<ExpenseCategory> expenseCategories() => [
+    for (final name in [...builtInExpenseCategories, ..._ownCategories])
+      if (!_removedCategories.contains(foldName(name))) ExpenseCategory(name),
+    const ExpenseCategory(otherExpenseCategory, removable: false),
+  ];
+
+  @override
+  List<ExpenseCategory> addExpenseCategory(String name) {
+    final cleaned = _clean(name);
+    if (cleaned == null) _refuse('VALIDATION_FAILED');
+    final key = foldName(cleaned);
+    _removedCategories.remove(key);
+    if (![...builtInExpenseCategories, ..._ownCategories, otherExpenseCategory].any((each) => foldName(each) == key)) {
+      _ownCategories.add(cleaned);
+    }
+    return expenseCategories();
+  }
+
+  @override
+  List<ExpenseCategory> removeExpenseCategory(String name) {
+    if (foldName(name) == foldName(otherExpenseCategory)) _refuse('VALIDATION_FAILED');
+    _removedCategories.add(foldName(name));
+    return expenseCategories();
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();
 
+  final _plans = <String, List<PlanItem>>{};
+  int _planIds = 0;
+
+  /// The id for a new plan item.
+  String newPlanItemId() => 'plan${++_planIds}';
+
+  @override
+  List<PlanItem> treatmentPlan(String patientId) => List.unmodifiable(_plans[patientId] ?? const <PlanItem>[]);
+
+  @override
+  PlanItem savePlanItem(String patientId, PlanItem item) {
+    final items = _plans[patientId] ??= [];
+    final index = items.indexWhere((stored) => stored.id == item.id);
+    if (index >= 0 && items[index].version != item.version) _refuse('STALE_VERSION');
+    final saved = _priced(PlanItem(id: item.id, description: item.description.trim(), tooth: item.tooth,
+        procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
+        sortOrder: item.sortOrder, visitId: item.visitId, version: item.version + 1,
+        plannedVisits: item.plannedVisits, visitsDone: index >= 0 ? items[index].visitsDone : 0,
+        charged: index >= 0 ? items[index].charged : null));
+    if (index >= 0) { items[index] = saved; } else { items.add(saved); }
+    return saved;
+  }
+
+  /// The item with its next share, worked out as the server does.
+  PlanItem _priced(PlanItem item) {
+    final estimate = item.estimate;
+    if (estimate == null) return item;
+    final charged = toCents(item.charged?.amount ?? '0.00');
+    final rest = toCents(estimate.amount) - charged;
+    final left = (item.plannedVisits - item.visitsDone).clamp(1, 50);
+    final unit = estimate.currency == Currency.syp ? 100 : 1;
+    var share = rest <= 0 ? 0 : (rest / left / unit).round() * unit;
+    if (share <= 0 || share > rest) share = rest;
+    return PlanItem(id: item.id, description: item.description, tooth: item.tooth, procedure: item.procedure,
+        status: item.status, estimate: estimate, note: item.note, sortOrder: item.sortOrder, visitId: item.visitId,
+        version: item.version, plannedVisits: item.plannedVisits, visitsDone: item.visitsDone,
+        charged: Money(fromCents(charged), estimate.currency),
+        nextShare: rest <= 0 ? null : Money(fromCents(share), estimate.currency));
+  }
+
   @override
   DentalVisit recordVisit(String patientId, {required DateTime occurredAt, List<VisitItem> procedures = const [],
-      String? notes, Money? fee}) {
+      String? notes, Money? fee, String? planItemId}) {
+    if (planItemId != null) {
+      final items = _plans[patientId] ?? [];
+      final index = items.indexWhere((stored) => stored.id == planItemId);
+      if (index < 0) _refuse('HTTP_404');
+      final item = items[index];
+      final same = fee != null && fee.currency == item.estimate?.currency;
+      items[index] = _priced(PlanItem(id: item.id, description: item.description, tooth: item.tooth,
+          procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
+          sortOrder: item.sortOrder, visitId: item.visitId, version: item.version,
+          plannedVisits: item.plannedVisits, visitsDone: item.visitsDone + 1,
+          charged: item.estimate == null ? null : Money(fromCents(toCents(item.charged?.amount ?? '0.00')
+              + (same ? toCents(fee.amount) : 0)), item.estimate!.currency)));
+    }
     final cleanNotes = notes?.trim();
     final items = [for (final item in procedures) if (item.description.trim().isNotEmpty) item];
     if ((cleanNotes == null || cleanNotes.isEmpty) && items.isEmpty) {
@@ -1311,6 +1770,17 @@ class DemoClinicStore implements ClinicStore {
         notes: cleanNotes == null || cleanNotes.isEmpty ? null : cleanNotes,
         procedures: [for (final item in items) VisitItem(item.description.trim(), item.toothCode)]);
     if (fee != null) _checkMoney(fee.amount, null);
+    // As the server does (D100): a procedure that says what the tooth is afterwards is put on the chart.
+    for (final item in visit.procedures) {
+      // i18n-ignore-start: stored procedure names mapped to tooth states
+      final state = const {'حشوة': ToothState.filled, 'علاج عصب': ToothState.rootCanal, 'خلع': ToothState.missing,
+        'تاج': ToothState.crown, 'جسر': ToothState.bridge}[item.description];
+      // i18n-ignore-end
+      final code = item.toothCode;
+      if (state != null && code != null && _teeth[patientId]?[code]?.state != state) {
+        _record(patientId, code, state, const [], _teeth[patientId]?[code]?.note, occurredAt, 'د. سامر الخطيب'); // i18n-ignore: demo record
+      }
+    }
     (_visits[patientId] ??= []).add(visit);
     _visits[patientId]!.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     if (fee != null) {
@@ -1379,7 +1849,7 @@ class DemoClinicStore implements ClinicStore {
     return _patients.reversed.map(_withMedical).where((patient) {
       return patient.name.contains(term) ||
           (digits.isNotEmpty &&
-              RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) &&
+              RegExp(r'^[\d٠-٩۰-۹\s()+-]+$').hasMatch(term) && // i18n-ignore: digits typed in a phone search
               _digits(patient.phone).contains(digits));
     }).skip(page * 20).take(20).toList();
   }
@@ -1410,10 +1880,9 @@ class DemoClinicStore implements ClinicStore {
 
   /// The server's rules, so the demo behaves the same.
   void _check(PatientDetails details) {
-    if (details.name.trim().isEmpty || details.phone.trim().isEmpty) {
-      throw ArgumentError('A name and phone are required.');
-    }
-    if (details.birthDate.year < 1900 || details.birthDate.isAfter(DateTime.now())) {
+    if (details.name.trim().isEmpty) throw ArgumentError('A name is required.');
+    final birth = details.birthDate;
+    if (birth != null && (birth.year < 1900 || birth.isAfter(DateTime.now()))) {
       throw ArgumentError('Enter a birth date between 1900 and today.');
     }
   }

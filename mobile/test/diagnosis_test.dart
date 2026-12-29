@@ -176,13 +176,13 @@ Future<void> typeInto(WidgetTester tester, String text, {int index = 0}) async {
   await tester.pumpAndSettle();
 }
 
-/// Picks a tooth in the tooth picker by its quadrant and code.
+/// Picks a tooth in the tooth picker by its code.
 Future<void> pickCode(WidgetTester tester, String code) async {
   // The picker is the last route in the tree: a row of the page behind it may show the same tooth code, so `.last`.
-  for (final label in [code.substring(0, 1), code]) {
-    await tester.tap(find.text(label).last);
-    await tester.pumpAndSettle();
-  }
+  await tester.ensureVisible(find.text(code).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(code).last);
+  await tester.pumpAndSettle();
 }
 
 /// Goes to the last step of the dental form (five sections).
@@ -735,8 +735,8 @@ void main() {
     testWidgets('lists what differs from the chart, all ticked, and changes nothing before a tap', (tester) async {
       final store = await completeDraft(tester);
       expect(find.text('تحديث مخطط الأسنان؟'), findsOneWidget);
-      expect(find.text('السن 12: نخر ← الحالة الحالية: لم يُفحص'), findsOneWidget);
-      expect(find.text('السن 16: مكسور ← الحالة الحالية: محشو'), findsOneWidget);
+      expect(find.text('السن 12: نخر (الحالة الحالية: لم يُفحص)'), findsOneWidget);
+      expect(find.text('السن 16: مكسور (الحالة الحالية: محشو)'), findsOneWidget);
       expect(find.textContaining('السن 36:'), findsNothing, reason: 'Tooth 36 is caries in the chart already');
       expect(find.text('تطبيق المحدد (٢)'), findsOneWidget);
       expect(store.toothSaves, isEmpty);
@@ -746,7 +746,7 @@ void main() {
 
     testWidgets('applies only the ticked teeth, each with the version read, and says what worked', (tester) async {
       final store = await completeDraft(tester);
-      await tapText(tester, 'السن 16: مكسور ← الحالة الحالية: محشو');
+      await tapText(tester, 'السن 16: مكسور (الحالة الحالية: محشو)');
       expect(find.text('تطبيق المحدد (١)'), findsOneWidget);
       await tapText(tester, 'تطبيق المحدد (١)');
       expect(store.toothSaves.map((save) => (save.tooth, save.state, save.version)), [('12', ToothState.caries, 0)]);
@@ -877,17 +877,32 @@ void main() {
       expect(find.text('التشخيص'), findsNothing);
     });
 
-    testWidgets('six tabs stay in one row, all inside the screen, on a phone and on a wide window',
-        (tester) async {
+    testWidgets('the tabs stay in one row: all inside a wide window, and on a phone a row that scrolls and brings '
+        'the chosen tab into view', (tester) async {
       for (final size in const [Size(360, 640), Size(390, 844), Size(1280, 720)]) {
         await openRecord(tester, DemoClinicStore(day), size);
         final labels = ['نظرة عامة', 'الزيارات', 'الأسنان', 'التشخيص', 'المال', 'الملفات'];
         final tops = <double>{};
         for (final label in labels) {
           final box = tester.getRect(find.widgetWithText(Pressable, label).first);
-          expect(box.left, greaterThanOrEqualTo(0), reason: '$label at $size');
-          expect(box.right, lessThanOrEqualTo(size.width), reason: '$label at $size');
+          if (size.width >= 1000) {
+            expect(box.left, greaterThanOrEqualTo(0), reason: '$label at $size');
+            expect(box.right, lessThanOrEqualTo(size.width), reason: '$label at $size');
+          }
           tops.add(box.top.roundToDouble());
+        }
+        if (size.width < 1000) {
+          // The row is wider than the phone, so the last tab in view is cut: that says there are more.
+          final inside = [for (final label in labels) tester.getRect(find.widgetWithText(Pressable, label).first)]
+              .where((box) => box.left >= 0 && box.right <= size.width);
+          expect(inside.length, lessThan(labels.length), reason: 'the row scrolls at $size');
+          await tester.ensureVisible(find.widgetWithText(Pressable, 'التشخيص').first);
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(Pressable, 'التشخيص').first);
+          await tester.pumpAndSettle();
+          final chosen = tester.getRect(find.widgetWithText(Pressable, 'التشخيص').first);
+          expect(chosen.left, greaterThanOrEqualTo(0), reason: 'the chosen tab at $size');
+          expect(chosen.right, lessThanOrEqualTo(size.width), reason: 'the chosen tab at $size');
         }
         expect(tops, hasLength(1), reason: 'one row at $size');
         expect(tester.takeException(), isNull, reason: '$size');

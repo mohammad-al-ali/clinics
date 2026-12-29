@@ -1,7 +1,7 @@
 # Administrators and trusted phones (D92)
 
-Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written and committed locally (not compiled, not run: nothing is pushed, so no CI has seen it); increment 2 (the admin app screens and Dart client, a prototype on demo data with a demo fingerprint) is written and committed locally on the same terms; increment 3 (the Android native side) is not built.** Work is on the branch `feature/device-trust-biometric`, not pushed
-until the owner says so. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
+Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written; increment 2 (the admin app screens and Dart client, a prototype on demo data with a demo fingerprint) is written and waits for the owner's review of the screens; increment 3 (the Android native side) is not built.** Work is on the branch `feature/device-trust-biometric`, brought up to date with
+`main` on 2026-12-29 and not merged into it. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
 
 ## What the eight codes are
 When an administrator links an authenticator app, the server issues **eight single-use recovery codes**, shown once
@@ -41,7 +41,7 @@ tied to the biometrics enrolled when it was created), but a stolen phone with th
 authenticator on the same phone could. The revoke list and the 90-day rule limit a lost phone; the owner should still revoke it at once.
 
 ## Increments
-1. **Server (written, unverified):** migration V36 (`admin_device`, `admin_device_challenge`, `admin_user.must_change_password`, a
+1. **Server (written, unverified):** migration V38 (`admin_device`, `admin_device_challenge`, `admin_user.must_change_password`, a
    `PASSWORD_CHANGE` session kind; the status ACTIVE or DISABLED already existed). Under `/admin/api`: `POST/GET /admins`, `POST /admins/{id}/disable|enable`;
    `POST /auth/password/initial` (the forced first password change: login answers `PASSWORD_CHANGE_REQUIRED`, then enrolment as before);
    `POST/GET /devices`, `DELETE /devices/{id}`; `POST /auth/device/challenge`, `/auth/device/login`, `/auth/device/step-up`. Tests and openapi done.

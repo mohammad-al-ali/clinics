@@ -6,16 +6,21 @@ import '../api.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
+import '../beta.dart';
 import '../clinic.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../l10n/app_strings.dart';
+import '../list_field.dart';
 import '../main.dart' show clinicDataRevision, clinicNow;
-import '../pickers.dart' show FieldBlock, FieldHint;
+import '../pickers.dart' show FieldBlock, FieldHint, MonthCalendar;
+import '../syria_places.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'medical.dart';
 import 'profile.dart';
+import '../notices.dart';
 
 /// Name and phone, as booking asks for a new patient. The full form below asks for more.
 class PatientFields extends StatelessWidget {
@@ -45,17 +50,16 @@ class PatientFields extends StatelessWidget {
     const SizedBox(height: 12),
     TextFormField(controller: phone, enabled: enabled, maxLength: 40,
       textDirection: TextDirection.ltr, keyboardType: TextInputType.phone,
-      decoration: InputDecoration(labelText: required ? context.strings.phoneRequired : context.strings.phoneLabel, counterText: '',
+      decoration: InputDecoration(labelText: context.strings.phoneLabel, counterText: '',
         prefixIcon: const Icon(Icons.phone_outlined), helperText: suggestions.hint(AssistantField.phone)),
-      onChanged: (_) => onEdited(AssistantField.phone),
-      validator: (value) => value!.trim().isEmpty ? context.strings.enterPhone : null),
+      onChanged: (_) => onEdited(AssistantField.phone)),
   ]);
 }
 
 /// Day/month/year as typed, with any of / - . or spaces between, in either digit script.
 /// YYYY-MM-DD is accepted too. Returns null for an impossible date such as 31/2.
 DateTime? parseBirthDate(String text) {
-  final western = text.trim().replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+  final western = text.trim().replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) { // i18n-ignore: digit parsing
     final code = match[0]!.codeUnitAt(0);
     return String.fromCharCode(0x30 + (code >= 0x6f0 ? code - 0x6f0 : code - 0x660));
   });
@@ -71,16 +75,24 @@ DateTime? parseBirthDate(String text) {
 
 String formatBirthDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
-/// The full patient form (D24), shared by creating and editing: name, phone, sex, and birth date
-/// or age are required; the rest is optional and folded away. Assistant suggestions are marked,
+/// The full patient form (D24, D98), shared by creating and editing: only the name and sex are required,
+/// and a new patient starts as male; the rest is optional and folded away. Assistant suggestions are marked,
 /// and leaving with unsaved changes asks first.
 mixin _PatientForm<T extends StatefulWidget> on State<T> {
   final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
   final birth = TextEditingController();
+
+  /// The calendar under the birth date field is showing.
+  bool birthCalendar = false;
   final age = TextEditingController();
+  /// The area or neighbourhood; with [governorate] it makes the stored address.
   final address = TextEditingController();
+  final governorate = TextEditingController();
+
+  /// The governorate was chosen here, or came with the patient: it is saved even without an area.
+  bool governorateSet = false;
   final occupation = TextEditingController();
   final notes = TextEditingController();
   final suggestions = SuggestedFields();
@@ -96,12 +108,13 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   bool get withMedical => false;
   final medications = TextEditingController();
   Set<MedicalCondition> medicalSelected = {};
+  Set<String> medicalDiseases = {}, medicalAllergies = {};
   bool medicalNoneKnown = false;
   bool medicalOpen = false;
 
   /// The doctor answered something in the medical section.
   bool get medicalTouched =>
-      medicalNoneKnown || medicalSelected.isNotEmpty || medications.text.trim().isNotEmpty;
+      medicalNoneKnown || medicalSelected.isNotEmpty || medicalDiseases.isNotEmpty || medicalAllergies.isNotEmpty || medications.text.trim().isNotEmpty;
 
   ClinicStore get store;
   DateTime get today => clinicNow(store);
@@ -109,7 +122,8 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   void startWith(Patient? patient, {String name = '', String phone = ''}) {
     this.name.text = patient?.name ?? name;
     this.phone.text = patient?.phone ?? phone;
-    sex = patient?.sex;
+    // Most patients here are male (D98); an existing record keeps what it says.
+    sex = patient == null ? Sex.male : patient.sex;
     final birthDate = patient?.birthDate;
     if (birthDate != null && patient!.birthDateEstimated) {
       ageOnly = true;
@@ -117,7 +131,11 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     } else if (birthDate != null) {
       birth.text = formatBirthDate(birthDate);
     }
-    address.text = patient?.address ?? '';
+    final place = splitAddress(patient?.address);
+    address.text = place.area;
+    governorateSet = place.governorate.isNotEmpty;
+    // A new address starts in the default governorate; an older free-text one stays as it was written.
+    governorate.text = governorateSet || place.area.isNotEmpty ? place.governorate : defaultGovernorate;
     occupation.text = patient?.occupation ?? '';
     referral = patient?.referralSource;
     notes.text = patient?.notes ?? '';
@@ -144,16 +162,16 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     if (birthAsTyped != null) ageOnly = false;
     if (draft.fields[AssistantField.age] != null && birthAsTyped == null) ageOnly = true;
     final changes = <FieldChange?>[
-      offerText(suggestions, shown, AssistantField.name, 'الاسم', name),
-      offerText(suggestions, shown, AssistantField.phone, 'الهاتف', phone),
-      offerText(suggestions, shown, AssistantField.birthDate, 'تاريخ الميلاد', birth),
-      offerText(suggestions, shown, AssistantField.age, 'العمر', age),
-      offerText(suggestions, shown, AssistantField.address, 'المنطقة', address),
-      offerText(suggestions, shown, AssistantField.occupation, 'المهنة', occupation),
-      offerText(suggestions, shown, AssistantField.notes, 'الملاحظات', notes),
-      _offerChoice<Sex>(draft, AssistantField.sex, 'الجنس', Sex.parse(draft.fields[AssistantField.sex]), sex,
+      offerText(suggestions, shown, AssistantField.name, appStrings.myName, name),
+      offerText(suggestions, shown, AssistantField.phone, appStrings.patientFieldPhone, phone),
+      offerText(suggestions, shown, AssistantField.birthDate, appStrings.birthDateLabel, birth),
+      offerText(suggestions, shown, AssistantField.age, appStrings.patientFieldAge, age),
+      offerText(suggestions, shown, AssistantField.address, appStrings.patientFieldArea, address),
+      offerText(suggestions, shown, AssistantField.occupation, appStrings.occupationLabel, occupation),
+      offerText(suggestions, shown, AssistantField.notes, appStrings.patientFieldNotes, notes),
+      _offerChoice<Sex>(draft, AssistantField.sex, appStrings.patientFieldSex, Sex.parse(draft.fields[AssistantField.sex]), sex,
           (value) => sex = value, (value) => value.label, (value) => value.wire),
-      _offerChoice<ReferralSource>(draft, AssistantField.referralSource, 'كيف عرف العيادة',
+      _offerChoice<ReferralSource>(draft, AssistantField.referralSource, appStrings.patientFieldReferral,
           ReferralSource.parse(draft.fields[AssistantField.referralSource]), referral,
           (value) => referral = value, (value) => value.label, (value) => value.wire),
     ];
@@ -205,16 +223,24 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
   PatientDetails? details() {
     if (!form.currentState!.validate()) return null;
     final now = today;
-    final DateTime birthDate;
+    final DateTime? birthDate;
     if (ageOnly) {
-      final years = int.parse(age.text.trim());
-      birthDate = DateTime(now.year - years, now.month, now.day);
+      final years = int.tryParse(age.text.trim());
+      birthDate = years == null ? null : DateTime(now.year - years, now.month, now.day);
     } else {
-      birthDate = parseBirthDate(birth.text)!;
+      birthDate = parseBirthDate(birth.text);
     }
     return PatientDetails(name: name.text, phone: phone.text, sex: sex!, birthDate: birthDate,
-        birthDateEstimated: ageOnly, address: address.text, occupation: occupation.text,
+        birthDateEstimated: ageOnly, occupation: occupation.text,
+        address: address.text.trim().isEmpty && !governorateSet ? '' : joinAddress(governorate.text, address.text),
         referralSource: referral, notes: notes.text);
+  }
+
+  /// After a save: a new area or job joins the clinic's lists, so it is offered next time.
+  void rememberLists() {
+    unawaited(ListField.remember(store, ListKind.area, address.text,
+        builtIn: syrianPlaces[governorate.text.trim()] ?? const []));
+    unawaited(ListField.remember(store, ListKind.occupation, occupation.text, builtIn: commonOccupations));
   }
 
   /// Leaves without the confirmation, after a save.
@@ -240,7 +266,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
     final date = parseBirthDate(birth.text);
     if (date == null || date.isAfter(today)) return null;
     final years = Patient('', '', '', birthDate: date).ageOn(today);
-    return 'العمر: $years سنة';
+    return context.strings.patientAgeYears(years!);
   }
 
   /// One group of the form on its own card.
@@ -285,7 +311,7 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               for (final (index, value) in Sex.values.indexed) Expanded(child: Padding(
                 padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 10),
                 child: ChoicePill(label: value.label, selected: sex == value, onTap: busy ? null : () {
-                  setState(() => sex = sex == value ? null : value);
+                  setState(() => sex = value);
                   field.didChange(sex);
                   edited(AssistantField.sex);
                 }),
@@ -294,15 +320,21 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
           ),
         ),
         const SizedBox(height: 14),
+        // A tap opens the calendar, as when booking; a keyboard can still type the date.
         if (!ageOnly) TextFormField(
           key: const ValueKey('birth-date'),
-          controller: birth, enabled: !busy, keyboardType: TextInputType.datetime, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: strings.birthDateRequired, hintText: strings.birthDateHint,
+          controller: birth, enabled: !busy, keyboardType: TextInputType.none, textDirection: TextDirection.ltr,
+          onTap: () => setState(() => birthCalendar = true),
+          decoration: InputDecoration(labelText: strings.birthDateLabel, hintText: strings.birthDateHint,
               prefixIcon: const Icon(Icons.cake_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(birthCalendar ? Icons.expand_less_rounded : Icons.calendar_month_rounded),
+                tooltip: strings.birthDateCalendar,
+                onPressed: busy ? null : () => setState(() => birthCalendar = !birthCalendar)),
               helperText: suggestions.hint(AssistantField.birthDate) ?? _ageHint()),
           onChanged: (_) => edited(AssistantField.birthDate),
           validator: (value) {
-            if (value == null || value.trim().isEmpty) return strings.enterBirthDate;
+            if (value == null || value.trim().isEmpty) return null;
             final date = parseBirthDate(value);
             if (date == null) return strings.birthDateFormat;
             if (date.year < 1900 || date.isAfter(today)) return strings.birthDateRange;
@@ -311,14 +343,26 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
         ) else TextFormField(
           key: const ValueKey('age'),
           controller: age, enabled: !busy, keyboardType: TextInputType.number, textDirection: TextDirection.ltr,
-          decoration: InputDecoration(labelText: strings.ageRequired, prefixIcon: const Icon(Icons.cake_outlined),
+          decoration: InputDecoration(labelText: strings.ageLabel, prefixIcon: const Icon(Icons.cake_outlined),
               helperText: suggestions.hint(AssistantField.age) ?? strings.ageHelper),
           onChanged: (_) => edited(AssistantField.age),
           validator: (value) {
-            final years = int.tryParse(value?.trim() ?? '');
+            if (value == null || value.trim().isEmpty) return null;
+            final years = int.tryParse(value.trim());
             return years == null || years < 0 || years > 120 ? strings.enterAge : null;
           },
         ),
+        if (!ageOnly && birthCalendar && !busy) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: MonthCalendar(
+            selected: parseBirthDate(birth.text) ?? DateTime(today.year - 30, today.month),
+            today: today, first: DateTime(1900), last: today, startWithYears: parseBirthDate(birth.text) == null,
+            onChosen: (day) {
+              setState(() {
+                birth.text = formatBirthDate(day);
+                birthCalendar = false;
+              });
+              edited(AssistantField.birthDate);
+            })))),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
@@ -335,16 +379,27 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
         key: ValueKey('more-$moreOpen'), open: moreOpen, onChanged: (open) => moreOpen = open,
         title: strings.moreData, subtitle: strings.moreDataHint,
         children: [
-          TextFormField(controller: address, enabled: !busy, maxLength: 120,
-            decoration: InputDecoration(labelText: strings.cityOrArea, counterText: '',
-                prefixIcon: const Icon(Icons.place_outlined), helperText: suggestions.hint(AssistantField.address)),
-            onChanged: (_) => edited(AssistantField.address)),
-          const SizedBox(height: 12),
-          TextFormField(controller: occupation, enabled: !busy, maxLength: 80,
-            decoration: InputDecoration(labelText: strings.occupationLabel, counterText: '',
-                prefixIcon: const Icon(Icons.work_outline), helperText: suggestions.hint(AssistantField.occupation)),
-            onChanged: (_) => edited(AssistantField.occupation)),
-          const SizedBox(height: 12),
+          ListField(key: const ValueKey('patient-governorate'), store: store, controller: governorate,
+            label: strings.governorateLabel, listTitle: strings.governorateList, builtIn: syrianGovernorates,
+            icon: Icons.map_outlined, enabled: !busy, maxLength: 30,
+            onChanged: () => setState(() { governorateSet = true; _dirty = true; })),
+          const SizedBox(height: 14),
+          ListField(key: const ValueKey('patient-area'), store: store, controller: address, kind: ListKind.area,
+            label: strings.areaLabel, listTitle: strings.areaList, placeholder: strings.listPlaceholder,
+            builtIn: syrianPlaces[governorate.text.trim()] ?? const [],
+            icon: Icons.place_outlined, enabled: !busy, maxLength: 80,
+            onChanged: () => edited(AssistantField.address),
+            below: suggestions.hint(AssistantField.address) == null ? null
+                : FieldHint(suggestions.hint(AssistantField.address)!)),
+          const SizedBox(height: 14),
+          ListField(key: const ValueKey('patient-occupation'), store: store, controller: occupation,
+            kind: ListKind.occupation, label: strings.occupationLabel, listTitle: strings.occupationList,
+            placeholder: strings.listPlaceholder, builtIn: commonOccupations,
+            icon: Icons.work_outline, enabled: !busy, maxLength: 80,
+            onChanged: () => edited(AssistantField.occupation),
+            below: suggestions.hint(AssistantField.occupation) == null ? null
+                : FieldHint(suggestions.hint(AssistantField.occupation)!)),
+          const SizedBox(height: 14),
           DropdownButtonFormField<ReferralSource?>(
             initialValue: referral,
             isExpanded: true,
@@ -380,12 +435,14 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               value: medicalNoneKnown,
               onChanged: busy ? null : (checked) => setState(() {
                 medicalNoneKnown = checked == true;
-                if (medicalNoneKnown) medicalSelected = {};
+                if (medicalNoneKnown) { medicalSelected = {}; medicalDiseases = {}; medicalAllergies = {}; }
                 _dirty = true;
               }),
               title: Text(strings.noKnownConditions),
             ),
-            if (!medicalNoneKnown) MedicalChecklist(selected: medicalSelected, sex: sex, enabled: !busy,
+            if (!medicalNoneKnown) MedicalChecklist(store: store, selected: medicalSelected, sex: sex, enabled: !busy,
+                diseases: medicalDiseases, allergies: medicalAllergies,
+                onNamesChanged: (d, a) => setState(() { medicalDiseases = d; medicalAllergies = a; _dirty = true; }),
                 onChanged: (value) => setState(() { medicalSelected = value; _dirty = true; })),
             const SizedBox(height: 12),
             TextFormField(controller: medications, enabled: !busy, maxLength: 500,
@@ -421,6 +478,9 @@ mixin _PatientForm<T extends StatefulWidget> on State<T> {
               header: HeaderBar(title: title, leading: HeaderButton(icon: Icons.arrow_back_rounded,
                   tooltip: context.strings.back, onTap: () => Navigator.maybePop(context))),
               children: [
+                // Only where a new patient is typed (D91).
+                if (screen == AssistantScreen.patientCreate)
+                  const BetaWarning(padding: EdgeInsets.only(bottom: 12)),
                 fields(afterName: afterName, nameFocus: nameFocus),
                 if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
                 const SizedBox(height: 24),
@@ -487,6 +547,7 @@ class _PatientEditState extends State<PatientEdit> with _PatientForm {
     try {
       await store.updatePatient(widget.patient, checked);
       clinicDataRevision.value++;
+      rememberLists();
       if (mounted) await leave();
     } on ApiFailure catch (failure) {
       if (mounted) setState(() { busy = false; error = failure.message; });
@@ -569,6 +630,8 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       if (medicalTouched) {
         try {
           await store.saveMedicalHistory(patient.id, conditions: medicalNoneKnown ? const [] : medicalSelected.toList(),
+              otherConditions: medicalNoneKnown ? const [] : medicalDiseases.toList(),
+              allergies: MedicalHistory.none.allergiesNamed(medicalNoneKnown ? const [] : medicalAllergies),
               medications: medications.text, version: 0);
         } on Exception {
           note = context.strings.patientAddedNoMedical;
@@ -576,7 +639,8 @@ class _PatientCreatePageState extends State<PatientCreatePage> with _PatientForm
       }
       clinicDataRevision.value++;
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
+      rememberLists();
+      final messenger = Notices.of(context);
       // Replacing the route skips the unsaved-changes question: everything is saved.
       unawaited(Navigator.of(context).pushReplacement(
           GlassPageRoute<void>(builder: (_) => PatientPage(patient: patient, store: store))));

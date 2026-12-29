@@ -211,6 +211,10 @@ class _Arc extends StatelessWidget {
 
   /// The distance of each action's centre from the button's centre, before it is cut down to fit the screen.
   static const radius = 118.0;
+
+  /// Five actions need more room than four, or a label meets the next tile: the arc is wider, and higher still, since
+  /// a narrow screen has room only upwards.
+  static const wideRadius = 150.0, wideHeight = 165.0;
   static const tileWidth = 84.0;
 
   @override
@@ -221,10 +225,12 @@ class _Arc extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     // The half circle is centred a little above the button, so that the labels of the two lowest actions clear it.
     final centre = button.center - const Offset(0, 40);
+    final many = actions.length > 4;
     // The outermost tiles must stay on the screen: shrink the half circle on a narrow one.
     final widest = math.cos(math.pi / (2 * actions.length));
-    final room = math.min(centre.dx, screen.width - centre.dx) - tileWidth / 2 - 6;
-    final reach = math.min(radius, room / widest);
+    final room = math.min(centre.dx, screen.width - centre.dx) - tileWidth / 2 - (many ? 16 : 6);
+    final across = math.min(many ? wideRadius : radius, room / widest);
+    final reach = Offset(across, many ? wideHeight : across);
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
       child: Focus(
@@ -261,10 +267,10 @@ class _Arc extends StatelessWidget {
   /// Action [i] of the list on the half circle, spread evenly from the start edge. The first action is nearest the
   /// start of the line: on the right in Arabic, as everywhere else.
   Widget _place(int i, QuickAction action, bool active,
-      {required Offset origin, required Offset centre, required double reach, required bool rtl}) {
+      {required Offset origin, required Offset centre, required Offset reach, required bool rtl}) {
     final fraction = (i + 0.5) / actions.length;
     final angle = math.pi * (rtl ? fraction : 1 - fraction); // 0 points right, pi points left
-    final target = centre + Offset(math.cos(angle), -math.sin(angle)) * reach;
+    final target = centre + Offset(math.cos(angle) * reach.dx, -math.sin(angle) * reach.dy);
     return TweenAnimationBuilder<double>(
       key: ValueKey(i),
       tween: Tween(begin: 0, end: 1), duration: Duration(milliseconds: 190 + 25 * i), curve: Curves.easeOutBack,

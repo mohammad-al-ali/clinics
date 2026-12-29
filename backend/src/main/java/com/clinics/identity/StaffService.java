@@ -120,7 +120,7 @@ public class StaffService {
      * Creates the person's account and a membership that starts with the requested permissions. Only a
      * SECRETARY can be added for now: the clinic's doctor is created with the clinic, and further doctors
      * come with a later increment. The phone is normalised ({@code 400 INVALID_PHONE} when it is not a
-     * Syrian mobile number) and must be new, since an account holds one membership for now; a taken
+     * mobile number) and must be new, since an account holds one membership for now; a taken
      * phone answers 409 PHONE_TAKEN whoever holds it. A PIN that is not eight digits, or is obvious,
      * answers 400 WEAK_PASSWORD.
      */
@@ -130,7 +130,7 @@ public class StaffService {
         if (input.role() != Role.SECRETARY) throw ApiException.invalid("Only a secretary can be added.");
         String name = Accounts.displayName(input.name());
         String phone = PhoneNumbers.normalise(input.phone()).orElseThrow(() ->
-                new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a Syrian mobile number."));
+                new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHONE", "Enter a mobile number."));
         boolean customKeys = input.permissions() != null;
         PermissionTemplate template = input.template() != null ? input.template()
                 : customKeys ? null : PermissionTemplate.SECRETARY;
@@ -192,6 +192,9 @@ public class StaffService {
             jdbc.sql("UPDATE clinic_memberships SET status = :status WHERE clinic_id = :clinic AND id = :id")
                     .param("status", change.active() ? "ACTIVE" : "DISABLED")
                     .param("clinic", actor.clinicId()).param("id", member.id()).update();
+            // A disabled member's remembered devices go too, so enabling them again later asks for the code (D106).
+            if (!change.active()) jdbc.sql("DELETE FROM remembered_logins WHERE account_id = :account")
+                    .param("account", member.accountId()).update();
             audit.record(actor, change.active() ? AuditService.Action.STAFF_ENABLED : AuditService.Action.STAFF_DISABLED,
                     member.id(), 0);
         }

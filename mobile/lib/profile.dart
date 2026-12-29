@@ -6,10 +6,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'beta.dart';
 import 'clinic.dart';
 import 'floating.dart';
 import 'kit.dart';
+import 'main.dart' show clinicDataRevision;
 import 'theme.dart';
+import 'notices.dart';
 
 /// «حسابي»: who is signed in, the look of the app, the PIN, and sign-out.
 class AccountPage extends StatelessWidget {
@@ -39,7 +42,7 @@ class AccountPage extends StatelessWidget {
   Future<void> _changePin(BuildContext context) async {
     final changed = await showDialog<bool>(context: context, builder: (_) => ChangePinDialog(store: store));
     if (changed == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.pinChanged)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.pinChanged)));
     }
   }
 
@@ -56,7 +59,7 @@ class AccountPage extends StatelessWidget {
       ])),
     ));
     if (choice == null || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
     try {
       if (choice == _PhotoChoice.remove) {
@@ -76,8 +79,20 @@ class AccountPage extends StatelessWidget {
     }
   }
 
+  Future<void> _edit(BuildContext context) async {
+    final saved = await showDialog<bool>(context: context, builder: (_) => EditAccountDialog(store: store));
+    if (saved == true && context.mounted) {
+      // Every screen that shows the name reads it again.
+      clinicDataRevision.value++;
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.detailsSaved)));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<int>(valueListenable: clinicDataRevision, builder: (context, _, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final g = context.glass;
     final strings = context.strings;
     final me = store.me;
@@ -112,17 +127,26 @@ class AccountPage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(me.clinicName, textAlign: TextAlign.center,
-            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5)),
-        if (me.phone != null) Text(me.phone!, textDirection: TextDirection.ltr,
-            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5)),
+            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5)),
       ]),
       children: [
-        Container(decoration: floating(g), padding: const EdgeInsets.all(16), child: const BrandColorPicker()),
-        const SizedBox(height: 14),
+        TrialDaysLeft(store, padding: const EdgeInsets.only(bottom: 14)),
+        // Who I am, then how I sign in; the look of the app is under «المزيد».
+        SectionTitle(strings.myDetails, action: strings.editDetails, onAction: () => _edit(context)),
         SettingCard(children: [
-          const _ModeRow(),
-          SettingRow(icon: Icons.language_rounded, title: strings.language,
-              trailing: Text(strings.languageName, style: TextStyle(color: g.ink2, fontSize: 15))),
+          SettingRow(icon: Icons.person_rounded, title: strings.myName, subtitle: me.name,
+              onTap: () => _edit(context)),
+          SettingRow(icon: Icons.local_hospital_rounded, title: strings.clinicNameLabel, subtitle: me.clinicName,
+              onTap: me.isClinicDoctor ? () => _edit(context) : null),
+          SettingRow(icon: Icons.badge_rounded, title: strings.roleLabel, subtitle: role),
+          if (me.phone != null) SettingRow(icon: Icons.call_rounded, title: strings.signInPhone,
+              subtitle: strings.signInPhoneHint,
+              trailing: Text(me.phone!, textDirection: TextDirection.ltr,
+                  style: TextStyle(color: g.ink2, fontSize: 15))),
+        ]),
+        const SizedBox(height: 6),
+        SectionTitle(strings.securityTitle),
+        SettingCard(children: [
           SettingRow(icon: Icons.lock_rounded, title: strings.changePin, onTap: () => _changePin(context)),
         ]),
         if (signOut != null) ...[
@@ -142,6 +166,110 @@ enum _PhotoChoice { camera, gallery, remove }
 Future<Uint8List?> pickAccountPhoto(ImageSource source) async {
   final image = await ImagePicker().pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 85);
   return image?.readAsBytes();
+}
+
+/// «المظهر والألوان» under «المزيد»: light or dark, the app's colour, and the language.
+class AppearancePage extends StatelessWidget {
+  const AppearancePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = context.glass;
+    final strings = context.strings;
+    return Scaffold(body: HeaderPage(
+      maxWidth: 620,
+      header: HeaderBar(
+        title: strings.appearanceTitle,
+        leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: strings.back,
+            onTap: () => Navigator.maybePop(context)),
+      ),
+      children: [
+        const SettingCard(children: [_ModeRow()]),
+        const SizedBox(height: 14),
+        Container(decoration: floating(g), padding: const EdgeInsets.all(16), child: const BrandColorPicker()),
+        const SizedBox(height: 14),
+        SettingCard(children: [
+          SettingRow(icon: Icons.language_rounded, title: strings.language,
+              trailing: Text(strings.languageName, style: TextStyle(color: g.ink2, fontSize: 15))),
+        ]),
+      ],
+    ));
+  }
+}
+
+/// The caller's own name, and for the clinic's doctor the clinic's name. The phone is the sign-in number and
+/// is not changed here.
+class EditAccountDialog extends StatefulWidget {
+  const EditAccountDialog({super.key, required this.store});
+
+  final ClinicStore store;
+
+  @override
+  State<EditAccountDialog> createState() => _EditAccountDialogState();
+}
+
+class _EditAccountDialogState extends State<EditAccountDialog> {
+  late final name = TextEditingController(text: widget.store.me.name);
+  late final clinic = TextEditingController(text: widget.store.me.clinicName);
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    name.dispose();
+    clinic.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final me = widget.store.me;
+    final newName = name.text.trim(), newClinic = clinic.text.trim();
+    if (busy) return;
+    if (newName.isEmpty || (me.isClinicDoctor && newClinic.isEmpty)) {
+      setState(() => error = context.strings.nameRequired);
+      return;
+    }
+    final nameChanged = newName != me.name, clinicChanged = me.isClinicDoctor && newClinic != me.clinicName;
+    if (!nameChanged && !clinicChanged) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() { busy = true; error = null; });
+    try {
+      await widget.store.updateAccount(name: nameChanged ? newName : null, clinicName: clinicChanged ? newClinic : null);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() { busy = false; error = failure.message; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    return AlertDialog(
+      title: Text(strings.editMyDetails),
+      content: SizedBox(width: 360, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 4),
+        TextField(key: const ValueKey('account-name'), controller: name, enabled: !busy, maxLength: 80,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: strings.myName, counterText: '',
+                prefixIcon: const Icon(Icons.person_rounded))),
+        if (widget.store.me.isClinicDoctor) ...[
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('account-clinic'), controller: clinic, enabled: !busy, maxLength: 120,
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(labelText: strings.clinicNameLabel, counterText: '',
+                  prefixIcon: const Icon(Icons.local_hospital_rounded))),
+        ],
+        if (error != null) ...[const SizedBox(height: 12), Notice(error!, error: true)],
+      ]))),
+      actions: [
+        TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: Text(strings.cancel)),
+        FilledButton(key: const ValueKey('account-save'), onPressed: busy ? null : _save, child: Text(strings.save)),
+      ],
+    );
+  }
 }
 
 /// Light, dark, or the device setting. Applies at once.
@@ -185,6 +313,8 @@ class BrandColorPicker extends StatelessWidget {
     final strings = context.strings;
     final names = [strings.colorBlue, strings.colorViolet, strings.colorPink, strings.colorRed, strings.colorOrange,
       strings.colorGreen, strings.colorTeal, strings.colorSky];
+    final solidNames = [strings.colorEmerald, strings.colorTurquoise, strings.colorSapphire, strings.colorIndigo,
+      strings.colorPurple, strings.colorRuby, strings.colorCrimson, strings.colorAmber];
     return ListenableBuilder(listenable: appearance, builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -194,6 +324,13 @@ class BrandColorPicker extends StatelessWidget {
           Text(strings.appColor, style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 12),
+        Text(strings.solidColors, style: TextStyle(color: g.ink2, fontSize: 13.5, fontWeight: FontWeight.w700)),
+        Row(children: [
+          for (final (index, hue) in solidHues.indexed)
+            Expanded(child: _Swatch(hue: hue, name: solidNames[index], solid: true)),
+        ]),
+        const SizedBox(height: 8),
+        Text(strings.gradientColors, style: TextStyle(color: g.ink2, fontSize: 13.5, fontWeight: FontWeight.w700)),
         Row(children: [
           for (final (index, hue) in brandHues.indexed) Expanded(child: _Swatch(hue: hue, name: names[index])),
         ]),
@@ -209,17 +346,19 @@ class BrandColorPicker extends StatelessWidget {
 }
 
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.hue, required this.name});
+  const _Swatch({required this.hue, required this.name, this.solid = false});
 
+  /// One flat colour, not the two-colour fill.
+  final bool solid;
   final double hue;
   final String name;
 
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final selected = appearance.hue == hue;
-    final colors = GlassTokens.from(brightness: g.brightness, hue: hue);
-    return Pressable(radius: 24, label: name, selected: selected, onTap: () => appearance.hue = hue,
+    final selected = appearance.hue == hue && appearance.solid == solid;
+    final colors = GlassTokens.from(brightness: g.brightness, hue: hue, solid: solid);
+    return Pressable(radius: 24, label: name, selected: selected, onTap: () => appearance.pick(hue, solid: solid),
       child: ExcludeSemantics(child: SizedBox(height: 48, child: Center(child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: selected ? 36 : 30, height: selected ? 36 : 30,

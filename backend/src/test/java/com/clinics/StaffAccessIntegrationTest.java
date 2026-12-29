@@ -133,10 +133,10 @@ class StaffAccessIntegrationTest {
 
     /** Records of one clinic for one request, and the person making it. */
     private record Fixture(Caller caller, String patient, String appointment, String attachment, String entry,
-                           String member, String form, String prescription) {
+                           String member, String form, String prescription, String expense) {
         /** The same records, with a spare staff member the staff operations of the matrix may change. */
         Fixture withMember(String spare) {
-            return new Fixture(caller, patient, appointment, attachment, entry, spare, form, prescription);
+            return new Fixture(caller, patient, appointment, attachment, entry, spare, form, prescription, expense);
         }
     }
 
@@ -156,6 +156,10 @@ class StaffAccessIntegrationTest {
         return Map.of("lines", List.of(Map.of("medicine", "Amoxicillin 500 mg", "frequency", "كل ٨ ساعات")));
     }
 
+    private static Map<String, Object> expense() {
+        return Map.of("amount", "7", "currency", "USD", "category", "إيجار");
+    }
+
     private interface Request {
         RequestBuilder build(Fixture fixture) throws Exception;
     }
@@ -171,7 +175,7 @@ class StaffAccessIntegrationTest {
         for (String table : List.of("ledger_entries", "appointments", "audit_events", "patient_attachments",
                 "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
                 "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
-                "accounts", "login_throttle")) {
+                "accounts", "login_throttle", "legal_acceptances", "legal_documents")) {
             jdbc.update("DELETE FROM " + table);
         }
         when(model.available()).thenReturn(true);
@@ -202,7 +206,17 @@ class StaffAccessIntegrationTest {
                 .param("identifier", f.caller().identifier()).param("password", f.caller().password())));
         matrix.put("POST /api/auth/logout", new Operation(204, EVERYONE,
                 f -> post("/api/auth/logout").session(login(f.caller())).with(csrf())));
+        // Remembering a device and coming back on it (D106): no cookie is sent here, so nobody comes back.
+        matrix.put("POST /api/auth/remember", new Operation(204, EVERYONE,
+                f -> write(post("/api/auth/remember"), f, Map.of("idleMinutes", 15))));
+        matrix.put("DELETE /api/auth/remember", new Operation(204, EVERYONE,
+                f -> delete("/api/auth/remember").session(f.caller().session()).with(csrf())));
+        matrix.put("POST /api/auth/resume", new Operation(401, EVERYONE, f -> post("/api/auth/resume").with(csrf())));
         matrix.put("GET /api/auth/me", new Operation(200, EVERYONE, f -> get("/api/auth/me").session(f.caller().session())));
+        // Everyone's own display name, sent as it already is so the rest of the matrix sees the same people. The clinic's
+        // name, which only the clinic's doctor changes, is in OwnProfileIntegrationTest.
+        matrix.put("PATCH /api/auth/me", new Operation(200, EVERYONE, f -> write(patch("/api/auth/me"), f,
+                Map.of("name", f.caller().kind().equals(DOCTOR) ? DOCTOR_NAME : "سكرتيرة تجريبية"))));
         // The new password is the same text, so the later requests of the matrix can still sign in. The caller's own
         // session survives the change; only the account's other sessions end. A doctor's is a PIN like a secretary's (D61).
         matrix.put("POST /api/auth/password", new Operation(204, EVERYONE, f -> write(post("/api/auth/password"), f,
@@ -218,6 +232,13 @@ class StaffAccessIntegrationTest {
         matrix.put("POST /api/auth/license/activate", new Operation(200, DOCTOR_ONLY, f -> write(post("/api/auth/license/activate"), f,
                 Map.of("code", f.caller().kind().equals(DOCTOR) ? activationCode(f.patient()) : "AAAA-BBBB-CCCC"))));
         matrix.put("GET /api/health", new Operation(200, EVERYONE, f -> get("/api/health")));
+        // The terms and the privacy policy (D103): everyone reads and accepts for their own account. Nothing is published
+        // here, so there is no current version to accept and the answer is the refusal of a stale one, for everybody alike.
+        matrix.put("GET /api/app/legal", new Operation(200, EVERYONE, f -> get("/api/app/legal").session(f.caller().session())));
+        matrix.put("GET /api/legal/pending", new Operation(200, EVERYONE,
+                f -> get("/api/legal/pending").session(f.caller().session())));
+        matrix.put("POST /api/legal/acceptances", new Operation(409, EVERYONE,
+                f -> write(post("/api/legal/acceptances"), f, Map.of("terms", 1))));
         matrix.put("GET /api/audit", new Operation(200, DOCTOR_ONLY, f -> get("/api/audit").session(f.caller().session())));
 
         matrix.put("GET /api/patients", new Operation(200, EVERYONE, f -> get("/api/patients").session(f.caller().session())));
@@ -232,6 +253,28 @@ class StaffAccessIntegrationTest {
         matrix.put("PUT /api/patients/{id}/medical-history", new Operation(200, DOCTOR_ONLY,
                 f -> write(put("/api/patients/" + f.patient() + "/medical-history"), f,
                         Map.of("conditions", List.of("DIABETES"), "version", 0))));
+
+        matrix.put("GET /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/procedures").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/procedures"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/diseases").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/diseases"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/allergies").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/allergies"), f, Map.of("name", "بند"))));
+        // The patient form's lists go with PATIENTS_WRITE, which the secretary's preset has.
+        matrix.put("GET /api/clinic-lists/areas", new Operation(200, EVERYONE,
+                f -> get("/api/clinic-lists/areas").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/areas", new Operation(200, EVERYONE,
+                f -> write(post("/api/clinic-lists/areas"), f, Map.of("name", "بند"))));
+        matrix.put("GET /api/clinic-lists/occupations", new Operation(200, EVERYONE,
+                f -> get("/api/clinic-lists/occupations").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/occupations", new Operation(200, EVERYONE,
+                f -> write(post("/api/clinic-lists/occupations"), f, Map.of("name", "بند"))));
 
         matrix.put("GET /api/appointments", new Operation(200, EVERYONE,
                 f -> get("/api/appointments").param("date", day).session(f.caller().session())));
@@ -319,6 +362,37 @@ class StaffAccessIntegrationTest {
                         Map.of("reason", "خطأ"))));
         matrix.put("GET /api/patients/{id}/balance", new Operation(200, WITH_FINANCE,
                 f -> get("/api/patients/" + f.patient() + "/balance").session(f.caller().session())));
+        // Handing money back is the doctor's alone: FINANCE_REFUND is in no template (D95).
+        matrix.put("POST /api/patients/{id}/refunds", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/patients/" + f.patient() + "/refunds"), f,
+                        Map.of("amount", "5", "currency", "USD", "reason", "إرجاع"))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("GET /api/finance/balances", new Operation(200, WITH_FINANCE,
+                f -> get("/api/finance/balances").session(f.caller().session())));
+        matrix.put("GET /api/finance/payments", new Operation(200, WITH_FINANCE,
+                f -> get("/api/finance/payments").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        // What the clinic spends is the doctor's until granted: its keys are in no template, and the finance keys do not
+        // open it (D107).
+        matrix.put("GET /api/expenses", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        matrix.put("GET /api/expenses/summary", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses/summary").param("from", today().toString()).param("to", today().toString())
+                        .session(f.caller().session())));
+        matrix.put("POST /api/expenses", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/expenses"), f, expense()).header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("POST /api/expenses/{id}/correction", new Operation(201, DOCTOR_ONLY,
+                f -> write(post("/api/expenses/" + f.expense() + "/correction"), f, expense())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("POST /api/expenses/{id}/cancel", new Operation(200, DOCTOR_ONLY,
+                f -> post("/api/expenses/" + f.expense() + "/cancel").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/expenses/categories").session(f.caller().session())));
+        matrix.put("POST /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/expenses/categories"), f, Map.of("name", "ضيافة"))));
+        matrix.put("DELETE /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/expenses/categories").param("name", "ضيافة").session(f.caller().session()).with(csrf())));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));
@@ -815,7 +889,7 @@ class StaffAccessIntegrationTest {
             if (round == 2) grant(mine, Permission.FINANCE_READ, Permission.FINANCE_WRITE);
             Caller caller = round == 0 ? mine.doctor() : round == 1 ? mine.secretary() : mine.secretary().as(SECRETARY_WITH_FINANCE);
             Actor actor = actor(caller);
-            Fixture own = new Fixture(caller, null, null, null, null, null, null, null);
+            Fixture own = new Fixture(caller, null, null, null, null, null, null, null, null);
             for (Foreign attempt : attempts) {
                 // With the permission the record is simply not there; without it the answer is 403 either way.
                 int expected = actor.permissions().containsAll(attempt.needs()) ? 404 : 403;
@@ -1149,7 +1223,7 @@ class StaffAccessIntegrationTest {
         }
         problem(400, "WEAK_PASSWORD", write(post("/api/staff"), doctor, Map.of("name", "ن", "phone", "0933123456",
                 "pin", "33123456")));
-        for (String phone : List.of("0112345678", "+966512345678", "12345", "abc")) {
+        for (String phone : List.of("0112345678", "+966112345678", "12345", "abc")) {
             problem(400, "INVALID_PHONE", write(post("/api/staff"), doctor, newStaff("phone", "phone", phone)));
         }
         problem(400, "VALIDATION_FAILED", write(post("/api/staff"), doctor, newStaff("long", "pin", "x".repeat(73))));
@@ -1326,7 +1400,8 @@ class StaffAccessIntegrationTest {
         expect(201, write(post("/api/patients/" + patient + "/prescriptions"), doctor, prescriptionBody())
                 .header("Idempotency-Key", prescription));
         return new Fixture(caller, patient, appointment, attachment, pay(doctor, patient, "10", "USD"), null, form,
-                prescription);
+                prescription, body(expect(201, write(post("/api/expenses"), doctor, expense())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))).path("id").asString());
     }
 
     private String patient(Caller caller, String name, String phone) throws Exception {

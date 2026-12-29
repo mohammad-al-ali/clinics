@@ -142,8 +142,9 @@ class PillButton extends StatelessWidget {
             : floating(g, radius: height / 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (icon != null) ...[Icon(icon, size: 22, color: ink), const SizedBox(width: 10)],
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: ink, fontSize: height >= 60 ? 19 : 17, fontWeight: FontWeight.w700))),
+          // A long label wraps to a second, smaller line rather than being cut.
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1,
+              style: TextStyle(color: ink, fontSize: height >= 60 ? 19 : 17, fontWeight: FontWeight.w700)))),
         ]),
       ),
     ));

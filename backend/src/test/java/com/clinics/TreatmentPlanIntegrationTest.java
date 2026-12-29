@@ -496,6 +496,76 @@ class TreatmentPlanIntegrationTest {
 
     // ---- helpers ----
 
+    @Test
+    void theSessionsOfAnItemAreCountedFromItsVisitsAndTheNextShareSpreadsWhatIsLeft() throws Exception {
+        Clinic clinic = clinic();
+        Clinic other = clinic();
+        String patient = patient(clinic);
+        String neighbour = patient(clinic);
+        String id = UUID.randomUUID().toString();
+
+        // 100 USD over two sessions: each session's share is 50. A new item takes one visit unless told otherwise.
+        JsonNode saved = save(clinic.doctor, patient, id, item("حشوة", "ACCEPTED", 0, 0, "tooth", "36",
+                "estimate", estimate("100", "USD"), "plannedVisits", 2), 200);
+        assertThat(saved.path("plannedVisits").asInt()).isEqualTo(2);
+        assertThat(saved.path("visitsDone").asInt()).isZero();
+        assertThat(saved.path("charged").path("amount").asString()).isEqualTo("0.00");
+        assertThat(saved.path("nextShare").path("amount").asString()).isEqualTo("50.00");
+        String single = create(clinic, patient, item("خلع", "PROPOSED", 1, 0));
+        assertThat(itemOf(read(get(plan(patient)).session(clinic.doctor), 200), single).path("plannedVisits").asInt())
+                .isEqualTo(1);
+        save(clinic.doctor, patient, UUID.randomUUID().toString(), item("حشوة", "PROPOSED", 2, 0, "plannedVisits", 0), 400);
+        save(clinic.doctor, patient, UUID.randomUUID().toString(), item("حشوة", "PROPOSED", 2, 0, "plannedVisits", 51), 400);
+
+        // A session is a visit that names the item; an item of another patient or clinic is refused.
+        session(clinic.doctor, patient, id, "30", 201);
+        session(clinic.doctor, neighbour, id, "30", 404);
+        session(other.doctor, patient(other), id, "30", 404);
+        session(clinic.doctor, patient, UUID.randomUUID().toString(), "30", 404);
+        JsonNode first = itemOf(read(get(plan(patient)).session(clinic.doctor), 200), id);
+        assertThat(first.path("visitsDone").asInt()).isEqualTo(1);
+        assertThat(first.path("charged").path("amount").asString()).isEqualTo("30.00");
+        assertThat(first.path("nextShare").path("amount").asString()).isEqualTo("70.00");
+
+        // One more session is needed: the rest is spread over the two that are left, and the estimate stays.
+        JsonNode longer = save(clinic.doctor, patient, id, item("حشوة", "IN_PROGRESS", 0, 1, "tooth", "36",
+                "estimate", estimate("100", "USD"), "plannedVisits", 3), 200);
+        assertThat(longer.path("nextShare").path("amount").asString()).isEqualTo("35.00");
+        // A request that leaves the number out keeps it.
+        JsonNode kept = save(clinic.doctor, patient, id, item("حشوة", "IN_PROGRESS", 0, 2, "tooth", "36",
+                "estimate", estimate("100", "USD")), 200);
+        assertThat(kept.path("plannedVisits").asInt()).isEqualTo(3);
+
+        // Past the planned sessions the share is all that is left; nothing is suggested once the estimate is covered.
+        session(clinic.doctor, patient, id, "35", 201);
+        session(clinic.doctor, patient, id, null, 201);
+        JsonNode late = itemOf(read(get(plan(patient)).session(clinic.doctor), 200), id);
+        assertThat(late.path("visitsDone").asInt()).isEqualTo(3);
+        assertThat(late.path("nextShare").path("amount").asString()).isEqualTo("35.00");
+        session(clinic.doctor, patient, id, "35", 201);
+        JsonNode covered = itemOf(read(get(plan(patient)).session(clinic.doctor), 200), id);
+        assertThat(covered.path("charged").path("amount").asString()).isEqualTo("100.00");
+        assertThat(covered.has("nextShare")).isFalse();
+
+        // The amounts are money: a reader without FINANCE_READ gets the counts and neither amount.
+        JsonNode hidden = itemOf(read(get(plan(patient)).session(member(clinic, PermissionTemplate.NURSE)), 200), id);
+        assertThat(hidden.path("visitsDone").asInt()).isEqualTo(4);
+        assertThat(hidden.has("charged")).isFalse();
+        assertThat(hidden.has("nextShare")).isFalse();
+        assertThat(hidden.has("estimate")).isFalse();
+    }
+
+    /** Records a visit as a session of the plan item, with a fee in USD when one is given. */
+    private void session(MockHttpSession doctor, String patient, String item, String fee, int expected) throws Exception {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("occurredAt", "2026-01-10T10:00:00+03:00");
+        body.put("notes", "مراجعة");
+        body.put("planItemId", item);
+        if (fee != null) body.put("fee", estimate(fee, "USD"));
+        read(post("/api/patients/" + patient + "/visits").session(doctor).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)), expected);
+    }
+
     private static String plan(String patient) {
         return "/api/patients/" + patient + "/treatment-plan";
     }

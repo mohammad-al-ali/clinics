@@ -64,6 +64,8 @@ class ClosedRegistrationIntegrationTest {
             assertThat(result.getResponse().getContentType()).contains("application/problem+json");
             assertThat(json.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("code").asString())
                     .isEqualTo("REGISTRATION_CLOSED");
+            assertThat(json.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                    .path("supportWhatsapp").asString()).startsWith("+");
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accounts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM clinics", Long.class)).isZero();

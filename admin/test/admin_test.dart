@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:clinics_admin/api.dart';
 import 'package:clinics_admin/device_keys.dart';
+import 'package:clinics_admin/legal_drafts.dart';
 import 'package:clinics_admin/main.dart';
 import 'package:clinics_admin/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,12 @@ class _Server {
     {'id': 'p1', 'name': 'شهري', 'durationDays': 30, 'price': 25, 'currency': 'USD', 'active': true},
   ];
   Map<String, Object?> settings = {'trialDays': 14, 'supportWhatsapp': '+963935200536'};
+
+  /// The current version of each legal document, as `GET /admin/api/legal` answers it.
+  final legal = <String, Map<String, Object?>?>{'terms': null, 'privacy': null};
+
+  /// Publishing a legal document then needs the second factor proven just before.
+  bool legalNeedsCode = false;
 
   // The doctors' app builds. 9 clinics, 2 of which never reported a build; every change would reach 5 of them.
   final releases = <Map<String, Object?>>[
@@ -253,6 +260,20 @@ class _Server {
       case ('PUT', '/admin/api/settings'):
         settings = body;
         return _json(settings);
+      case ('GET', '/admin/api/legal'):
+        return _json(legal);
+      case ('PUT', '/admin/api/legal/terms') || ('PUT', '/admin/api/legal/privacy'):
+        final kind = request.url.pathSegments.last;
+        final text = (body['body'] as String? ?? '').trim();
+        if (text.isEmpty || text.length > 60000) return _problem(400, 'VALIDATION_FAILED');
+        if (legal[kind]?['body'] == text) return _problem(409, 'DATA_CONFLICT');
+        if (legalNeedsCode) {
+          if (!steppedUp) return _problem(401, 'STEP_UP_REQUIRED');
+          steppedUp = false;
+        }
+        legal[kind] = {'version': (legal[kind]?['version'] as int? ?? 0) + 1, 'publishedAt': '2026-12-27T09:00:00Z',
+          'body': text};
+        return _json(legal[kind]);
       case ('POST', '/admin/api/auth/logout'):
         return http.Response('', 204);
     }
@@ -329,6 +350,20 @@ Future<void> _confirmWithCode(WidgetTester tester, String code) async {
   await tester.tap(find.byKey(const ValueKey('confirm-go')));
   await tester.pumpAndSettle();
 }
+
+Future<void> _openLegal(WidgetTester tester) async {
+  await tester.tap(find.text('المزيد').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('open-legal')));
+  await tester.pumpAndSettle();
+}
+
+String _typed(WidgetTester tester, String key) => tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+
+bool _enabled(WidgetTester tester, String key) => tester.widget<FilledButton>(find.byKey(ValueKey(key))).onPressed != null;
+
+Iterable<http.Request> _legalWrites(_Server server) =>
+    server.requests.where((request) => request.method == 'PUT' && request.url.path.startsWith('/admin/api/legal/'));
 
 /// The clinic's status tag; the licence history below it names statuses too.
 Finder _status(String label) => find.widgetWithText(GlassTag, label);
@@ -677,6 +712,138 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('save-settings')));
     await tester.pumpAndSettle();
     expect(server.settings['trialDays'], 30);
+  });
+
+  testWidgets('a legal document never published starts from its draft, marked as one; a published one shows its text', (tester) async {
+    final server = _Server();
+    server.legal['privacy'] = {'version': 3, 'publishedAt': '2026-12-20T10:00:00Z', 'body': 'نص الخصوصية المنشور.'};
+    await _signIn(tester, server);
+    await _openLegal(tester);
+
+    expect(find.text('لم تُنشر بعد'), findsOneWidget);
+    expect(find.byKey(const ValueKey('legal-terms-draft-note')), findsOneWidget);
+    expect(_typed(tester, 'legal-terms-body'), termsDraft.trim());
+    expect(_enabled(tester, 'publish-terms'), isTrue);
+
+    await tester.tap(find.text('سياسة الخصوصية'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('النسخة 3، نُشرت في'), findsOneWidget);
+    expect(find.text('لم تُنشر بعد'), findsNothing);
+    expect(find.byKey(const ValueKey('legal-privacy-draft-note')), findsNothing);
+    expect(_typed(tester, 'legal-privacy-body'), 'نص الخصوصية المنشور.');
+    expect(_enabled(tester, 'publish-privacy'), isFalse, reason: 'the published text is not a new version');
+    expect(_legalWrites(server), isEmpty);
+  });
+
+  testWidgets('publishing says every user will be asked to accept, sends the text, and shows the new version', (tester) async {
+    final server = _Server();
+    await _signIn(tester, server);
+    await _openLegal(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), '   ');
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, 'publish-terms'), isFalse, reason: 'an empty text is not published');
+
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), '  شروط تجريبية.\n');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('publish-terms')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('سيُطلب من كل مستخدم أن يوافق على النسخة الجديدة'), findsOneWidget);
+    expect(_legalWrites(server), isEmpty, reason: 'nothing is sent before the owner confirms');
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+
+    expect(server.sent('PUT', '/admin/api/legal/terms'), {'body': 'شروط تجريبية.'});
+    expect(find.text('نُشرت النسخة 1.'), findsOneWidget);
+    expect(find.textContaining('النسخة 1، نُشرت في'), findsOneWidget);
+    expect(find.byKey(const ValueKey('legal-terms-draft-note')), findsNothing);
+    expect(_enabled(tester, 'publish-terms'), isFalse, reason: 'what is shown is now the published text');
+    expect(_legalWrites(server), hasLength(1));
+    expect(server.legal['privacy'], isNull, reason: 'the other document is untouched');
+
+    // The same text with spaces around it is still the published text; a real change is version 2.
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), ' شروط تجريبية. ');
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, 'publish-terms'), isFalse);
+    await _clearMessages(tester);
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), 'شروط تجريبية معدّلة.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('publish-terms')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+    expect(find.text('نُشرت النسخة 2.'), findsOneWidget);
+    expect(server.legal['terms']!['body'], 'شروط تجريبية معدّلة.');
+  });
+
+  testWidgets('a text the server already holds as the current version is answered in words, and that version is shown', (tester) async {
+    final server = _Server();
+    server.legal['terms'] = {'version': 1, 'publishedAt': '2026-12-20T10:00:00Z', 'body': 'نص أول.'};
+    await _signIn(tester, server);
+    await _openLegal(tester);
+    expect(_typed(tester, 'legal-terms-body'), 'نص أول.');
+
+    // Published from another device after this page was loaded.
+    server.legal['terms'] = {'version': 2, 'publishedAt': '2026-12-26T10:00:00Z', 'body': 'نص ثانٍ.'};
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), 'نص ثانٍ.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('publish-terms')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('لم يتغيّر النص.'), findsOneWidget);
+    expect(find.textContaining('النسخة 2، نُشرت في'), findsOneWidget);
+    expect(server.legal['terms']!['version'], 2);
+    expect(_enabled(tester, 'publish-terms'), isFalse);
+  });
+
+  testWidgets('when the server guards publishing, a fresh authenticator code is asked for and proven first', (tester) async {
+    final server = _Server()..legalNeedsCode = true;
+    await _signIn(tester, server);
+    await _openLegal(tester);
+    await tester.tap(find.text('سياسة الخصوصية'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('legal-privacy-body')), 'سياسة تجريبية.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('publish-privacy')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-go')));
+    await tester.pumpAndSettle();
+    expect(server.legal['privacy'], isNull);
+    expect(find.byKey(const ValueKey('confirm-code')), findsOneWidget);
+
+    await _confirmWithCode(tester, '123456');
+    final paths = [for (final request in server.requests) request.url.path];
+    expect(paths.lastIndexOf('/admin/api/auth/step-up'), lessThan(paths.lastIndexOf('/admin/api/legal/privacy')));
+    expect(server.legal['privacy']!['body'], 'سياسة تجريبية.');
+    expect(find.text('نُشرت النسخة 1.'), findsOneWidget);
+    expect(server.legal['terms'], isNull);
+  });
+
+  testWidgets('leaving the legal page with unpublished edits asks first', (tester) async {
+    final server = _Server();
+    server.legal['terms'] = {'version': 1, 'publishedAt': '2026-12-20T10:00:00Z', 'body': 'نص أول.'};
+    await _signIn(tester, server);
+    await _openLegal(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    await tester.enterText(find.byKey(const ValueKey('legal-terms-body')), 'نص لم يُنشر.');
+    await tester.pumpAndSettle();
+
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('الخروج دون نشر؟'), findsOneWidget);
+    await tester.tap(find.text('تراجع'));
+    await tester.pumpAndSettle();
+    expect(_typed(tester, 'legal-terms-body'), 'نص لم يُنشر.');
+
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('legal-leave')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('legal-terms-body')), findsNothing);
+    expect(find.byKey(const ValueKey('open-legal')), findsOneWidget);
+    expect(_legalWrites(server), isEmpty);
   });
 
   testWidgets('a session the server ended returns to sign-in and says why', (tester) async {

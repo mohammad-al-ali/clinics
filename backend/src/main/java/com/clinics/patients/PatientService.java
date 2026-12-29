@@ -49,19 +49,19 @@ public class PatientService implements PatientLookup {
     }
 
     /**
-     * The full patient form (D24): name, phone, sex, and birth date are required. An age entered
+     * The full patient form (D24): name and sex are required (D98); phone and birth date may be left out. An age entered
      * instead of a date is sent as an estimated birth date.
      */
-    public record PatientInput(@NotBlank @Size(max=160) String name, @NotBlank @Size(max=40) String phone,
-                               @NotNull Sex sex, @NotNull LocalDate birthDate, Boolean birthDateEstimated,
+    public record PatientInput(@NotBlank @Size(max=160) String name, @Size(max=40) String phone,
+                               @NotNull Sex sex, LocalDate birthDate, Boolean birthDateEstimated,
                                @Size(max=120) String address, @Size(max=80) String occupation,
                                ReferralSource referralSource, @Size(max=1000) String notes) {}
 
     /** A name, and a phone when it is known (D73), for booking a new patient quickly; the record stays incomplete. */
     public record NewPatient(@NotBlank @Size(max=160) String name, @Size(max=40) String phone) {}
 
-    public record Update(@NotBlank @Size(max=160) String name, @NotBlank @Size(max=40) String phone,
-                         @NotNull Sex sex, @NotNull LocalDate birthDate, Boolean birthDateEstimated,
+    public record Update(@NotBlank @Size(max=160) String name, @Size(max=40) String phone,
+                         @NotNull Sex sex, LocalDate birthDate, Boolean birthDateEstimated,
                          @Size(max=120) String address, @Size(max=80) String occupation,
                          ReferralSource referralSource, @Size(max=1000) String notes,
                          @NotNull @Min(0) Long version) {
@@ -131,8 +131,8 @@ public class PatientService implements PatientLookup {
                             :notes, :hash, :now)
                     """)
                     .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
-                    .param("phone", input.phone().strip()).param("sex", input.sex().name())
-                    .param("birth", input.birthDate()).param("estimated", Boolean.TRUE.equals(input.birthDateEstimated()))
+                    .param("phone", optional(input.phone())).param("sex", input.sex().name())
+                    .param("birth", input.birthDate()).param("estimated", input.birthDate() != null && Boolean.TRUE.equals(input.birthDateEstimated()))
                     .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
                     .param("referral", input.referralSource() == null ? null : input.referralSource().name())
                     .param("notes", optional(input.notes())).param("hash", hash)
@@ -228,9 +228,9 @@ public class PatientService implements PatientLookup {
                     referral_source = :referral, notes = :notes, version = version + 1
                 WHERE clinic_id = :clinic AND id = :id AND version = :version
                 """)
-                .param("name", input.name().strip()).param("phone", input.phone().strip())
+                .param("name", input.name().strip()).param("phone", optional(input.phone()))
                 .param("sex", input.sex().name()).param("birth", input.birthDate())
-                .param("estimated", Boolean.TRUE.equals(input.birthDateEstimated()))
+                .param("estimated", input.birthDate() != null && Boolean.TRUE.equals(input.birthDateEstimated()))
                 .param("address", optional(input.address())).param("occupation", optional(input.occupation()))
                 .param("referral", input.referralSource() == null ? null : input.referralSource().name())
                 .param("notes", optional(input.notes()))
@@ -262,8 +262,9 @@ public class PatientService implements PatientLookup {
         return new Page(visible(actor, items), page, size, total);
     }
 
-    /** A birth date from 1900 up to the clinic's today. */
+    /** A birth date, when there is one, from 1900 up to the clinic's today. */
     private static void checkBirthDate(Actor actor, LocalDate birthDate) {
+        if (birthDate == null) return;
         if (birthDate.isBefore(EARLIEST_BIRTH)
                 || birthDate.isAfter(LocalDate.now(ZoneId.of(actor.clinic().timezone())))) {
             throw ApiException.invalid("Enter a birth date between 1900 and today.");

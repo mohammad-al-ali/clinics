@@ -65,6 +65,41 @@ void main() {
     ]);
   });
 
+  test('the terms a doctor agreed to go with the registration, and unreadable pending terms read as none (D103)',
+      () async {
+    final bodies = <Object?>[];
+    final api = ClinicApi(origin: origin, client: MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/auth/csrf': return response({'token': 't', 'headerName': 'X-CSRF-TOKEN'});
+        case '/api/auth/register':
+          bodies.add(jsonDecode(request.body));
+          return response({}, 201);
+        case '/api/app/legal':
+          return response({'terms': {'version': 4, 'publishedAt': '2026-12-27T10:00:00Z', 'body': 'نص'}, 'privacy': null});
+        // A server from before the documents, a proxy's page, or a blocked clinic.
+        case '/api/legal/pending': return http.Response('<html>', 404);
+        case '/api/legal/acceptances':
+          bodies.add(jsonDecode(request.body));
+          return http.Response('', 204);
+        default: return response({'code': 'NOT_FOUND'}, 404);
+      }
+    }));
+    addTearDown(api.close);
+    final found = await api.legal();
+    expect(found.terms?.version, 4);
+    expect(found.privacy, isNull);
+    expect(found.all.single.body, 'نص');
+    expect((await api.pendingLegal()).isEmpty, isTrue);
+    await api.register('0944000100', '40719358', 'عيادة', 'Asia/Damascus', name: 'سامر',
+        acceptedTerms: found.terms?.version, acceptedPrivacy: found.privacy?.version);
+    await api.acceptLegal(found);
+    expect(bodies, [
+      {'phone': '0944000100', 'password': '40719358', 'clinicName': 'عيادة', 'timezone': 'Asia/Damascus',
+        'name': 'سامر', 'acceptedTerms': 4},
+      {'terms': 4},
+    ]);
+  });
+
   test('the signed-in account has its own name, and its photo is read once and replaced', () async {
     final requests = <String>[];
     final api = ClinicApi(origin: origin, client: MockClient((request) async {

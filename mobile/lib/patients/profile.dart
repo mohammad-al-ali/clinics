@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,13 +24,15 @@ import '../visits.dart';
 import 'diagnosis.dart';
 import 'medical.dart';
 import 'patient_form.dart';
+import 'plan.dart';
 import 'prescriptions.dart';
 import 'tooth_chart.dart';
+import '../notices.dart';
 
 /// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
 /// the clinic's country code; numbers with + or 00 keep theirs.
 String? whatsAppLink(String phone, String? countryCode) {
-  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
+  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit parsing
       .replaceAll(RegExp(r'[^0-9+]'), '');
   final String number;
   if (digits.startsWith('+')) {
@@ -128,7 +131,7 @@ class _PatientPageState extends State<PatientPage> {
   Future<void> launch(String url) async {
     final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.cannotOpenApp)));
     }
   }
 
@@ -214,20 +217,29 @@ class _PatientPageState extends State<PatientPage> {
           if (store.can('PATIENTS_WRITE')) HeaderButton(icon: Icons.edit_rounded, tooltip: strings.editPatient,
               onTap: () => edit(current)),
         ]),
-        const SizedBox(height: 14),
-        ExcludeSemantics(child: Container(width: 72, height: 72, alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: g.onBrand.withValues(alpha: 0.22),
-              border: Border.all(color: g.onBrand.withValues(alpha: 0.9), width: 3)),
-          child: Text(initialsOf(current.name), maxLines: 1, textScaler: TextScaler.noScaling,
-              style: TextStyle(color: g.onBrand, fontSize: 24, fontWeight: FontWeight.w700, height: 1.2)))),
         const SizedBox(height: 10),
-        Text(current.name, textAlign: TextAlign.center,
-            style: TextStyle(color: g.onBrand, fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
-        if (summary.isNotEmpty) Text(summary, textAlign: TextAlign.center,
-            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 15, height: 1.4)),
-        Text(current.phone.isEmpty ? strings.noPhone : current.phone, textAlign: TextAlign.center,
-            textDirection: current.phone.isEmpty ? null : TextDirection.ltr,
-            style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 15, height: 1.4)),
+        // One compact row, so the record's content starts high on a phone.
+        Row(children: [
+          ExcludeSemantics(child: Container(width: 52, height: 52, alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: g.onBrand.withValues(alpha: 0.22),
+                border: Border.all(color: g.onBrand.withValues(alpha: 0.9), width: 2)),
+            child: Text(initialsOf(current.name), maxLines: 1, textScaler: TextScaler.noScaling,
+                style: TextStyle(color: g.onBrand, fontSize: 18, fontWeight: FontWeight.w700, height: 1.2)))),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(current.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: g.onBrand, fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: g.onBrand.withValues(alpha: 0.9), fontSize: 14.5, height: 1.4),
+              child: Wrap(children: [
+                if (summary.isNotEmpty) Text(summary),
+                if (summary.isNotEmpty) const Text(' · '),
+                // Isolated left to right, so the digits keep their order inside the Arabic line.
+                Text(current.phone.isEmpty ? strings.noPhone : '\u2066${current.phone}\u2069'),
+              ]),
+            ),
+          ])),
+        ]),
       ]),
       overlap: quick.isEmpty ? null : Container(
         decoration: floating(g), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -255,8 +267,8 @@ class _PatientPageState extends State<PatientPage> {
             avatar: Icon(Icons.error_outline_rounded, color: g.warn, size: 18),
             backgroundColor: g.warnSoft,
             side: BorderSide(color: g.warn.withValues(alpha: 0.35)),
-            label: Text(current.phone.isEmpty ? 'ملف ناقص: أكمِل الهاتف والجنس وتاريخ الميلاد'
-                : 'ملف ناقص: أكمِل الجنس وتاريخ الميلاد'),
+            label: Text(current.phone.isEmpty ? context.strings.patientIncompleteWithPhone
+                : context.strings.patientIncomplete, softWrap: true, maxLines: 2),
             onPressed: () => edit(current),
           )),
           const SizedBox(height: 12),
@@ -272,6 +284,10 @@ class _PatientPageState extends State<PatientPage> {
         ],
         ...switch (part) {
           _Part.overview => [
+            if (store.can('VISITS_READ')) ...[
+              PlanCard(store: store, patient: current),
+              const SizedBox(height: 12),
+            ],
             KeyedSubtree(key: medicalKey, child: MedicalCard(store: store, patient: current, history: history)),
             const SizedBox(height: 12),
             KeyedSubtree(key: appointmentsKey, child: PatientAppointments(appointments: appointments, store: store,
@@ -367,8 +383,11 @@ class _BalanceCard extends StatelessWidget {
   });
 }
 
+/// The least width a part's label needs at its full size.
+const _tabWidth = 88.0;
+
 /// The parts of the record as one row of choices; the chosen one is filled.
-class _PartTabs extends StatelessWidget {
+class _PartTabs extends StatefulWidget {
   const _PartTabs({required this.parts, required this.current, required this.onSelect});
 
   final List<(_Part, String)> parts;
@@ -376,23 +395,89 @@ class _PartTabs extends StatelessWidget {
   final ValueChanged<_Part> onSelect;
 
   @override
+  State<_PartTabs> createState() => _PartTabsState();
+}
+
+class _PartTabsState extends State<_PartTabs> {
+  final scroll = ScrollController();
+
+  /// The width of one part in the scrolling row, set by the last layout.
+  double width = _tabWidth;
+
+  @override
+  void initState() {
+    super.initState();
+    // The page drops this row when it scrolls far away and builds it again: the chosen part is brought back.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _center(animate: false));
+  }
+
+  @override
+  void didUpdateWidget(_PartTabs old) {
+    super.didUpdateWidget(old);
+    if (old.current != widget.current) WidgetsBinding.instance.addPostFrameCallback((_) => _center());
+  }
+
+  @override
+  void dispose() { scroll.dispose(); super.dispose(); }
+
+  /// Slides the row so the chosen part sits in the middle, which shows its neighbours on both sides. Only this
+  /// row moves: the page keeps its place.
+  void _center({bool animate = true}) {
+    if (!mounted || !scroll.hasClients) return;
+    final index = widget.parts.indexWhere((entry) => entry.$1 == widget.current);
+    if (index < 0) return;
+    final position = scroll.position;
+    final target = (index * width + width / 2 - position.viewportDimension / 2)
+        .clamp(0.0, position.maxScrollExtent);
+    if (!animate) return scroll.jumpTo(target);
+    scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    // Six parts share one row, so each gets less side padding; the labels shrink to fit, as they did with five.
-    final side = parts.length > 5 ? 2.0 : 4.0;
+    final parts = widget.parts;
+    // Every label keeps one readable size. On a wide screen the parts share the row. On a phone the row scrolls
+    // under the finger, and each part is sized so the last one in view shows only half: that half says there
+    // are more.
     return Container(
       decoration: floating(g, radius: 24), padding: const EdgeInsets.all(5),
-      child: Row(children: [
-        for (final (part, label) in parts) Expanded(child: Pressable(
-          radius: 19, selected: part == current, onTap: () => onSelect(part),
-          child: Container(
-            height: 44, alignment: Alignment.center, padding: EdgeInsets.symmetric(horizontal: side),
-            decoration: BoxDecoration(color: part == current ? g.brand : null, borderRadius: BorderRadius.circular(19)),
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
-                color: part == current ? g.onBrand : g.ink2, fontSize: 15, fontWeight: FontWeight.w700))),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(builder: (context, box) {
+        // On a tablet or a computer the parts narrow a little to be all in view: a mouse wheel cannot reach a
+        // part cut off at the side.
+        final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
+        final fits = parts.length * (wide ? _tabWidth - 12 : _tabWidth) <= box.maxWidth;
+        final inView = (box.maxWidth / _tabWidth).floor().clamp(2, parts.length) + 0.5;
+        width = fits ? box.maxWidth / parts.length : box.maxWidth / inView;
+        final row = Row(children: [
+          for (final (part, label) in parts) Pressable(
+            radius: 19, selected: part == widget.current, onTap: () => widget.onSelect(part),
+            child: Container(
+              width: width, height: 44, alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: part == widget.current ? g.brand : null,
+                  borderRadius: BorderRadius.circular(19)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(
+                  color: part == widget.current ? g.onBrand : g.ink2, fontSize: 15,
+                  fontWeight: FontWeight.w700))),
+            ),
           ),
-        )),
-      ]),
+        ]);
+        // Nothing scrolls when every part fits.
+        if (fits) return row;
+        // A mouse drags the row too, as a finger does: the web app is also used at phone width.
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false,
+              dragDevices: PointerDeviceKind.values.toSet()),
+          child: SingleChildScrollView(
+            controller: scroll,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: row,
+          ),
+        );
+      }),
     );
   }
 }
@@ -404,23 +489,24 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final strings = context.strings;
     final birth = patient.birthDate;
     final rows = <(IconData, String, String)>[
-      if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? 'تاريخ الميلاد (تقريبي)' : 'تاريخ الميلاد',
+      if (birth != null) (Icons.cake_outlined, patient.birthDateEstimated ? strings.patientBirthDateApprox : strings.birthDateLabel,
           longDate(birth)),
-      if (patient.address != null) (Icons.place_outlined, 'المدينة أو المنطقة', patient.address!),
-      if (patient.occupation != null) (Icons.work_outline, 'المهنة', patient.occupation!),
-      if (patient.referralSource != null) (Icons.campaign_outlined, 'كيف عرف العيادة', patient.referralSource!.label),
-      if (patient.notes != null) (Icons.notes_outlined, 'ملاحظات', patient.notes!),
+      if (patient.address != null) (Icons.place_outlined, strings.patientAddress, patient.address!),
+      if (patient.occupation != null) (Icons.work_outline, strings.occupationLabel, patient.occupation!),
+      if (patient.referralSource != null) (Icons.campaign_outlined, strings.patientFieldReferral, patient.referralSource!.label),
+      if (patient.notes != null) (Icons.notes_outlined, strings.notesLabel, patient.notes!),
     ];
     return Container(decoration: floating(g), padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('البيانات', style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+        Semantics(header: true, child: Text(strings.patientDetailsTitle, style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
         if (rows.isEmpty) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text('لا توجد بيانات إضافية بعد.', style: TextStyle(color: g.ink2)),
+          child: Text(strings.patientNoDetails, style: TextStyle(color: g.ink2)),
         ),
         for (final (icon, label, value) in rows) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),

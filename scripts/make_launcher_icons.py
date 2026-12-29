@@ -1,13 +1,14 @@
 """Writes the Android launcher icon and splash resources of both apps.
 
-Original artwork: a white tooth on the brand colour. Run it again after changing a colour or the shape:
+Original artwork (D102): a tooth cut open to show its three layers. The white outer layer is the enamel
+(«مينا», the app's name), inside it the dentin, and at the heart the pulp. Run it again after changing a
+colour or the shape:
 
     python scripts/make_launcher_icons.py
 
 Needs Python 3 and Pillow (only for the legacy PNGs, Android 7.x). Nothing is downloaded.
-The colours follow packages/glass_ui (tokens.dart): brand = oklch(0.52, 0.20, hue) and the dark
-background = oklch(0.165, 0.03, hue). The doctors' app uses the default brand hue 266 (royal blue);
-the admin app uses hue 190 (teal) so the two icons differ on a phone's home screen.
+The doctors' app sits on deep green and the admin app on deep blue, so the two icons differ on a phone's
+home screen. The dark splash background = oklch(0.165, 0.03, hue) with each app's glass_ui brand hue (tokens.dart).
 """
 import math
 import pathlib
@@ -16,8 +17,9 @@ from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# The tooth on the 108 x 108 adaptive-icon canvas. The launcher masks everything outside the middle 72
-# units, and the safe zone is the middle 66, so the tooth (about 41 x 44 units) sits well inside it.
+# The tooth's outline on the 108 x 108 adaptive-icon canvas, before a layer scales it. The launcher masks
+# everything outside the middle 72 units, and the safe zone is the middle 66; the enamel, the largest layer
+# (about 48 x 51 units), sits inside it.
 TOOTH_COMMANDS = [
     ("M", (54, 38)),
     ("C", (50, 33.5), (43, 32), (38.5, 35.5)),
@@ -35,17 +37,36 @@ TOOTH_COMMANDS = [
     ("Z",),
 ]
 
+# Each tooth-shaped layer is the outline scaled about (54, 54) and moved to its centre: (scale x, scale y, centre y).
+ENAMEL = (1.15, 1.15, 54.0)
+DENTIN = (0.72, 0.62, 49.6)
+# The pulp is an ellipse: (centre x, centre y, radius x, radius y).
+PULP = (54.0, 45.6, 7.9, 5.25)
+PULP_COLOUR = "#D85A30"
 
-def path_data():
+
+def layer(shape):
+    sx, sy, cy = shape
+    return [(c[0],) + tuple((round(54 + (x - 54) * sx, 2), round(cy + (y - 54) * sy, 2)) for x, y in c[1:])
+            for c in TOOTH_COMMANDS]
+
+
+def path_data(commands):
     out = []
-    for command in TOOTH_COMMANDS:
+    for command in commands:
         out.append(command[0] + " ".join(f"{x:g},{y:g}" for x, y in command[1:]))
     return " ".join(out)
 
 
-def tooth_polygon(steps=24):
+def pulp_path():
+    cx, cy, rx, ry = PULP
+    return (f"M{cx - rx:g},{cy:g} A{rx:g},{ry:g} 0 1,0 {cx + rx:g},{cy:g} "
+            f"A{rx:g},{ry:g} 0 1,0 {cx - rx:g},{cy:g} Z")
+
+
+def polygon(commands, steps=24):
     points, current = [], (0.0, 0.0)
-    for command in TOOTH_COMMANDS:
+    for command in commands:
         if command[0] == "M":
             current = command[1]
             points.append(current)
@@ -94,17 +115,25 @@ def hex_of(rgb):
     return "#%02X%02X%02X" % rgb
 
 
-def legacy_png(size, background, round_shape):
+def rgb_of(colour):
+    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def legacy_png(size, background, dentin, round_shape):
     """The pre-Android-8 icon: the middle 72 of the 108 units, scaled to [size] pixels."""
-    scale, work = 4, size * 4
+    work = size * 4
     image = Image.new("RGBA", (work, work), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     if round_shape:
-        draw.ellipse([0, 0, work - 1, work - 1], fill=background + (255,))
+        draw.ellipse([0, 0, work - 1, work - 1], fill=rgb_of(background) + (255,))
     else:
-        draw.rounded_rectangle([0, 0, work - 1, work - 1], radius=int(work * 0.2), fill=background + (255,))
+        draw.rounded_rectangle([0, 0, work - 1, work - 1], radius=int(work * 0.2), fill=rgb_of(background) + (255,))
     unit = work / 72
-    draw.polygon([((x - 18) * unit, (y - 18) * unit) for x, y in tooth_polygon()], fill=(255, 255, 255, 255))
+    draw.polygon([((x - 18) * unit, (y - 18) * unit) for x, y in polygon(layer(ENAMEL))], fill=(255, 255, 255, 255))
+    draw.polygon([((x - 18) * unit, (y - 18) * unit) for x, y in polygon(layer(DENTIN))], fill=rgb_of(dentin) + (255,))
+    cx, cy, rx, ry = PULP
+    draw.ellipse([(cx - rx - 18) * unit, (cy - ry - 18) * unit, (cx + rx - 18) * unit, (cy + ry - 18) * unit],
+                 fill=rgb_of(PULP_COLOUR) + (255,))
     return image.resize((size, size), Image.LANCZOS)
 
 
@@ -113,18 +142,38 @@ def write(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-FOREGROUND = """<?xml version="1.0" encoding="utf-8"?>
-<!-- The tooth of the launcher icon and the splash screen (scripts/make_launcher_icons.py). -->
+VECTOR = """<?xml version="1.0" encoding="utf-8"?>
+<!-- The layered tooth of the launcher icon and the splash screen (scripts/make_launcher_icons.py). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="%(fill)s"
-        android:pathData="%(path)s" />
-</vector>
+%(paths)s</vector>
 """
+
+PATH = """    <path
+        android:fillColor="%(fill)s"%(type)s
+        android:pathData="%(path)s" />
+"""
+
+
+def foreground(dentin):
+    return VECTOR % {"paths": "".join([
+        PATH % {"fill": "#FFFFFFFF", "type": "", "path": path_data(layer(ENAMEL))},
+        PATH % {"fill": "#FF" + dentin[1:], "type": "", "path": path_data(layer(DENTIN))},
+        PATH % {"fill": "#FF" + PULP_COLOUR[1:], "type": "", "path": pulp_path()},
+    ])}
+
+
+def monochrome():
+    """One colour only: the enamel is a ring (the dentin is cut out of it) around the pulp."""
+    return VECTOR % {"paths": "".join([
+        PATH % {"fill": "#FF000000", "type": '\n        android:fillType="evenOdd"',
+                "path": path_data(layer(ENAMEL)) + " " + path_data(layer(DENTIN))},
+        PATH % {"fill": "#FF000000", "type": "", "path": pulp_path()},
+    ])}
+
 
 ADAPTIVE = """<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -140,7 +189,7 @@ COLORS = """<?xml version="1.0" encoding="utf-8"?>
 </resources>
 """
 
-# The splash screen has a dark variant; the launcher icon keeps its brand colour in both modes.
+# The splash screen has a dark variant; the launcher icon keeps its colour in both modes.
 SPLASH = """<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">%(color)s</color>
@@ -149,7 +198,7 @@ SPLASH = """<?xml version="1.0" encoding="utf-8"?>
 
 # Before Android 12 the window background of the launch theme is the splash screen.
 LAUNCH_BACKGROUND = """<?xml version="1.0" encoding="utf-8"?>
-<!-- The splash screen before Android 12: the brand colour and the tooth. Removed when Flutter draws its first frame. -->
+<!-- The splash screen before Android 12: the icon's colour and the tooth. Removed when Flutter draws its first frame. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
     <item
@@ -192,16 +241,15 @@ STYLES_NIGHT = STYLES_LIGHT.replace("Theme.Light.NoTitleBar", "Theme.Black.NoTit
 SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
 
-def build(app, hue, write_styles):
+def build(app, background, dentin, hue, write_styles):
     res = ROOT / app / "android" / "app" / "src" / "main" / "res"
-    light = oklch(0.52, 0.20, hue)
     dark = oklch(0.165, 0.03, hue)
-    write(res / "drawable" / "ic_launcher_foreground.xml", FOREGROUND % {"fill": "#FFFFFFFF", "path": path_data()})
-    write(res / "drawable" / "ic_launcher_monochrome.xml", FOREGROUND % {"fill": "#FF000000", "path": path_data()})
+    write(res / "drawable" / "ic_launcher_foreground.xml", foreground(dentin))
+    write(res / "drawable" / "ic_launcher_monochrome.xml", monochrome())
     write(res / "mipmap-anydpi-v26" / "ic_launcher.xml", ADAPTIVE)
     write(res / "mipmap-anydpi-v26" / "ic_launcher_round.xml", ADAPTIVE)
-    write(res / "values" / "ic_launcher_background.xml", COLORS % {"light": hex_of(light)})
-    write(res / "values" / "splash_background.xml", SPLASH % {"color": hex_of(light)})
+    write(res / "values" / "ic_launcher_background.xml", COLORS % {"light": background})
+    write(res / "values" / "splash_background.xml", SPLASH % {"color": background})
     write(res / "values-night" / "splash_background.xml", SPLASH % {"color": hex_of(dark)})
     write(res / "drawable" / "launch_background.xml", LAUNCH_BACKGROUND)
     # drawable-v21 held a second copy of the template splash in the admin app; the one above now serves every version.
@@ -216,11 +264,12 @@ def build(app, hue, write_styles):
         write(res / "values-night" / "styles.xml", STYLES_NIGHT)
     for density, size in SIZES.items():
         (res / f"mipmap-{density}").mkdir(parents=True, exist_ok=True)
-        legacy_png(size, light, False).save(res / f"mipmap-{density}" / "ic_launcher.png", optimize=True)
-        legacy_png(size, light, True).save(res / f"mipmap-{density}" / "ic_launcher_round.png", optimize=True)
-    print(app, "brand", hex_of(light), "dark", hex_of(dark))
+        legacy_png(size, background, dentin, False).save(res / f"mipmap-{density}" / "ic_launcher.png", optimize=True)
+        legacy_png(size, background, dentin, True).save(res / f"mipmap-{density}" / "ic_launcher_round.png",
+                                                        optimize=True)
+    print(app, "background", background, "dark", hex_of(dark))
 
 
 if __name__ == "__main__":
-    build("mobile", 266.0, True)
-    build("admin", 190.0, False)
+    build("mobile", "#085041", "#5DCAA5", 266.0, True)
+    build("admin", "#0C447C", "#85B7EB", 190.0, False)

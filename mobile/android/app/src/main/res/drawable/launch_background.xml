@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The splash screen before Android 12: the brand colour and the tooth. Removed when Flutter draws its first frame. -->
+<!-- The splash screen before Android 12: the icon's colour and the tooth. Removed when Flutter draws its first frame. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
     <item

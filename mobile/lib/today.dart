@@ -99,6 +99,7 @@ class _TodayPageState extends State<TodayPage> {
     final shell = this.shell;
     if (shell != null) {
       shell.go(ShellTab.patients);
+      patientSearchFocus.value++;
       return;
     }
     await open<void>(context, PatientSearch(store: widget.store));
@@ -113,8 +114,8 @@ class _TodayPageState extends State<TodayPage> {
       return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
     }
     if (snapshot.hasError) return Column(children: [
-      Text(snapshot.error is ApiFailure ? snapshot.error.toString() : 'تعذّر تحميل المواعيد.'),
-      TextButton(onPressed: () => setState(load), child: const Text('إعادة المحاولة')),
+      Text(snapshot.error is ApiFailure ? snapshot.error.toString() : context.strings.loadFailed),
+      TextButton(onPressed: () => setState(load), child: Text(context.strings.retry)),
     ]);
     final rows = snapshot.data!;
     final g = context.glass;
@@ -124,7 +125,7 @@ class _TodayPageState extends State<TodayPage> {
       child: Column(children: [
         Icon(Icons.event_available_rounded, color: IconTint.sky.color, size: 40),
         const SizedBox(height: 10),
-        Text('لا توجد مواعيد في هذا اليوم.', textAlign: TextAlign.center,
+        Text(context.strings.todayNoneThisDay, textAlign: TextAlign.center,
             style: TextStyle(color: g.ink2, fontSize: 16)),
       ]),
     );
@@ -134,7 +135,7 @@ class _TodayPageState extends State<TodayPage> {
       DayCounters(arrivals: rows, selected: filter, onSelected: (status) => setState(() => filter = status)),
       if (shown.isEmpty) Padding(
         padding: const EdgeInsets.only(top: 28),
-        child: Text('لا توجد مواعيد بهذه الحالة.', textAlign: TextAlign.center,
+        child: Text(context.strings.todayNoneWithStatus, textAlign: TextAlign.center,
             style: TextStyle(color: g.ink3, fontSize: 16)),
       ),
       if (shown.isNotEmpty) const SizedBox(height: 8),
@@ -160,7 +161,7 @@ class _TodayPageState extends State<TodayPage> {
         Row(children: [
           Expanded(child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 6),
-            child: Text('قائمة المواعيد', style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text(strings.todayListTitle, style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700)),
           )),
           if (widget.store.can('APPOINTMENTS_WRITE')) SizedBox(width: window == WindowClass.compact ? 158 : 190,
               child: PillButton(strings.newAppointment, icon: Icons.add_rounded, filled: true, height: 46,
@@ -186,7 +187,7 @@ class _TodayPageState extends State<TodayPage> {
         child: Scaffold(body: HeaderPage(
           header: HeaderBar(
             leading: const AccountButton(),
-            title: 'مواعيد العيادة',
+            title: strings.todayClinicTitle,
             subtitle: widget.store.me.clinicName,
             actions: [HeaderButton(icon: Icons.search_rounded, tooltip: strings.searchPatient, onTap: openSearch)],
           ),
@@ -237,7 +238,7 @@ class WeekStrip extends StatelessWidget {
     return Column(children: [
       Row(children: [
         // Chevrons mirror with the text direction, so «previous» uses chevron_left in RTL too.
-        IconButton(tooltip: 'الأسبوع السابق', color: g.ink2,
+        IconButton(tooltip: context.strings.todayPreviousWeek, color: g.ink2,
           icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onDay(shifted(-7))),
         Expanded(child: TextButton.icon(
           onPressed: onPickDay,
@@ -246,7 +247,7 @@ class WeekStrip extends StatelessWidget {
           label: Text(fullDate(day), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         )),
-        IconButton(tooltip: 'الأسبوع التالي', color: g.ink2,
+        IconButton(tooltip: context.strings.todayNextWeek, color: g.ink2,
           icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onDay(shifted(7))),
       ]),
       Row(children: [
@@ -309,13 +310,14 @@ class DayCounters extends StatelessWidget {
   Widget build(BuildContext context) {
     int count(ArrivalStatus status) => arrivals.where((arrival) => arrival.status == status).length;
     final cancelled = count(ArrivalStatus.cancelled);
+    final strings = context.strings;
     final counters = <(ArrivalStatus?, String, int, IconData, IconTint)>[
-      (null, 'الكل', arrivals.length, Icons.event_note_rounded, IconTint.sky),
-      (ArrivalStatus.booked, 'بالانتظار', count(ArrivalStatus.booked), Icons.schedule_rounded, IconTint.amber),
-      (ArrivalStatus.arrived, 'وصلوا', count(ArrivalStatus.arrived), Icons.how_to_reg_rounded, IconTint.teal),
-      (ArrivalStatus.noShow, 'لم يحضروا', count(ArrivalStatus.noShow), Icons.person_off_rounded, IconTint.coral),
+      (null, strings.statAll, arrivals.length, Icons.event_note_rounded, IconTint.sky),
+      (ArrivalStatus.booked, strings.waiting, count(ArrivalStatus.booked), Icons.schedule_rounded, IconTint.amber),
+      (ArrivalStatus.arrived, strings.arrivedCount, count(ArrivalStatus.arrived), Icons.how_to_reg_rounded, IconTint.teal),
+      (ArrivalStatus.noShow, strings.statNoShow, count(ArrivalStatus.noShow), Icons.person_off_rounded, IconTint.coral),
       if (cancelled > 0 || selected == ArrivalStatus.cancelled)
-        (ArrivalStatus.cancelled, 'ملغاة', cancelled, Icons.event_busy_rounded, IconTint.slate),
+        (ArrivalStatus.cancelled, strings.statCancelled, cancelled, Icons.event_busy_rounded, IconTint.slate),
     ];
     // Equal widths give equal heights, so the tiles line up without measuring.
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -431,7 +433,7 @@ class ArrivalCard extends StatelessWidget {
                           elevation: 0, padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0)),
                       onPressed: () => act(ArrivalAction.arrived),
                       icon: const Icon(Icons.how_to_reg_rounded, size: 20),
-                      label: const Text('وصل'),
+                      label: Text(context.strings.apptActionArrived),
                     ),
                   ),
                   if (actions.isNotEmpty) ArrivalMenu(actions: actions, onSelected: act!)
@@ -449,7 +451,7 @@ class ArrivalCard extends StatelessWidget {
                 ),
                 if (arrival.statusNote != null) Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text('سبب الإلغاء: ${arrival.statusNote}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                  child: Text(context.strings.rxCancelReason(arrival.statusNote!), maxLines: 2, overflow: TextOverflow.ellipsis,
                       style: muted),
                 ),
               ]),

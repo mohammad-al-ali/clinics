@@ -1,6 +1,6 @@
 {
   "@@locale": "ar",
-  "appName": "إدارة دفتر العيادة",
+  "appName": "إدارة مينا",
   "loading": "جارٍ التحميل",
   "failed": "تعذّر التحميل.",
   "retry": "إعادة المحاولة",
@@ -445,6 +445,59 @@
   "clinicCreated": "أُنشئت العيادة. أرسل للطبيب رقم هاتفه ورمز الدخول.",
   "whatsappDoctor": "مراسلة الطبيب على واتساب",
   "cannotOpenWhatsapp": "تعذّر فتح واتساب على هذا الجهاز.",
+  "legal": "الشروط والخصوصية",
+  "legalHint": "شروط الاستخدام وسياسة الخصوصية التي يوافق عليها المستخدمون",
+  "legalTerms": "شروط الاستخدام",
+  "legalPrivacy": "سياسة الخصوصية",
+  "legalVersionLine": "النسخة {version}، نُشرت في {date}",
+  "@legalVersionLine": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "legalNeverPublished": "لم تُنشر بعد",
+  "legalDraftNote": "هذه مسودة غير منشورة ولا يراها أحد بعد. املأ ما بين القوسين [ ] قبل النشر، واعرض النص على محامٍ ليراجعه.",
+  "legalBody": "نص الوثيقة",
+  "legalCount": "{count} / {limit}",
+  "@legalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "legalTooLong": "النص أطول من الحد المسموح.",
+  "legalPublish": "نشر نسخة جديدة",
+  "legalPublishQuestion": "نشر نسخة جديدة من «{name}»؟",
+  "@legalPublishQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "legalPublishEffect": "سيُطلب من كل مستخدم أن يوافق على النسخة الجديدة عند دخوله القادم إلى التطبيق. النسخة المنشورة لا تُعدَّل ولا تُحذف، وأي تصحيح بعدها نسخة جديدة.",
+  "legalPublished": "نُشرت النسخة {version}.",
+  "@legalPublished": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "legalUnchanged": "لم يتغيّر النص.",
+  "legalLeaveQuestion": "الخروج دون نشر؟",
+  "legalLeaveHint": "في النص تعديلات لم تُنشر، وستضيع إن خرجت الآن.",
+  "legalLeave": "خروج",
+  "auditLegalPublished": "نشر نسخة من الشروط أو الخصوصية",
   "administrators": "المديرون",
   "administratorsHint": "إضافة مدير وتعطيله",
   "adminsAbout": "لكل مدير الصلاحيات نفسها. يُعطَّل المدير ولا يُحذف، فيبقى اسمه في السجل.",
@@ -456,55 +509,19 @@
   "adminNotEnrolled": "لم يكمل إعداد المصادقة",
   "thisIsYou": "أنت",
   "trustedPhonesCount": "الهواتف الموثوقة: {count}",
-  "@trustedPhonesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@trustedPhonesCount": {"placeholders":{"count":{"type":"int"}}},
   "addedOnLine": "أُضيف في {date}",
-  "@addedOnLine": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@addedOnLine": {"placeholders":{"date":{"type":"String"}}},
   "disableAdmin": "تعطيل",
   "enableAdmin": "إعادة التفعيل",
   "disableAdminQuestion": "تعطيل {name}؟",
-  "@disableAdminQuestion": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@disableAdminQuestion": {"placeholders":{"name":{"type":"String"}}},
   "disableAdminEffect": "لن يستطيع {name} الدخول، وتنتهي كل جلساته ويُلغى ما وثق به من هواتف. لا يُحذف حسابه ويبقى اسمه في السجل، ويمكنك إعادة تفعيله لاحقًا.",
-  "@disableAdminEffect": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@disableAdminEffect": {"placeholders":{"name":{"type":"String"}}},
   "enableAdminQuestion": "إعادة تفعيل {name}؟",
-  "@enableAdminQuestion": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@enableAdminQuestion": {"placeholders":{"name":{"type":"String"}}},
   "enableAdminEffect": "سيستطيع {name} الدخول من جديد بكلمة المرور والرمز. هواتفه الموثوقة السابقة تبقى ملغاة، وعليه تفعيل البصمة من جديد.",
-  "@enableAdminEffect": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@enableAdminEffect": {"placeholders":{"name":{"type":"String"}}},
   "adminDisabledDone": "عُطّل المدير.",
   "adminEnabledDone": "أُعيد تفعيل المدير.",
   "newAdminAbout": "اكتب اسم مستخدم للمدير الجديد. يولّد الخادم كلمة مرور مؤقتة تظهر لك مرة واحدة، ويغيّرها المدير الجديد عند أول دخول ثم يربط تطبيق المصادقة.",
@@ -512,22 +529,10 @@
   "adminNameInvalid": "اسم المستخدم من 3 إلى 40 خانة: أحرف إنكليزية صغيرة وأرقام ونقاط وشرطات.",
   "adminNameTaken": "اسم المستخدم هذا مستعمل. اختر اسمًا آخر.",
   "addAdminEffect": "سيُضاف المدير {name} بالصلاحيات نفسها التي لديك، وتظهر لك كلمة مرور مؤقتة مرة واحدة فقط.",
-  "@addAdminEffect": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@addAdminEffect": {"placeholders":{"name":{"type":"String"}}},
   "tempPasswordTitle": "كلمة المرور المؤقتة",
   "tempPasswordHint": "تمّت إضافة {name}. سلّم له هذه الكلمة مباشرة وبسرّية. يغيّرها عند أول دخول، ثم يربط تطبيق المصادقة ويحفظ رموز الاسترجاع.",
-  "@tempPasswordHint": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@tempPasswordHint": {"placeholders":{"name":{"type":"String"}}},
   "tempPasswordWarning": "تظهر هذه الكلمة الآن مرة واحدة فقط ولا يمكن عرضها لاحقًا. لا تتركها في رسالة عامة أو لقطة شاشة.",
   "tempPasswordHanded": "سلّمتها، تم",
   "trustedDevices": "الأجهزة الموثوقة",
@@ -536,37 +541,19 @@
   "noTrustedDevices": "لا هواتف موثوقة بعد.",
   "thisPhoneTag": "هذا الهاتف",
   "deviceLastUsed": "آخر استعمال: {date}",
-  "@deviceLastUsed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@deviceLastUsed": {"placeholders":{"date":{"type":"String"}}},
   "deviceNeverUsed": "لم يُستعمل بعد",
   "deviceIdle": "انتهت الثقة: لم يُستعمل منذ 90 يومًا. ألغِ الثقة به لإزالته من القائمة.",
   "revokeDevice": "إلغاء الثقة",
   "revokeDeviceQuestion": "إلغاء الثقة بهذا الهاتف؟",
   "revokeDeviceHint": "لن يستطيع {label} الدخول بالبصمة بعد الآن. يمكن تفعيلها عليه من جديد لاحقًا.",
-  "@revokeDeviceHint": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
+  "@revokeDeviceHint": {"placeholders":{"label":{"type":"String"}}},
   "deviceRevoked": "أُلغيت الثقة بالهاتف.",
   "fingerprintSwitch": "الدخول بالبصمة على هذا الهاتف",
   "fingerprintSwitchHint": "يدخل هذا الهاتف ويؤكد الإجراءات الحساسة بالبصمة.",
   "fingerprintUnavailable": "هذا الهاتف لا يوفّر البصمة لهذا التطبيق، فالدخول بكلمة المرور والرمز.",
   "phoneTakenByOther": "هذا الهاتف موثوق لمدير آخر ({name}) ولا يحمل أكثر من حساب.",
-  "@phoneTakenByOther": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@phoneTakenByOther": {"placeholders":{"name":{"type":"String"}}},
   "accountEndsTrustedPhones": "تغيير كلمة المرور أو تجديد الرموز يُلغي الثقة بكل الهواتف الموثوقة.",
   "offerTitle": "تفعيل البصمة على هذا الهاتف؟",
   "offerBody": "تدخل بعدها بالبصمة وحدها دون كلمة مرور ولا رمز، وتؤكد بها الإجراءات الحساسة. يُنشأ مفتاح داخل الهاتف لا يخرج منه، ويتوقف إن أضفت بصمة جديدة إلى الهاتف. يمكنك إلغاؤها في أي وقت من «الأجهزة الموثوقة».",

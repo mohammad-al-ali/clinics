@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'diagnosis_form.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// The tab «التشخيص» of the patient record (C2): the patient's diagnosis forms, newest first, and the way to start a
 /// new one for accounts that may write visits. A prototype for the owner's review (D59) on demo data.
@@ -77,7 +78,7 @@ class _DiagnosisCardState extends State<DiagnosisCard> {
 
   Future<void> startNew() async {
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     var found = templates;
     if (!found.any((template) => template.latest)) {
       try {

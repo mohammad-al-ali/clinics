@@ -12,55 +12,64 @@ import 'package:uuid/uuid.dart';
 import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
+import 'legal.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'expenses.dart';
 import 'prescriptions.dart';
 import 'update_policy.dart';
+import 'l10n/app_strings.dart';
 
 /// The doctor-facing message for a server error code, or null for a code without its own.
 /// The demo store uses the same messages.
 String? apiMessage(String code) => switch (code) {
-  'INVALID_CREDENTIALS' => 'رقم الهاتف أو رمز الدخول غير صحيح.',
-  'WEAK_PASSWORD' => 'اختر رمزًا من ثمانية أرقام، غير متكررة ولا متتابعة، وليس من رقم هاتفك.',
-  'INVALID_CURRENT_PASSWORD' => 'الرمز الحالي غير صحيح.',
-  'INVALID_PHONE' => 'أدخل رقم موبايل سوري، مثل 0944000000.',
-  'PHONE_TAKEN' => 'هذا الرقم مسجّل لحساب آخر.',
-  'TOO_MANY_ATTEMPTS' => 'محاولات كثيرة. انتظر ربع ساعة ثم حاول.',
-  'INVALID_ACTIVATION_CODE' => 'رمز التنشيط غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزًا جديدًا.',
-  'LICENSE_READ_ONLY' => 'التطبيق للقراءة فقط حتى يُنشَّط. لم يُحفظ التغيير.',
-  'LICENSE_BLOCKED' => 'تطبيقك بحاجة للتنشيط. تواصل مع فريق الدعم.',
-  'REGISTRATION_CLOSED' => 'إنشاء الحسابات مغلق. تواصل مع مزوّد الخدمة.',
-  'STALE_VERSION' => 'تغيّرت البيانات. أعد فتح السجل قبل التعديل.',
-  'FORM_COMPLETED' => 'هذا النموذج مكتمل ولا يقبل مسودة جديدة. أعد تحميله.',
-  'DATA_CONFLICT' => 'تعارضت البيانات مع سجل موجود. راجعها وحاول مجددًا.',
-  'VALIDATION_FAILED' => 'راجع الحقول المطلوبة وصيغتها.',
-  'IDEMPOTENCY_CONFLICT' => 'تغيّر طلب الحجز. راجع البيانات قبل المحاولة مجددًا.',
-  'ATTACHMENT_TOO_LARGE' => 'حجم الملف أكبر من 5 ميغابايت.',
-  'PHOTO_TOO_LARGE' => 'الصورة أكبر من ميغابايت واحد.',
-  'UNSUPPORTED_PHOTO_TYPE' => 'اختر صورة من نوع JPEG أو PNG أو WebP.',
-  'ALREADY_REVERSED' => 'سبق عكس هذا القيد.',
-  'INVALID_STATUS_TRANSITION' => 'تغيّرت حالة الموعد أو لم يحن يومه بعد. راجع القائمة وحاول مجددًا.',
-  'ASSISTANT_UNAVAILABLE' => 'المساعد غير متاح الآن. أكمل يدويًا.',
-  'ASSISTANT_TIMEOUT' => 'تأخر المساعد في الرد. حاول مجددًا أو أكمل يدويًا.',
-  'ASSISTANT_PROVIDER_ERROR' => 'لم يستطع المساعد تجهيز الطلب. حاول مجددًا أو أكمل يدويًا.',
-  'ASSISTANT_RATE_LIMITED' => 'طلبات كثيرة للمساعد. انتظر دقيقة ثم حاول.',
-  'AUDIO_TOO_LARGE' => 'التسجيل أطول من المسموح. اختصر الطلب في أقل من ١٥ ثانية.',
-  'UNSUPPORTED_AUDIO' => 'تعذّر قراءة التسجيل. حاول مجددًا.',
-  'PERMISSION_NOT_GRANTABLE' => 'إدارة الموظفين لطبيب العيادة وحده، ولا تُمنح لغيره.',
-  'UNKNOWN_PERMISSION' => 'إحدى الصلاحيات غير معروفة. حدّث التطبيق وحاول مجددًا.',
-  'UNKNOWN_TEMPLATE' => 'هذا القالب غير معروف. حدّث التطبيق وحاول مجددًا.',
-  'CLINIC_DOCTOR_PROTECTED' => 'حساب طبيب العيادة لا يُعدَّل من شاشة الموظفين.',
-  'UPGRADE_REQUIRED' => 'يلزم تحديث التطبيق لمتابعة العمل.',
-  'MAINTENANCE' => 'الخدمة في صيانة مؤقتة. حاول بعد قليل.',
-  'HTTP_401' => 'انتهت الجلسة. سجّل الدخول مجددًا.',
-  'HTTP_403' => 'تعذّر تأكيد صلاحية الطلب. حاول مجددًا.',
-  'HTTP_404' => 'السجل غير متاح.',
+  'INVALID_CREDENTIALS' => appStrings.apiInvalidCredentials,
+  'WEAK_PASSWORD' => appStrings.apiWeakPassword,
+  'INVALID_CURRENT_PASSWORD' => appStrings.apiInvalidCurrentPassword,
+  'INVALID_PHONE' => appStrings.apiInvalidPhone,
+  'PHONE_TAKEN' => appStrings.apiPhoneTaken,
+  'TOO_MANY_ATTEMPTS' => appStrings.apiTooManyAttempts,
+  'INVALID_ACTIVATION_CODE' => appStrings.apiInvalidActivationCode,
+  'LICENSE_READ_ONLY' => appStrings.apiLicenseReadOnly,
+  'LICENSE_BLOCKED' => appStrings.apiLicenseBlocked,
+  'LEGAL_ACCEPTANCE_REQUIRED' => appStrings.apiLegalAcceptanceRequired,
+  'LEGAL_VERSION_STALE' => appStrings.apiLegalVersionStale,
+  'REGISTRATION_CLOSED' => appStrings.apiRegistrationClosed,
+  'STALE_VERSION' => appStrings.apiStaleVersion,
+  'FORM_COMPLETED' => appStrings.apiFormCompleted,
+  'DATA_CONFLICT' => appStrings.apiDataConflict,
+  'VALIDATION_FAILED' => appStrings.apiValidationFailed,
+  'IDEMPOTENCY_CONFLICT' => appStrings.apiIdempotencyConflict,
+  'ATTACHMENT_TOO_LARGE' => appStrings.apiAttachmentTooLarge,
+  'PHOTO_TOO_LARGE' => appStrings.apiPhotoTooLarge,
+  'UNSUPPORTED_PHOTO_TYPE' => appStrings.apiUnsupportedPhotoType,
+  'ALREADY_CANCELLED' => appStrings.apiAlreadyCancelled,
+  'ALREADY_REVERSED' => appStrings.apiAlreadyReversed,
+  'INVALID_STATUS_TRANSITION' => appStrings.apiInvalidStatusTransition,
+  'ASSISTANT_UNAVAILABLE' => appStrings.apiAssistantUnavailable,
+  'ASSISTANT_TIMEOUT' => appStrings.apiAssistantTimeout,
+  'ASSISTANT_PROVIDER_ERROR' => appStrings.apiAssistantProviderError,
+  'ASSISTANT_RATE_LIMITED' => appStrings.apiAssistantRateLimited,
+  'AUDIO_TOO_LARGE' => appStrings.apiAudioTooLarge,
+  'UNSUPPORTED_AUDIO' => appStrings.apiUnsupportedAudio,
+  'PERMISSION_NOT_GRANTABLE' => appStrings.apiPermissionNotGrantable,
+  'UNKNOWN_PERMISSION' => appStrings.apiUnknownPermission,
+  'UNKNOWN_TEMPLATE' => appStrings.apiUnknownTemplate,
+  'CLINIC_DOCTOR_PROTECTED' => appStrings.apiClinicDoctorProtected,
+  'UPGRADE_REQUIRED' => appStrings.apiUpgradeRequired,
+  'MAINTENANCE' => appStrings.apiMaintenance,
+  'HTTP_401' => appStrings.apiHttp401,
+  'HTTP_403' => appStrings.apiHttp403,
+  'HTTP_404' => appStrings.apiHttp404,
   _ => null,
 };
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.code, this.message, {this.uncertain = false});
+  const ApiFailure(this.code, this.message, {this.uncertain = false, this.supportWhatsapp});
   final String code;
+
+  /// Sent with REGISTRATION_CLOSED only (D101).
+  final String? supportWhatsapp;
   final String message;
   final bool uncertain;
   @override
@@ -115,24 +124,53 @@ class ClinicApi {
       {Duration timeout = const Duration(seconds: 20)}) =>
       _send('POST', path, timeout: timeout, build: (url) => http.MultipartRequest('POST', url)..files.addAll(parts));
 
+  /// Set while this device is remembered (D106): a session that ended is then opened again without the code.
+  bool resumable = false;
+  Future<bool>? _resuming;
+
+  /// One attempt for all the requests that found the session ended together.
+  Future<bool> _resume() => _resuming ??= () async {
+    try {
+      _csrf = null;
+      await request('POST', '/api/auth/resume', anonymous: true);
+      _csrf = null;
+      return true;
+    } on ApiFailure {
+      return false;
+    } finally {
+      _resuming = null;
+    }
+  }();
+
+  /// Keeps this device signed in, to be asked for the code after [idleMinutes] unused.
+  Future<void> remember(int idleMinutes) async {
+    await request('POST', '/api/auth/remember', body: {'idleMinutes': idleMinutes});
+    resumable = true;
+  }
+
+  Future<void> forget() async {
+    resumable = false;
+    await request('DELETE', '/api/auth/remember', anonymous: true);
+  }
+
   Future<dynamic> _send(String method, String path,
       {required http.BaseRequest Function(Uri url) build, bool anonymous = false, bool raw = false,
-      required Duration timeout}) async {
+      required Duration timeout, bool retried = false}) async {
     final generation = _generation;
     final base = origin;
     if (base == null) {
-      throw const ApiFailure('CONFIG', 'لم يُضبط عنوان الخادم في هذه النسخة من التطبيق.');
+      throw ApiFailure('CONFIG', appStrings.apiNoServerAddress);
     }
     try {
       final requestHeaders = <String, String>{'Accept': 'application/json', ...?await identity?.headers()};
       if (method != 'GET') {
         if (_csrf == null) await refreshCsrf();
-        if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+        if (generation != _generation) throw ApiFailure('SESSION_CHANGED', appStrings.apiSessionChanged);
         requestHeaders[_csrfHeader!] = _csrf!;
       }
       final request = build(base.resolve(path))..headers.addAll(requestHeaders);
       final response = await client.send(request).then(http.Response.fromStream).timeout(timeout);
-      if (generation != _generation) throw const ApiFailure('SESSION_CHANGED', 'تغيّرت الجلسة. حاول مجددًا.');
+      if (generation != _generation) throw ApiFailure('SESSION_CHANGED', appStrings.apiSessionChanged);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         if (raw) return response.bodyBytes;
         return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
@@ -155,18 +193,23 @@ class ClinicApi {
       }
       if (code == 'LICENSE_BLOCKED' || code == 'LICENSE_READ_ONLY') onLicense?.call(code);
       if (response.statusCode == 401 && !anonymous) {
+        // Nothing was done for a refused request, so a remembered device may send it again.
+        if (resumable && !retried && await _resume()) {
+          return await _send(method, path, build: build, raw: raw, timeout: timeout, retried: true);
+        }
         _generation++;
         _csrf = null;
         onExpired?.call();
       }
       throw ApiFailure(code, apiMessage(code) ?? apiMessage('HTTP_${response.statusCode}')
-          ?? 'تعذّر تنفيذ الطلب. حاول مجددًا.', uncertain: response.statusCode >= 500);
+          ?? appStrings.apiRequestFailed, uncertain: response.statusCode >= 500,
+          supportWhatsapp: problem?['supportWhatsapp'] is String ? problem!['supportWhatsapp'] as String : null);
     } on TimeoutException {
-      throw const ApiFailure('NETWORK', 'تأخر الرد. قد يكون الحفظ قد تم؛ أعد المحاولة بالبيانات نفسها.', uncertain: true);
+      throw ApiFailure('NETWORK', appStrings.apiNetworkTimeout, uncertain: true);
     } on http.ClientException {
-      throw const ApiFailure('NETWORK', 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.', uncertain: true);
+      throw ApiFailure('NETWORK', appStrings.apiNoConnection, uncertain: true);
     } on FormatException {
-      throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
+      throw ApiFailure('RESPONSE', appStrings.apiUnexpectedResponse, uncertain: true);
     }
   }
 
@@ -191,13 +234,35 @@ class ClinicApi {
 
   /// Registers a clinic's doctor. [identifier] is sent as the email when it holds an `@`, else as the
   /// phone; [pin] is the eight-digit PIN (D61). The doctor's [name] is required (D63).
+  /// [acceptedTerms] and [acceptedPrivacy] are the versions of the documents the doctor agreed to (D103).
   Future<void> register(String identifier, String pin, String clinicName, String timezone,
-      {required String name}) async {
+      {required String name, int? acceptedTerms, int? acceptedPrivacy}) async {
     final id = identifier.trim();
     await request('POST', '/api/auth/register', anonymous: true, body: {
       id.contains('@') ? 'email' : 'phone': id,
       'password': pin, 'clinicName': clinicName.trim(), 'timezone': timezone, 'name': name.trim(),
+      'acceptedTerms': ?acceptedTerms, 'acceptedPrivacy': ?acceptedPrivacy,
     });
+  }
+
+  /// The current terms of use and privacy policy (D103). Public: read before signing in.
+  Future<LegalDocuments> legal() async =>
+      LegalDocuments.parse(await request('GET', '/api/app/legal', anonymous: true));
+
+  /// The documents this account has not accepted in their current version. A failure reads as none: the
+  /// question comes back at the next sign-in rather than locking the person out.
+  Future<LegalDocuments> pendingLegal() async {
+    try {
+      return LegalDocuments.parse(await request('GET', '/api/legal/pending', anonymous: true));
+    } on Exception {
+      return LegalDocuments.none;
+    }
+  }
+
+  /// Records that this account accepts exactly these versions.
+  Future<void> acceptLegal(LegalDocuments documents) async {
+    await request('POST', '/api/legal/acceptances',
+        body: {'terms': ?documents.terms?.version, 'privacy': ?documents.privacy?.version});
   }
 
   /// The clinic's doctor enters the activation code the owner gave him (D81).
@@ -206,6 +271,7 @@ class ClinicApi {
   }
 
   Future<void> logout() async {
+    resumable = false;
     await request('POST', '/api/auth/logout');
     _generation++;
     _csrf = null;
@@ -234,11 +300,23 @@ class ApiClinicStore implements ClinicStore {
   }
 
   final ClinicApi api;
-  final String clinicName;
+  String clinicName;
   final String timezone;
 
+  /// When the clinic's running trial ends, as `/api/auth/me` said at sign-in (D81); null otherwise.
+  DateTime? trialEndsAt;
+
   @override
-  final Account me;
+  Account me;
+
+  @override
+  Future<void> updateAccount({String? name, String? clinicName}) async {
+    final answer = await api.request('PATCH', '/api/auth/me',
+        body: {'name': ?name?.trim(), 'clinicName': ?clinicName?.trim()}) as Map<String, dynamic>;
+    this.clinicName = answer['name'] as String? ?? this.clinicName;
+    me = Account(name: answer['accountName'] as String? ?? name?.trim() ?? me.name, clinicName: this.clinicName,
+        phone: me.phone, jobTitle: me.jobTitle, isClinicDoctor: me.isClinicDoctor);
+  }
   bool _hasPhoto;
 
   @override
@@ -274,7 +352,7 @@ class ApiClinicStore implements ClinicStore {
   DateTime arrival(DateTime day, int hour, int minute) {
     final at = tz.TZDateTime(location, day.year, day.month, day.day, hour, minute);
     if (at.day != day.day || at.hour != hour || at.minute != minute) {
-      throw const ApiFailure('TIME', 'الوقت المحدد غير موجود في توقيت العيادة. اختر وقتًا آخر.');
+      throw ApiFailure('TIME', appStrings.apiTimeMissing);
     }
     // Some timezone transitions repeat the same wall-clock time.
     for (final offset in location.zones.map((zone) => zone.offset).toSet()) {
@@ -284,7 +362,7 @@ class ApiClinicStore implements ClinicStore {
       final wall = local(alternative);
       if (wall.year == day.year && wall.month == day.month && wall.day == day.day &&
           wall.hour == hour && wall.minute == minute) {
-        throw const ApiFailure('TIME', 'هذا الوقت يتكرر بسبب تغيير الساعة. اختر وقتًا آخر.');
+        throw ApiFailure('TIME', appStrings.apiTimeRepeated);
       }
     }
     return at.toUtc();
@@ -392,13 +470,29 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   Future<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
-      String? medications, String? details, required int version}) async =>
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []}) async =>
       MedicalHistory.fromJson(await api.request('PUT', '/api/patients/$patientId/medical-history', body: {
         'conditions': [for (final condition in conditions) condition.wire],
         if (medications != null && medications.trim().isNotEmpty) 'medications': medications.trim(),
         if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        if (otherConditions.isNotEmpty) 'otherConditions': otherConditions,
+        if (allergies.isNotEmpty) 'allergies': allergies,
         'version': version,
       }) as Map);
+
+  @override
+  Future<LegalDocuments> legalDocuments() => api.legal();
+
+  @override
+  Future<List<String>> clinicList(ListKind kind) async =>
+      _names(await api.request('GET', '/api/clinic-lists/${kind.path}'));
+
+  @override
+  Future<List<String>> addToClinicList(ListKind kind, String name) async =>
+      _names(await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}));
+
+  static List<String> _names(Object? answer) => [for (final item in (answer as Map)['items'] as List) item as String];
 
   @override
   Future<ToothChart> toothChart(String patientId) async =>
@@ -414,7 +508,7 @@ class ApiClinicStore implements ClinicStore {
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       'version': version,
     }) as Map, local);
-    if (saved == null) throw const ApiFailure('RESPONSE', 'استجابة الخادم غير متوقعة. أعد المحاولة.', uncertain: true);
+    if (saved == null) throw ApiFailure('RESPONSE', appStrings.apiUnexpectedResponse, uncertain: true);
     return saved;
   }
 
@@ -506,13 +600,24 @@ class ApiClinicStore implements ClinicStore {
 
   @override
   Future<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
-      List<VisitItem> procedures = const [], String? notes, Money? fee}) async =>
+      List<VisitItem> procedures = const [], String? notes, Money? fee, String? planItemId}) async =>
       DentalVisit.fromJson(await api.request('POST', '/api/patients/$patientId/visits', body: {
+        if (planItemId != null) 'planItemId': planItemId,
         'occurredAt': occurredAt.toUtc().toIso8601String(),
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         if (procedures.isNotEmpty) 'procedures': [for (final item in procedures) item.toJson()],
         if (fee != null) 'fee': fee.toJson(),
       }) as Map, local);
+
+  @override
+  Future<List<PlanItem>> treatmentPlan(String patientId) async {
+    final plan = await api.request('GET', '/api/patients/$patientId/treatment-plan') as Map;
+    return [for (final item in plan['items'] as List) PlanItem.fromJson(item as Map)];
+  }
+
+  @override
+  Future<PlanItem> savePlanItem(String patientId, PlanItem item) async => PlanItem.fromJson(
+      await api.request('PUT', '/api/patients/$patientId/treatment-plan/items/${item.id}', body: item.toJson()) as Map);
 
   @override
   Future<Map<Currency, String>> balances(String patientId) async {
@@ -534,12 +639,14 @@ class ApiClinicStore implements ClinicStore {
   /// is dropped once the server answers, or when the session ends.
   final Map<String, String> _entryKeys = {};
 
-  Future<LedgerEntry> _entry(String path, Map<String, Object> body) async {
+  Future<LedgerEntry> _entry(String path, Map<String, Object> body) async =>
+      LedgerEntry.fromJson(await _once(path, body));
+
+  Future<Map> _once(String path, Map<String, Object> body) async {
     final fingerprint = '$path ${jsonEncode(body)}';
     final key = _entryKeys.putIfAbsent(fingerprint, () => const Uuid().v4());
     try {
-      final saved = LedgerEntry.fromJson(await api.request('POST', path, body: body,
-          headers: {'Idempotency-Key': key}) as Map);
+      final saved = await api.request('POST', path, body: body, headers: {'Idempotency-Key': key}) as Map;
       _entryKeys.remove(fingerprint);
       return saved;
     } on ApiFailure catch (error) {
@@ -568,6 +675,73 @@ class ApiClinicStore implements ClinicStore {
         if (date != null) 'date': _day(date),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       });
+
+  @override
+  Future<LedgerEntry> refundPatient(String patientId, {required String amount, required Currency currency,
+      DateTime? date, required String reason}) =>
+      _entry('/api/patients/$patientId/refunds', {
+        'amount': amount, 'currency': currency.wire,
+        if (date != null) 'date': _day(date),
+        'reason': reason.trim(),
+      });
+
+  @override
+  Future<Outstanding> outstanding({bool credit = false}) async {
+    final body = await api.request('GET', '/api/finance/balances?side=${credit ? 'CREDIT' : 'OWES'}&size=100') as Map;
+    return Outstanding(
+      totals: {
+        for (final currency in Currency.values) currency: '0.00',
+        for (final row in body['totals'] as List)
+          if (Currency.parse((row as Map)['currency']) case final currency?) currency: row['amount'] as String,
+      },
+      patients: [for (final row in body['patients'] as List) PatientBalance.fromJson(row as Map)],
+    );
+  }
+
+  @override
+  Future<ExpenseSummary> expenseSummary(DateTime from, DateTime to) async => ExpenseSummary.fromJson(
+      await api.request('GET', '/api/expenses/summary?from=${_day(from)}&to=${_day(to)}') as Map);
+
+  @override
+  Future<List<Expense>> expenses(DateTime from, DateTime to, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/expenses?from=${_day(from)}&to=${_day(to)}'
+        '&page=$page&size=${ClinicStore.listPage}') as List;
+    return [for (final row in rows) Expense.fromJson(row as Map, local)];
+  }
+
+  @override
+  Future<List<ReceivedPayment>> receivedPayments(DateTime from, DateTime to, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/finance/payments?from=${_day(from)}&to=${_day(to)}'
+        '&page=$page&size=${ClinicStore.listPage}') as List;
+    return [for (final row in rows) ReceivedPayment.fromJson(row as Map)];
+  }
+
+  @override
+  Future<Expense> recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects}) async =>
+      Expense.fromJson(await _once(corrects == null ? '/api/expenses' : '/api/expenses/$corrects/correction', {
+        'amount': amount, 'currency': currency.wire, 'category': category, 'date': _day(date),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      }), local);
+
+  @override
+  Future<Expense> cancelExpense(String id) async =>
+      Expense.fromJson(await api.request('POST', '/api/expenses/$id/cancel') as Map, local);
+
+  static List<ExpenseCategory> _categories(Object? answer) =>
+      [for (final row in (answer as Map)['categories'] as List) ExpenseCategory.fromJson(row as Map)];
+
+  @override
+  Future<List<ExpenseCategory>> expenseCategories() async =>
+      _categories(await api.request('GET', '/api/expenses/categories'));
+
+  @override
+  Future<List<ExpenseCategory>> addExpenseCategory(String name) async =>
+      _categories(await api.request('POST', '/api/expenses/categories', body: {'name': name.trim()}));
+
+  @override
+  Future<List<ExpenseCategory>> removeExpenseCategory(String name) async => _categories(
+      await api.request('DELETE', '/api/expenses/categories?name=${Uri.encodeQueryComponent(name)}'));
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>

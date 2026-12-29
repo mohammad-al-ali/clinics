@@ -311,6 +311,7 @@ bool _findingsFine(DiagnosisField field, Object? value) {
 /// real sections and wording. The wording is a draft for the two dentists to review (`reviewed` is false).
 const dentalTemplateId = '8b0f6c3e-5a1d-4e7b-9c24-d1a9e0000001';
 
+// i18n-ignore-start: demo copy of the server's template
 const _dentalDefinition = <String, Object?>{
   'reviewed': false,
   'sections': [
@@ -384,3 +385,4 @@ final dentalTemplate = DiagnosisTemplate.tryParse({
   'id': dentalTemplateId, 'code': 'DENTAL', 'version': 1, 'name': 'التشخيص السني', 'builtIn': true, 'latest': true,
   'definition': _dentalDefinition,
 })!;
+// i18n-ignore-end

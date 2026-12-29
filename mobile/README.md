@@ -11,6 +11,9 @@ selected record. Use fictional data only. There are two build modes, and the def
   it asks for sign-in and never shows fictional data.
 - Demo (opt-in, `--dart-define=CLINICS_DEMO=true`): in-memory fictional records, no sign-in, no API requests,
   resets on reload. It shows a demo notice. Never distribute it as the product.
+- Closed beta (`--dart-define=CLINICS_BETA=true`, set by the Android release workflow, D91): the connected app with
+  a warning against real patient data on sign-in, home, and the new-patient form. The days left in a trial show in
+  any connected build.
 
 The tooth chart (C1) is a tab «الأسنان» of the patient record, for accounts that read visits. It is a prototype
 for the owner's review (D59): in the demo, the first patient (`نور سالم`, phone `000-000-0101`) has nine examined teeth;

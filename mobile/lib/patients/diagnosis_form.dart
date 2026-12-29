@@ -16,6 +16,7 @@ import '../tooth_picker.dart';
 import '../ui.dart';
 import 'diagnosis_suggest.dart';
 import 'tooth_look.dart';
+import '../notices.dart';
 
 /// From this width the sections lie side by side instead of one step at a time.
 const diagnosisWideFrom = 900.0;
@@ -32,8 +33,8 @@ String diagnosisNumberText(num value) => value == value.roundToDouble() ? '${val
 /// A number typed with Western or Arabic-Indic digits and either decimal separator; null when it is not a plain number.
 num? parseDiagnosisNumber(String raw) {
   final text = raw.trim()
-      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}')
-      .replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '.');
+      .replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit parsing
+      .replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '.'); // i18n-ignore: decimal separators
   if (!RegExp(r'^-?\d+(\.\d+)?$').hasMatch(text)) return null;
   return num.tryParse(text);
 }
@@ -305,7 +306,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final current = template;
     if (saving || !editing || current == null) return;
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final navigator = Navigator.of(context);
     for (final field in current.fields) {
       final problem = numberProblem(field);
@@ -371,7 +372,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final current = template;
     if (current == null || !current.fields.any((field) => field.type == FieldType.toothFindings)) return;
     final strings = context.strings;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final ToothChart fresh;
     try {
       fresh = await widget.store.toothChart(widget.patient.id);
@@ -386,7 +387,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
   }
 
   Future<void> reloadForm() async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = Notices.of(context);
     final strings = context.strings;
     await load();
     if (mounted && !loadFailed) messenger.showSnackBar(SnackBar(content: Text(strings.diagReloaded)));
@@ -419,7 +420,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final option = await chooseFinding(context, field: field, tooth: code);
     if (option == null || !mounted) return;
     if (duplicate(field, code, option.value, null)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
       return;
     }
     setState(() {
@@ -432,7 +433,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
     final option = await chooseFinding(context, field: field, tooth: row.tooth, current: row.finding);
     if (option == null || !mounted || option.value == row.finding) return;
     if (duplicate(field, row.tooth, option.value, row)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
+      Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.diagDuplicate)));
       return;
     }
     setState(() { row.finding = option.value; error = null; });
@@ -456,7 +457,7 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8), child: Text.rich(
         TextSpan(text: field.label, children: [if (field.required) TextSpan(text: ' *', style: TextStyle(color: g.danger))]),
-        semanticsLabel: field.required ? '${field.label}، ${strings.diagRequiredWord}' : field.label,
+        semanticsLabel: field.required ? '${field.label}${strings.listSeparator}${strings.diagRequiredWord}' : field.label,
         style: TextStyle(color: g.ink2, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.4),
       )),
       switch (field.type) {
@@ -744,6 +745,13 @@ class _DiagnosisFormPageState extends State<DiagnosisFormPage> {
         ]));
       } else if (editing) {
         children.add(PillButton(completeLabel, filled: true, height: 50,
+            icon: saving ? null : Icons.check_circle_rounded, onTap: complete()));
+      }
+      // Nothing required is missing, so the doctor need not walk the remaining steps to finish.
+      final ready = editing && steps && !last && draftMode
+          && current.fields.every((field) => !field.required || answered(field));
+      if (ready) {
+        children..add(const SizedBox(height: 8))..add(PillButton(completeLabel, height: 46,
             icon: saving ? null : Icons.check_circle_rounded, onTap: complete()));
       }
       if (draftMode) {
