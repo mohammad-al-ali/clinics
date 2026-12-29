@@ -27,6 +27,7 @@ Decision D28. Local, synthetic-data development scope.
 ## Screens
 - The patient record shows the balance with one clear button, «تسجيل دفعة». Its money tab has one tile per currency («عليه 250,000 ل.س»، «له 20 $»، «لا رصيد») and the latest entries with «عكس القيد».
 - The payment form takes the amount, the currency (the last one used comes first), the method, a date, and a note. It shows the balance after the entry and asks for confirmation, saying that the entry cannot be edited or deleted.
+- Approved by the owner (2026-12-29): when the patient owes in exactly one currency, a payment (not a charge or a refund) opens on that currency and lists it first. A currency already picked or said, or an amount already typed, is never changed.
 - The money tab keeps one quiet control under the balances, «تعديل الحساب», which opens a sheet with «إضافة مستحق», and with `FINANCE_REFUND` «إرجاع مبلغ», each with a line saying what it does. The payment itself stays the record's one clear button.
 - The payment form offers «كامل المتبقي: …» while the amount is empty and the patient owes in that currency: one tap fills it.
 - The visit form has an optional fee with a currency, and «المدفوع الآن» beside it, with «دفع الأجر كاملًا». The app saves the visit, then the payment; if the payment fails the visit stays saved and the app says so.

@@ -40,17 +40,19 @@ Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Pa
   return saved;
 }
 
-/// The currency choice: one pill per currency, the last used first.
+/// The currency choice: one pill per currency, [first] or else the last used first.
 class CurrencyChoice extends StatelessWidget {
-  const CurrencyChoice({super.key, required this.value, required this.onChanged, this.enabled = true});
+  const CurrencyChoice({super.key, required this.value, required this.onChanged, this.enabled = true, this.first});
 
   final Currency value;
   final ValueChanged<Currency> onChanged;
   final bool enabled;
+  final Currency? first;
 
   @override
   Widget build(BuildContext context) {
-    final order = [lastCurrency, ...Currency.values.where((currency) => currency != lastCurrency)];
+    final lead = first ?? lastCurrency;
+    final order = [lead, ...Currency.values.where((currency) => currency != lead)];
     return Row(children: [
       for (final (index, currency) in order.indexed) ...[
         if (index > 0) const SizedBox(width: 10),
@@ -87,6 +89,12 @@ class _PaymentPageState extends State<PaymentPage> {
   late DateTime today = DateUtils.dateOnly(clinicNow(widget.store));
   late DateTime day = today;
   Currency currency = lastCurrency;
+
+  /// The one currency the patient owes in, once it is preselected for a payment.
+  Currency? owedCurrency;
+
+  /// The doctor picked or said a currency, or typed an amount: a balance loading late leaves it as it is.
+  bool currencyKept = false;
   PaymentMethod method = PaymentMethod.cash;
   Map<Currency, String> balances = const {};
   bool saving = false;
@@ -102,7 +110,7 @@ class _PaymentPageState extends State<PaymentPage> {
     () async {
       try {
         final loaded = await widget.store.balances(widget.patient.id);
-        if (mounted) setState(() => balances = loaded);
+        if (mounted) setState(() { balances = loaded; _preferOwed(); });
       } on Exception {
         // The preview is a convenience; saving does not depend on it.
       }
@@ -114,6 +122,16 @@ class _PaymentPageState extends State<PaymentPage> {
     amount.dispose();
     note.dispose();
     super.dispose();
+  }
+
+  /// A payment opens on the currency owed when exactly one is, so a debt in dollars is not paid in pounds.
+  void _preferOwed() {
+    if (widget.charge || widget.refund || currencyKept) return;
+    final owed = [
+      for (final entry in balances.entries)
+        if (toCents(entry.value) > 0) entry.key,
+    ];
+    if (owed.length == 1) currency = owedCurrency = owed.single;
   }
 
   Set<AssistantField> filledFields() => {
@@ -131,6 +149,7 @@ class _PaymentPageState extends State<PaymentPage> {
     final spokenCurrency = Currency.parse(draft.fields[AssistantField.currency]);
     if (spokenCurrency != null) {
       currency = spokenCurrency;
+      currencyKept = true;
       suggestions.filled(AssistantField.currency, spokenCurrency.wire);
     }
     final spokenMethod = PaymentMethod.parse(draft.fields[AssistantField.method]);
@@ -262,12 +281,13 @@ class _PaymentPageState extends State<PaymentPage> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                 decoration: InputDecoration(hintText: '0', suffixText: currency.symbol),
-                onChanged: (_) { suggestions.edited(AssistantField.amount); error = null; },
+                onChanged: (_) { suggestions.edited(AssistantField.amount); currencyKept = true; error = null; },
               ),
               if (suggestions.hint(AssistantField.amount) case final hint?) SuggestionHint(hint),
               const SizedBox(height: 12),
-              CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() {
+              CurrencyChoice(value: currency, first: owedCurrency, enabled: !saving, onChanged: (value) => setState(() {
                 currency = value;
+                currencyKept = true;
                 suggestions.edited(AssistantField.currency);
               })),
               if (suggestions.hint(AssistantField.currency) case final hint?) SuggestionHint(hint),

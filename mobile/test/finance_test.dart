@@ -1,5 +1,6 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
+import 'package:clinics_mobile/finance.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/money.dart';
 import 'package:clinics_mobile/theme.dart' show appearance;
@@ -106,6 +107,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.balances('1')[Currency.syp], '0.00');
     expect(store.ledger('1'), hasLength(2), reason: 'the original stays');
+  });
+
+  testWidgets('a payment opens on the only currency owed, else on the last one used', (tester) async {
+    addTearDown(() => lastCurrency = Currency.syp);
+    for (final (owed, last, expected) in const [
+      (<Currency>[Currency.usd], Currency.syp, Currency.usd),
+      (<Currency>[Currency.syp], Currency.usd, Currency.syp),
+      (<Currency>[Currency.syp, Currency.usd], Currency.usd, Currency.usd),
+      (<Currency>[], Currency.usd, Currency.usd),
+    ]) {
+      lastCurrency = last;
+      final store = await pumpApp(tester);
+      for (final currency in owed) {
+        store.addCharge('1', amount: '30.00', currency: currency);
+      }
+      await openRecord(tester);
+      await scrollTo(tester, find.text('تسجيل دفعة'));
+      await tester.tap(find.text('تسجيل دفعة'));
+      await tester.pumpAndSettle();
+      final choice = tester.widget<CurrencyChoice>(find.byType(CurrencyChoice));
+      expect(choice.value, expected, reason: 'owed $owed');
+      expect(choice.first ?? lastCurrency, expected, reason: 'listed first, owed $owed');
+      // A fresh app for the next case.
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('an invalid amount is refused with a message', (tester) async {
