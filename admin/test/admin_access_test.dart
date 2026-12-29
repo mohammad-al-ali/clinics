@@ -256,6 +256,13 @@ Future<void> _signInWithCode(WidgetTester tester, AdminApi api, {Size size = con
 Future<void> _openFromMore(WidgetTester tester, String key) async {
   await tester.tap(find.text('المزيد').last);
   await tester.pumpAndSettle();
+  await _tapRow(tester, key);
+}
+
+/// The list of «المزيد» is longer than a small phone.
+Future<void> _tapRow(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(ValueKey(key)));
   await tester.pumpAndSettle();
 }
@@ -1013,8 +1020,7 @@ void main() {
       await fits('phones', dark);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-admins')));
-      await tester.pumpAndSettle();
+      await _tapRow(tester, 'open-admins');
       await fits('administrators', dark);
       await tester.tap(find.byKey(const ValueKey('add-admin')));
       await tester.pumpAndSettle();

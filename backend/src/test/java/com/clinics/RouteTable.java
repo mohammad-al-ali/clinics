@@ -401,6 +401,18 @@ final class RouteTable {
         routes.add(new Route("POST", "/admin/api/auth/login", null, Kind.ADMIN_LOGIN, OWNER, 401, "INVALID_CREDENTIALS",
                 Set.of(), Reach.NONE, false, (w, a) -> () -> w.json(post("/admin/api/auth/login"),
                         Map.of("username", "nobody", "password", "not-the-password-1"))));
+        // Signing in with a trusted phone (D92): a phone nobody enrolled gets a challenge like any other, and no session.
+        routes.add(new Route("POST", "/admin/api/auth/device/challenge", null, Kind.ADMIN_LOGIN, OWNER, 200, null,
+                Set.of(), Reach.NONE, false, (w, a) -> {
+            String phone = UUID.randomUUID().toString();
+            return () -> w.json(post("/admin/api/auth/device/challenge"), Map.of("deviceId", phone));
+        }));
+        routes.add(new Route("POST", "/admin/api/auth/device/login", null, Kind.ADMIN_LOGIN, OWNER, 401, "DEVICE_PROOF_REFUSED",
+                Set.of(), Reach.NONE, false, (w, a) -> {
+            String phone = UUID.randomUUID().toString();
+            return () -> w.json(post("/admin/api/auth/device/login"),
+                    Map.of("deviceId", phone, "challenge", "A".repeat(43), "signature", "AAAA"));
+        }));
         String id = "00000000-0000-4000-8000-000000000001";
         for (String[] route : new String[][] {
                 {"POST", "/admin/api/auth/mfa"}, {"POST", "/admin/api/auth/enrol/start"},
@@ -418,7 +430,11 @@ final class RouteTable {
                 {"POST", "/admin/api/releases/{app}/{build}/publish"}, {"POST", "/admin/api/releases/{app}/{build}/pause"},
                 {"POST", "/admin/api/releases/{app}/{build}/resume"}, {"POST", "/admin/api/releases/{app}/{build}/revoke"},
                 {"PUT", "/admin/api/releases/{app}/{build}/requirement"}, {"GET", "/admin/api/policy/{app}"},
-                {"PUT", "/admin/api/policy/{app}"}, {"GET", "/admin/api/legal"}, {"PUT", "/admin/api/legal/{kind}"}}) {
+                {"PUT", "/admin/api/policy/{app}"}, {"GET", "/admin/api/legal"}, {"PUT", "/admin/api/legal/{kind}"},
+                {"POST", "/admin/api/auth/password/initial"}, {"POST", "/admin/api/auth/device/step-up"},
+                {"GET", "/admin/api/devices"}, {"POST", "/admin/api/devices"}, {"DELETE", "/admin/api/devices/{id}"},
+                {"GET", "/admin/api/admins"}, {"POST", "/admin/api/admins"}, {"POST", "/admin/api/admins/{id}/disable"},
+                {"POST", "/admin/api/admins/{id}/enable"}}) {
             String url = route[1].replace("{id}", id).replace("{codeId}", id).replace("{app}", "DOCTOR").replace("{build}", "1")
                     .replace("{kind}", "terms");
             routes.add(new Route(route[0], route[1], null, Kind.ADMIN, OWNER, 401, "AUTHENTICATION_REQUIRED", Set.of(),
