@@ -45,7 +45,8 @@ states and chart API (M). 2.3 interactive 2D chart (L). 2.4 treatment plans (L).
 
 **Phase 3, money.** 3.1 cancelled: no doctor shares (D56). 3.2 invoices and
 receipts with gap-free numbers (M). 3.3 statistics charts (M).
-3.4 clinic expenses with their permissions (M, D55).
+3.4 clinic expenses with their permissions (M, D55): brought forward on 2026-12-29
+(D107); the server side and the screens are built. See [EXPENSES](EXPENSES.md).
 
 **Phase 4, sharing and public pages.** 4.1 Syrian phone normalisation and
 WhatsApp messages (S). 4.2 tomorrow list with one-tap reminders (M). 4.3

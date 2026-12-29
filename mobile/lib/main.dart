@@ -32,6 +32,8 @@ export 'appointments.dart';
 export 'booking.dart';
 export 'visits.dart';
 export 'update.dart';
+export 'expenses.dart';
+export 'expenses_page.dart';
 export 'finance.dart';
 export 'statistics.dart';
 export 'attachments.dart';

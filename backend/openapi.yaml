@@ -1441,6 +1441,199 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/finance/payments:
+    get:
+      operationId: listClinicPayments
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ and PATIENTS_READ. The payments and refunds of every patient of the caller's clinic over
+        inclusive clinic-local days (at most 366), the latest day first (D107). These are the entries behind the income of
+        the expense summary: a refund, and the reversal of a payment, count against it.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: A page of entries, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ClinicPayment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/expenses:
+    get:
+      operationId: listExpenses
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ. The clinic's expenses over inclusive clinic-local days (at most 366), the latest day first.
+        Cancelled ones are included and marked; they count in no total.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: A page of expenses, or an empty array.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Expense'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: recordExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE, CSRF, and a UUID Idempotency-Key, which becomes the expense's id. The same request sent
+        again returns the same expense; a different one under that key returns 409. An expense is never edited or deleted:
+        correct or cancel it. The category is one of the clinic's list; one removed from it is still accepted.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseInput'}
+            example: {amount: '75000', currency: SYP, category: مواد طبية}
+      responses:
+        '201':
+          description: The saved expense.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/expenses/{id}/correction:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: correctExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and EXPENSES_READ, CSRF, and a UUID Idempotency-Key. Cancels the expense and records the
+        right one together; the new one names it in correctsId. Retries behave as for recordExpense. An expense already
+        cancelled or corrected returns 409 ALREADY_CANCELLED.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseInput'}
+      responses:
+        '201':
+          description: The expense that replaces it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/expenses/{id}/cancel:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: cancelExpense
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and EXPENSES_READ, and CSRF. The expense stays in the list, marked, and stops counting on its
+        own day. Repeating it changes nothing.
+      responses:
+        '200':
+          description: The cancelled expense.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/expenses/summary:
+    get:
+      operationId: getExpenseSummary
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ. What was spent over inclusive clinic-local days (at most 366), in all and by category, per
+        currency with no conversion. Income (payments less refunds, as in the statistics) and net are included only for a
+        caller with FINANCE_READ. Net may be negative.
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The totals; income and net are absent without FINANCE_READ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/expenses/categories:
+    get:
+      operationId: listExpenseCategories
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_READ or EXPENSES_WRITE. The clinic's categories in the order they are offered: the built-in ones it
+        kept, its own, and أخرى last.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addExpenseCategory
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and CSRF. Adds one name; a name already listed (ignoring hamza and similar forms) changes
+        nothing, and one that was removed comes back. At most 60.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewExpenseCategory'}
+      responses:
+        '200':
+          description: The list with the name in it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeExpenseCategory
+      tags: [Expenses]
+      description: >-
+        Requires EXPENSES_WRITE and CSRF. Takes one name out of the choices. Expenses already recorded keep it and still
+        count under it. A name that is not listed changes nothing; أخرى cannot be removed (400).
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 40}}
+      responses:
+        '200':
+          description: The list without the name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/procedures:
     get:
       operationId: listProcedures
@@ -3379,7 +3572,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -3959,10 +4152,11 @@ components:
         medical history. VISITS_READ: visits and their procedures. VISITS_WRITE: record a visit. PRESCRIPTIONS_READ: read a
         patient's prescriptions. PRESCRIPTIONS_WRITE: issue and cancel prescriptions and read the medicine suggestions. FILES_READ: list
         and open attachments. FILES_WRITE: upload attachments. FINANCE_READ: fees, balances, the ledger, and money
-        in statistics. FINANCE_WRITE: record payments, charges, and reversals. FINANCE_REFUND: hand money back to a patient. STATISTICS_READ: counts of
+        in statistics. FINANCE_WRITE: record payments, charges, and reversals. FINANCE_REFUND: hand money back to a patient. EXPENSES_READ: what the clinic
+        spends. EXPENSES_WRITE: record, correct, and cancel expenses and manage their categories. STATISTICS_READ: counts of
         appointments, visits, and patients. ASSISTANT_USE: use the assistant, whose answers obey the other keys.
         STAFF_MANAGE: add staff and edit their permissions.
-      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, FINANCE_REFUND, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
+      enum: [PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE, PRESCRIPTIONS_READ, PRESCRIPTIONS_WRITE, FILES_READ, FILES_WRITE, FINANCE_READ, FINANCE_WRITE, FINANCE_REFUND, EXPENSES_READ, EXPENSES_WRITE, STATISTICS_READ, ASSISTANT_USE, STAFF_MANAGE]
     Role:
       type: string
       description: DOCTOR is the clinic's doctor. SECRETARY is a member the doctor added; the role only chooses the starting permissions.
@@ -4435,6 +4629,87 @@ components:
       properties:
         totals: {type: array, items: {$ref: '#/components/schemas/Balance'}}
         patients: {type: array, items: {$ref: '#/components/schemas/PatientBalance'}}
+    ClinicPayment:
+      type: object
+      required: [id, patientId, patientName, kind, amount, currency, date, reversal, reversed, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        patientName: {type: string}
+        kind: {type: string, enum: [PAYMENT, REFUND]}
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        date: {type: string, format: date}
+        method: {$ref: '#/components/schemas/PaymentMethod'}
+        reversal: {type: boolean, description: 'This entry undoes another, so it counts the other way.'}
+        reversed: {type: boolean, description: A later entry undid this one.}
+        createdAt: {type: string, format: date-time}
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, category]
+      properties:
+        amount: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: 'Text, so no binary floating-point number changes it. More than zero.'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        category: {type: string, minLength: 1, maxLength: 40}
+        date: {type: string, format: date, description: Not after the clinic-local today. Defaults to today.}
+        note: {type: string, maxLength: 200}
+    Expense:
+      type: object
+      required: [id, amount, currency, category, date, cancelled, recordedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        amount: {type: string}
+        currency: {$ref: '#/components/schemas/Currency'}
+        category: {type: string, description: 'The name as it was when recorded, even if the category was removed since.'}
+        date: {type: string, format: date}
+        note: {type: string}
+        cancelled: {type: boolean, description: Cancelled or corrected. It counts in no total.}
+        correctsId: {type: string, format: uuid, description: The cancelled expense this one replaces.}
+        recordedBy: {type: string, description: Display name of the account that recorded it.}
+        createdAt: {type: string, format: date-time}
+    CurrencyTotal:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        amount: {type: string}
+    ExpenseSummary:
+      type: object
+      required: [from, to, expenses, categories]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        expenses: {type: array, items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        categories:
+          type: array
+          description: Only the categories with an expense in the range.
+          items:
+            type: object
+            required: [category, totals]
+            properties:
+              category: {type: string}
+              totals: {type: array, items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        income: {type: array, description: Absent without FINANCE_READ., items: {$ref: '#/components/schemas/CurrencyTotal'}}
+        net: {type: array, description: Income less expenses. Absent without FINANCE_READ., items: {$ref: '#/components/schemas/CurrencyTotal'}}
+    NewExpenseCategory:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 40}
+    ExpenseCategories:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [name, removable]
+            properties:
+              name: {type: string}
+              removable: {type: boolean}
     PatientBalance:
       type: object
       required: [patientId, name, currency, amount, lastEntry]

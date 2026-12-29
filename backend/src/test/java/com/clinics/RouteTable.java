@@ -329,6 +329,29 @@ final class RouteTable {
         routes.add(member("GET", "/api/statistics/activity", 200, D_SEC_ACC, Reach.OWN_DATA,
                 (w, a) -> get_("/api/statistics/activity?from=" + w.day.minusDays(1) + "&to=" + w.day)));
 
+        routes.add(member("GET", "/api/finance/payments", 200, D_ACC, Reach.OWN_DATA,
+                (w, a) -> get_("/api/finance/payments?from=" + w.day.minusDays(1) + "&to=" + w.day)));
+
+        // ---- Expenses (D107: the doctor, and whoever the doctor grants; in no template) ----
+        routes.add(member("GET", "/api/expenses", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/expenses?from=" + w.day.minusDays(1) + "&to=" + w.day)));
+        routes.add(member("GET", "/api/expenses/summary", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/expenses/summary?from=" + w.day.minusDays(1) + "&to=" + w.day)));
+        routes.add(member("POST", "/api/expenses", 201, DOCTOR, Reach.NONE,
+                (w, a) -> expense(w, "/api/expenses")));
+        routes.add(member("POST", "/api/expenses/{id}/correction", 201, DOCTOR, Reach.OBJECT, (w, a) ->
+                expense(w, "/api/expenses/" + w.spend("5") + "/correction")));
+        routes.add(member("POST", "/api/expenses/{id}/cancel", 200, DOCTOR, Reach.OBJECT, (w, a) -> {
+            String spent = w.spend("5");
+            return () -> post("/api/expenses/" + spent + "/cancel");
+        }));
+        routes.add(member("GET", "/api/expenses/categories", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/expenses/categories")));
+        routes.add(member("POST", "/api/expenses/categories", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/expenses/categories"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/expenses/categories", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/expenses/categories").param("name", MARK + " item")));
+
         // ---- Assistant (switched off in this test: a permitted draft answers 503) ----
         routes.add(member("GET", "/api/assistant/capabilities", 200, D_SEC_NUR, Reach.NO_RECORD,
                 (w, a) -> get_("/api/assistant/capabilities")));
@@ -434,6 +457,15 @@ final class RouteTable {
 
     private static Supplier<AbstractMockHttpServletRequestBuilder<?>> get_(String url) {
         return () -> request("GET", url);
+    }
+
+    private static Supplier<AbstractMockHttpServletRequestBuilder<?>> expense(RouteWorld world, String url) {
+        String key = UUID.randomUUID().toString();
+        return () -> {
+            var call = world.json(post(url), Map.of("amount", "10", "currency", "USD", "category", "إيجار"));
+            call.header("Idempotency-Key", key);
+            return call;
+        };
     }
 
     private static Supplier<AbstractMockHttpServletRequestBuilder<?>> money(RouteWorld world, String kind) {

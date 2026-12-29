@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'clinic.dart';
+import 'expenses_page.dart';
 import 'finance.dart';
 import 'kit.dart';
 import 'patients/patient_form.dart';
@@ -9,7 +10,8 @@ import 'theme.dart';
 import 'ui.dart';
 import 'visits.dart';
 
-/// One of the four things a doctor starts from anywhere: a new appointment, a new patient, a payment, a visit.
+/// One of the things a doctor starts from anywhere: a new appointment, a new patient, a payment, a visit, an
+/// expense.
 /// The home screen's tiles and the raised + button of the bar show the same list, so what a role may start is
 /// decided in one place (a secretary never gets the payment).
 class QuickAction {
@@ -48,5 +50,7 @@ List<QuickAction> quickActions(State owner, ClinicStore store, VoidCallback book
     if (store.can('VISITS_WRITE')) QuickAction(icon: Icons.medical_services_rounded, label: strings.visit,
         tone: GlassTone.brand,
         run: () => withPatient((context, patient) => openVisitForm(context, store, patient))),
+    if (store.can('EXPENSES_WRITE')) QuickAction(icon: Icons.receipt_long_rounded, label: strings.expense,
+        tone: GlassTone.danger, run: () => openExpenseForm(owner.context, store)),
   ];
 }

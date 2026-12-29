@@ -6901,6 +6901,366 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'Fluoride غسول فم'**
   String get rxMedFluoride;
+
+  /// No description provided for @expense.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصروف'**
+  String get expense;
+
+  /// No description provided for @expensesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخل والمصاريف'**
+  String get expensesTitle;
+
+  /// No description provided for @expensesOnlyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المصاريف'**
+  String get expensesOnlyTitle;
+
+  /// No description provided for @expensesRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما دخل العيادة وما صُرف وما بقي'**
+  String get expensesRowHint;
+
+  /// No description provided for @expensesOnlyRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما صرفته العيادة'**
+  String get expensesOnlyRowHint;
+
+  /// No description provided for @expensesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'المصاريف'**
+  String get expensesTab;
+
+  /// No description provided for @incomeTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخل'**
+  String get incomeTab;
+
+  /// No description provided for @expensesNet.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصافي'**
+  String get expensesNet;
+
+  /// No description provided for @expensesOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'فترة محددة'**
+  String get expensesOther;
+
+  /// No description provided for @expensesMaxRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفترة القصوى سنة واحدة.'**
+  String get expensesMaxRange;
+
+  /// No description provided for @expensesAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مصروف'**
+  String get expensesAdd;
+
+  /// No description provided for @expensesNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا مصاريف في هذه الفترة'**
+  String get expensesNone;
+
+  /// No description provided for @incomeNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا دفعات في هذه الفترة'**
+  String get incomeNone;
+
+  /// No description provided for @incomeAuto.
+  ///
+  /// In ar, this message translates to:
+  /// **'يأتي وحده من دفعات المرضى. لا تُدخل شيئًا هنا.'**
+  String get incomeAuto;
+
+  /// No description provided for @expensesLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل المصاريف.'**
+  String get expensesLoadFailed;
+
+  /// No description provided for @expensesMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض المزيد'**
+  String get expensesMore;
+
+  /// No description provided for @expenseVoid.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغى · لا يُحسب'**
+  String get expenseVoid;
+
+  /// No description provided for @incomeRefund.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبلغ مُرجَع'**
+  String get incomeRefund;
+
+  /// No description provided for @incomeReversal.
+  ///
+  /// In ar, this message translates to:
+  /// **'عكس {kind}'**
+  String incomeReversal(String kind);
+
+  /// No description provided for @incomeReversed.
+  ///
+  /// In ar, this message translates to:
+  /// **'عُكس لاحقًا'**
+  String get incomeReversed;
+
+  /// No description provided for @expensesWhere.
+  ///
+  /// In ar, this message translates to:
+  /// **'أين ذهب المال؟'**
+  String get expensesWhere;
+
+  /// No description provided for @expensesCategory.
+  ///
+  /// In ar, this message translates to:
+  /// **'التصنيف'**
+  String get expensesCategory;
+
+  /// No description provided for @expensesSum.
+  ///
+  /// In ar, this message translates to:
+  /// **'المجموع'**
+  String get expensesSum;
+
+  /// No description provided for @expensesPerCurrency.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل عملة على حدة، دون تحويل بينهما.'**
+  String get expensesPerCurrency;
+
+  /// No description provided for @expenseNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصروف جديد'**
+  String get expenseNew;
+
+  /// No description provided for @expenseFix.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصحيح المصروف'**
+  String get expenseFix;
+
+  /// No description provided for @expenseOnWhat.
+  ///
+  /// In ar, this message translates to:
+  /// **'على ماذا؟'**
+  String get expenseOnWhat;
+
+  /// No description provided for @expenseManage.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة التصنيفات'**
+  String get expenseManage;
+
+  /// No description provided for @expenseNewCategory.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصنيف جديد'**
+  String get expenseNewCategory;
+
+  /// No description provided for @expenseTodayIs.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم · {date}'**
+  String expenseTodayIs(String date);
+
+  /// No description provided for @expenseNoteLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة (اختيارية)'**
+  String get expenseNoteLabel;
+
+  /// No description provided for @expenseNoteHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لمن دُفع، أو ماذا اشتريت'**
+  String get expenseNoteHint;
+
+  /// No description provided for @expenseSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ المصروف'**
+  String get expenseSave;
+
+  /// No description provided for @expenseChooseCategory.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر على ماذا صُرف المبلغ.'**
+  String get expenseChooseCategory;
+
+  /// No description provided for @expenseSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّل المصروف'**
+  String get expenseSaved;
+
+  /// No description provided for @expenseFixed.
+  ///
+  /// In ar, this message translates to:
+  /// **'صُحّح المصروف'**
+  String get expenseFixed;
+
+  /// No description provided for @expenseDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفاصيل المصروف'**
+  String get expenseDetails;
+
+  /// No description provided for @expenseDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ'**
+  String get expenseDate;
+
+  /// No description provided for @expenseNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة'**
+  String get expenseNote;
+
+  /// No description provided for @expenseBy.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّله {name} · {time}'**
+  String expenseBy(String name, String time);
+
+  /// No description provided for @expenseReplaces.
+  ///
+  /// In ar, this message translates to:
+  /// **'سُجّل تصحيحًا لمصروف ملغى.'**
+  String get expenseReplaces;
+
+  /// No description provided for @expenseFixAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصحيح'**
+  String get expenseFixAction;
+
+  /// No description provided for @expenseCancelAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء المصروف'**
+  String get expenseCancelAction;
+
+  /// No description provided for @expenseExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'«تصحيح» يفتح النموذج معبّأً، فتغيّر الخطأ وتحفظ. لا يُحذف شيء: يبقى القيد القديم ظاهرًا بعلامة «ملغى».'**
+  String get expenseExplain;
+
+  /// No description provided for @expenseCancelTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء هذا المصروف؟'**
+  String get expenseCancelTitle;
+
+  /// No description provided for @expenseCancelText.
+  ///
+  /// In ar, this message translates to:
+  /// **'يبقى ظاهرًا بعلامة «ملغى» ولا يُحسب في المجموع. لا يمكن التراجع عن الإلغاء.'**
+  String get expenseCancelText;
+
+  /// No description provided for @expenseCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي المصروف'**
+  String get expenseCancelled;
+
+  /// No description provided for @categoriesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصنيفات المصاريف'**
+  String get categoriesTitle;
+
+  /// No description provided for @categoriesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل: ضيافة'**
+  String get categoriesHint;
+
+  /// No description provided for @categoriesAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة'**
+  String get categoriesAdd;
+
+  /// No description provided for @categoriesOwn.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضافته العيادة'**
+  String get categoriesOwn;
+
+  /// No description provided for @categoriesFixed.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثابت'**
+  String get categoriesFixed;
+
+  /// No description provided for @categoriesRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف {name}'**
+  String categoriesRemove(String name);
+
+  /// No description provided for @categoriesRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُذف «{name}»'**
+  String categoriesRemoved(String name);
+
+  /// No description provided for @categoriesUndo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get categoriesUndo;
+
+  /// No description provided for @categoriesFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل التصنيفات.'**
+  String get categoriesFailed;
+
+  /// No description provided for @categoriesExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحذف يخفي التصنيف من الاختيارات فقط. المصاريف القديمة تبقى باسمه وتُحسب كما هي.'**
+  String get categoriesExplain;
+
+  /// No description provided for @apiAlreadyCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبق إلغاء هذا المصروف أو تصحيحه.'**
+  String get apiAlreadyCancelled;
+
+  /// No description provided for @staffPermExpensesRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'رؤية المصاريف'**
+  String get staffPermExpensesRead;
+
+  /// No description provided for @staffPermExpensesWrite.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل المصاريف وتصنيفاتها'**
+  String get staffPermExpensesWrite;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

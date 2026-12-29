@@ -78,7 +78,7 @@ class RouteIsolationIntegrationTest {
             + "patient_attachments, dental_visits, dental_visit_procedures, tooth_states, tooth_state_history, "
             + "diagnosis_templates, diagnosis_forms, diagnosis_form_history, treatment_plan_items, "
             + "treatment_plan_item_history, prescriptions, prescription_lines, prescription_counters, ledger_entries, "
-            + "sync_log, legal_documents, legal_acceptances";
+            + "sync_log, legal_documents, legal_acceptances, expenses, expense_categories";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

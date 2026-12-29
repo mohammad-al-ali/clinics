@@ -38,6 +38,8 @@ public class AuditService {
         TREATMENT_PLAN_SAVED,
         // Money was handed back to a patient (D95): the target is the entry. Never the amount or the reason.
         REFUND_PAID,
+        // The clinic recorded an expense, or cancelled one (D107); a correction is both. Never the amount or the category.
+        EXPENSE_RECORDED, EXPENSE_CANCELLED,
         // A person changed their own display name (the target is the account), or the clinic's doctor the clinic's
         // name (the target is the clinic). Never the old or the new name.
         ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED }

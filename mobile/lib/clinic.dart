@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'expenses.dart';
 import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
@@ -623,7 +624,7 @@ class ToothChange {
 const grantablePermissions = [
   'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ', 'MEDICAL_WRITE',
   'VISITS_READ', 'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'FINANCE_READ', 'FINANCE_WRITE', 'FINANCE_REFUND',
-  'STATISTICS_READ',
+  'EXPENSES_READ', 'EXPENSES_WRITE', 'STATISTICS_READ',
   'ASSISTANT_USE',
 ];
 
@@ -849,6 +850,34 @@ abstract interface class ClinicStore {
 
   /// Who owes the clinic, or with [credit] whom the clinic owes, largest first.
   FutureOr<Outstanding> outstanding({bool credit = false});
+
+  /// What was spent over inclusive clinic-local days (at most 366), with the income and the net for someone who may
+  /// see them. Needs EXPENSES_READ.
+  FutureOr<ExpenseSummary> expenseSummary(DateTime from, DateTime to);
+
+  /// The expenses of the same days, the latest day first, cancelled ones included; [listPage] per page.
+  FutureOr<List<Expense>> expenses(DateTime from, DateTime to, {int page = 0});
+
+  /// The payments and refunds behind the income. Needs FINANCE_READ and PATIENTS_READ.
+  FutureOr<List<ReceivedPayment>> receivedPayments(DateTime from, DateTime to, {int page = 0});
+
+  /// How many rows a full page of the two lists above holds.
+  static const listPage = 50;
+
+  /// Records an expense, or with [corrects] cancels that one and records this in its place. Needs EXPENSES_WRITE, and
+  /// a correction EXPENSES_READ too.
+  FutureOr<Expense> recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects});
+
+  /// Cancels an expense: it stays in the list and stops counting. Repeating it changes nothing.
+  FutureOr<Expense> cancelExpense(String id);
+
+  /// The clinic's categories in the order they are offered.
+  FutureOr<List<ExpenseCategory>> expenseCategories();
+
+  /// Both return the list as it is afterwards. Adding a removed name brings it back.
+  FutureOr<List<ExpenseCategory>> addExpenseCategory(String name);
+  FutureOr<List<ExpenseCategory>> removeExpenseCategory(String name);
 
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
@@ -1573,6 +1602,104 @@ class DemoClinicStore implements ClinicStore {
     }
     rows.sort((a, b) => toCents(b.amount).abs().compareTo(toCents(a.amount).abs()));
     return Outstanding(totals: {for (final entry in totals.entries) entry.key: fromCents(entry.value)}, patients: rows);
+  }
+
+  final _expenses = <Expense>[];
+  final _ownCategories = <String>[];
+  final _removedCategories = <String>{};
+
+  static bool _within(DateTime date, DateTime from, DateTime to) {
+    final day = DateTime(date.year, date.month, date.day);
+    return !day.isBefore(from) && !day.isAfter(to);
+  }
+
+  @override
+  ExpenseSummary expenseSummary(DateTime from, DateTime to) {
+    final counted = _expenses.where((each) => !each.cancelled && _within(each.date, from, to)).toList();
+    Map<Currency, String> spent(Iterable<Expense> rows) => {
+      for (final currency in Currency.values) currency: fromCents(rows.where((each) => each.currency == currency)
+          .fold(0, (sum, each) => sum + toCents(each.amount))),
+    };
+    final expenses = spent(counted);
+    final income = activity(from, to).collected;
+    final seesIncome = can('FINANCE_READ');
+    return ExpenseSummary(
+      expenses: expenses,
+      categories: [for (final name in {for (final each in counted) each.category}.toList()..sort())
+        (name: name, totals: spent(counted.where((each) => each.category == name)))],
+      income: seesIncome ? {for (final currency in Currency.values) currency: income[currency] ?? '0.00'} : null,
+      net: seesIncome ? {for (final currency in Currency.values)
+        currency: fromCents(toCents(income[currency] ?? '0.00') - toCents(expenses[currency]!))} : null,
+    );
+  }
+
+  @override
+  List<Expense> expenses(DateTime from, DateTime to, {int page = 0}) =>
+      (_expenses.reversed.where((each) => _within(each.date, from, to)).toList()
+        ..sort((a, b) => b.date.compareTo(a.date)))
+          .skip(page * ClinicStore.listPage).take(ClinicStore.listPage).toList();
+
+  @override
+  List<ReceivedPayment> receivedPayments(DateTime from, DateTime to, {int page = 0}) => ([
+    for (final patient in _patients)
+      for (final entry in (_ledgers[patient.id] ?? const <LedgerEntry>[]).reversed)
+        if (entry.kind != LedgerKind.charge && _within(entry.date, from, to))
+          ReceivedPayment(id: entry.id, patientId: patient.id, patientName: patient.name,
+              refund: entry.kind == LedgerKind.refund, amount: entry.amount, currency: entry.currency, date: entry.date,
+              method: entry.method, reversal: entry.isReversal, reversed: entry.reversed),
+  ]..sort((a, b) => b.date.compareTo(a.date)))
+      .skip(page * ClinicStore.listPage).take(ClinicStore.listPage).toList();
+
+  @override
+  Expense recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects}) {
+    _checkMoney(amount, date);
+    final known = [...builtInExpenseCategories, ..._ownCategories, otherExpenseCategory]
+        .where((name) => foldName(name) == foldName(category));
+    if (known.isEmpty) _refuse('VALIDATION_FAILED');
+    if (corrects != null) {
+      final index = _expenses.indexWhere((each) => each.id == corrects);
+      if (index < 0) _refuse('HTTP_404');
+      if (_expenses[index].cancelled) _refuse('ALREADY_CANCELLED');
+      _expenses[index] = _expenses[index].cancel();
+    }
+    final saved = Expense(id: 'e${_expenses.length + 1}', amount: amount, currency: currency, category: known.first,
+        date: date, note: _clean(note), correctsId: corrects, recordedBy: me.name, createdAt: _now);
+    _expenses.add(saved);
+    return saved;
+  }
+
+  @override
+  Expense cancelExpense(String id) {
+    final index = _expenses.indexWhere((each) => each.id == id);
+    if (index < 0) _refuse('HTTP_404');
+    return _expenses[index] = _expenses[index].cancel();
+  }
+
+  @override
+  List<ExpenseCategory> expenseCategories() => [
+    for (final name in [...builtInExpenseCategories, ..._ownCategories])
+      if (!_removedCategories.contains(foldName(name))) ExpenseCategory(name),
+    const ExpenseCategory(otherExpenseCategory, removable: false),
+  ];
+
+  @override
+  List<ExpenseCategory> addExpenseCategory(String name) {
+    final cleaned = _clean(name);
+    if (cleaned == null) _refuse('VALIDATION_FAILED');
+    final key = foldName(cleaned);
+    _removedCategories.remove(key);
+    if (![...builtInExpenseCategories, ..._ownCategories, otherExpenseCategory].any((each) => foldName(each) == key)) {
+      _ownCategories.add(cleaned);
+    }
+    return expenseCategories();
+  }
+
+  @override
+  List<ExpenseCategory> removeExpenseCategory(String name) {
+    if (foldName(name) == foldName(otherExpenseCategory)) _refuse('VALIDATION_FAILED');
+    _removedCategories.add(foldName(name));
+    return expenseCategories();
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();

@@ -15,6 +15,7 @@ import 'clinic.dart';
 import 'legal.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
+import 'expenses.dart';
 import 'prescriptions.dart';
 import 'update_policy.dart';
 import 'l10n/app_strings.dart';
@@ -42,6 +43,7 @@ String? apiMessage(String code) => switch (code) {
   'ATTACHMENT_TOO_LARGE' => appStrings.apiAttachmentTooLarge,
   'PHOTO_TOO_LARGE' => appStrings.apiPhotoTooLarge,
   'UNSUPPORTED_PHOTO_TYPE' => appStrings.apiUnsupportedPhotoType,
+  'ALREADY_CANCELLED' => appStrings.apiAlreadyCancelled,
   'ALREADY_REVERSED' => appStrings.apiAlreadyReversed,
   'INVALID_STATUS_TRANSITION' => appStrings.apiInvalidStatusTransition,
   'ASSISTANT_UNAVAILABLE' => appStrings.apiAssistantUnavailable,
@@ -637,12 +639,14 @@ class ApiClinicStore implements ClinicStore {
   /// is dropped once the server answers, or when the session ends.
   final Map<String, String> _entryKeys = {};
 
-  Future<LedgerEntry> _entry(String path, Map<String, Object> body) async {
+  Future<LedgerEntry> _entry(String path, Map<String, Object> body) async =>
+      LedgerEntry.fromJson(await _once(path, body));
+
+  Future<Map> _once(String path, Map<String, Object> body) async {
     final fingerprint = '$path ${jsonEncode(body)}';
     final key = _entryKeys.putIfAbsent(fingerprint, () => const Uuid().v4());
     try {
-      final saved = LedgerEntry.fromJson(await api.request('POST', path, body: body,
-          headers: {'Idempotency-Key': key}) as Map);
+      final saved = await api.request('POST', path, body: body, headers: {'Idempotency-Key': key}) as Map;
       _entryKeys.remove(fingerprint);
       return saved;
     } on ApiFailure catch (error) {
@@ -693,6 +697,51 @@ class ApiClinicStore implements ClinicStore {
       patients: [for (final row in body['patients'] as List) PatientBalance.fromJson(row as Map)],
     );
   }
+
+  @override
+  Future<ExpenseSummary> expenseSummary(DateTime from, DateTime to) async => ExpenseSummary.fromJson(
+      await api.request('GET', '/api/expenses/summary?from=${_day(from)}&to=${_day(to)}') as Map);
+
+  @override
+  Future<List<Expense>> expenses(DateTime from, DateTime to, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/expenses?from=${_day(from)}&to=${_day(to)}'
+        '&page=$page&size=${ClinicStore.listPage}') as List;
+    return [for (final row in rows) Expense.fromJson(row as Map, local)];
+  }
+
+  @override
+  Future<List<ReceivedPayment>> receivedPayments(DateTime from, DateTime to, {int page = 0}) async {
+    final rows = await api.request('GET', '/api/finance/payments?from=${_day(from)}&to=${_day(to)}'
+        '&page=$page&size=${ClinicStore.listPage}') as List;
+    return [for (final row in rows) ReceivedPayment.fromJson(row as Map)];
+  }
+
+  @override
+  Future<Expense> recordExpense({required String amount, required Currency currency, required String category,
+      required DateTime date, String? note, String? corrects}) async =>
+      Expense.fromJson(await _once(corrects == null ? '/api/expenses' : '/api/expenses/$corrects/correction', {
+        'amount': amount, 'currency': currency.wire, 'category': category, 'date': _day(date),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      }), local);
+
+  @override
+  Future<Expense> cancelExpense(String id) async =>
+      Expense.fromJson(await api.request('POST', '/api/expenses/$id/cancel') as Map, local);
+
+  static List<ExpenseCategory> _categories(Object? answer) =>
+      [for (final row in (answer as Map)['categories'] as List) ExpenseCategory.fromJson(row as Map)];
+
+  @override
+  Future<List<ExpenseCategory>> expenseCategories() async =>
+      _categories(await api.request('GET', '/api/expenses/categories'));
+
+  @override
+  Future<List<ExpenseCategory>> addExpenseCategory(String name) async =>
+      _categories(await api.request('POST', '/api/expenses/categories', body: {'name': name.trim()}));
+
+  @override
+  Future<List<ExpenseCategory>> removeExpenseCategory(String name) async => _categories(
+      await api.request('DELETE', '/api/expenses/categories?name=${Uri.encodeQueryComponent(name)}'));
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>

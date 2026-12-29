@@ -130,6 +130,7 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/assistant/**").access(anyOf(clinics, ASSISTANT_USE))
                     .requestMatchers("/api/staff", "/api/staff/**", "/api/audit").access(anyOf(clinics, STAFF_MANAGE))
                     .requestMatchers("/api/patients/*/refunds").access(anyOf(clinics, FINANCE_REFUND))
+                    .requestMatchers("/api/expenses", "/api/expenses/**").access(anyOf(clinics, EXPENSES_READ, EXPENSES_WRITE))
                     .requestMatchers("/api/finance/**").access(anyOf(clinics, FINANCE_READ))
                     .requestMatchers("/api/patients/*/payments", "/api/patients/*/charges", "/api/patients/*/ledger",
                             "/api/patients/*/ledger/**", "/api/patients/*/balance")

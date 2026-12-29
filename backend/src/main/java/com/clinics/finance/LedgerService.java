@@ -62,6 +62,14 @@ public class LedgerService implements LedgerLookup {
     /** The side's total per currency over every patient, and one page of the patients behind it. */
     public record Outstanding(List<Balance> totals, List<PatientBalance> patients) {}
 
+    /**
+     * Money that changed hands, with whose it was: a payment, or a refund handed back. {@code reversal} marks the entry
+     * that undoes another, so it counts the other way; {@code reversed} one that a later entry undid.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Received(String id, String patientId, String patientName, Kind kind, String amount, Currency currency,
+            LocalDate date, PaymentMethod method, boolean reversal, boolean reversed, Instant createdAt) {}
+
     private static final String AMOUNT = "^\\d{1,12}(\\.\\d{1,2})?$";
 
     /** Amounts are text so no binary floating-point number can change them on the way. */
@@ -335,6 +343,30 @@ public class LedgerService implements LedgerLookup {
         return result;
     }
 
+    /** The entries behind {@link #collected}, the latest day first. Needs the patient key too, because it names patients. */
+    @Transactional(readOnly = true)
+    public List<Received> received(Actor actor, LocalDate from, LocalDate to, int page, int size) {
+        actor.require(Permission.FINANCE_READ, Permission.PATIENTS_READ);
+        if (from.getYear() < 2000 || to.getYear() > 9998 || from.isAfter(to)
+                || java.time.temporal.ChronoUnit.DAYS.between(from, to) >= 366) {
+            throw ApiException.invalid("Choose a valid date range of at most 366 days.");
+        }
+        return jdbc.sql("""
+                SELECT e.id, e.patient_id, p.name, e.kind, e.amount, e.currency, e.entry_date, e.method, e.reverses_id,
+                       e.created_at, EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_id = e.id) AS reversed
+                FROM ledger_entries e JOIN patients p ON p.clinic_id = e.clinic_id AND p.id = e.patient_id
+                WHERE e.clinic_id = :clinic AND e.kind IN ('PAYMENT', 'REFUND') AND e.entry_date BETWEEN :from AND :to
+                ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC LIMIT :size OFFSET :offset
+                """).param("clinic", actor.clinicId()).param("from", from).param("to", to)
+                .param("size", size).param("offset", (long) page * size)
+                .query((rs, row) -> new Received(rs.getString("id"), rs.getString("patient_id"), rs.getString("name"),
+                        Kind.valueOf(rs.getString("kind")), rs.getBigDecimal("amount").toPlainString(),
+                        Currency.valueOf(rs.getString("currency")), rs.getObject("entry_date", LocalDate.class),
+                        rs.getString("method") == null ? null : PaymentMethod.valueOf(rs.getString("method")),
+                        rs.getString("reverses_id") != null, rs.getBoolean("reversed"),
+                        rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC))).list();
+    }
+
     private Entry get(String clinic, UUID patient, String id) {
         return jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND e.patient_id = :patient AND e.id = :id")
                 .param("clinic", clinic).param("patient", patient.toString()).param("id", id)
@@ -342,7 +374,7 @@ public class LedgerService implements LedgerLookup {
     }
 
     /** A positive amount with at most two decimals; the pattern on the input already limits the digits. */
-    static BigDecimal amount(String text) {
+    public static BigDecimal amount(String text) {
         BigDecimal amount = new BigDecimal(text);
         amount = amount.scale() < 2 ? amount.setScale(2) : amount;
         if (amount.signum() <= 0) throw ApiException.invalid("The amount must be more than zero.");

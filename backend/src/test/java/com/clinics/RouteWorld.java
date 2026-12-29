@@ -64,6 +64,7 @@ final class RouteWorld {
     String item;
     String prescription;
     String entry;
+    String expense;
     /** The membership of a secretary nobody signs in as: the object of the staff routes. */
     String member;
     LocalDate day;
@@ -141,6 +142,8 @@ final class RouteWorld {
                 "status", "PROPOSED", "sortOrder", 0, "version", 0, "visitId", visit,
                 "estimate", Map.of("amount", AMOUNT, "currency", "SYP"))));
         prescription = prescribe();
+        ok(json(post("/api/expenses/categories"), Map.of("name", MARK + " category")));
+        expense = spend(AMOUNT);
         for (String list : List.of("procedures", "diseases", "allergies", "areas", "occupations")) {
             ok(json(post("/api/clinic-lists/" + list), Map.of("name", MARK + " " + list)));
         }
@@ -161,6 +164,12 @@ final class RouteWorld {
 
     String pay() throws Exception {
         return created(json(post("/api/patients/" + patient + "/payments"), Map.of("amount", "5", "currency", "USD"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())).path("id").asString();
+    }
+
+    String spend(String amount) throws Exception {
+        return created(json(post("/api/expenses"), Map.of("amount", amount, "currency", "USD",
+                "category", MARK + " category", "note", MARK + " expense"))
                 .header("Idempotency-Key", UUID.randomUUID().toString())).path("id").asString();
     }
 
@@ -239,6 +248,6 @@ final class RouteWorld {
 
     /** Every id that belongs to this clinic alone. */
     List<String> ids() {
-        return List.of(clinic, patient, appointment, attachment, visit, form, item, prescription, entry, member);
+        return List.of(clinic, patient, appointment, attachment, visit, form, item, prescription, entry, expense, member);
     }
 }

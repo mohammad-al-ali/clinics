@@ -3780,4 +3780,197 @@ class StringsAr extends Strings {
 
   @override
   String get rxMedFluoride => 'Fluoride غسول فم';
+
+  @override
+  String get expense => 'مصروف';
+
+  @override
+  String get expensesTitle => 'الدخل والمصاريف';
+
+  @override
+  String get expensesOnlyTitle => 'المصاريف';
+
+  @override
+  String get expensesRowHint => 'ما دخل العيادة وما صُرف وما بقي';
+
+  @override
+  String get expensesOnlyRowHint => 'ما صرفته العيادة';
+
+  @override
+  String get expensesTab => 'المصاريف';
+
+  @override
+  String get incomeTab => 'الدخل';
+
+  @override
+  String get expensesNet => 'الصافي';
+
+  @override
+  String get expensesOther => 'فترة محددة';
+
+  @override
+  String get expensesMaxRange => 'الفترة القصوى سنة واحدة.';
+
+  @override
+  String get expensesAdd => 'إضافة مصروف';
+
+  @override
+  String get expensesNone => 'لا مصاريف في هذه الفترة';
+
+  @override
+  String get incomeNone => 'لا دفعات في هذه الفترة';
+
+  @override
+  String get incomeAuto => 'يأتي وحده من دفعات المرضى. لا تُدخل شيئًا هنا.';
+
+  @override
+  String get expensesLoadFailed => 'تعذّر تحميل المصاريف.';
+
+  @override
+  String get expensesMore => 'عرض المزيد';
+
+  @override
+  String get expenseVoid => 'ملغى · لا يُحسب';
+
+  @override
+  String get incomeRefund => 'مبلغ مُرجَع';
+
+  @override
+  String incomeReversal(String kind) {
+    return 'عكس $kind';
+  }
+
+  @override
+  String get incomeReversed => 'عُكس لاحقًا';
+
+  @override
+  String get expensesWhere => 'أين ذهب المال؟';
+
+  @override
+  String get expensesCategory => 'التصنيف';
+
+  @override
+  String get expensesSum => 'المجموع';
+
+  @override
+  String get expensesPerCurrency => 'كل عملة على حدة، دون تحويل بينهما.';
+
+  @override
+  String get expenseNew => 'مصروف جديد';
+
+  @override
+  String get expenseFix => 'تصحيح المصروف';
+
+  @override
+  String get expenseOnWhat => 'على ماذا؟';
+
+  @override
+  String get expenseManage => 'إدارة التصنيفات';
+
+  @override
+  String get expenseNewCategory => 'تصنيف جديد';
+
+  @override
+  String expenseTodayIs(String date) {
+    return 'اليوم · $date';
+  }
+
+  @override
+  String get expenseNoteLabel => 'ملاحظة (اختيارية)';
+
+  @override
+  String get expenseNoteHint => 'لمن دُفع، أو ماذا اشتريت';
+
+  @override
+  String get expenseSave => 'حفظ المصروف';
+
+  @override
+  String get expenseChooseCategory => 'اختر على ماذا صُرف المبلغ.';
+
+  @override
+  String get expenseSaved => 'سُجّل المصروف';
+
+  @override
+  String get expenseFixed => 'صُحّح المصروف';
+
+  @override
+  String get expenseDetails => 'تفاصيل المصروف';
+
+  @override
+  String get expenseDate => 'التاريخ';
+
+  @override
+  String get expenseNote => 'ملاحظة';
+
+  @override
+  String expenseBy(String name, String time) {
+    return 'سجّله $name · $time';
+  }
+
+  @override
+  String get expenseReplaces => 'سُجّل تصحيحًا لمصروف ملغى.';
+
+  @override
+  String get expenseFixAction => 'تصحيح';
+
+  @override
+  String get expenseCancelAction => 'إلغاء المصروف';
+
+  @override
+  String get expenseExplain =>
+      '«تصحيح» يفتح النموذج معبّأً، فتغيّر الخطأ وتحفظ. لا يُحذف شيء: يبقى القيد القديم ظاهرًا بعلامة «ملغى».';
+
+  @override
+  String get expenseCancelTitle => 'إلغاء هذا المصروف؟';
+
+  @override
+  String get expenseCancelText =>
+      'يبقى ظاهرًا بعلامة «ملغى» ولا يُحسب في المجموع. لا يمكن التراجع عن الإلغاء.';
+
+  @override
+  String get expenseCancelled => 'أُلغي المصروف';
+
+  @override
+  String get categoriesTitle => 'تصنيفات المصاريف';
+
+  @override
+  String get categoriesHint => 'مثل: ضيافة';
+
+  @override
+  String get categoriesAdd => 'إضافة';
+
+  @override
+  String get categoriesOwn => 'أضافته العيادة';
+
+  @override
+  String get categoriesFixed => 'ثابت';
+
+  @override
+  String categoriesRemove(String name) {
+    return 'حذف $name';
+  }
+
+  @override
+  String categoriesRemoved(String name) {
+    return 'حُذف «$name»';
+  }
+
+  @override
+  String get categoriesUndo => 'تراجع';
+
+  @override
+  String get categoriesFailed => 'تعذّر تحميل التصنيفات.';
+
+  @override
+  String get categoriesExplain =>
+      'الحذف يخفي التصنيف من الاختيارات فقط. المصاريف القديمة تبقى باسمه وتُحسب كما هي.';
+
+  @override
+  String get apiAlreadyCancelled => 'سبق إلغاء هذا المصروف أو تصحيحه.';
+
+  @override
+  String get staffPermExpensesRead => 'رؤية المصاريف';
+
+  @override
+  String get staffPermExpensesWrite => 'تسجيل المصاريف وتصنيفاتها';
 }
