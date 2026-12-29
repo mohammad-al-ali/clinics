@@ -54,7 +54,7 @@ Decision D31. Zero cost: GitLab CI and GitLab Pages only. No Google Play, no pai
 ## The GitHub pre-release (stage C2, 2026-12-20; D86 addendum)
 **Two download addresses**
 - **GitHub, permanent:** `https://github.com/mohammad-al-ali/clinics-releases/releases/latest/download/clinics.apk`. It never
-  changes and always serves the build last promoted. The repository `mohammad-al-ali/clinics-releases` is **public and holds
+  changes and follows the newest build published to everyone in the admin app (step 3). The repository `mohammad-al-ali/clinics-releases` is **public and holds
   binaries only**; the source repository `mohammad-al-ali/clinics` stays private.
 - **Pilot server, mirror:** `https://<PILOT_HOST>/download/` (above). It stays because github.com may not be reachable from
   Syria. **That reachability has not been checked.**
@@ -70,8 +70,12 @@ and `github_release` are both on by default. After `build` succeeds, two indepen
    immutable address `.../releases/download/clinics-<build>/clinics.apk` without any token and compares the SHA-256. Last it
    registers the build with the server if it can, and writes a job summary with the two addresses, the SHA-256, the size and
    the next steps.
-3. The owner registers and publishes the build in the admin app (الإصدارات) unless the job registered it, then runs the
-   **promote** workflow in `clinics-releases` with the tag `clinics-<build>`. Only then does the permanent address serve it.
+3. The owner registers (unless the job did) and publishes the build in the admin app (الإصدارات). The **follow** workflow in
+   `clinics-releases` (source: `deploy/releases-repo/follow.yml`; repository variable `SERVER_URL`) then points the permanent
+   address at it. It runs every 10 minutes, but GitHub often starts scheduled runs late; run it by hand (Actions > follow) to
+   move the link at once. It takes the highest build that is PUBLISHED at 100 % rollout, so pausing or revoking a build moves
+   the link back, and a build promoted by hand (**promote** workflow) without being published is replaced at the next run.
+   GitHub disables schedules in a public repository after 60 days without activity; re-enable it on the Actions page.
 
 The two jobs do not depend on each other: both need only `build`, the new one uses neither the `pilot` environment nor the SSH
 secrets, and a failure in one does not cancel the other. `github-release` never runs on a push, even a test push with
