@@ -460,6 +460,11 @@ final class RouteTable {
         routes.add(snapshot("DIAGNOSIS_FORM", D_SEC_NUR));
         routes.add(snapshot("PRESCRIPTION", D_NUR));
         routes.add(snapshot("TREATMENT_PLAN", D_SEC_NUR));
+        routes.add(snapshot("EXPENSE", DOCTOR));
+        routes.add(snapshot("EXPENSE_CATEGORY", DOCTOR));
+        routes.add(snapshot("CLINIC_LIST", D_SEC_NUR));
+        routes.add(snapshot("PRICE_LIST", D_ACC));
+        routes.add(snapshot("LETTERHEAD", ALL));
         routes.add(member("GET", "/api/sync/changes", 200, ALL, Reach.OWN_DATA, (w, a) -> get_("/api/sync/changes")));
 
         // ---- The owner's routes ----

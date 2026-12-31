@@ -15,9 +15,14 @@ import java.util.Set;
 
 import com.clinics.dental.ToothChartService;
 import com.clinics.diagnosis.DiagnosisService;
+import com.clinics.expenses.ExpenseCategories;
+import com.clinics.expenses.ExpenseService;
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
+import com.clinics.letterhead.LetterheadService;
+import com.clinics.lists.ClinicListService;
 import com.clinics.prescriptions.PrescriptionService;
+import com.clinics.prices.PriceListService;
 import com.clinics.patients.MedicalCondition;
 import com.clinics.patients.MedicalInterview;
 import com.clinics.patients.MedicalInterview.Allergy;
@@ -106,12 +111,21 @@ public class SyncService {
     public record SyncLedgerEntry(String id, String patientId, String kind, String amount, String currency,
             LocalDate date, String method, String visitId, String reversesId, String note, Instant createdAt) {}
 
+    /** The clinic's pick lists the caller may use, and no other. */
+    public record SyncClinicLists(Map<ClinicListService.Kind, ClinicListService.Items> lists) {}
+
+    /**
+     * The last four are whole, and absent when they did not change as well as when the caller may not read them;
+     * {@code kinds} tells the two apart.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Changes(long cursor, boolean more, List<String> kinds, Instant serverTime, List<SyncPatient> patients,
             List<SyncAppointment> appointments, List<SyncMedicalHistory> medicalHistories, List<SyncVisit> visits,
             List<SyncLedgerEntry> ledgerEntries, List<SyncToothChart> toothCharts,
             List<SyncDiagnosisForms> diagnosisForms, List<SyncPrescription> prescriptions,
-            List<SyncTreatmentPlan> treatmentPlans) {}
+            List<SyncTreatmentPlan> treatmentPlans, List<ExpenseService.Expense> expenses,
+            ExpenseCategories.Categories expenseCategories, SyncClinicLists clinicLists,
+            PriceListService.PriceList priceList, LetterheadService.Letterhead letterhead) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Page(String kind, long cursor, List<?> items, String next) {}
@@ -119,14 +133,25 @@ public class SyncService {
     private record Row(long seq, String entity, String id) {}
 
     private final JdbcClient jdbc;
+    private final ExpenseService expenses;
+    private final ExpenseCategories categories;
+    private final ClinicListService lists;
+    private final PriceListService prices;
+    private final LetterheadService letterheads;
 
-    public SyncService(JdbcClient jdbc) {
+    public SyncService(JdbcClient jdbc, ExpenseService expenses, ExpenseCategories categories, ClinicListService lists,
+            PriceListService prices, LetterheadService letterheads) {
         this.jdbc = jdbc;
+        this.expenses = expenses;
+        this.categories = categories;
+        this.lists = lists;
+        this.prices = prices;
+        this.letterheads = letterheads;
     }
 
     /** The kinds the caller may read, in a fixed order; a device that sees this list change takes a new snapshot. */
     public static List<Kind> kinds(Actor actor) {
-        return Arrays.stream(Kind.values()).filter(kind -> actor.can(kind.reads())).toList();
+        return Arrays.stream(Kind.values()).filter(kind -> kind.readableBy(actor)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -150,18 +175,21 @@ public class SyncService {
 
         var ids = new HashMap<Kind, Set<String>>();
         for (Row row : rows) ids.computeIfAbsent(Kind.valueOf(row.entity()), k -> new LinkedHashSet<>()).add(row.id());
-        boolean doctor = actor.clinicDoctor();
-        boolean finance = actor.can(Permission.FINANCE_READ);
         return new Changes(cursor, more, names, Instant.now(),
-                fetch(allowed, Kind.PATIENT, clinic, doctor, finance, ids, SyncPatient.class),
-                fetch(allowed, Kind.APPOINTMENT, clinic, doctor, finance, ids, SyncAppointment.class),
-                fetch(allowed, Kind.MEDICAL_HISTORY, clinic, doctor, finance, ids, SyncMedicalHistory.class),
-                fetch(allowed, Kind.VISIT, clinic, doctor, finance, ids, SyncVisit.class),
-                fetch(allowed, Kind.LEDGER_ENTRY, clinic, doctor, finance, ids, SyncLedgerEntry.class),
-                fetch(allowed, Kind.TOOTH_CHART, clinic, doctor, finance, ids, SyncToothChart.class),
-                fetch(allowed, Kind.DIAGNOSIS_FORM, clinic, doctor, finance, ids, SyncDiagnosisForms.class),
-                fetch(allowed, Kind.PRESCRIPTION, clinic, doctor, finance, ids, SyncPrescription.class),
-                fetch(allowed, Kind.TREATMENT_PLAN, clinic, doctor, finance, ids, SyncTreatmentPlan.class));
+                fetch(actor, Kind.PATIENT, ids, SyncPatient.class),
+                fetch(actor, Kind.APPOINTMENT, ids, SyncAppointment.class),
+                fetch(actor, Kind.MEDICAL_HISTORY, ids, SyncMedicalHistory.class),
+                fetch(actor, Kind.VISIT, ids, SyncVisit.class),
+                fetch(actor, Kind.LEDGER_ENTRY, ids, SyncLedgerEntry.class),
+                fetch(actor, Kind.TOOTH_CHART, ids, SyncToothChart.class),
+                fetch(actor, Kind.DIAGNOSIS_FORM, ids, SyncDiagnosisForms.class),
+                fetch(actor, Kind.PRESCRIPTION, ids, SyncPrescription.class),
+                fetch(actor, Kind.TREATMENT_PLAN, ids, SyncTreatmentPlan.class),
+                fetch(actor, Kind.EXPENSE, ids, ExpenseService.Expense.class),
+                whole(actor, Kind.EXPENSE_CATEGORY, ids, ExpenseCategories.Categories.class),
+                whole(actor, Kind.CLINIC_LIST, ids, SyncClinicLists.class),
+                whole(actor, Kind.PRICE_LIST, ids, PriceListService.PriceList.class),
+                whole(actor, Kind.LETTERHEAD, ids, LetterheadService.Letterhead.class));
     }
 
     /**
@@ -170,11 +198,9 @@ public class SyncService {
      */
     @Transactional(readOnly = true)
     public Page snapshot(Actor actor, Kind kind, String after, int limit) {
-        actor.require(kind.reads());
-        String clinic = actor.clinicId();
-        long cursor = newest(clinic);
-        List<?> items = query(kind, clinic, actor.clinicDoctor(), actor.can(Permission.FINANCE_READ), null,
-                after == null ? "" : after, limit + 1);
+        if (!kind.readableBy(actor)) throw ApiException.denied();
+        long cursor = newest(actor.clinicId());
+        List<?> items = query(actor, kind, null, after == null ? "" : after, limit + 1);
         String next = null;
         if (items.size() > limit) {
             items = items.subList(0, limit);
@@ -189,13 +215,17 @@ public class SyncService {
     }
 
     /** Null, so it is left out of the answer, for a kind the caller may not read. */
-    private <T> List<T> fetch(List<Kind> allowed, Kind kind, String clinic, boolean doctor, boolean finance,
-            Map<Kind, Set<String>> ids, Class<T> type) {
-        if (!allowed.contains(kind)) return null;
+    private <T> List<T> fetch(Actor actor, Kind kind, Map<Kind, Set<String>> ids, Class<T> type) {
+        if (!kind.readableBy(actor)) return null;
         Set<String> wanted = ids.get(kind);
         if (wanted == null) return List.of();
-        return query(kind, clinic, doctor, finance, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast)
-                .toList();
+        return query(actor, kind, List.copyOf(wanted), null, Integer.MAX_VALUE).stream().map(type::cast).toList();
+    }
+
+    /** The one item of a kind that is a single item for the clinic, or null when it did not change or may not be read. */
+    private <T> T whole(Actor actor, Kind kind, Map<Kind, Set<String>> ids, Class<T> type) {
+        List<T> item = fetch(actor, kind, ids, type);
+        return item == null || item.isEmpty() ? null : item.get(0);
     }
 
     private static String idOf(Object item) {
@@ -209,17 +239,20 @@ public class SyncService {
             case SyncDiagnosisForms value -> value.patientId();
             case SyncPrescription value -> value.id();
             case SyncTreatmentPlan value -> value.patientId();
+            case ExpenseService.Expense value -> value.id();
             default -> throw new IllegalStateException("Not a synced item.");
         };
     }
 
     /**
      * Rows of one kind, either the given ids or the ones after an id, always in id order. A sensitive medical
-     * condition is named only when {@code doctor} (the clinic's doctor) is reading (D80), and an estimate of the
-     * treatment plan is read from the database only when {@code finance} (FINANCE_READ) is held (D33).
+     * condition is named only when the clinic's doctor is reading (D80), and an estimate of the treatment plan is read
+     * from the database only when FINANCE_READ is held (D33). A kind that is one item for the clinic is a page of one.
      */
-    private List<?> query(Kind kind, String clinic, boolean doctor, boolean finance, List<String> ids, String after,
-            int limit) {
+    private List<?> query(Actor actor, Kind kind, List<String> ids, String after, int limit) {
+        String clinic = actor.clinicId();
+        boolean doctor = actor.clinicDoctor();
+        boolean finance = actor.can(Permission.FINANCE_READ);
         String key = kind == Kind.MEDICAL_HISTORY ? "patient_id" : "id";
         String where = "WHERE clinic_id = :clinic AND " + (ids != null ? key + " IN (:ids)" : key + " > :after")
                 + (ids == null ? scope(kind) : "") + " ORDER BY " + key + " LIMIT :limit";
@@ -256,6 +289,11 @@ public class SyncService {
             case DIAGNOSIS_FORM -> diagnosisForms(clinic, ids, after, limit);
             case PRESCRIPTION -> prescriptions(clinic, where, ids, after, limit);
             case TREATMENT_PLAN -> treatmentPlans(clinic, finance, ids, after, limit);
+            case EXPENSE -> expenses.page(actor, ids, after, limit);
+            case EXPENSE_CATEGORY -> single(after, categories.list(actor));
+            case CLINIC_LIST -> single(after, new SyncClinicLists(lists.usable(actor)));
+            case PRICE_LIST -> single(after, prices.get(actor));
+            case LETTERHEAD -> single(after, letterheads.get(actor));
             case LEDGER_ENTRY -> run("SELECT id, patient_id, kind, amount, currency, entry_date, method, visit_id, "
                     + "reverses_id, note, created_at FROM ledger_entries " + where, clinic, ids, after, limit,
                     (rs, row) -> new SyncLedgerEntry(rs.getString("id"), rs.getString("patient_id"), rs.getString("kind"),
@@ -263,6 +301,11 @@ public class SyncService {
                             rs.getObject("entry_date", LocalDate.class), rs.getString("method"), rs.getString("visit_id"),
                             rs.getString("reverses_id"), rs.getString("note"), utc(rs.getObject("created_at", LocalDateTime.class))));
         };
+    }
+
+    /** The page after the first, which a device has no reason to ask for, is empty. */
+    private static List<?> single(String after, Object item) {
+        return after == null || after.isEmpty() ? List.of(item) : List.of();
     }
 
     /** A page of appointments holds only the ones a device keeps; the changes carry any appointment that moved. */

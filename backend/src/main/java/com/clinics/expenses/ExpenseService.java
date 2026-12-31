@@ -21,6 +21,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.Fingerprints;
+import com.clinics.sync.SyncLog;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -79,14 +80,16 @@ public class ExpenseService {
     private final LedgerService ledger;
     private final AuditService audit;
     private final ObjectMapper json;
+    private final SyncLog sync;
 
     public ExpenseService(JdbcClient jdbc, ExpenseCategories categories, LedgerService ledger, AuditService audit,
-            ObjectMapper json) {
+            ObjectMapper json, SyncLog sync) {
         this.jdbc = jdbc;
         this.categories = categories;
         this.ledger = ledger;
         this.audit = audit;
         this.json = json;
+        this.sync = sync;
     }
 
     @Transactional
@@ -121,6 +124,15 @@ public class ExpenseService {
                         + "ORDER BY e.expense_date DESC, e.created_at DESC, e.id DESC LIMIT :size OFFSET :offset")
                 .param("clinic", actor.clinicId()).param("from", from).param("to", to)
                 .param("size", size).param("offset", (long) page * size).query(MAPPER).list();
+    }
+
+    /** For a device that keeps a copy: the given expenses, or the ones after an id, in id order (OFFLINE_SYNC.md). */
+    @Transactional(readOnly = true)
+    public List<Expense> page(Actor actor, List<String> ids, String after, int limit) {
+        actor.require(Permission.EXPENSES_READ);
+        var query = jdbc.sql(SELECT + "WHERE e.clinic_id = :clinic AND " + (ids != null ? "e.id IN (:ids)" : "e.id > :after")
+                + " ORDER BY e.id LIMIT :limit").param("clinic", actor.clinicId()).param("limit", limit);
+        return (ids != null ? query.param("ids", ids) : query.param("after", after)).query(MAPPER).list();
     }
 
     /** What was spent, by category and in all, and, for a caller who may see it, what came in and what is left. */
@@ -191,6 +203,7 @@ public class ExpenseService {
         } catch (DuplicateKeyException taken) {
             throw Fingerprints.idInUse();
         }
+        sync.record(actor, SyncLog.Kind.EXPENSE, id);
         audit.record(actor, AuditService.Action.EXPENSE_RECORDED, id, 0);
         return get(clinic, id);
     }
@@ -199,6 +212,7 @@ public class ExpenseService {
         jdbc.sql("UPDATE expenses SET cancelled_at = :at, cancelled_by = :by WHERE id = :id AND clinic_id = :clinic")
                 .param("at", LocalDateTime.now(ZoneOffset.UTC)).param("by", actor.accountId()).param("id", id)
                 .param("clinic", actor.clinicId()).update();
+        sync.record(actor, SyncLog.Kind.EXPENSE, id);
         audit.record(actor, AuditService.Action.EXPENSE_CANCELLED, id, 0);
     }
 

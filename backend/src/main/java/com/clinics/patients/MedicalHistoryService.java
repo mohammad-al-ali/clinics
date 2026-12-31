@@ -6,6 +6,8 @@ import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +30,9 @@ import com.clinics.sync.SyncLog;
 /**
  * The optional medical history (D25, D80). Every save, including an unchanged «لا تغيير», marks it
  * reviewed now and keeps a copy, so earlier answers are never lost.
+ *
+ * <p>The same save sent again is answered with what is stored, so a device that lost the answer can send it once more;
+ * a different one that carries an old version is a 409 STALE_VERSION.
  *
  * <p>A save replaces the whole history: what the request leaves out is cleared. The alert codes are derived on
  * every save from the ticked conditions, the answers, the medicines, and the allergies, and stored with it.
@@ -89,25 +94,30 @@ public class MedicalHistoryService {
     }
 
     private History load(Actor actor, String patientId) {
-        boolean doctor = actor.clinicDoctor();
+        return row(actor, patientId, false).map(row -> history(row, actor.clinicDoctor()))
+                .orElse(new History(false, List.of(), List.of(), Map.of(), Map.of(), List.of(), List.of(), null, null,
+                        null, 0, List.of()));
+    }
+
+    /** {@code latest} reads what is committed now, whatever this transaction saw before, and holds it. */
+    private Optional<Row> row(Actor actor, String patientId, boolean latest) {
         return jdbc.sql("""
                 SELECT conditions, answers, steps, medicines, allergies, COALESCE(alert_codes, conditions) AS alert_codes,
                        medications, details, reviewed_at, version, other_conditions
                 FROM patient_medical_histories WHERE clinic_id = :clinic AND patient_id = :patient
-                """)
-                .param("clinic", actor.clinicId()).param("patient", patientId).query(Row.class).optional()
-                .map(row -> {
-                    var data = MedicalInterview.read(row.answers(), row.steps(), row.medicines(), row.allergies());
-                    var conditions = MedicalCondition.forReader(MedicalCondition.parse(row.conditions()), doctor);
-                    var alerts = MedicalCondition.alerts(
-                            MedicalCondition.forReader(MedicalCondition.parse(row.alertCodes()), doctor));
-                    return new History(true, conditions, alerts, data.answers(), data.steps(), data.medicines(),
-                            data.allergies(), row.medications(), row.details(),
-                            row.reviewedAt().toInstant(ZoneOffset.UTC), row.version(),
-                            MedicalInterview.names(row.otherConditions()));
-                })
-                .orElse(new History(false, List.of(), List.of(), Map.of(), Map.of(), List.of(), List.of(), null, null,
-                        null, 0, List.of()));
+                """ + (latest ? "FOR UPDATE" : ""))
+                .param("clinic", actor.clinicId()).param("patient", patientId).query(Row.class).optional();
+    }
+
+    private static History history(Row row, boolean doctor) {
+        var data = MedicalInterview.read(row.answers(), row.steps(), row.medicines(), row.allergies());
+        var conditions = MedicalCondition.forReader(MedicalCondition.parse(row.conditions()), doctor);
+        var alerts = MedicalCondition.alerts(
+                MedicalCondition.forReader(MedicalCondition.parse(row.alertCodes()), doctor));
+        return new History(true, conditions, alerts, data.answers(), data.steps(), data.medicines(),
+                data.allergies(), row.medications(), row.details(),
+                row.reviewedAt().toInstant(ZoneOffset.UTC), row.version(),
+                MedicalInterview.names(row.otherConditions()));
     }
 
     @Transactional
@@ -132,6 +142,8 @@ public class MedicalHistoryService {
                 : MedicalInterview.store(input.otherConditions().stream().map(String::strip).distinct().toList());
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long version = input.version() + 1;
+        var wanted = new Row(conditions, answers, steps, medicines, allergies, alertCodes, optional(input.medications()),
+                optional(input.details()), now, version, others);
         if (input.version() == 0) {
             try {
                 jdbc.sql("""
@@ -147,7 +159,7 @@ public class MedicalHistoryService {
                         .param("medications", optional(input.medications())).param("details", optional(input.details()))
                         .param("now", now).param("others", others).update();
             } catch (DuplicateKeyException exists) {
-                throw stale();
+                return repeated(actor, patientId, wanted);
             }
         } else {
             int changed = jdbc.sql("""
@@ -161,7 +173,7 @@ public class MedicalHistoryService {
                     .param("medications", optional(input.medications()))
                     .param("details", optional(input.details())).param("now", now).param("others", others)
                     .param("clinic", actor.clinicId()).param("patient", patientId).param("version", input.version()).update();
-            if (changed == 0) throw stale();
+            if (changed == 0) return repeated(actor, patientId, wanted);
         }
         jdbc.sql("""
                 INSERT INTO patient_medical_history_revisions (patient_id, version, clinic_id, conditions, answers, steps,
@@ -180,6 +192,24 @@ public class MedicalHistoryService {
         audit.record(actor, AuditService.Action.MEDICAL_HISTORY_SAVED, patientId, version);
         // What the caller just saved; reading it back here needs no MEDICAL_READ.
         return load(actor, patientId);
+    }
+
+    /** The answer to a save whose version is not the stored one: what is stored when this very save made it, else 409. */
+    private History repeated(Actor actor, String patientId, Row wanted) {
+        Row stored = row(actor, patientId, true).orElseThrow(MedicalHistoryService::stale);
+        if (!sameSave(stored, wanted)) throw stale();
+        return history(stored, actor.clinicDoctor());
+    }
+
+    /** Compares what the columns mean, because MySQL writes JSON its own way. */
+    private static boolean sameSave(Row stored, Row wanted) {
+        return stored.version() == wanted.version()
+                && MedicalCondition.parse(stored.conditions()).equals(MedicalCondition.parse(wanted.conditions()))
+                && MedicalInterview.read(stored.answers(), stored.steps(), stored.medicines(), stored.allergies())
+                        .equals(MedicalInterview.read(wanted.answers(), wanted.steps(), wanted.medicines(), wanted.allergies()))
+                && Objects.equals(stored.medications(), wanted.medications())
+                && Objects.equals(stored.details(), wanted.details())
+                && MedicalInterview.names(stored.otherConditions()).equals(MedicalInterview.names(wanted.otherConditions()));
     }
 
     /**

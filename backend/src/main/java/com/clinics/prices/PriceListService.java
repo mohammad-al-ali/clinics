@@ -13,6 +13,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
+import com.clinics.sync.SyncLog;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -47,9 +48,11 @@ public class PriceListService {
 
     private final JdbcClient jdbc;
     private final AuditService audit;
+    private final SyncLog sync;
 
-    public PriceListService(JdbcClient jdbc, AuditService audit) {
+    public PriceListService(JdbcClient jdbc, AuditService audit, SyncLog sync) {
         this.jdbc = jdbc;
+        this.sync = sync;
         this.audit = audit;
     }
 
@@ -93,6 +96,7 @@ public class PriceListService {
                 INSERT INTO price_list_items (clinic_id, name_key, name, price) VALUES (:clinic, :key, :name, :price)
                 """).param("clinic", clinic).param("key", key).param("name", item.name()).param("price", item.price())
                 .update());
+        sync.record(actor, SyncLog.Kind.PRICE_LIST);
         audit.record(actor, AuditService.Action.PRICE_LIST_SAVED, clinic, version);
         return load(clinic);
     }

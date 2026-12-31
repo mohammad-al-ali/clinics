@@ -481,7 +481,7 @@ class BackendIntegrationTest {
                 .andExpect(jsonPath("$.alerts[0]").value("ANTICOAGULANT"))
                 .andExpect(jsonPath("$.alerts[1]").value("DIABETES"))
                 .andExpect(jsonPath("$.reviewedAt").exists());
-        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(first))
+        mvc.perform(put(path).session(doctor.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(first.replace("SMOKING", "ASTHMA")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
         mvc.perform(get(path).session(other.session())).andExpect(status().isNotFound());
 

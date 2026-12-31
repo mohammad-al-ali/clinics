@@ -302,7 +302,7 @@ class MedicalInterviewIntegrationTest {
         assertThat(none.path("recorded").asBoolean()).isTrue();
         assertThat(none.path("alerts")).isEmpty();
         assertThat(none.path("answers")).isEmpty();
-        assertThat(save(clinic.doctor, other, Map.of("conditions", List.of(), "version", 0), 409).path("code").asString())
+        assertThat(save(clinic.doctor, other, Map.of("conditions", List.of("SMOKING"), "version", 0), 409).path("code").asString())
                 .isEqualTo("STALE_VERSION");
     }
 

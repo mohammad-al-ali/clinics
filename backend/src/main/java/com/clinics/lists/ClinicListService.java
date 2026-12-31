@@ -2,7 +2,10 @@ package com.clinics.lists;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +13,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
+import com.clinics.sync.SyncLog;
 
 /**
  * How a clinic's pick lists differ from the built-in ones (D99, D110): the names it added, and the names it removed,
@@ -48,9 +52,26 @@ public class ClinicListService {
     private record Stored(String name, String key, boolean hidden) {}
 
     private final JdbcClient jdbc;
+    private final SyncLog sync;
 
-    public ClinicListService(JdbcClient jdbc) {
+    public ClinicListService(JdbcClient jdbc, SyncLog sync) {
         this.jdbc = jdbc;
+        this.sync = sync;
+    }
+
+    /** Any one of these opens at least one list. */
+    public static Permission[] permissions() {
+        return Arrays.stream(Kind.values()).map(kind -> kind.needed).distinct().toArray(Permission[]::new);
+    }
+
+    /** Every list the caller may use, for a device that keeps them. */
+    @Transactional(readOnly = true)
+    public Map<Kind, Items> usable(Actor actor) {
+        var usable = new EnumMap<Kind, Items>(Kind.class);
+        for (Kind kind : Kind.values()) {
+            if (actor.can(kind.needed)) usable.put(kind, items(load(actor.clinicId(), kind)));
+        }
+        return usable;
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +110,7 @@ public class ClinicListService {
                         + "VALUES (:clinic, :kind, :name, :key, :hidden, :now) ON DUPLICATE KEY UPDATE hidden = :hidden")
                 .param("clinic", actor.clinicId()).param("kind", kind.name()).param("name", cleaned).param("key", key)
                 .param("hidden", hidden).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        sync.record(actor, SyncLog.Kind.CLINIC_LIST);
         return items(load(actor.clinicId(), kind));
     }
 

@@ -473,7 +473,8 @@ paths:
       description: >-
         Requires PATIENTS_WRITE, a patient of the caller's clinic, and CSRF. Replaces the record fields with an optimistic version check,
         so sex and birth date are required here too. Keeps the same patient ID and linked records; records an
-        audit event without copying the patient's details.
+        audit event without copying the patient's details. The same request sent again after it was saved is answered with
+        what is stored; any other that carries an old version is 409 STALE_VERSION.
       requestBody:
         required: true
         content:
@@ -518,7 +519,8 @@ paths:
         Requires MEDICAL_WRITE, a patient of the caller's clinic, and CSRF. Replaces the history with an optimistic version check (send 0
         for the first save). Every save, including an unchanged one, marks the history reviewed now, keeps a copy
         of this version, and records an audit event without copying medical content. An empty conditions list
-        means the doctor confirmed no known conditions.
+        means the doctor confirmed no known conditions. The same request sent again after it was saved is answered with
+        what is stored; any other that carries an old version is 409 STALE_VERSION.
         The save REPLACES the whole history: answers, steps, medicines, and allergies that the request leaves out are cleared,
         so a client that only knows conditions, medications, and details clears the interview fields when it saves.
         The server never sets an answer or a step by itself; what is not sent is not asked. It derives the alerts from the
@@ -662,7 +664,7 @@ paths:
     put:
       operationId: rescheduleArrival
       tags: [Appointments]
-      description: Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED arrivals only; a stale version or another status gives 409. Records an audit event.
+      description: Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED arrivals only; a stale version or another status gives 409. The same request sent again is answered with what is stored. Records an audit event.
       requestBody:
         required: true
         content:
@@ -691,7 +693,7 @@ paths:
         Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED becomes ARRIVED, CANCELLED, or NO_SHOW; NO_SHOW becomes ARRIVED
         for a late patient; BOOKED again undoes any change. ARRIVED and NO_SHOW need the arrival's clinic-local
         day to have come. Anything else gives 409 INVALID_STATUS_TRANSITION. statusNote keeps an optional reason
-        for a cancellation and is cleared by other changes. Records an audit event.
+        for a cancellation and is cleared by other changes. The same change sent again is answered with what is stored. Records an audit event.
       requestBody:
         required: true
         content:
@@ -2554,10 +2556,12 @@ paths:
       description: >-
         The first copy of one kind of data for a device that keeps a local database (OFFLINE_SYNC.md, D34, D72), in pages
         ordered by id. Requires the permission that reads the kind (PATIENTS_READ, APPOINTMENTS_READ, MEDICAL_READ,
-        VISITS_READ, FINANCE_READ); without it the answer is 403, so a secretary never receives financial data (D33).
+        VISITS_READ, PRESCRIPTIONS_READ, FINANCE_READ, EXPENSES_READ; for EXPENSE_CATEGORY, CLINIC_LIST, and PRICE_LIST any
+        permission that opens them online; LETTERHEAD is for every member); without it the answer is 403, so a secretary never receives financial data (D33).
         Own clinic only. The cursor is read before the first row of each page: use the one of the first page of the first
         kind, read everything, then pull the changes after it. Appointments are those from 30 days back to 12 months
-        ahead; the changes carry any appointment that moved.
+        ahead; the changes carry any appointment that moved. EXPENSE_CATEGORY, CLINIC_LIST, PRICE_LIST, and LETTERHEAD are
+        one item for the clinic, so a page of one. LETTERHEAD carries the logo's id, not its picture.
       parameters:
         - {in: query, name: kind, required: true, schema: {$ref: '#/components/schemas/SyncKind'}}
         - {in: query, name: after, description: The id of the last item of the page before., schema: {type: string, maxLength: 36}}
@@ -2577,7 +2581,7 @@ paths:
       tags: [Sync]
       description: >-
         What changed in the caller's clinic after a cursor, each item in the state it has now, only for the kinds the
-        caller may read (listed in kinds; when that list changes the device takes a new snapshot). The last 100 numbers
+        caller may read (listed in kinds; when that list or the caller's permissions change the device takes a new snapshot). The last 100 numbers
         before the cursor are read again so a change that committed late is not missed, so an item may arrive more than
         once: applying it twice changes nothing. When more is true, ask again with the returned cursor. Nothing is
         deleted, so there are no deletions to send. A reversed ledger entry is the one another entry points to through
@@ -4830,7 +4834,17 @@ components:
         lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION, TREATMENT_PLAN]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION, TREATMENT_PLAN, EXPENSE, EXPENSE_CATEGORY, CLINIC_LIST, PRICE_LIST, LETTERHEAD]
+    SyncClinicLists:
+      type: object
+      required: [lists]
+      description: The clinic's pick lists the caller may use (each takes the permission of its own route), and no other.
+      properties:
+        lists:
+          type: object
+          description: >-
+            By list: PROCEDURE, DISEASE, ALLERGY, AREA, OCCUPATION, VISIT_REASON, MEDICINE, DOSE, FREQUENCY, DURATION.
+          additionalProperties: {$ref: '#/components/schemas/ClinicList'}
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -4929,7 +4943,9 @@ components:
     SyncChanges:
       type: object
       required: [cursor, more, kinds, serverTime]
-      description: A kind the caller may not read is left out, together with its list.
+      description: >-
+        A kind the caller may not read is left out, together with its list. expenseCategories, clinicLists, priceList, and
+        letterhead are one whole item for the clinic and are also absent when they did not change; kinds tells the two apart.
       properties:
         cursor: {type: integer, format: int64}
         more: {type: boolean}
@@ -4944,6 +4960,11 @@ components:
         diagnosisForms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForms'}}
         prescriptions: {type: array, items: {$ref: '#/components/schemas/SyncPrescription'}}
         treatmentPlans: {type: array, items: {$ref: '#/components/schemas/SyncTreatmentPlan'}}
+        expenses: {type: array, items: {$ref: '#/components/schemas/Expense'}}
+        expenseCategories: {$ref: '#/components/schemas/ExpenseCategories'}
+        clinicLists: {$ref: '#/components/schemas/SyncClinicLists'}
+        priceList: {$ref: '#/components/schemas/PriceList'}
+        letterhead: {$ref: '#/components/schemas/Letterhead'}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]

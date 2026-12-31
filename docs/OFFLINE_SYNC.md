@@ -1,6 +1,7 @@
 # Offline operation and synchronization
 
-Status: **approved by the owner on 2026-12-16** (D78); the design follows the owner's answers.
+Status: **approved by the owner on 2026-12-16** (D78), with the hybrid mode added on 2026-12-31 (D113); the design
+follows the owner's answers.
 Only the increments marked done are built. It specifies what D34 and D72
 ask for. The owner's own words are in [What is confirmed](#what-is-confirmed); the answers of
 2026-12-16 are in [Decided by the owner](#decided-by-the-owner-2026-12-16-d78).
@@ -195,10 +196,11 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 8. **Web:** the same store over SQLite in WebAssembly, the tab-close and sign-out warnings, and
    the checks on Safari (mobile) and Chrome. Needs the stable HTTPS origin first.
 
-## Hybrid mode: when a phone syncs (proposed 2026-12-31, awaiting the owner)
+## Hybrid mode: when a phone syncs (D113, 2026-12-31)
 The owner asked for a hybrid (by voice, 2026-12-31): a doctor with no staff may sync by hand, a clinic with staff
 must sync automatically, the choice is explained to the doctor, and a reminder says from time to time that data not
-synced can be lost. Nothing of this section is built. It changes when the outbox is sent, not how: every phone keeps
+synced can be lost. The rules below are our proposal, taken as approved when the owner answered the report that
+asked for it with "continue". None of the modes is built. The section changes when the outbox is sent, not how: every phone keeps
 the local database and the outbox described above.
 
 | | Automatic | Manual |
@@ -207,7 +209,7 @@ the local database and the outbox described above.
 | Sends | By itself, as soon as there is internet | Only with «مزامنة الآن», in «المزيد» and on the reminder |
 | Shows | Nothing while all is well (D78) | «آخر مزامنة» and how many changes are only on this phone |
 
-Proposed rules:
+Rules:
 1. **The server decides which modes are allowed.** A clinic with an active staff member is automatic. Adding the first
    one first sends what is waiting, then switches the doctor's phone to automatic and says why. When the last one is
    disabled, manual becomes available again; nothing switches by itself.
@@ -217,18 +219,22 @@ Proposed rules:
    days, a card on the home page; after 7 days, a window when the app opens. Each has «مزامنة الآن» and can be put off.
    No reminder while nothing is waiting.
 4. **The 7-day limit (D78)** stays for staff accounts, because it is what cuts off a lost phone or a disabled member.
-   Proposed: the doctor of a clinic with no staff is reminded and never locked out.
+   The doctor of a clinic with no staff is reminded and never locked out; this amends the limit of D78 for them.
 5. **Unsent data is never deleted without a clear yes:** signing out, changing clinic, and a wrong-PIN wipe. The wipe
-   after 10 wrong PINs destroys unsent work, which matters far more in manual mode; proposed there: a growing delay
-   instead of a wipe.
+   after 10 wrong PINs destroys unsent work, which matters far more in manual mode, so there a growing delay
+   replaces the wipe.
 6. **A second device of the same doctor** sees nothing of a phone that has not synced. The app says so on the screen of
    the choice.
 7. **Updating the app** never waits for a sync, and must keep the outbox.
 
 ### Order, revised
 The server side (increments 1 and 2) already covers patients, appointments, visits, the ledger, the medical history, teeth,
-diagnosis forms, the treatment plan, and prescriptions. Not expenses, the managed lists, or prices.
-1. Add those three to the server's change log, and check that every write can be repeated safely.
+diagnosis forms, the treatment plan, and prescriptions.
+1. **Server (built, 2026-12-31):** expenses with their categories, the managed lists, prices, and the letterhead are in the
+   change log too, each sent only to whoever may read it online. A device takes a new snapshot when `kinds` **or its
+   account's permissions** change, because one item holds all the lists the account may use. Every write can be repeated:
+   creates by their key, and an edit of a patient, a medical history, or an appointment that is sent again unchanged is
+   answered with what is stored, as teeth, forms, and the plan already were. A file upload is not covered; files stay online only.
 2. Reading offline on Android: encrypted local database, first download, sign-in without internet.
 3. Writing offline: appointments, payments, patients, visits, then medical history, plan, teeth, and prescriptions.
 4. The two modes, the reminders, and the notices of conflicts.
@@ -236,10 +242,10 @@ diagnosis forms, the treatment plan, and prescriptions. Not expenses, the manage
 
 Online only, as before: files, statistics, the assistant, staff, and activation.
 
-### Questions for the owner
-1. Automatic as the default for a doctor with no staff, with manual as a choice?
-2. In manual mode, reminders only, with no lock after 7 days?
-3. Prescriptions, teeth, and the treatment plan in the first offline release?
+### Decided with it
+1. Automatic is the default for a doctor with no staff; manual is a choice.
+2. Manual mode has reminders only, with no lock after 7 days.
+3. Prescriptions, teeth, and the treatment plan are in the first offline release.
 
 
 ## Libraries to check before choosing (nothing has been verified or downloaded)
@@ -270,7 +276,7 @@ Online only, as before: files, statistics, the assistant, staff, and activation.
 8. **Local scope:** every patient, appointments from 30 days back to 12 months ahead.
 
 ## Questions for the owner
-Those of the hybrid mode above. The rest is decided.
+None open. The libraries above are downloaded only after the owner approves them.
 
 ## Not decided here
 - Several doctors and branches (D37, D56: later).

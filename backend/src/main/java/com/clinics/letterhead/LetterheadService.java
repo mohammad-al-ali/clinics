@@ -10,6 +10,7 @@ import com.clinics.identity.Actor;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
 import com.clinics.shared.Picture;
+import com.clinics.sync.SyncLog;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -36,9 +37,11 @@ public class LetterheadService {
 
     private final JdbcClient jdbc;
     private final AuditService audit;
+    private final SyncLog sync;
 
-    public LetterheadService(JdbcClient jdbc, AuditService audit) {
+    public LetterheadService(JdbcClient jdbc, AuditService audit, SyncLog sync) {
         this.jdbc = jdbc;
+        this.sync = sync;
         this.audit = audit;
     }
 
@@ -73,6 +76,7 @@ public class LetterheadService {
                 .param("license", wanted.licenseNumber()).param("phone", wanted.phone()).param("address", wanted.address())
                 .param("hours", wanted.workingHours()).param("footer", wanted.footer()).param("version", version)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        sync.record(actor, SyncLog.Kind.LETTERHEAD);
         audit.record(actor, AuditService.Action.LETTERHEAD_SAVED, clinic, version);
         return load(clinic);
     }
@@ -97,6 +101,7 @@ public class LetterheadService {
                 """).param("clinic", clinic).param("id", UUID.randomUUID().toString()).param("type", picture.mediaType())
                 .param("size", picture.content().length).param("content", picture.content())
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        sync.record(actor, SyncLog.Kind.LETTERHEAD);
         audit.record(actor, AuditService.Action.CLINIC_LOGO_CHANGED, clinic, 0);
         return load(clinic);
     }
@@ -107,7 +112,9 @@ public class LetterheadService {
         if (!actor.clinicDoctor()) throw ApiException.denied();
         int removed = jdbc.sql("DELETE FROM clinic_logos WHERE clinic_id = :clinic").param("clinic", actor.clinicId())
                 .update();
-        if (removed > 0) audit.record(actor, AuditService.Action.CLINIC_LOGO_REMOVED, actor.clinicId(), 0);
+        if (removed == 0) return;
+        sync.record(actor, SyncLog.Kind.LETTERHEAD);
+        audit.record(actor, AuditService.Action.CLINIC_LOGO_REMOVED, actor.clinicId(), 0);
     }
 
     /** Two saves of one clinic wait for each other. */
