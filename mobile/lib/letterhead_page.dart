@@ -16,7 +16,6 @@ import 'notices.dart';
 import 'send/document.dart';
 import 'send/pdf.dart';
 import 'theme.dart';
-import 'ui.dart';
 
 /// A logo from the gallery, shrunk on the device: it is printed about 4 cm wide.
 Future<Uint8List?> pickLogo() async {
