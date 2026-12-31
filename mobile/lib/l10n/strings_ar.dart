@@ -4465,4 +4465,139 @@ class StringsAr extends Strings {
 
   @override
   String get headNotSaved => 'لم تُحفظ المعلومات التي كتبتها.';
+
+  @override
+  String get notNow => 'ليس الآن';
+
+  @override
+  String offlineLine(String when) {
+    return 'لا يوجد اتصال. ترى نسخة هاتفك، آخر تحديث $when';
+  }
+
+  @override
+  String phoneWelcome(String name) {
+    return 'أهلًا $name';
+  }
+
+  @override
+  String get phonePreparing => 'نجهّز بيانات عيادتك للعمل دون إنترنت';
+
+  @override
+  String get phonePreparingHint => 'تستطيع بدء العمل الآن.';
+
+  @override
+  String get phoneReady => 'بيانات عيادتك جاهزة للعمل دون إنترنت';
+
+  @override
+  String get fingerprintOffer => 'افتح التطبيق ببصمتك';
+
+  @override
+  String get fingerprintOfferHint =>
+      'أسرع من كتابة الرمز، ويعمل دون إنترنت. يبقى رمزك صالحًا دائمًا.';
+
+  @override
+  String get fingerprintTurnOn => 'تفعيل البصمة';
+
+  @override
+  String get fingerprintPrompt => 'افتح مينا ببصمتك';
+
+  @override
+  String get fingerprintTouch => 'المس مستشعر البصمة';
+
+  @override
+  String get fingerprintUse => 'استخدام البصمة';
+
+  @override
+  String get fingerprintChanged =>
+      'تغيّرت بصمات هذا الهاتف. ادخل بالرمز، ثم فعّل البصمة من «المزيد».';
+
+  @override
+  String get fingerprintLocked =>
+      'أوقف الهاتف البصمة بعد محاولات كثيرة. ادخل بالرمز.';
+
+  @override
+  String get fingerprintUnavailable => 'تعذّر استخدام البصمة. ادخل بالرمز.';
+
+  @override
+  String get fingerprintRow => 'الدخول بالبصمة';
+
+  @override
+  String get fingerprintRowHint =>
+      'بصمة هذا الهاتف أو الوجه، ويبقى الرمز صالحًا';
+
+  @override
+  String get enterWithPin => 'الدخول بالرمز';
+
+  @override
+  String enterAfter(String time) {
+    return 'الدخول بعد $time';
+  }
+
+  @override
+  String get otherAccount => 'حساب آخر';
+
+  @override
+  String backToAccount(String name) {
+    return 'العودة إلى حساب $name';
+  }
+
+  @override
+  String get pinWrong => 'الرمز غير صحيح. حاول مجددًا.';
+
+  @override
+  String pinWrongWait(String wait) {
+    return 'الرمز غير صحيح. حاول مجددًا بعد $wait.';
+  }
+
+  @override
+  String waitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ثانية',
+      few: '$count ثوانٍ',
+      two: 'ثانيتين',
+      one: 'ثانية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String waitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتين',
+      one: 'دقيقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinWrongNote =>
+      'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، وتبقى بياناتك على الخادم.';
+
+  @override
+  String get phoneCopyErased =>
+      'مُسحت نسخة هذا الهاتف بعد محاولات خاطئة كثيرة. بياناتك محفوظة على الخادم؛ سجّل الدخول من جديد.';
+
+  @override
+  String get phoneCopyGone =>
+      'تعذّر فتح نسخة هذا الهاتف. بياناتك محفوظة على الخادم؛ سجّل الدخول من جديد.';
+
+  @override
+  String get pinChangedElsewhere =>
+      'تغيّر رمز هذا الحساب أو توقّف الحساب. سجّل الدخول من جديد.';
+
+  @override
+  String get sessionNeedsPin => 'انتهت الجلسة. اكتب رمزك مرة واحدة للمتابعة.';
+
+  @override
+  String get connectToContinue => 'اتصل بالإنترنت للمتابعة';
+
+  @override
+  String get connectToContinueHint =>
+      'لم يتصل هذا الهاتف منذ 7 أيام. اتصال واحد يكفي لفتح التطبيق، وهو يحمي بيانات المرضى إذا ضاع الهاتف.';
 }

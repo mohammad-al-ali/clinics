@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var active: Capture? = null
     private var updates: UpdateChannel? = null
+    private var vault: VaultChannel? = null
     private var onScreen = false
     private var permissionPending = false
     private var language = "ar-SA"
@@ -40,6 +41,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // The remembered sign-in (D106) is kept encrypted, SecretChannel.kt.
         SecretChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The key of the phone's copy of the clinic, behind the PIN and the fingerprint, VaultChannel.kt.
+        vault = VaultChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // The in-app update (D94) has its own channel and file, UpdateChannel.kt.
         updates = UpdateChannel(this, flutterEngine.dartExecutor.binaryMessenger) { onScreen }
         // Handing a prescription, receipt, or statement to WhatsApp (D111), ShareChannel.kt.
@@ -215,6 +218,8 @@ class MainActivity : FlutterActivity() {
         channel = null
         updates?.close()
         updates = null
+        vault?.close()
+        vault = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

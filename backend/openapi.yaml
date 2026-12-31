@@ -4729,7 +4729,7 @@ components:
         currency: {$ref: '#/components/schemas/Currency'}
     SyncPlanItem:
       type: object
-      required: [id, description, status, sortOrder, version, createdAt, updatedAt]
+      required: [id, description, status, sortOrder, version, createdAt, updatedAt, plannedVisits]
       properties:
         id: {type: string, format: uuid}
         tooth: {type: string}
@@ -4743,6 +4743,7 @@ components:
         version: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        plannedVisits: {type: integer, minimum: 1, description: "How many visits the item is expected to take (D97). The sessions done are the visits that name the item."}
     SyncTreatmentPlan:
       type: object
       description: All the treatment plan items of one patient, identified by the patient's id, in plan order.
@@ -4820,7 +4821,7 @@ components:
     SyncPrescription:
       type: object
       description: One prescription with its lines, identified by its own id. A cancelled one stays, with its reason.
-      required: [id, patientId, number, status, issuedAt, lines]
+      required: [id, patientId, number, status, issuedAt, warningCount, lines]
       properties:
         id: {type: string, format: uuid}
         patientId: {type: string, format: uuid}
@@ -4831,6 +4832,7 @@ components:
         cancelledAt: {type: string, format: date-time}
         cancelReason: {type: string}
         note: {type: string}
+        warningCount: {type: integer, minimum: 0, description: How many allergy warnings were shown when it was issued.}
         lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
     SyncKind:
       type: string
@@ -4903,6 +4905,7 @@ components:
         occurredAt: {type: string, format: date-time}
         createdAt: {type: string, format: date-time}
         notes: {type: string}
+        planItemId: {type: string, format: uuid, description: The treatment plan item this visit was a session of (D97).}
         procedures: {type: array, items: {$ref: '#/components/schemas/DentalProcedure'}}
     SyncLedgerEntry:
       type: object

@@ -547,6 +547,12 @@ class TreatmentPlanIntegrationTest {
         assertThat(covered.path("charged").path("amount").asString()).isEqualTo("100.00");
         assertThat(covered.has("nextShare")).isFalse();
 
+        // A device works the same numbers out by itself, so the feed says what they are made of.
+        JsonNode feed = read(get("/api/sync/changes").param("after", "0").session(clinic.doctor), 200);
+        assertThat(itemOf(feed.path("treatmentPlans").get(0), id).path("plannedVisits").asInt()).isEqualTo(3);
+        assertThat(feed.path("visits")).hasSize(4);
+        for (JsonNode visit : feed.path("visits")) assertThat(visit.path("planItemId").asString()).isEqualTo(id);
+
         // The amounts are money: a reader without FINANCE_READ gets the counts and neither amount.
         JsonNode hidden = itemOf(read(get(plan(patient)).session(member(clinic, PermissionTemplate.NURSE)), 200), id);
         assertThat(hidden.path("visitsDone").asInt()).isEqualTo(4);

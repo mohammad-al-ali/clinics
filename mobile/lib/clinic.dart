@@ -1781,30 +1781,13 @@ class DemoClinicStore implements ClinicStore {
     final items = _plans[patientId] ??= [];
     final index = items.indexWhere((stored) => stored.id == item.id);
     if (index >= 0 && items[index].version != item.version) _refuse('STALE_VERSION');
-    final saved = _priced(PlanItem(id: item.id, description: item.description.trim(), tooth: item.tooth,
+    final saved = pricedPlanItem(PlanItem(id: item.id, description: item.description.trim(), tooth: item.tooth,
         procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
         sortOrder: item.sortOrder, visitId: item.visitId, version: item.version + 1,
         plannedVisits: item.plannedVisits, visitsDone: index >= 0 ? items[index].visitsDone : 0,
         charged: index >= 0 ? items[index].charged : null));
     if (index >= 0) { items[index] = saved; } else { items.add(saved); }
     return saved;
-  }
-
-  /// The item with its next share, worked out as the server does.
-  PlanItem _priced(PlanItem item) {
-    final estimate = item.estimate;
-    if (estimate == null) return item;
-    final charged = toCents(item.charged?.amount ?? '0.00');
-    final rest = toCents(estimate.amount) - charged;
-    final left = (item.plannedVisits - item.visitsDone).clamp(1, 50);
-    final unit = estimate.currency == Currency.syp ? 100 : 1;
-    var share = rest <= 0 ? 0 : (rest / left / unit).round() * unit;
-    if (share <= 0 || share > rest) share = rest;
-    return PlanItem(id: item.id, description: item.description, tooth: item.tooth, procedure: item.procedure,
-        status: item.status, estimate: estimate, note: item.note, sortOrder: item.sortOrder, visitId: item.visitId,
-        version: item.version, plannedVisits: item.plannedVisits, visitsDone: item.visitsDone,
-        charged: Money(fromCents(charged), estimate.currency),
-        nextShare: rest <= 0 ? null : Money(fromCents(share), estimate.currency));
   }
 
   @override
@@ -1816,7 +1799,7 @@ class DemoClinicStore implements ClinicStore {
       if (index < 0) _refuse('HTTP_404');
       final item = items[index];
       final same = fee != null && fee.currency == item.estimate?.currency;
-      items[index] = _priced(PlanItem(id: item.id, description: item.description, tooth: item.tooth,
+      items[index] = pricedPlanItem(PlanItem(id: item.id, description: item.description, tooth: item.tooth,
           procedure: item.procedure, status: item.status, estimate: item.estimate, note: item.note,
           sortOrder: item.sortOrder, visitId: item.visitId, version: item.version,
           plannedVisits: item.plannedVisits, visitsDone: item.visitsDone + 1,
@@ -1984,4 +1967,21 @@ class DemoClinicStore implements ClinicStore {
     _arrivals.add(arrival);
     return arrival;
   }
+}
+
+/// The item with its next share, worked out as the server does.
+PlanItem pricedPlanItem(PlanItem item) {
+  final estimate = item.estimate;
+  if (estimate == null) return item;
+  final charged = toCents(item.charged?.amount ?? '0.00');
+  final rest = toCents(estimate.amount) - charged;
+  final left = (item.plannedVisits - item.visitsDone).clamp(1, 50);
+  final unit = estimate.currency == Currency.syp ? 100 : 1;
+  var share = rest <= 0 ? 0 : (rest / left / unit).round() * unit;
+  if (share <= 0 || share > rest) share = rest;
+  return PlanItem(id: item.id, description: item.description, tooth: item.tooth, procedure: item.procedure,
+      status: item.status, estimate: estimate, note: item.note, sortOrder: item.sortOrder, visitId: item.visitId,
+      version: item.version, plannedVisits: item.plannedVisits, visitsDone: item.visitsDone,
+      charged: Money(fromCents(charged), estimate.currency),
+      nextShare: rest <= 0 ? null : Money(fromCents(share), estimate.currency));
 }

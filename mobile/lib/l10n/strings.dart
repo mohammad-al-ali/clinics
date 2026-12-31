@@ -8125,6 +8125,198 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'لم تُحفظ المعلومات التي كتبتها.'**
   String get headNotSaved;
+
+  /// No description provided for @notNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليس الآن'**
+  String get notNow;
+
+  /// No description provided for @offlineLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال. ترى نسخة هاتفك، آخر تحديث {when}'**
+  String offlineLine(String when);
+
+  /// No description provided for @phoneWelcome.
+  ///
+  /// In ar, this message translates to:
+  /// **'أهلًا {name}'**
+  String phoneWelcome(String name);
+
+  /// No description provided for @phonePreparing.
+  ///
+  /// In ar, this message translates to:
+  /// **'نجهّز بيانات عيادتك للعمل دون إنترنت'**
+  String get phonePreparing;
+
+  /// No description provided for @phonePreparingHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تستطيع بدء العمل الآن.'**
+  String get phonePreparingHint;
+
+  /// No description provided for @phoneReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيانات عيادتك جاهزة للعمل دون إنترنت'**
+  String get phoneReady;
+
+  /// No description provided for @fingerprintOffer.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح التطبيق ببصمتك'**
+  String get fingerprintOffer;
+
+  /// No description provided for @fingerprintOfferHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسرع من كتابة الرمز، ويعمل دون إنترنت. يبقى رمزك صالحًا دائمًا.'**
+  String get fingerprintOfferHint;
+
+  /// No description provided for @fingerprintTurnOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل البصمة'**
+  String get fingerprintTurnOn;
+
+  /// No description provided for @fingerprintPrompt.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح مينا ببصمتك'**
+  String get fingerprintPrompt;
+
+  /// No description provided for @fingerprintTouch.
+  ///
+  /// In ar, this message translates to:
+  /// **'المس مستشعر البصمة'**
+  String get fingerprintTouch;
+
+  /// No description provided for @fingerprintUse.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدام البصمة'**
+  String get fingerprintUse;
+
+  /// No description provided for @fingerprintChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّرت بصمات هذا الهاتف. ادخل بالرمز، ثم فعّل البصمة من «المزيد».'**
+  String get fingerprintChanged;
+
+  /// No description provided for @fingerprintLocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوقف الهاتف البصمة بعد محاولات كثيرة. ادخل بالرمز.'**
+  String get fingerprintLocked;
+
+  /// No description provided for @fingerprintUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر استخدام البصمة. ادخل بالرمز.'**
+  String get fingerprintUnavailable;
+
+  /// No description provided for @fingerprintRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول بالبصمة'**
+  String get fingerprintRow;
+
+  /// No description provided for @fingerprintRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'بصمة هذا الهاتف أو الوجه، ويبقى الرمز صالحًا'**
+  String get fingerprintRowHint;
+
+  /// No description provided for @enterWithPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول بالرمز'**
+  String get enterWithPin;
+
+  /// No description provided for @enterAfter.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول بعد {time}'**
+  String enterAfter(String time);
+
+  /// No description provided for @otherAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'حساب آخر'**
+  String get otherAccount;
+
+  /// No description provided for @backToAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة إلى حساب {name}'**
+  String backToAccount(String name);
+
+  /// No description provided for @pinWrong.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز غير صحيح. حاول مجددًا.'**
+  String get pinWrong;
+
+  /// No description provided for @pinWrongWait.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز غير صحيح. حاول مجددًا بعد {wait}.'**
+  String pinWrongWait(String wait);
+
+  /// No description provided for @waitSeconds.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, one{ثانية} two{ثانيتين} few{{count} ثوانٍ} other{{count} ثانية}}'**
+  String waitSeconds(int count);
+
+  /// No description provided for @waitMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, one{دقيقة} two{دقيقتين} few{{count} دقائق} other{{count} دقيقة}}'**
+  String waitMinutes(int count);
+
+  /// No description provided for @pinWrongNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، وتبقى بياناتك على الخادم.'**
+  String get pinWrongNote;
+
+  /// No description provided for @phoneCopyErased.
+  ///
+  /// In ar, this message translates to:
+  /// **'مُسحت نسخة هذا الهاتف بعد محاولات خاطئة كثيرة. بياناتك محفوظة على الخادم؛ سجّل الدخول من جديد.'**
+  String get phoneCopyErased;
+
+  /// No description provided for @phoneCopyGone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح نسخة هذا الهاتف. بياناتك محفوظة على الخادم؛ سجّل الدخول من جديد.'**
+  String get phoneCopyGone;
+
+  /// No description provided for @pinChangedElsewhere.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر رمز هذا الحساب أو توقّف الحساب. سجّل الدخول من جديد.'**
+  String get pinChangedElsewhere;
+
+  /// No description provided for @sessionNeedsPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت الجلسة. اكتب رمزك مرة واحدة للمتابعة.'**
+  String get sessionNeedsPin;
+
+  /// No description provided for @connectToContinue.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتصل بالإنترنت للمتابعة'**
+  String get connectToContinue;
+
+  /// No description provided for @connectToContinueHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتصل هذا الهاتف منذ 7 أيام. اتصال واحد يكفي لفتح التطبيق، وهو يحمي بيانات المرضى إذا ضاع الهاتف.'**
+  String get connectToContinueHint;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

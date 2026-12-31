@@ -12,6 +12,8 @@ import 'device_lock.dart';
 import 'device_store_native.dart' if (dart.library.js_interop) 'device_store_web.dart';
 import 'kit.dart';
 import 'l10n/app_strings.dart';
+import 'local/device_copy_native.dart' if (dart.library.js_interop) 'local/device_copy_web.dart';
+import 'local/offline_line.dart';
 import 'notices.dart';
 import 'patients/medical.dart';
 import 'patients/patient_form.dart';
@@ -53,7 +55,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appearance.load(readAppearance, writeAppearance);
   runApp(ClinicsApp(now: DateTime.now,
-    lock: isDemoBuild ? null : DeviceLock(readLock, writeLock),
+    lock: isDemoBuild ? null : (DeviceLock(readLock, writeLock)..phone = devicePhoneCopy()),
     // Fails closed: a build made without the define is the connected app with sign-in. The
     // no-login fictional-data demo exists only with --dart-define=CLINICS_DEMO=true.
     connected: !isDemoBuild,
@@ -121,7 +123,7 @@ class _ClinicsAppState extends State<ClinicsApp> {
       builder: (context, child) {
         appStrings = context.strings;
         return UpdateGate(service: widget.updates,
-            child: NoticeHost(child: _locked(AssistantHost(assistant: assistant, child: child!))));
+            child: NoticeHost(child: _locked(OfflineLine(child: AssistantHost(assistant: assistant, child: child!)))));
       },
       // Pages are transparent, so each route paints the backdrop behind itself.
       home: GlassBackdrop(child: widget.connected ? SessionGate(lock: widget.lock,

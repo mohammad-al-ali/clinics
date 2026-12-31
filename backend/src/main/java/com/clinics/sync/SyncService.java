@@ -87,7 +87,8 @@ public class SyncService {
     /** A prescription with its lines; a cancelled one stays, with its reason. One item for each prescription. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SyncPrescription(String id, String patientId, String visitId, long number, String status,
-            Instant issuedAt, Instant cancelledAt, String cancelReason, String note, List<PrescriptionService.Line> lines) {}
+            Instant issuedAt, Instant cancelledAt, String cancelReason, String note, int warningCount,
+            List<PrescriptionService.Line> lines) {}
 
     /** An estimate; present only when the caller holds FINANCE_READ (D33). */
     public record SyncEstimate(String amount, String currency) {}
@@ -95,16 +96,17 @@ public class SyncService {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SyncPlanItem(String id, String tooth, String procedure, String description, String status,
             SyncEstimate estimate, String note, int sortOrder, String visitId, long version, Instant createdAt,
-            Instant updatedAt) {}
+            Instant updatedAt, int plannedVisits) {}
 
     /** All the treatment plan items of one patient; like the chart it is identified by the patient's id. */
     public record SyncTreatmentPlan(String patientId, List<SyncPlanItem> items) {}
 
     public record SyncProcedure(String description, String toothCode) {}
 
+    /** {@code planItemId} is the treatment the visit was a session of (D97); a device counts the sessions from it. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SyncVisit(String id, String patientId, Instant occurredAt, Instant createdAt, String notes,
-            List<SyncProcedure> procedures) {}
+            List<SyncProcedure> procedures, String planItemId) {}
 
     /** A reversed entry is the one another entry points to through {@code reversesId}; it is not stored twice. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -366,7 +368,7 @@ public class SyncService {
         String estimate = finance ? "estimate_amount, estimate_currency"
                 : "NULL AS estimate_amount, NULL AS estimate_currency";
         jdbc.sql("SELECT id, patient_id, tooth, procedure_code, description, status, " + estimate + ", note, sort_order, "
-                        + "visit_id, version, created_at, updated_at FROM treatment_plan_items "
+                        + "visit_id, version, created_at, updated_at, planned_visits FROM treatment_plan_items "
                         + "WHERE clinic_id = :clinic AND patient_id IN (:ids) ORDER BY patient_id, sort_order, created_at, id")
                 .param("clinic", clinic).param("ids", wanted)
                 .query((RowCallbackHandler) rs -> items.get(rs.getString("patient_id")).add(new SyncPlanItem(
@@ -377,18 +379,18 @@ public class SyncService {
                                         rs.getString("estimate_currency")) : null,
                         rs.getString("note"), rs.getInt("sort_order"), rs.getString("visit_id"), rs.getLong("version"),
                         utc(rs.getObject("created_at", LocalDateTime.class)),
-                        utc(rs.getObject("updated_at", LocalDateTime.class)))));
+                        utc(rs.getObject("updated_at", LocalDateTime.class)), rs.getInt("planned_visits"))));
         return items.entrySet().stream().map(entry -> new SyncTreatmentPlan(entry.getKey(), List.copyOf(entry.getValue())))
                 .toList();
     }
 
     private List<SyncPrescription> prescriptions(String clinic, String where, List<String> ids, String after, int limit) {
         List<SyncPrescription> heads = run("SELECT id, patient_id, visit_id, number, status, issued_at, cancelled_at, "
-                + "cancel_reason, note FROM prescriptions " + where, clinic, ids, after, limit,
+                + "cancel_reason, note, warning_count FROM prescriptions " + where, clinic, ids, after, limit,
                 (rs, row) -> new SyncPrescription(rs.getString("id"), rs.getString("patient_id"), rs.getString("visit_id"),
                         rs.getLong("number"), rs.getString("status"), utc(rs.getObject("issued_at", LocalDateTime.class)),
                         utc(rs.getObject("cancelled_at", LocalDateTime.class)), rs.getString("cancel_reason"),
-                        rs.getString("note"), List.of()));
+                        rs.getString("note"), rs.getInt("warning_count"), List.of()));
         if (heads.isEmpty()) return heads;
         var lines = new HashMap<String, List<PrescriptionService.Line>>();
         jdbc.sql("SELECT prescription_id, medicine, dose, frequency, duration, note FROM prescription_lines "
@@ -399,15 +401,15 @@ public class SyncService {
                                 rs.getString("frequency"), rs.getString("duration"), rs.getString("note"))));
         return heads.stream().map(item -> new SyncPrescription(item.id(), item.patientId(), item.visitId(), item.number(),
                 item.status(), item.issuedAt(), item.cancelledAt(), item.cancelReason(), item.note(),
-                List.copyOf(lines.getOrDefault(item.id(), List.of())))).toList();
+                item.warningCount(), List.copyOf(lines.getOrDefault(item.id(), List.of())))).toList();
     }
 
     private List<SyncVisit> visits(String clinic, String where, List<String> ids, String after, int limit) {
-        List<SyncVisit> heads = run("SELECT id, patient_id, occurred_at, created_at, notes FROM dental_visits " + where,
+        List<SyncVisit> heads = run("SELECT id, patient_id, occurred_at, created_at, notes, plan_item_id FROM dental_visits " + where,
                 clinic, ids, after, limit,
                 (rs, row) -> new SyncVisit(rs.getString("id"), rs.getString("patient_id"),
                         utc(rs.getObject("occurred_at", LocalDateTime.class)), utc(rs.getObject("created_at", LocalDateTime.class)),
-                        rs.getString("notes"), List.of()));
+                        rs.getString("notes"), List.of(), rs.getString("plan_item_id")));
         if (heads.isEmpty()) return heads;
         var procedures = new HashMap<String, List<SyncProcedure>>();
         jdbc.sql("SELECT visit_id, description, tooth_code FROM dental_visit_procedures WHERE visit_id IN (:ids) "
@@ -416,7 +418,8 @@ public class SyncService {
                 .query((RowCallbackHandler) rs -> procedures.computeIfAbsent(rs.getString("visit_id"), k -> new ArrayList<>())
                         .add(new SyncProcedure(rs.getString("description"), rs.getString("tooth_code"))));
         return heads.stream().map(visit -> new SyncVisit(visit.id(), visit.patientId(), visit.occurredAt(),
-                visit.createdAt(), visit.notes(), List.copyOf(procedures.getOrDefault(visit.id(), List.of())))).toList();
+                visit.createdAt(), visit.notes(), List.copyOf(procedures.getOrDefault(visit.id(), List.of())),
+                visit.planItemId())).toList();
     }
 
     private <T> List<T> run(String sql, String clinic, List<String> ids, String after, int limit,

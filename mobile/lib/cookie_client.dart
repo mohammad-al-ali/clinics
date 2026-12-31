@@ -1,3 +1,5 @@
+import 'dart:io' show IOException;
+
 import 'package:http/http.dart' as http;
 
 /// Keeps the session cookie for native builds, where no browser cookie jar exists.
@@ -36,7 +38,15 @@ class SessionCookieClient extends http.BaseClient {
         .map((cookie) => '${cookie.name}=${cookie.value}')
         .join('; ');
     if (header.isNotEmpty) request.headers['cookie'] = header;
-    final response = await _inner.send(request);
+    final http.StreamedResponse response;
+    try {
+      response = await _inner.send(request);
+    } on http.ClientException {
+      rethrow;
+    } on IOException {
+      // A network that answers for the server, such as a sign-in page of a hotspot, fails the certificate check.
+      throw http.ClientException('No secure connection.', request.url);
+    }
     final setCookie = response.headers['set-cookie'];
     if (setCookie != null) {
       for (final raw in setCookie.split(_separator)) {

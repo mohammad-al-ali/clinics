@@ -319,6 +319,8 @@ class PrescriptionIntegrationTest {
                 + "AND target_id = ?", Long.class, id)).isEqualTo(4);
         assertThat(warningLines(issue(clinic.doctor, patient, id, request, 201).path("warnings"))).containsExactly(0, 2, 4, 5);
         assertThat(fetch(clinic.doctor, patient, id).path("warningCount").asInt()).isEqualTo(4);
+        assertThat(read(get("/api/sync/snapshot").param("kind", "PRESCRIPTION").session(clinic.doctor), 200)
+                .path("items").get(0).path("warningCount").asInt()).as("a device shows it too").isEqualTo(4);
 
         // A medicine that is named like a sensitive condition does not warn: only allergies are read.
         JsonNode named = read(post(list(patient) + "/check").session(clinic.doctor).with(csrf())

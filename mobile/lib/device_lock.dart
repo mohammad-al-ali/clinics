@@ -4,6 +4,8 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'local/phone_copy.dart';
+
 /// 0 is at every opening; the rest is how long the device may be left unused, in minutes.
 const lockChoices = [0, 15, 60, 43200];
 const _month = 43200;
@@ -14,6 +16,15 @@ class DeviceLock extends ChangeNotifier {
   final Future<String?> Function() _read;
   final Future<void> Function(String) _write;
   final DateTime Function() _now;
+
+  /// The phone's own copy of the clinic (OFFLINE_SYNC.md); null where none is kept.
+  PhoneCopy? phone;
+
+  /// The fingerprint was turned on or off: the screens and the remembered sign-in follow it.
+  Future<void> phoneChanged() async {
+    notifyListeners();
+    await onChoose?.call(minutes);
+  }
 
   int minutes = 15;
 

@@ -23,6 +23,11 @@ import 'theme.dart';
 import 'update.dart';
 import 'notices.dart';
 import 'device_lock.dart';
+import 'local/local_copy.dart';
+import 'local/phone_copy.dart';
+import 'local/synced_store.dart';
+import 'local/unlock_pages.dart';
+import 'main.dart' show clinicDataRevision;
 
 class SessionGate extends StatefulWidget {
   const SessionGate({super.key, required this.builder, this.api, this.lock});
@@ -53,6 +58,31 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   /// The user chose to read the records of a clinic that may no longer write.
   bool browsing = false;
 
+  /// The phone's own copy of the clinic (OFFLINE_SYNC.md), or null where none is kept.
+  PhoneCopy? get phone => widget.lock?.phone;
+
+  /// The copy is closed and waits for the fingerprint or the PIN.
+  bool locked = false;
+
+  /// The server ended the session, so only the PIN opens it.
+  bool pinOnly = false;
+
+  /// The person chose to sign in with another account; the copy stays until one does.
+  bool otherAccount = false;
+
+  /// Too long without the server for someone who is not alone in the clinic.
+  bool overdue = false;
+
+  /// The first sign-in on this phone: the fingerprint is offered once.
+  bool settingUp = false;
+  String? notice;
+
+  /// Typed while the server could not be reached; signs in when it can. In memory only.
+  String? _pin;
+  StreamSubscription<bool>? _network;
+  Timer? _saved;
+  int _ticks = 0;
+
   @override
   void initState() {
     super.initState();
@@ -65,7 +95,9 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (lock != null) {
       WidgetsBinding.instance.addObserver(this);
       GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
-      idleCheck = Timer.periodic(const Duration(seconds: 30), (_) => _lockIfLapsed());
+      idleCheck = Timer.periodic(const Duration(seconds: 30), (_) => _tick());
+      _network = lock.phone?.changed?.listen(_networkChanged);
+      if (lock.phone != null) clinicDataRevision.addListener(_dataSaved);
       lock.onChoose = (minutes) async { if (store != null) await _apply(minutes); };
     }
     _start();
@@ -99,8 +131,15 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     api.resumable = false;
     clinicHasPlan.value = widget.lock?.hasPlan ?? false;
     Navigator.of(context).popUntil((route) => route.isFirst);
+    final ended = (expired || store != null || (phone?.isOpen ?? false)) && !signedOut;
+    _close();
+    if (phone case final phone? when phone.isOpen && !signedOut) {
+      unawaited(phone.lock());
+      locked = pinOnly = true;
+      notice = context.strings.sessionNeedsPin;
+    }
     // Several requests can fail together when a session ends; the later ones keep the reason.
-    setState(() { expired = (expired || store != null) && !signedOut; store = null; loading = false; });
+    setState(() { expired = ended; store = null; loading = overdue = settingUp = false; error = null; });
   }
 
   /// The server refused a request for the licence, so what this screen knew is out of date: ask again and
@@ -122,31 +161,143 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   /// What the signed-in account still has to accept.
   LegalDocuments pendingLegal = LegalDocuments.none;
 
+  static const _noServer = ApiFailure('NETWORK', '', uncertain: true);
+
+  Future<bool> _connected() async => await phone?.network?.call() ?? true;
+
+  /// Asks the server who is signed in, after signing in with a PIN typed while there was no connection.
+  Future<(Map<String, dynamic>, LegalDocuments)> _ask() async {
+    if ((_pin, phone?.owner) case (final pin?, final owner?)) {
+      try {
+        await api.login(owner.identifier, pin);
+      } on ApiFailure catch (failure) {
+        if (failure.code == 'INVALID_CREDENTIALS') await _refused();
+        rethrow;
+      }
+      _pin = null;
+      await _remember();
+    }
+    final clinic = await api.current();
+    return (clinic, await api.pendingLegal());
+  }
+
+  /// The PIN opens the copy and the server refuses it: it was changed, or the account was stopped. The copy goes.
+  Future<void> _refused() async {
+    _pin = null;
+    await phone?.wipe();
+    if (!mounted) return;
+    final reason = context.strings.pinChangedElsewhere;
+    expire(signedOut: true);
+    setState(() { locked = otherAccount = false; notice = reason; });
+  }
+
   Future<void> restore() async {
-    setState(() { loading = true; error = null; });
+    setState(() { loading = true; error = null; overdue = false; });
+    var copy = phone?.copy;
+    final usable = copy != null && copy.ready && copy.me != null;
     try {
-      final clinic = await api.current();
-      final pending = await api.pendingLegal();
-      if (!mounted) return;
-      final found = ClinicLicense.of(clinic);
-      clinicHasPlan.value = found.status == 'ACTIVE';
-      await widget.lock?.signedIn(hasPlan: clinicHasPlan.value);
-      if (!mounted) return;
-      final signedIn = ApiClinicStore(api, clinic)..trialEndsAt = found.trialEndsAt;
-      setState(() {
-        store = signedIn; loading = false; expired = false; browsing = false;
-        pendingLegal = pending;
-        license = found;
-        supportWhatsapp = clinic['supportWhatsapp'] as String?;
-      });
-      if (!license.needsActivation) _attachAssistant();
+      if (usable && !await _connected()) throw _noServer;
+      final asked = _ask();
+      final (clinic, pending) = await (usable
+          ? asked.timeout(const Duration(seconds: 8), onTimeout: () => throw _noServer) : asked);
+      if (copy != null && copy.me != null && !copy.belongsTo(clinic)) {
+        await phone!.wipe();
+        copy = null;
+      }
+      await _enter(clinic, pending, copy);
     } on ApiFailure catch (failure) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      if (failure.uncertain && copy != null && usable && phone?.copy == copy) {
+        if (copy.overdue) {
+          setState(() { loading = false; overdue = true; });
+        } else {
+          await _enter(copy.me!, LegalDocuments.none, copy, offline: true);
+        }
+        return;
+      }
+      setState(() {
         loading = false;
-        error = failure.code == 'AUTHENTICATION_REQUIRED' || failure.code == 'HTTP_401'
-            ? null : failure.message;
+        // An ended session and a refused PIN have a screen of their own.
+        error = const {'AUTHENTICATION_REQUIRED', 'HTTP_401', 'INVALID_CREDENTIALS'}.contains(failure.code) ? null
+            : failure.message.isEmpty ? context.strings.apiNoConnection : failure.message;
       });
     }
+  }
+
+  Future<void> _enter(Map<String, dynamic> clinic, LegalDocuments pending, LocalCopy? copy, {bool offline = false}) async {
+    if (!mounted) return;
+    final found = ClinicLicense.of(clinic);
+    clinicHasPlan.value = found.status == 'ACTIVE';
+    await widget.lock?.signedIn(hasPlan: clinicHasPlan.value);
+    // Locked while the answer was on its way.
+    if (!mounted || copy != null && phone?.copy != copy) return;
+    _close();
+    final signedIn = (copy == null ? ApiClinicStore(api, clinic)
+        : SyncedClinicStore(api, clinic, copy, offline: offline, reconnect: offline ? _reconnect : null,
+            onPinChanged: phone?.changePin))
+      ..trialEndsAt = found.trialEndsAt;
+    setState(() {
+      store = signedIn; loading = false; expired = false; browsing = false;
+      locked = pinOnly = otherAccount = false;
+      notice = null;
+      pendingLegal = pending;
+      license = found;
+      supportWhatsapp = clinic['supportWhatsapp'] as String?;
+    });
+    if (offline) return;
+    if (!license.needsActivation) _attachAssistant();
+    // Nothing is copied before the person accepted the terms and the clinic may use the app.
+    if (pending.isEmpty && !license.needsActivation) unawaited(_sync());
+  }
+
+  /// The store of a session that ended no longer speaks for the screens.
+  void _close() {
+    if (store case final SyncedClinicStore open) open.close();
+  }
+
+  /// The first answer of the server after the app was opened without it.
+  Future<void> _reconnect() async {
+    final open = store;
+    final (clinic, pending) = await _ask();
+    if (!mounted || store != open || open is! SyncedClinicStore) throw const ApiFailure('SESSION_CHANGED', '');
+    final now = ClinicLicense.of(clinic);
+    Set<String> keys(Map<String, dynamic> from) => {for (final key in from['permissions'] as List? ?? const []) key as String};
+    final before = keys(open.clinic), after = keys(clinic);
+    if (!pending.isEmpty || now.needsActivation != license.needsActivation || clinic['role'] != open.clinic['role']
+        || !open.copy.belongsTo(clinic) || before.length != after.length || !before.containsAll(after)) {
+      // What this person may do changed meanwhile, so the app starts again with it.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(restore());
+      throw const ApiFailure('SESSION_CHANGED', '');
+    }
+    _attachAssistant();
+  }
+
+  bool _refreshing = false;
+
+  Future<void> _sync() async {
+    final open = store;
+    if (open is! SyncedClinicStore || !await open.sync() || !mounted || store != open) return;
+    // Back from the copy: the screens read the server again.
+    _refreshing = true;
+    clinicDataRevision.value++;
+    _refreshing = false;
+  }
+
+  void _networkChanged(bool connected) {
+    if (store case final SyncedClinicStore open) connected ? unawaited(_sync()) : open.networkLost();
+  }
+
+  void _dataSaved() {
+    if (_refreshing || store is! SyncedClinicStore) return;
+    _saved?.cancel();
+    _saved = Timer(const Duration(seconds: 2), () { if (mounted) unawaited(_sync()); });
+  }
+
+  void _tick() {
+    unawaited(_lockIfLapsed());
+    // Every five minutes while open, and every half minute while looking for the server.
+    if (store case final SyncedClinicStore open when open.offline || ++_ticks % 10 == 0) unawaited(_sync());
   }
 
   Timer? idleCheck;
@@ -157,7 +308,14 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
 
   
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (widget.lock != null && state == AppLifecycleState.resumed) _lockIfLapsed();
+    final lock = widget.lock;
+    if (lock == null) return;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_lockIfLapsed(then: () => unawaited(_sync())));
+    } else if (state == AppLifecycleState.paused && store != null) {
+      // Android may close the app from here on, so the time without a code starts now.
+      unawaited(phone?.hold(lock.minutes));
+    }
   }
 
   /// Left longer than this device allows: the session ends and only the code is asked.
@@ -165,6 +323,15 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (store == null) return;
     if (!widget.lock!.lapsed) {
       then?.call();
+      return;
+    }
+    if (phone case final phone? when phone.isOpen) {
+      // The copy is what is locked. The session stays, for the fingerprint to come back to.
+      AssistantHost.maybeOf(context)?.detach();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _close();
+      unawaited(phone.lock());
+      setState(() { store = null; locked = true; pinOnly = settingUp = false; notice = null; });
       return;
     }
     try {
@@ -182,6 +349,15 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
       await lock.load();
       clinicHasPlan.value = lock.hasPlan;
       api.resumable = lock.minutes > 0;
+      final phone = lock.phone;
+      await phone?.load();
+      if (phone != null && phone.exists) {
+        api.resumable = lock.minutes > 0 || phone.biometric;
+        final open = lock.minutes > 0 && !lock.lapsed && await phone.openHeld();
+        if (!mounted) return;
+        if (open) return await restore();
+        if (phone.exists) return setState(() { locked = true; loading = false; });
+      }
       if (lock.lapsed) {
         try {
           await api.logout();
@@ -195,27 +371,137 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (mounted) await restore();
   }
 
-  /// After the code was typed: the device is remembered, if it is to be.
-  Future<void> _signedIn() async {
+  /// After the code was typed: the device is remembered, if it is to be, and the phone gets its own copy.
+  Future<void> _signedIn(String identifier, String pin) async {
     final lock = widget.lock;
     if (lock != null) {
       lock.touch();
-      if (lock.minutes > 0) await _apply(lock.minutes);
+      await _keepCopy(identifier, pin);
+      await _remember();
     }
     await restore();
   }
 
-  Future<void> _apply(int minutes) async {
+  Future<void> _keepCopy(String identifier, String pin) async {
+    final phone = this.phone;
+    if (phone == null || !phone.supported) return;
+    final Map<String, dynamic> clinic;
     try {
-      minutes > 0 ? await api.remember(minutes) : await api.forget();
+      clinic = await api.current();
+    } on ApiFailure {
+      // restore() shows what is wrong; the copy is made at the next sign-in.
+      return;
+    }
+    try {
+      if (phone.exists) await phone.open(pin, trusted: true);
+      if (phone.copy?.belongsTo(clinic) ?? false) return;
+    } on VaultRefusal {
+      // Made with another PIN, by another account for example.
+    }
+    try {
+      await phone.create(pin, (identifier: identifier, name: clinic['accountName'] as String? ?? clinic['name'] as String,
+          clinic: clinic['name'] as String));
+      settingUp = phone.canBiometric;
+    } on Object {
+      // Without a copy the app works as before, with the server.
+    }
+  }
+
+  /// With the fingerprint on, the copy does the locking and the session waits behind it.
+  Future<void> _remember() async {
+    final lock = widget.lock;
+    if (lock != null && (lock.minutes > 0 || (phone?.biometric ?? false))) await _apply(lock.minutes);
+  }
+
+  Future<void> _apply(int minutes) async {
+    final kept = (phone?.biometric ?? false) ? 43200 : minutes;
+    try {
+      kept > 0 ? await api.remember(kept) : await api.forget();
     } on ApiFailure {
       // The code is asked sooner than chosen, never later.
     }
   }
 
+  // Opening the copy.
+
+  /// Null when it opened, or when the sign-in screen took over with its own notice.
+  Future<String?> _unlockWithPin(String pin) async {
+    final strings = context.strings;
+    final phone = this.phone!;
+    final owner = phone.owner!;
+    if (await _connected()) {
+      try {
+        await api.login(owner.identifier, pin).timeout(const Duration(seconds: 8), onTimeout: () => throw _noServer);
+        try {
+          await phone.open(pin, trusted: true);
+        } on VaultRefusal {
+          // The PIN was changed on another device, so the copy starts again under the new one.
+          try {
+            await phone.create(pin, owner);
+            settingUp = phone.canBiometric;
+          } on Object {
+            // Without a copy the app works with the server.
+          }
+        }
+        widget.lock!.touch();
+        await _remember();
+        if (mounted) await restore();
+        return null;
+      } on ApiFailure catch (failure) {
+        if (!failure.uncertain) {
+          if (failure.code != 'INVALID_CREDENTIALS') return failure.message;
+          final wrong = await _openCopy(pin, strings);
+          if (wrong == null && phone.isOpen) await _refused();
+          return wrong;
+        }
+      }
+    }
+    final wrong = await _openCopy(pin, strings);
+    if (wrong != null || !phone.isOpen) return wrong;
+    _pin = pin;
+    widget.lock!.touch();
+    if (mounted) await restore();
+    return null;
+  }
+
+  Future<String?> _openCopy(String pin, Strings strings) async {
+    try {
+      await phone!.open(pin);
+      return null;
+    } on VaultRefusal catch (refusal) {
+      final wait = refusal.wait;
+      final words = wait <= 0 ? null : wait < 60 ? strings.waitSeconds(wait) : strings.waitMinutes((wait / 60).ceil());
+      if (refusal.code == 'wrong' || refusal.code == 'wait') {
+        return words == null ? strings.pinWrong : strings.pinWrongWait(words);
+      }
+      if (phone!.exists) return strings.apiRequestFailed;
+      if (mounted) setState(() {
+        locked = false;
+        notice = refusal.code == 'wiped' ? strings.phoneCopyErased : strings.phoneCopyGone;
+      });
+      return null;
+    }
+  }
+
+  Future<String?> _unlockWithBiometric() async {
+    final strings = context.strings;
+    try {
+      await phone!.openWithBiometric(title: strings.fingerprintPrompt, cancel: strings.enterWithPin);
+    } on VaultRefusal catch (refusal) {
+      if (!phone!.exists && mounted) setState(() { locked = false; notice = strings.phoneCopyGone; });
+      return biometricProblem(strings, refusal);
+    }
+    api.resumable = true;
+    widget.lock!.touch();
+    if (mounted) await restore();
+    return null;
+  }
+
   Future<void> logout() async {
     try {
       await api.logout();
+      if (phone?.exists ?? false) await phone!.wipe();
+      _pin = null;
       expire(signedOut: true);
     } on ApiFailure catch (failure) {
       if (!mounted) return;
@@ -227,6 +513,10 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     idleCheck?.cancel();
+    _saved?.cancel();
+    unawaited(_network?.cancel());
+    clinicDataRevision.removeListener(_dataSaved);
+    _close();
     if (widget.lock != null) {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
       widget.lock!.onChoose = null;
@@ -255,15 +545,34 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
           await restore();
         });
       }
-      if (!license.needsActivation || browsing) return widget.builder(signedIn, logout);
+      if (!license.needsActivation || browsing) {
+        if (settingUp && phone?.copy != null) {
+          return PhoneSetupPage(phone: phone!, name: signedIn.me.name, onDone: (on) {
+            setState(() => settingUp = false);
+            if (on) unawaited(widget.lock!.phoneChanged());
+          });
+        }
+        return widget.builder(signedIn, logout);
+      }
       return ActivationScreen(api: api, license: license, supportWhatsapp: supportWhatsapp,
           isDoctor: signedIn.me.isClinicDoctor, onActivated: restore, onSignOut: logout,
           onBrowse: license.readOnly ? () { setState(() => browsing = true); _attachAssistant(); } : null);
     }
+    final owner = phone?.owner;
+    if (overdue && owner != null) return ConnectPage(owner: owner, onRetry: restore);
     if (error case final message?) return _BrandPage(card: StateCard(icon: Icons.wifi_off_rounded,
         tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
         action: context.strings.retry, onAction: restore));
-    return AuthForm(api: api, lock: widget.lock, onLogin: _signedIn, notice: expired ? context.strings.sessionExpired : null);
+    if (locked && !otherAccount && owner != null) {
+      return UnlockPage(phone: phone!, owner: owner, onPin: _unlockWithPin, onBiometric: _unlockWithBiometric,
+          notice: notice, pinOnly: pinOnly, onForgot: () => showForgotPin(context),
+          onOther: () => setState(() { otherAccount = true; notice = null; }));
+    }
+    return AuthForm(key: ValueKey(notice), api: api, lock: widget.lock, onLogin: _signedIn,
+        notice: notice ?? (expired ? context.strings.sessionExpired : null),
+        blank: otherAccount, backTo: locked && otherAccount ? owner?.name : null,
+        onBack: () => setState(() => otherAccount = false));
+
   }
 }
 
@@ -476,11 +785,28 @@ class _ActivationScreenState extends State<ActivationScreen> {
 }
 
 /// Sign-in and the doctor's registration, in one card.
+void showForgotPin(BuildContext context) => unawaited(showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+  title: Text(dialog.strings.forgotPin),
+  content: SizedBox(width: 360, child: SingleChildScrollView(child: Text(dialog.strings.forgotPinHelp))),
+  actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.understood))],
+)));
+
 class AuthForm extends StatefulWidget {
-  const AuthForm({super.key, required this.api, required this.onLogin, this.notice, this.lock});
+
+  const AuthForm({super.key, required this.api, required this.onLogin, this.notice, this.lock,
+    this.blank = false, this.backTo, this.onBack});
   final DeviceLock? lock;
+
+  /// Another account signs in, so the last number is not offered.
+  final bool blank;
+
+  /// Whose copy waits behind this screen, and the way back to it.
+  final String? backTo;
+  final VoidCallback? onBack;
   final ClinicApi api;
-  final Future<void> Function() onLogin;
+
+  /// Called once the server accepted the phone or email and the PIN.
+  final Future<void> Function(String identifier, String pin) onLogin;
 
   /// Why the sign-in screen is shown, such as an ended session.
   final String? notice;
@@ -512,7 +838,7 @@ class _AuthFormState extends State<AuthForm> {
   
   void initState() {
     super.initState();
-    identifier.text = widget.lock?.identifier ?? '';
+    identifier.text = widget.blank ? '' : widget.lock?.identifier ?? '';
   }
 
   String get timezone => byEmail ? 'Asia/Damascus' : dial.zone;
@@ -580,8 +906,9 @@ class _AuthFormState extends State<AuthForm> {
         try {
           await widget.api.login(id, password.text);
           await widget.lock?.keepIdentifier(id);
+          final pin = password.text;
           password.clear();
-          await widget.onLogin();
+          await widget.onLogin(id, pin);
         } on ApiFailure {
           identifier.text = id;
           if (mounted) _switch(notice: created);
@@ -589,8 +916,9 @@ class _AuthFormState extends State<AuthForm> {
       } else {
         await widget.api.login(identifier.text, password.text);
         await widget.lock?.keepIdentifier(identifier.text.trim());
+        final pin = password.text;
         password.clear();
-        await widget.onLogin();
+        await widget.onLogin(identifier.text.trim(), pin);
       }
     } on ApiFailure catch (failure) {
       if (mounted) setState(() { busy = false; failed = true; message = failure.message; support = failure.supportWhatsapp; });
@@ -620,12 +948,6 @@ class _AuthFormState extends State<AuthForm> {
         mode: LaunchMode.externalApplication);
     if (!opened && mounted) Notices.of(context).showSnackBar(SnackBar(content: Text(failedText)));
   }
-
-  void _forgotPin() => showDialog<void>(context: context, builder: (dialog) => AlertDialog(
-    title: Text(dialog.strings.forgotPin),
-    content: SizedBox(width: 360, child: SingleChildScrollView(child: Text(dialog.strings.forgotPinHelp))),
-    actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.understood))],
-  ));
 
   String? _identifierProblem(String? value) {
     final text = value!.trim();
@@ -749,7 +1071,7 @@ class _AuthFormState extends State<AuthForm> {
           PillButton(busy ? strings.connecting : registration ? strings.createTheAccount : strings.enter,
               filled: true, onTap: busy ? null : submit),
           if (!registration) Padding(padding: const EdgeInsets.only(top: 6),
-              child: TextButton(onPressed: _forgotPin, child: Text(strings.forgotPin))),
+              child: TextButton(onPressed: () => showForgotPin(context), child: Text(strings.forgotPin))),
         ],
       ))),
     );
@@ -760,5 +1082,7 @@ class _AuthFormState extends State<AuthForm> {
     const SizedBox(height: 14),
     PillButton(registration ? context.strings.haveAccount : context.strings.createAccount,
         onTap: busy ? null : _switch),
+    if (widget.backTo case final name?) Padding(padding: const EdgeInsets.only(top: 6), child: TextButton(
+        onPressed: busy ? null : widget.onBack, child: Text(context.strings.backToAccount(name)))),
   ]);
 }

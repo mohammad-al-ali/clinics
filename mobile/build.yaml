@@ -1,0 +1,8 @@
+# `dart run build_runner build` writes lib/local/database.g.dart; run it after changing a table (docs/OFFLINE_SYNC.md).
+targets:
+  $default:
+    builders:
+      drift_dev:
+        generate_for: [lib/local/database.dart]
+      source_gen:combining_builder:
+        generate_for: [lib/local/database.dart]
