@@ -161,7 +161,7 @@ void main() {
     expect(saved.sex, Sex.female);
     expect(saved.birthDateEstimated, isTrue);
     expect(saved.address, 'الحسكة، المزة');
-    expect(store.clinicList(ListKind.area), ['المزة'], reason: 'A typed area is offered next time');
+    expect(store.clinicList(ListKind.area).added, ['المزة'], reason: 'A typed area is offered next time');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('34 سنة تقريبًا · أنثى'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('الحسكة، المزة'), 200, scrollable: find.byType(Scrollable).first);

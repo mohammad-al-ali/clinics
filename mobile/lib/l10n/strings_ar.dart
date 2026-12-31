@@ -3975,6 +3975,108 @@ class StringsAr extends Strings {
   String get staffPermExpensesWrite => 'تسجيل المصاريف وتصنيفاتها';
 
   @override
+  String get manageProcedures => 'إدارة الإجراءات';
+
+  @override
+  String get manageProceduresHint => 'أضف واحذف ما يظهر عند تسجيل المراجعة';
+
+  @override
+  String get manageMedicines => 'إدارة الأدوية';
+
+  @override
+  String get manageMedicinesHint => 'أدويتك المفضلة، جاهزة عند كتابة الوصفة';
+
+  @override
+  String get manageOthers => 'قوائم أخرى';
+
+  @override
+  String get manageOthersHint => 'عبارات الوصفة والأمراض وأسباب الموعد وغيرها';
+
+  @override
+  String get manageDoses => 'عبارات الجرعة';
+
+  @override
+  String get manageFrequencies => 'عبارات التكرار';
+
+  @override
+  String get manageDurations => 'عبارات المدة';
+
+  @override
+  String get manageDiseases => 'الأمراض';
+
+  @override
+  String get manageAllergies => 'أنواع الحساسية';
+
+  @override
+  String get manageReasons => 'أسباب الموعد';
+
+  @override
+  String get manageAreas => 'المناطق والأحياء';
+
+  @override
+  String get manageOccupations => 'المهن';
+
+  @override
+  String get manageRxHint => 'تُكتب بلمسة في الوصفة';
+
+  @override
+  String get manageMedicalHint => 'تظهر في التاريخ الطبي للمريض';
+
+  @override
+  String get manageReasonsHint => 'تظهر عند حجز الموعد';
+
+  @override
+  String get managePatientHint => 'تظهر في بيانات المريض';
+
+  @override
+  String get manageCategoriesHint => 'تظهر عند تسجيل مصروف';
+
+  @override
+  String get manageSearchOrAdd => 'ابحث أو اكتب اسمًا جديدًا';
+
+  @override
+  String manageNoMatch(String name) {
+    return '«$name» غير موجود في القائمة. اضغط «إضافة» لحفظه.';
+  }
+
+  @override
+  String get manageEmpty => 'القائمة فارغة. اكتب اسمًا واضغط «إضافة».';
+
+  @override
+  String manageAdded(String name) {
+    return 'أُضيف «$name»';
+  }
+
+  @override
+  String manageAlready(String name) {
+    return '«$name» موجود في القائمة.';
+  }
+
+  @override
+  String get manageRemoved => 'المحذوفة';
+
+  @override
+  String get manageRestore => 'إرجاع';
+
+  @override
+  String get manageFixedNote =>
+      '«ثابت» يعني حالة تُطلق تنبيهًا لسلامة المريض، فلا تُحذف من القائمة.';
+
+  @override
+  String get manageAreasNote =>
+      'هنا ما أضافته عيادتك. المناطق الجاهزة تظهر في بيانات المريض حسب المحافظة.';
+
+  @override
+  String get manageExplain =>
+      'الحذف من الاختيارات فقط. ما سُجّل للمرضى من قبل يبقى كما هو.';
+
+  @override
+  String get manageFailed => 'تعذّر تحميل القائمة.';
+
+  @override
+  String get manageSaveFailed => 'تعذّر حفظ التغيير. حاول مجددًا.';
+
+  @override
   String get pricesTitle => 'قائمة الأسعار';
 
   @override

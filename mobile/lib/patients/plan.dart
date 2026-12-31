@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../api.dart';
 import '../clinic.dart';
+import '../clinic_lists.dart';
 import '../codes.dart';
 import '../finance.dart';
 import '../floating.dart';
@@ -273,8 +274,8 @@ class _PlanFormState extends State<PlanForm> {
     }
   }
 
-  /// The procedures the clinic added before (D99).
-  List<String> added = const [];
+  /// The clinic's own changes to the procedures (D99, D110).
+  ClinicList list = const ClinicList();
 
   @override
   void initState() {
@@ -285,14 +286,14 @@ class _PlanFormState extends State<PlanForm> {
 
   Future<void> loadAdded() async {
     try {
-      final list = await widget.store.clinicList(ListKind.procedure);
-      if (mounted) setState(() => added = list);
+      final loaded = await widget.store.clinicList(ListKind.procedure);
+      if (mounted) setState(() => list = loaded);
     } on Exception {
       // The built-in procedures work without them.
     }
   }
 
-  List<String> get names => [for (final choice in VisitProcedure.values) choice.label, ...added];
+  List<String> get names => list.after(ListKind.procedure.builtIn);
 
   /// What is typed narrows the chips; a whole name, or nothing that matches, shows them all again.
   List<String> get matching {
@@ -309,8 +310,8 @@ class _PlanFormState extends State<PlanForm> {
 
   Future<void> addProcedure() async {
     try {
-      final list = await widget.store.addToClinicList(ListKind.procedure, description.text.trim());
-      if (mounted) setState(() => added = list);
+      final changed = await widget.store.addToClinicList(ListKind.procedure, description.text.trim());
+      if (mounted) setState(() => list = changed);
     } on Exception {
       if (mounted) setState(() => error = context.strings.listAddFailed);
     }

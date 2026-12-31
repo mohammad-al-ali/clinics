@@ -7262,6 +7262,192 @@ abstract class Strings {
   /// **'تسجيل المصاريف وتصنيفاتها'**
   String get staffPermExpensesWrite;
 
+  /// No description provided for @manageProcedures.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة الإجراءات'**
+  String get manageProcedures;
+
+  /// No description provided for @manageProceduresHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف واحذف ما يظهر عند تسجيل المراجعة'**
+  String get manageProceduresHint;
+
+  /// No description provided for @manageMedicines.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة الأدوية'**
+  String get manageMedicines;
+
+  /// No description provided for @manageMedicinesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدويتك المفضلة، جاهزة عند كتابة الوصفة'**
+  String get manageMedicinesHint;
+
+  /// No description provided for @manageOthers.
+  ///
+  /// In ar, this message translates to:
+  /// **'قوائم أخرى'**
+  String get manageOthers;
+
+  /// No description provided for @manageOthersHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات الوصفة والأمراض وأسباب الموعد وغيرها'**
+  String get manageOthersHint;
+
+  /// No description provided for @manageDoses.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات الجرعة'**
+  String get manageDoses;
+
+  /// No description provided for @manageFrequencies.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات التكرار'**
+  String get manageFrequencies;
+
+  /// No description provided for @manageDurations.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات المدة'**
+  String get manageDurations;
+
+  /// No description provided for @manageDiseases.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأمراض'**
+  String get manageDiseases;
+
+  /// No description provided for @manageAllergies.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنواع الحساسية'**
+  String get manageAllergies;
+
+  /// No description provided for @manageReasons.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسباب الموعد'**
+  String get manageReasons;
+
+  /// No description provided for @manageAreas.
+  ///
+  /// In ar, this message translates to:
+  /// **'المناطق والأحياء'**
+  String get manageAreas;
+
+  /// No description provided for @manageOccupations.
+  ///
+  /// In ar, this message translates to:
+  /// **'المهن'**
+  String get manageOccupations;
+
+  /// No description provided for @manageRxHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُكتب بلمسة في الوصفة'**
+  String get manageRxHint;
+
+  /// No description provided for @manageMedicalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر في التاريخ الطبي للمريض'**
+  String get manageMedicalHint;
+
+  /// No description provided for @manageReasonsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر عند حجز الموعد'**
+  String get manageReasonsHint;
+
+  /// No description provided for @managePatientHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر في بيانات المريض'**
+  String get managePatientHint;
+
+  /// No description provided for @manageCategoriesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر عند تسجيل مصروف'**
+  String get manageCategoriesHint;
+
+  /// No description provided for @manageSearchOrAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث أو اكتب اسمًا جديدًا'**
+  String get manageSearchOrAdd;
+
+  /// No description provided for @manageNoMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'«{name}» غير موجود في القائمة. اضغط «إضافة» لحفظه.'**
+  String manageNoMatch(String name);
+
+  /// No description provided for @manageEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'القائمة فارغة. اكتب اسمًا واضغط «إضافة».'**
+  String get manageEmpty;
+
+  /// No description provided for @manageAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف «{name}»'**
+  String manageAdded(String name);
+
+  /// No description provided for @manageAlready.
+  ///
+  /// In ar, this message translates to:
+  /// **'«{name}» موجود في القائمة.'**
+  String manageAlready(String name);
+
+  /// No description provided for @manageRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحذوفة'**
+  String get manageRemoved;
+
+  /// No description provided for @manageRestore.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع'**
+  String get manageRestore;
+
+  /// No description provided for @manageFixedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'«ثابت» يعني حالة تُطلق تنبيهًا لسلامة المريض، فلا تُحذف من القائمة.'**
+  String get manageFixedNote;
+
+  /// No description provided for @manageAreasNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'هنا ما أضافته عيادتك. المناطق الجاهزة تظهر في بيانات المريض حسب المحافظة.'**
+  String get manageAreasNote;
+
+  /// No description provided for @manageExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحذف من الاختيارات فقط. ما سُجّل للمرضى من قبل يبقى كما هو.'**
+  String get manageExplain;
+
+  /// No description provided for @manageFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل القائمة.'**
+  String get manageFailed;
+
+  /// No description provided for @manageSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ التغيير. حاول مجددًا.'**
+  String get manageSaveFailed;
+
   /// No description provided for @pricesTitle.
   ///
   /// In ar, this message translates to:

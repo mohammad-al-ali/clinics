@@ -7,6 +7,7 @@ import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_models.dart';
 import '../assistant/draft_fields.dart';
 import '../clinic.dart';
+import '../clinic_lists.dart';
 import '../codes.dart';
 import '../floating.dart';
 import '../kit.dart';
@@ -93,8 +94,8 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
   final search = TextEditingController();
   final searchFocus = FocusNode();
 
-  /// What the clinic added before; a failure to load leaves the built-in choices.
-  List<String> addedDiseases = const [], addedAllergies = const [];
+  /// The clinic's own changes to the lists; a failure to load leaves the built-in choices.
+  ClinicList diseaseList = const ClinicList(), allergyList = const ClinicList();
 
   @override
   void initState() {
@@ -106,7 +107,7 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
     try {
       final diseases = await widget.store.clinicList(ListKind.disease);
       final allergies = await widget.store.clinicList(ListKind.allergy);
-      if (mounted) setState(() { addedDiseases = diseases; addedAllergies = allergies; });
+      if (mounted) setState(() { diseaseList = diseases; allergyList = allergies; });
     } on Exception {
       // The built-in conditions work without them.
     }
@@ -139,7 +140,7 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
     }
     final disease = kind == ListKind.disease;
     final ticked = disease ? widget.diseases : widget.allergies;
-    final known = [...disease ? addedDiseases : addedAllergies, ...ticked];
+    final known = [...(disease ? diseaseList : allergyList).added, ...ticked];
     final entry = known.firstWhere((item) => foldName(item) == key, orElse: () => name);
     widget.onNamesChanged(disease ? {...widget.diseases, entry} : widget.diseases,
         disease ? widget.allergies : {...widget.allergies, entry});
@@ -148,11 +149,18 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
     final failed = context.strings.listAddFailed;
     try {
       final list = await widget.store.addToClinicList(kind, entry);
-      if (mounted) setState(() => disease ? addedDiseases = list : addedAllergies = list);
+      if (mounted) setState(() => disease ? diseaseList = list : allergyList = list);
     } on Exception {
       // It is still ticked for this patient and saved with them.
       messenger.showSnackBar(SnackBar(content: Text(failed)));
     }
+  }
+
+  /// The clinic took it off its checklist. One this patient has stays, and so does one that raises an alert.
+  bool _removed(MedicalCondition condition) {
+    final kind = condition.group == MedicalGroup.allergies ? ListKind.allergy : ListKind.disease;
+    return !widget.selected.contains(condition) && !kind.isFixed(condition.label)
+        && (kind == ListKind.allergy ? allergyList : diseaseList).hides(condition.label);
   }
 
   bool _matches(String label) => foldName(label).contains(foldName(search.text));
@@ -194,14 +202,14 @@ class _MedicalChecklistState extends State<MedicalChecklist> {
         ])),
       )),
     );
-    final diseases = <String>{...addedDiseases, ...widget.diseases}.where(_matches).toList();
-    final allergies = <String>{...addedAllergies, ...widget.allergies}.where(_matches).toList();
+    final diseases = <String>{...diseaseList.added, ...widget.diseases}.where(_matches).toList();
+    final allergies = <String>{...allergyList.added, ...widget.allergies}.where(_matches).toList();
     final sections = <(String, int, List<Widget>)>[
       for (final group in _groups)
         (group.label, widget.selected.where((condition) => condition.group == group).length
             + (group == MedicalGroup.allergies ? widget.allergies.length : 0), [
           for (final condition in MedicalCondition.values)
-            if (condition.group == group && _matches(condition.label))
+            if (condition.group == group && _matches(condition.label) && !_removed(condition))
               _ConditionPill(condition: condition, selected: widget.selected.contains(condition),
                 onTap: !widget.enabled ? null : () => widget.onChanged(widget.selected.contains(condition)
                     ? widget.selected.difference({condition}) : {...widget.selected, condition}),

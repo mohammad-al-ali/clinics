@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'clinic.dart';
+import 'clinic_lists.dart';
 import 'kit.dart';
 import 'pickers.dart';
 
@@ -42,6 +43,8 @@ class ListField extends StatefulWidget {
     final key = foldArabic(name);
     if (builtIn.any((known) => foldArabic(known) == key)) return;
     try {
+      // A name the clinic removed stays removed: only adding it in «إدارة القوائم» brings it back.
+      if ((await store.clinicList(kind)).hides(name)) return;
       await store.addToClinicList(kind, name);
     } on Exception {
       // Not kept this time.
@@ -54,23 +57,23 @@ class ListField extends StatefulWidget {
 
 class _ListFieldState extends State<ListField> {
   /// The clinic's own names; loaded once, the first time the list is needed.
-  Future<List<String>>? _own;
+  Future<ClinicList>? _own;
 
-  Future<List<String>> _load() async {
+  Future<ClinicList> _load() async {
     final kind = widget.kind;
-    if (kind == null) return const [];
+    if (kind == null) return const ClinicList();
     try {
       return await widget.store.clinicList(kind);
     } on Exception {
-      return const [];
+      return const ClinicList();
     }
   }
 
   Future<List<String>> _options(String typed) async {
     final own = await (_own ??= _load());
-    final seen = <String>{};
     // The clinic's own names come first: they are the ones it uses.
-    final all = [for (final name in [...own, ...widget.builtIn]) if (seen.add(foldArabic(name))) name];
+    final all = own.keep([...own.added, ...widget.builtIn]);
+    final seen = {for (final name in all) foldArabic(name)};
     final key = foldArabic(typed);
     // A value that is already one of the names shows the whole list, so another is chosen without clearing.
     if (key.isEmpty || seen.contains(key)) return all;
@@ -101,7 +104,9 @@ class _ListFieldState extends State<ListField> {
 
   Future<void> _refreshKnown() async {
     final all = await _options('');
-    if (mounted) setState(() => _known = {for (final name in all) foldArabic(name)});
+    // A removed name is not new: typing it does not keep it again.
+    final hidden = (await _own)?.hidden ?? const <String>[];
+    if (mounted) setState(() => _known = {for (final name in [...all, ...hidden]) foldArabic(name)});
   }
 
   void _changed() {

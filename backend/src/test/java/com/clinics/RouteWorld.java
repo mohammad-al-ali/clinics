@@ -144,6 +144,8 @@ final class RouteWorld {
         prescription = prescribe();
         ok(json(post("/api/expenses/categories"), Map.of("name", MARK + " category")));
         expense = spend(AMOUNT);
+        ok(json(put("/api/price-list"), Map.of("currency", "SYP", "version", 0,
+                "items", List.of(Map.of("name", MARK + " price", "price", AMOUNT)))));
         for (String list : List.of("procedures", "diseases", "allergies", "areas", "occupations", "visit-reasons",
                 "medicines", "doses", "frequencies", "durations")) {
             ok(json(post("/api/clinic-lists/" + list), Map.of("name", MARK + " " + list)));

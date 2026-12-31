@@ -41,6 +41,9 @@ class PriceListPage extends StatefulWidget {
 class _PriceListPageState extends State<PriceListPage> {
   List<_Line>? lines;
   int version = 0;
+
+  /// Prices of procedures the clinic removed: not shown, and kept for when one comes back (D110).
+  List<PriceItem> removedPrices = const [];
   Currency currency = lastCurrency;
   final custom = TextEditingController();
   bool busy = false;
@@ -67,17 +70,15 @@ class _PriceListPageState extends State<PriceListPage> {
     setState(() => error = null);
     try {
       final loaded = await store.priceList();
-      var added = const <String>[];
-      if (store.can('VISITS_WRITE')) added = await store.clinicList(ListKind.procedure);
+      var list = const ClinicList();
+      if (store.can('VISITS_WRITE')) list = await store.clinicList(ListKind.procedure);
       if (!mounted) return;
-      final names = <String, String>{
-        for (final name in [for (final procedure in VisitProcedure.values) procedure.label, ...added,
-          for (final item in loaded.items) item.name]) foldName(name): name,
-      };
+      final names = list.keep([...ListKind.procedure.builtIn, ...list.added, for (final item in loaded.items) item.name]);
       setState(() {
         version = loaded.version;
+        removedPrices = [for (final item in loaded.items) if (list.hides(item.name)) item];
         currency = loaded.currency ?? lastCurrency;
-        lines = [for (final name in names.values) _Line(name, plainAmount(loaded.priceOf(name)))];
+        lines = [for (final name in names) _Line(name, plainAmount(loaded.priceOf(name)))];
       });
     } on Exception catch (failure) {
       if (mounted) setState(() => error = failure is ApiFailure ? failure.message : context.strings.pricesLoadFailed);
@@ -130,7 +131,9 @@ class _PriceListPageState extends State<PriceListPage> {
 
   Future<void> _save() async {
     if (busy) return;
-    final items = <PriceItem>[];
+    // One added again here has its own line, which counts.
+    final items = [for (final item in removedPrices)
+      if (!lines!.any((line) => foldName(line.name) == foldName(item.name))) item];
     for (final line in lines!) {
       if (line.price.text.trim().isEmpty) continue;
       final price = parseAmount(line.price.text);

@@ -894,11 +894,14 @@ abstract interface class ClinicStore {
   /// The current terms of use and privacy policy (D103).
   Future<LegalDocuments> legalDocuments();
 
-  /// The names the clinic added to a pick list (D99), oldest first.
-  FutureOr<List<String>> clinicList(ListKind kind);
+  /// How the clinic's pick list differs from the built-in one (D99, D110).
+  FutureOr<ClinicList> clinicList(ListKind kind);
 
-  /// Adds a name to a pick list; one already there changes nothing. Returns the list.
-  FutureOr<List<String>> addToClinicList(ListKind kind, String name);
+  /// Adds a name to a pick list; one already there changes nothing, and a removed one comes back. Returns the list.
+  FutureOr<ClinicList> addToClinicList(ListKind kind, String name);
+
+  /// Takes a name, added or built-in, out of the choices. What was recorded with it keeps it. Returns the list.
+  FutureOr<ClinicList> removeFromClinicList(ListKind kind, String name);
 
   /// The examined teeth. A tooth that is not in the answer was never examined, which is not the same as sound.
   /// Needs VISITS_READ.
@@ -1128,20 +1131,27 @@ class DemoClinicStore implements ClinicStore {
         version: version + 1, otherConditions: List.of(otherConditions), allergies: List.of(allergies));
   }
 
-  final _lists = <ListKind, List<String>>{};
+  final _lists = <ListKind, ClinicList>{};
 
   @override
   Future<LegalDocuments> legalDocuments() async => LegalDocuments.none;
 
   @override
-  List<String> clinicList(ListKind kind) => List.of(_lists[kind] ?? const []);
+  ClinicList clinicList(ListKind kind) => _lists[kind] ?? const ClinicList();
 
   @override
-  List<String> addToClinicList(ListKind kind, String name) {
-    final list = _lists[kind] ??= [];
-    final cleaned = name.trim();
-    if (cleaned.isNotEmpty && !list.any((item) => foldName(item) == foldName(cleaned))) list.add(cleaned);
-    return List.of(list);
+  ClinicList addToClinicList(ListKind kind, String name) => _put(kind, name, hidden: false);
+
+  @override
+  ClinicList removeFromClinicList(ListKind kind, String name) => _put(kind, name, hidden: true);
+
+  ClinicList _put(ListKind kind, String name, {required bool hidden}) {
+    final cleaned = name.trim(), key = foldName(name);
+    final list = clinicList(kind);
+    if (cleaned.isEmpty || (hidden ? list.hidden : list.added).any((each) => foldName(each) == key)) return list;
+    List<String> without(List<String> names) => [for (final each in names) if (foldName(each) != key) each];
+    return _lists[kind] = ClinicList(
+        added: [...without(list.added), if (!hidden) cleaned], hidden: [...without(list.hidden), if (hidden) cleaned]);
   }
 
   // The tooth chart (C1): the current entry of each examined tooth, and its changes, newest first.

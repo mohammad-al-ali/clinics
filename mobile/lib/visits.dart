@@ -5,6 +5,7 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
+import 'clinic_lists.dart';
 import 'codes.dart';
 import 'finance.dart';
 import 'floating.dart';
@@ -13,6 +14,7 @@ import 'l10n/app_strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'money.dart';
+import 'manage_lists.dart';
 import 'pickers.dart';
 import 'price_list.dart';
 import 'price_list_page.dart';
@@ -89,8 +91,10 @@ class _VisitPageState extends State<VisitPage> {
   final custom = TextEditingController();
   final customFocus = FocusNode();
 
-  /// The procedures the clinic added before (D99).
-  List<String> added = const [];
+  /// The clinic's own changes to the procedures (D99, D110).
+  ClinicList list = const ClinicList();
+
+  List<String> get procedureNames => list.after(ListKind.procedure.builtIn);
   final fee = TextEditingController();
 
   /// The clinic's price list (D109); null until read, or when this account records no fees.
@@ -185,6 +189,11 @@ class _VisitPageState extends State<VisitPage> {
     _loadProcedures();
   }
 
+  Future<void> _manage() async {
+    await openManagedList(context, widget.store, ListKind.procedure);
+    if (mounted) _loadProcedures();
+  }
+
   Future<void> _addPrice(_Row row) async {
     final saved = await askForPrice(context, widget.store, prices!, row.description);
     if (saved != null && mounted) setState(() { prices = saved; _followPrices(); });
@@ -201,8 +210,8 @@ class _VisitPageState extends State<VisitPage> {
 
   Future<void> _loadProcedures() async {
     try {
-      final list = await widget.store.clinicList(ListKind.procedure);
-      if (mounted) setState(() => added = list);
+      final loaded = await widget.store.clinicList(ListKind.procedure);
+      if (mounted) setState(() => list = loaded);
     } on Exception {
       // The built-in procedures work without them.
     }
@@ -346,13 +355,12 @@ class _VisitPageState extends State<VisitPage> {
       return;
     }
     final key = foldName(text);
-    final names = [for (final procedure in VisitProcedure.values) procedure.label, ...added];
-    final known = names.where((name) => foldName(name) == key);
+    final known = procedureNames.where((name) => foldName(name) == key);
     if (known.isNotEmpty) return addRow(known.first);
     addRow(text);
     try {
-      final list = await widget.store.addToClinicList(ListKind.procedure, text);
-      if (mounted) setState(() => added = list);
+      final changed = await widget.store.addToClinicList(ListKind.procedure, text);
+      if (mounted) setState(() => list = changed);
     } on Exception {
       // It is on this visit either way.
     }
@@ -624,8 +632,12 @@ class _VisitPageState extends State<VisitPage> {
             ]),
             const SizedBox(height: 12),
             card([
-              Semantics(header: true, child: Text(strings.procedures,
-                  style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+              Row(children: [
+                Expanded(child: Semantics(header: true, child: Text(strings.procedures,
+                    style: TextStyle(color: g.ink, fontSize: 17, fontWeight: FontWeight.w700)))),
+                TextButton.icon(onPressed: saving ? null : _manage, icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: Text(strings.manageProcedures)),
+              ]),
               if (widget.tooth case final tooth?) Padding(padding: const EdgeInsets.only(top: 4),
                   child: Text(strings.visitToothHint(tooth), style: TextStyle(color: g.ink2, fontSize: 14))),
               const SizedBox(height: 12),
@@ -640,7 +652,7 @@ class _VisitPageState extends State<VisitPage> {
               ]),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final name in [for (final procedure in VisitProcedure.values) procedure.label, ...added])
+                for (final name in procedureNames)
                   if (foldName(name).contains(foldName(custom.text)))
                     _AddPill(label: name, count: _rowOf(name)?.count ?? 0, onTap: saving ? null : () => addRow(name)),
               ]),

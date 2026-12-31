@@ -8,6 +8,7 @@ import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'beta.dart';
 import 'clinic.dart';
+import 'clinic_lists.dart';
 import 'codes.dart';
 import 'floating.dart';
 import 'kit.dart';
@@ -93,6 +94,9 @@ class _BookingPageState extends State<BookingPage> {
 
   /// The reasons this clinic has used. The common ones follow them in the list.
   List<String> usedReasons = const [];
+
+  /// The clinic's own changes to the reasons (D110).
+  ClinicList reasonList = const ClinicList();
   String? error;
 
   bool get locked => saving || uncertain;
@@ -114,6 +118,9 @@ class _BookingPageState extends State<BookingPage> {
     try {
       final used = await widget.store.appointmentReasons();
       if (mounted) setState(() => usedReasons = used);
+      if (!widget.store.can(ListKind.visitReason.permission)) return;
+      final list = await widget.store.clinicList(ListKind.visitReason);
+      if (mounted) setState(() => reasonList = list);
     } on Exception {
       // The common reasons remain, and any reason can be typed.
     }
@@ -128,10 +135,8 @@ class _BookingPageState extends State<BookingPage> {
     super.dispose();
   }
 
-  List<String> get reasons {
-    final seen = <String>{};
-    return [for (final text in [...usedReasons, ...AppointmentReason.suggestions]) if (seen.add(foldArabic(text))) text];
-  }
+  List<String> get reasons =>
+      reasonList.keep([...reasonList.added.reversed, ...usedReasons, ...ListKind.visitReason.builtIn]);
 
   bool get newReason {
     final typed = foldArabic(reason.text);

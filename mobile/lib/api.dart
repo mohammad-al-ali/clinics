@@ -486,14 +486,16 @@ class ApiClinicStore implements ClinicStore {
   Future<LegalDocuments> legalDocuments() => api.legal();
 
   @override
-  Future<List<String>> clinicList(ListKind kind) async =>
-      _names(await api.request('GET', '/api/clinic-lists/${kind.path}'));
+  Future<ClinicList> clinicList(ListKind kind) async =>
+      ClinicList.fromJson(await api.request('GET', '/api/clinic-lists/${kind.path}') as Map);
 
   @override
-  Future<List<String>> addToClinicList(ListKind kind, String name) async =>
-      _names(await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}));
+  Future<ClinicList> addToClinicList(ListKind kind, String name) async => ClinicList.fromJson(
+      await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}) as Map);
 
-  static List<String> _names(Object? answer) => [for (final item in (answer as Map)['items'] as List) item as String];
+  @override
+  Future<ClinicList> removeFromClinicList(ListKind kind, String name) async => ClinicList.fromJson(await api.request(
+      'DELETE', '/api/clinic-lists/${kind.path}?name=${Uri.encodeQueryComponent(name.trim())}') as Map);
 
   @override
   Future<ToothChart> toothChart(String patientId) async =>
