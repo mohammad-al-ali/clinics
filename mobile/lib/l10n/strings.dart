@@ -7657,6 +7657,306 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'الكلفة من قائمة الأسعار، ويمكنك تعديلها.'**
   String get planCostFromPrices;
+
+  /// No description provided for @docPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض'**
+  String get docPatient;
+
+  /// No description provided for @docDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ'**
+  String get docDate;
+
+  /// No description provided for @docDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب'**
+  String get docDoctor;
+
+  /// No description provided for @docPrescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصفة طبية رقم {number}'**
+  String docPrescription(String number);
+
+  /// No description provided for @docReceipt.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيصال دفع'**
+  String get docReceipt;
+
+  /// No description provided for @docStatement.
+  ///
+  /// In ar, this message translates to:
+  /// **'كشف حساب'**
+  String get docStatement;
+
+  /// No description provided for @docPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ المدفوع'**
+  String get docPaid;
+
+  /// No description provided for @docMethod.
+  ///
+  /// In ar, this message translates to:
+  /// **'طريقة الدفع'**
+  String get docMethod;
+
+  /// No description provided for @docRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتبقي'**
+  String get docRemaining;
+
+  /// No description provided for @docNothingLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء'**
+  String get docNothingLeft;
+
+  /// No description provided for @docCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد لك لدى العيادة'**
+  String get docCredit;
+
+  /// No description provided for @docAccountIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب بعملة {currency}'**
+  String docAccountIn(String currency);
+
+  /// No description provided for @docEarlierDue.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ من قبل'**
+  String get docEarlierDue;
+
+  /// No description provided for @docEarlierCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد لك من قبل'**
+  String get docEarlierCredit;
+
+  /// No description provided for @docSignature.
+  ///
+  /// In ar, this message translates to:
+  /// **'التوقيع والختم: ..............................'**
+  String get docSignature;
+
+  /// No description provided for @sendPrescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال الوصفة'**
+  String get sendPrescription;
+
+  /// No description provided for @sendReceipt.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال الإيصال'**
+  String get sendReceipt;
+
+  /// No description provided for @sendStatement.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال كشف الحساب'**
+  String get sendStatement;
+
+  /// No description provided for @sendAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get sendAction;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى {name} · {phone}'**
+  String sendTo(String name, String phone);
+
+  /// No description provided for @sendNoNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا رقم مكتمل في ملف {name}. اختر المحادثة بنفسك.'**
+  String sendNoNumber(String name);
+
+  /// No description provided for @sendAsMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسالة نصية'**
+  String get sendAsMessage;
+
+  /// No description provided for @sendAsPdf.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف PDF'**
+  String get sendAsPdf;
+
+  /// No description provided for @sendWhatsApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال عبر واتساب'**
+  String get sendWhatsApp;
+
+  /// No description provided for @sendCopy.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ النص'**
+  String get sendCopy;
+
+  /// No description provided for @sendCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخ النص'**
+  String get sendCopied;
+
+  /// No description provided for @sendOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح أو طباعة'**
+  String get sendOpen;
+
+  /// No description provided for @sendPasteIt.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخت الرسالة. الصقها في المحادثة ثم أرسلها.'**
+  String get sendPasteIt;
+
+  /// No description provided for @sendAttachIt.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُزّل الملف. أرفقه في المحادثة ثم أرسله.'**
+  String get sendAttachIt;
+
+  /// No description provided for @sendFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح واتساب على هذا الجهاز.'**
+  String get sendFailed;
+
+  /// No description provided for @sendOpenFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح الملف على هذا الجهاز.'**
+  String get sendOpenFailed;
+
+  /// No description provided for @sendPdfFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تجهيز الملف. أرسلها رسالةً نصية.'**
+  String get sendPdfFailed;
+
+  /// No description provided for @nextVisitTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموعد القادم'**
+  String get nextVisitTitle;
+
+  /// No description provided for @nextVisitDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد 3 أيام'**
+  String get nextVisitDays;
+
+  /// No description provided for @nextVisitWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد أسبوع'**
+  String get nextVisitWeek;
+
+  /// No description provided for @nextVisitTwoWeeks.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد أسبوعين'**
+  String get nextVisitTwoWeeks;
+
+  /// No description provided for @nextVisitMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد شهر'**
+  String get nextVisitMonth;
+
+  /// No description provided for @nextVisitHalfYear.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد 6 أشهر'**
+  String get nextVisitHalfYear;
+
+  /// No description provided for @nextVisitOtherDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم آخر'**
+  String get nextVisitOtherDay;
+
+  /// No description provided for @nextVisitChoose.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر اليوم'**
+  String get nextVisitChoose;
+
+  /// No description provided for @nextVisitNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا موعد الآن'**
+  String get nextVisitNone;
+
+  /// No description provided for @nextVisitDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم'**
+  String get nextVisitDone;
+
+  /// No description provided for @nextVisitAnother.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة موعد آخر'**
+  String get nextVisitAnother;
+
+  /// No description provided for @nextVisitAlready.
+  ///
+  /// In ar, this message translates to:
+  /// **'محجوز: {when}'**
+  String nextVisitAlready(String when);
+
+  /// No description provided for @nextVisitBooked.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُجز الموعد: {when}'**
+  String nextVisitBooked(String when);
+
+  /// No description provided for @nextVisitDayCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{لا مواعيد في هذا اليوم بعد} =1{موعد واحد في هذا اليوم} =2{موعدان في هذا اليوم} few{{count} مواعيد في هذا اليوم} other{{count} موعدًا في هذا اليوم}}'**
+  String nextVisitDayCount(int count);
+
+  /// No description provided for @afterVisitPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفع {amount}'**
+  String afterVisitPaid(String amount);
+
+  /// No description provided for @afterVisitSession.
+  ///
+  /// In ar, this message translates to:
+  /// **'{treatment}: المراجعة {number} من {total}'**
+  String afterVisitSession(String treatment, int number, int total);
+
+  /// No description provided for @entryActions.
+  ///
+  /// In ar, this message translates to:
+  /// **'خيارات القيد'**
+  String get entryActions;
+
+  /// No description provided for @afterVisitPrescribe.
+  ///
+  /// In ar, this message translates to:
+  /// **'كتابة وصفة'**
+  String get afterVisitPrescribe;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

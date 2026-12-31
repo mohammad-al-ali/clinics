@@ -10,6 +10,8 @@ import '../kit.dart';
 import '../manage_lists.dart';
 import '../pickers.dart';
 import '../prescriptions.dart';
+import '../send/document.dart';
+import '../send/send_sheet.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../visits.dart' show procedureLines;
@@ -28,7 +30,11 @@ Future<Prescription?> openPrescriptionForm(BuildContext context, ClinicStore sto
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 860), child: page)))
       : await open<Prescription>(context, page);
   if (saved == null || !context.mounted) return saved;
-  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}'))));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}')),
+      action: SnackBarAction(label: context.strings.sendAction, onPressed: () {
+        if (!context.mounted) return;
+        unawaited(openSendSheet(context, store, patient, prescriptionDocument(store, patient, saved, issuer: store.me.name)));
+      })));
   return saved;
 }
 

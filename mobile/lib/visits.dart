@@ -14,6 +14,7 @@ import 'main.dart' show clinicDataRevision, clinicNow;
 import 'theme.dart';
 import 'money.dart';
 import 'manage_lists.dart';
+import 'next_visit.dart';
 import 'pickers.dart';
 import 'price_list.dart';
 import 'price_list_page.dart';
@@ -28,8 +29,9 @@ import 'notices.dart';
 Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Patient patient,
     {AssistantDraft? draft, String? tooth, PlanItem? session}) async {
   final wide = windowClass(MediaQuery.sizeOf(context).width) != WindowClass.compact;
+  LedgerEntry? payment;
   final page = VisitPage(store: store, patient: patient, draft: draft, tooth: tooth ?? session?.tooth,
-      session: session, inDialog: wide);
+      session: session, inDialog: wide, onPaid: (entry) => payment = entry);
   final saved = wide
       ? await showDialog<DentalVisit>(context: context, barrierDismissible: false, builder: (_) => Dialog(
           clipBehavior: Clip.antiAlias,
@@ -39,7 +41,7 @@ Future<DentalVisit?> openVisitForm(BuildContext context, ClinicStore store, Pati
       : await open<DentalVisit>(context, page);
   if (saved == null || !context.mounted) return saved;
   clinicDataRevision.value++;
-  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.visitSaved)));
+  await openAfterVisit(context, store, patient, session: session, payment: payment);
   return saved;
 }
 
@@ -65,7 +67,10 @@ class _Row {
 
 class VisitPage extends StatefulWidget {
   const VisitPage({super.key, required this.store, required this.patient, this.draft, this.tooth, this.session,
-    this.inDialog = false});
+    this.inDialog = false, this.onPaid});
+
+  /// Told of the payment recorded with the visit.
+  final ValueChanged<LedgerEntry>? onPaid;
 
   /// The treatment of the plan this visit is a session of: its work and its share of the cost are filled in.
   final PlanItem? session;
@@ -427,7 +432,9 @@ class _VisitPageState extends State<VisitPage> {
         final messenger = mounted ? Notices.of(context) : null;
         final failed = mounted ? context.strings.visitPaymentFailed : null;
         try {
-          await store.recordPayment(widget.patient.id, amount: paidAmount, currency: feeCurrency, date: day);
+          final payment = await store.recordPayment(widget.patient.id, amount: paidAmount, currency: feeCurrency,
+              date: day);
+          widget.onPaid?.call(payment);
         } on Exception {
           if (failed != null) messenger?.showSnackBar(SnackBar(content: Text(failed)));
         }

@@ -84,6 +84,7 @@ void main() {
     expect(store.visits('1'), isEmpty, reason: 'nothing is saved before confirming');
     await tester.tap(find.widgetWithText(FilledButton, 'حفظ المراجعة').last);
     await tester.pumpAndSettle();
+    await tapText(tester, 'بلا موعد الآن');
 
     final saved = store.visits('1').single;
     expect([for (final item in saved.procedures) item.text], ['حشوة · 46', 'فحص']);

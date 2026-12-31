@@ -92,14 +92,16 @@ void main() {
 
     expect(store.balances('1')[Currency.syp], '-50000.00');
     // The confirmation floats over the top of the page, the tabs included, until it times out.
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
     await openMoneyTab(tester);
     await scrollTo(tester, find.text('له 50,000 ل.س').first);
     expect(find.text('له 50,000 ل.س'), findsWidgets);
 
-    await scrollTo(tester, find.byTooltip('عكس القيد'));
-    await tester.tap(find.byTooltip('عكس القيد'));
+    await scrollTo(tester, find.byTooltip('خيارات القيد'));
+    await tester.tap(find.byTooltip('خيارات القيد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عكس القيد'));
     await tester.pumpAndSettle();
     expect(find.textContaining('لن يُحذف شيء'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'عكس القيد'));

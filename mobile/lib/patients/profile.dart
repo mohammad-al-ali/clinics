@@ -28,25 +28,12 @@ import 'plan.dart';
 import 'prescriptions.dart';
 import 'tooth_chart.dart';
 import '../notices.dart';
+import '../send/sender.dart';
 
-/// A WhatsApp link for a phone as written in the record. A local number starting with 0 takes
-/// the clinic's country code; numbers with + or 00 keep theirs.
+/// A WhatsApp link for a phone as written in the record, or null when its number cannot be told in full.
 String? whatsAppLink(String phone, String? countryCode) {
-  final digits = phone.replaceAllMapped(RegExp('[٠-٩]'), (match) => '${match[0]!.codeUnitAt(0) - 0x660}') // i18n-ignore: digit parsing
-      .replaceAll(RegExp(r'[^0-9+]'), '');
-  final String number;
-  if (digits.startsWith('+')) {
-    number = digits.substring(1);
-  } else if (digits.startsWith('00')) {
-    number = digits.substring(2);
-  } else if (digits.startsWith('0')) {
-    // A local number needs the clinic's country code; without it the link would reach someone else.
-    if (countryCode == null) return null;
-    number = countryCode + digits.substring(1);
-  } else {
-    number = digits;
-  }
-  return number.length < 8 || number.contains('+') ? null : 'https://wa.me/$number';
+  final number = whatsAppNumber(phone, countryCode);
+  return number == null ? null : 'https://wa.me/$number';
 }
 
 class PatientPage extends StatefulWidget {

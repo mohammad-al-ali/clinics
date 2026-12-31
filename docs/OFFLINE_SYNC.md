@@ -195,6 +195,53 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 8. **Web:** the same store over SQLite in WebAssembly, the tab-close and sign-out warnings, and
    the checks on Safari (mobile) and Chrome. Needs the stable HTTPS origin first.
 
+## Hybrid mode: when a phone syncs (proposed 2026-12-31, awaiting the owner)
+The owner asked for a hybrid (by voice, 2026-12-31): a doctor with no staff may sync by hand, a clinic with staff
+must sync automatically, the choice is explained to the doctor, and a reminder says from time to time that data not
+synced can be lost. Nothing of this section is built. It changes when the outbox is sent, not how: every phone keeps
+the local database and the outbox described above.
+
+| | Automatic | Manual |
+| --- | --- | --- |
+| Who | Every clinic with staff, and the default for everyone | A doctor with no active staff who chooses it |
+| Sends | By itself, as soon as there is internet | Only with «مزامنة الآن», in «المزيد» and on the reminder |
+| Shows | Nothing while all is well (D78) | «آخر مزامنة» and how many changes are only on this phone |
+
+Proposed rules:
+1. **The server decides which modes are allowed.** A clinic with an active staff member is automatic. Adding the first
+   one first sends what is waiting, then switches the doctor's phone to automatic and says why. When the last one is
+   disabled, manual becomes available again; nothing switches by itself.
+2. **The choice says its price.** «يدوية: بياناتك على هذا الهاتف فقط حتى تضغط مزامنة. إذا ضاع الهاتف أو تعطّل قبلها، لا
+   يمكن استرجاعها.»
+3. **Reminders in manual mode grow with what is at risk:** after 1 day with unsent changes, a count on «المزيد»; after 3
+   days, a card on the home page; after 7 days, a window when the app opens. Each has «مزامنة الآن» and can be put off.
+   No reminder while nothing is waiting.
+4. **The 7-day limit (D78)** stays for staff accounts, because it is what cuts off a lost phone or a disabled member.
+   Proposed: the doctor of a clinic with no staff is reminded and never locked out.
+5. **Unsent data is never deleted without a clear yes:** signing out, changing clinic, and a wrong-PIN wipe. The wipe
+   after 10 wrong PINs destroys unsent work, which matters far more in manual mode; proposed there: a growing delay
+   instead of a wipe.
+6. **A second device of the same doctor** sees nothing of a phone that has not synced. The app says so on the screen of
+   the choice.
+7. **Updating the app** never waits for a sync, and must keep the outbox.
+
+### Order, revised
+The server side (increments 1 and 2) already covers patients, appointments, visits, the ledger, the medical history, teeth,
+diagnosis forms, the treatment plan, and prescriptions. Not expenses, the managed lists, or prices.
+1. Add those three to the server's change log, and check that every write can be repeated safely.
+2. Reading offline on Android: encrypted local database, first download, sign-in without internet.
+3. Writing offline: appointments, payments, patients, visits, then medical history, plan, teeth, and prescriptions.
+4. The two modes, the reminders, and the notices of conflicts.
+5. A long airplane-mode test on real phones, then the browser.
+
+Online only, as before: files, statistics, the assistant, staff, and activation.
+
+### Questions for the owner
+1. Automatic as the default for a doctor with no staff, with manual as a choice?
+2. In manual mode, reminders only, with no lock after 7 days?
+3. Prescriptions, teeth, and the treatment plan in the first offline release?
+
+
 ## Libraries to check before choosing (nothing has been verified or downloaded)
 - Local database: `drift` over `sqlite3` (types and migrations; it also runs on the web with
   WebAssembly), or `sqflite` (no web). Encryption on Android needs SQLCipher's build of the
@@ -223,7 +270,7 @@ A notice stays until it is resolved. It is a small badge on «حسابي» and a
 8. **Local scope:** every patient, appointments from 30 days back to 12 months ahead.
 
 ## Questions for the owner
-None open. Implementation starts with increment 1.
+Those of the hybrid mode above. The rest is decided.
 
 ## Not decided here
 - Several doctors and branches (D37, D56: later).

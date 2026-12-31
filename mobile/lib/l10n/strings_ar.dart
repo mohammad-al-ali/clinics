@@ -4202,4 +4202,181 @@ class StringsAr extends Strings {
 
   @override
   String get planCostFromPrices => 'الكلفة من قائمة الأسعار، ويمكنك تعديلها.';
+
+  @override
+  String get docPatient => 'المريض';
+
+  @override
+  String get docDate => 'التاريخ';
+
+  @override
+  String get docDoctor => 'الطبيب';
+
+  @override
+  String docPrescription(String number) {
+    return 'وصفة طبية رقم $number';
+  }
+
+  @override
+  String get docReceipt => 'إيصال دفع';
+
+  @override
+  String get docStatement => 'كشف حساب';
+
+  @override
+  String get docPaid => 'المبلغ المدفوع';
+
+  @override
+  String get docMethod => 'طريقة الدفع';
+
+  @override
+  String get docRemaining => 'المتبقي';
+
+  @override
+  String get docNothingLeft => 'لا شيء';
+
+  @override
+  String get docCredit => 'رصيد لك لدى العيادة';
+
+  @override
+  String docAccountIn(String currency) {
+    return 'الحساب بعملة $currency';
+  }
+
+  @override
+  String get docEarlierDue => 'متبقٍّ من قبل';
+
+  @override
+  String get docEarlierCredit => 'رصيد لك من قبل';
+
+  @override
+  String get docSignature => 'التوقيع والختم: ..............................';
+
+  @override
+  String get sendPrescription => 'إرسال الوصفة';
+
+  @override
+  String get sendReceipt => 'إرسال الإيصال';
+
+  @override
+  String get sendStatement => 'إرسال كشف الحساب';
+
+  @override
+  String get sendAction => 'إرسال';
+
+  @override
+  String sendTo(String name, String phone) {
+    return 'إلى $name · $phone';
+  }
+
+  @override
+  String sendNoNumber(String name) {
+    return 'لا رقم مكتمل في ملف $name. اختر المحادثة بنفسك.';
+  }
+
+  @override
+  String get sendAsMessage => 'رسالة نصية';
+
+  @override
+  String get sendAsPdf => 'ملف PDF';
+
+  @override
+  String get sendWhatsApp => 'إرسال عبر واتساب';
+
+  @override
+  String get sendCopy => 'نسخ النص';
+
+  @override
+  String get sendCopied => 'نُسخ النص';
+
+  @override
+  String get sendOpen => 'فتح أو طباعة';
+
+  @override
+  String get sendPasteIt => 'نُسخت الرسالة. الصقها في المحادثة ثم أرسلها.';
+
+  @override
+  String get sendAttachIt => 'نُزّل الملف. أرفقه في المحادثة ثم أرسله.';
+
+  @override
+  String get sendFailed => 'تعذّر فتح واتساب على هذا الجهاز.';
+
+  @override
+  String get sendOpenFailed => 'تعذّر فتح الملف على هذا الجهاز.';
+
+  @override
+  String get sendPdfFailed => 'تعذّر تجهيز الملف. أرسلها رسالةً نصية.';
+
+  @override
+  String get nextVisitTitle => 'الموعد القادم';
+
+  @override
+  String get nextVisitDays => 'بعد 3 أيام';
+
+  @override
+  String get nextVisitWeek => 'بعد أسبوع';
+
+  @override
+  String get nextVisitTwoWeeks => 'بعد أسبوعين';
+
+  @override
+  String get nextVisitMonth => 'بعد شهر';
+
+  @override
+  String get nextVisitHalfYear => 'بعد 6 أشهر';
+
+  @override
+  String get nextVisitOtherDay => 'يوم آخر';
+
+  @override
+  String get nextVisitChoose => 'اختر اليوم';
+
+  @override
+  String get nextVisitNone => 'بلا موعد الآن';
+
+  @override
+  String get nextVisitDone => 'تم';
+
+  @override
+  String get nextVisitAnother => 'إضافة موعد آخر';
+
+  @override
+  String nextVisitAlready(String when) {
+    return 'محجوز: $when';
+  }
+
+  @override
+  String nextVisitBooked(String when) {
+    return 'حُجز الموعد: $when';
+  }
+
+  @override
+  String nextVisitDayCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count موعدًا في هذا اليوم',
+      few: '$count مواعيد في هذا اليوم',
+      two: 'موعدان في هذا اليوم',
+      one: 'موعد واحد في هذا اليوم',
+      zero: 'لا مواعيد في هذا اليوم بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String afterVisitPaid(String amount) {
+    return 'دفع $amount';
+  }
+
+  @override
+  String afterVisitSession(String treatment, int number, int total) {
+    return '$treatment: المراجعة $number من $total';
+  }
+
+  @override
+  String get entryActions => 'خيارات القيد';
+
+  @override
+  String get afterVisitPrescribe => 'كتابة وصفة';
 }

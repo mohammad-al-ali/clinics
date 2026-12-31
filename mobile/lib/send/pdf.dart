@@ -1,0 +1,201 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_strings.dart';
+import 'deflate_native.dart' if (dart.library.js_interop) 'deflate_web.dart';
+import 'document.dart';
+
+// The PDF of a [PatientDocument] (D111). Each A4 page is drawn by Flutter and stored in the file as a picture: the
+// letters are joined and ordered exactly as on the screen, which PDF libraries do not get right for Arabic, and no
+// library is added. The price is that the text cannot be selected or searched.
+
+/// An A4 page in points, and the pixels per point it is drawn at: about 200 per inch.
+const _width = 595.0, _height = 842.0, _scale = 2.75, _margin = 48.0;
+
+class DocumentPdf {
+  const DocumentPdf(this.pages, this.bytes);
+
+  /// The pages as pictures, for the preview. Dispose of them with [dispose].
+  final List<ui.Image> pages;
+  final Uint8List bytes;
+
+  void dispose() {
+    for (final page in pages) {
+      page.dispose();
+    }
+  }
+}
+
+Future<DocumentPdf> renderPdf(PatientDocument document, Color brand) async {
+  final pictures = _Pages(document, brand).draw();
+  final images = <ui.Image>[];
+  final data = <Uint8List>[];
+  final width = (_width * _scale).round(), height = (_height * _scale).round();
+  for (final picture in pictures) {
+    final image = await picture.toImage(width, height);
+    picture.dispose();
+    images.add(image);
+    final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+    final rgb = Uint8List(width * height * 3);
+    for (var from = 0, to = 0; to < rgb.length; from += 4, to += 3) {
+      rgb[to] = rgba[from];
+      rgb[to + 1] = rgba[from + 1];
+      rgb[to + 2] = rgba[from + 2];
+    }
+    data.add(rgb);
+  }
+  return DocumentPdf(images, await _file(data, width, height));
+}
+
+/// The file around the pictures: one page object, one drawing and one picture for each.
+Future<Uint8List> _file(List<Uint8List> pictures, int width, int height) async {
+  final out = BytesBuilder(copy: false);
+  final offsets = <int>[];
+  void text(String value) => out.add(latin1.encode(value));
+  void object(String value) {
+    offsets.add(out.length);
+    text('${offsets.length} 0 obj\n$value\nendobj\n');
+  }
+
+  text('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  object('<< /Type /Catalog /Pages 2 0 R >>');
+  object('<< /Type /Pages /Count ${pictures.length} /Kids [${[for (var i = 0; i < pictures.length; i++) '${3 + i * 3} 0 R'].join(' ')}] >>');
+  for (final (index, rgb) in pictures.indexed) {
+    final page = 3 + index * 3;
+    object('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $_width $_height] /Contents ${page + 1} 0 R '
+        '/Resources << /XObject << /P ${page + 2} 0 R >> >> >>');
+    const drawing = 'q $_width 0 0 $_height 0 0 cm /P Do Q';
+    object('<< /Length ${drawing.length} >>\nstream\n$drawing\nendstream');
+    final packed = await deflate(rgb);
+    offsets.add(out.length);
+    text('${offsets.length} 0 obj\n<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /DeviceRGB '
+        '/BitsPerComponent 8 ${packed == null ? '' : '/Filter /FlateDecode '}/Length ${(packed ?? rgb).length} >>\nstream\n');
+    out.add(packed ?? rgb);
+    text('\nendstream\nendobj\n');
+  }
+  final start = out.length;
+  text('xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    text('${'$offset'.padLeft(10, '0')} 00000 n \n');
+  }
+  text('trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n$start\n%%EOF\n');
+  return out.toBytes();
+}
+
+class _Pages {
+  _Pages(this.document, this.brand);
+
+  final PatientDocument document;
+  final Color brand;
+
+  static const _ink = Color(0xFF1B1F2A), _dim = Color(0xFF5B6270), _line = Color(0xFFD9DDE6);
+  static const _inner = _width - 2 * _margin;
+
+  final _done = <ui.Picture>[];
+  late ui.PictureRecorder _recorder;
+  late Canvas _canvas;
+  double _y = 0;
+
+  void _start() {
+    _recorder = ui.PictureRecorder();
+    _canvas = Canvas(_recorder)..scale(_scale);
+    _canvas.drawRect(const Rect.fromLTWH(0, 0, _width, _height), Paint()..color = const Color(0xFFFFFFFF));
+    _y = _margin;
+  }
+
+  void _end() => _done.add(_recorder.endRecording());
+
+  /// Moves to a new page when [height] does not fit on this one.
+  void _need(double height) {
+    if (_y + height <= _height - _margin || _y == _margin) return;
+    _end();
+    _start();
+  }
+
+  TextPainter _text(String value, double size, {Color color = _ink, bool bold = false, double width = _inner,
+      TextAlign align = TextAlign.start}) => TextPainter(
+    text: TextSpan(text: value, style: TextStyle(fontFamily: 'Tajawal', fontSize: size, color: color, height: 1.45,
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
+    textDirection: TextDirection.rtl, textAlign: align,
+  )..layout(maxWidth: math.max(width, 0));
+
+  /// Text that starts at the right edge, [indent] in.
+  void _write(TextPainter painter, {double indent = 0, double after = 0}) {
+    _need(painter.height);
+    painter.paint(_canvas, Offset(_width - _margin - indent - painter.width, _y));
+    _y += painter.height + after;
+    painter.dispose();
+  }
+
+  /// [start] at the right edge and [end] at the left one, on the same line.
+  void _between(String start, String end, {double size = 12, bool bold = false, Color color = _ink, double after = 4}) {
+    final far = _text(end, size, bold: true, color: color);
+    final near = _text(start, size, bold: bold, color: color, width: _inner - far.width - 16);
+    final height = math.max(far.height, near.height);
+    _need(height);
+    near.paint(_canvas, Offset(_width - _margin - near.width, _y));
+    far.paint(_canvas, Offset(_margin, _y));
+    _y += height + after;
+    far.dispose();
+    near.dispose();
+  }
+
+  void _rule({Color color = _line, double thickness = 0.8, double after = 10}) {
+    _canvas.drawRect(Rect.fromLTWH(_margin, _y, _inner, thickness), Paint()..color = color);
+    _y += thickness + after;
+  }
+
+  List<ui.Picture> draw() {
+    _start();
+    _write(_text(document.clinicName, 22, bold: true, color: brand));
+    _write(_text(document.title, 15, bold: true), after: 8);
+    _rule(color: brand, thickness: 2, after: 12);
+    for (final pair in document.head) {
+      _write(_text('${pair.label}: ${pair.value}', 12.5));
+    }
+    _y += 6;
+    _rule();
+    for (final line in document.lines) {
+      switch (line) {
+        case DocPair(:final label, :final value, :final strong):
+          if (strong) _y += 4;
+          _between(label, value, size: strong ? 15 : 12.5, bold: strong, after: 6);
+        case DocHeading(:final text):
+          _need(60);
+          _y += 8;
+          _write(_text(text, 14, bold: true, color: brand), after: 6);
+        case DocItem(:final title, :final details, :final amount):
+          if (amount != null) {
+            _between(title, amount);
+          } else {
+            final painters = [
+              _text(title, 14, bold: true),
+              for (final detail in details) _text(detail, 12, color: _dim, width: _inner - 18),
+            ];
+            // A medicine is never split from how to take it.
+            _need(painters.fold(0.0, (sum, painter) => sum + painter.height));
+            for (final (index, painter) in painters.indexed) {
+              _write(painter, indent: index == 0 ? 0 : 18);
+            }
+            _y += 10;
+          }
+        case DocNote(:final text):
+          _y += 4;
+          _write(_text(text, 12.5), after: 6);
+      }
+    }
+    if (document.signature) {
+      _need(70);
+      _y += 36;
+      final label = _text(appStrings.docSignature, 12, color: _dim);
+      label.paint(_canvas, Offset(_margin, _y));
+      label.dispose();
+    }
+    _end();
+    return _done;
+  }
+}
