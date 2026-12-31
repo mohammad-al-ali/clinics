@@ -1332,7 +1332,7 @@
   "manageReasonsHint": "تظهر عند حجز الموعد",
   "managePatientHint": "تظهر في بيانات المريض",
   "manageCategoriesHint": "تظهر عند تسجيل مصروف",
-  "manageSearchOrAdd": "ابحث أو اكتب اسمًا جديدًا",
+  "manageSearchOrAdd": "ابحث أو أضف",
   "manageNoMatch": "«{name}» غير موجود في القائمة. اضغط «إضافة» لحفظه.",
   "@manageNoMatch": {"placeholders": {"name": {"type": "String"}}},
   "manageEmpty": "القائمة فارغة. اكتب اسمًا واضغط «إضافة».",

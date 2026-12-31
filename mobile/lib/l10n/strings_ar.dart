@@ -4032,7 +4032,7 @@ class StringsAr extends Strings {
   String get manageCategoriesHint => 'تظهر عند تسجيل مصروف';
 
   @override
-  String get manageSearchOrAdd => 'ابحث أو اكتب اسمًا جديدًا';
+  String get manageSearchOrAdd => 'ابحث أو أضف';
 
   @override
   String manageNoMatch(String name) {

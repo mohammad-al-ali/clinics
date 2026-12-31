@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
+import 'clinic_lists.dart';
 import 'balances.dart';
 import 'expenses_page.dart';
 import 'kit.dart';
@@ -31,10 +32,13 @@ class MorePage extends StatelessWidget {
     final updates = UpdateScope.maybeOf(context);
     // What the clinic sets up once and every form then offers (D109, D110).
     final lists = [
-      ...managedListRows(context, store),
+      ...managedListRows(context, store, const [ListKind.procedure]),
       if (store.can('FINANCE_READ') || store.can('FINANCE_WRITE')) SettingRow(icon: Icons.sell_rounded,
           title: context.strings.pricesTitle, subtitle: context.strings.pricesRowHint,
           onTap: () => openPriceList(context, store)),
+      ...managedListRows(context, store, const [ListKind.medicine]),
+      if (managesOtherLists(store)) SettingRow(icon: Icons.tune_rounded, title: context.strings.manageOthers,
+          subtitle: context.strings.manageOthersHint, onTap: () => open<void>(context, OtherListsPage(store: store))),
     ];
     return AssistantScope(
       screen: AssistantScreen.more,

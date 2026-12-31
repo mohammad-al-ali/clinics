@@ -60,18 +60,15 @@ const _others = [ListKind.dose, ListKind.frequency, ListKind.duration, ListKind.
 Future<void> openManagedList(BuildContext context, ClinicStore store, ListKind kind) =>
     open<void>(context, ManageListPage(store: store, kind: kind));
 
-/// The rows of «المزيد» for the lists this account may manage.
-List<Widget> managedListRows(BuildContext context, ClinicStore store) => [
-  for (final kind in const [ListKind.procedure, ListKind.medicine])
-    if (store.can(kind.permission)) _row(context, store, kind),
-  if (_others.any((kind) => store.can(kind.permission)) || store.can('EXPENSES_WRITE'))
-    SettingRow(icon: Icons.tune_rounded, title: context.strings.manageOthers,
-        subtitle: context.strings.manageOthersHint, onTap: () => open<void>(context, OtherListsPage(store: store))),
+/// A row for each of [kinds] that this account may manage.
+List<Widget> managedListRows(BuildContext context, ClinicStore store, List<ListKind> kinds) => [
+  for (final kind in kinds) if (store.can(kind.permission)) SettingRow(icon: kind.icon,
+      title: kind.title(context.strings), subtitle: kind.hint(context.strings),
+      onTap: () => openManagedList(context, store, kind)),
 ];
 
-Widget _row(BuildContext context, ClinicStore store, ListKind kind) => SettingRow(icon: kind.icon,
-    title: kind.title(context.strings), subtitle: kind.hint(context.strings),
-    onTap: () => openManagedList(context, store, kind));
+bool managesOtherLists(ClinicStore store) =>
+    store.can('EXPENSES_WRITE') || _others.any((kind) => store.can(kind.permission));
 
 class OtherListsPage extends StatelessWidget {
   const OtherListsPage({super.key, required this.store});
@@ -87,7 +84,7 @@ class OtherListsPage extends StatelessWidget {
           leading: HeaderButton(icon: Icons.arrow_back_rounded, tooltip: context.strings.back,
               onTap: () => Navigator.maybePop(context))),
       children: [SettingCard(children: [
-        for (final kind in _others) if (store.can(kind.permission)) _row(context, store, kind),
+        ...managedListRows(context, store, _others),
         if (store.can('EXPENSES_WRITE')) SettingRow(icon: Icons.receipt_long_rounded,
             title: context.strings.categoriesTitle, subtitle: context.strings.manageCategoriesHint,
             onTap: () => open<void>(context, ExpenseCategoriesPage(store: store))),

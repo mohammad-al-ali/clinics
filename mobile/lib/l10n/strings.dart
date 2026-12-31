@@ -7379,7 +7379,7 @@ abstract class Strings {
   /// No description provided for @manageSearchOrAdd.
   ///
   /// In ar, this message translates to:
-  /// **'ابحث أو اكتب اسمًا جديدًا'**
+  /// **'ابحث أو أضف'**
   String get manageSearchOrAdd;
 
   /// No description provided for @manageNoMatch.

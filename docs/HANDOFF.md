@@ -71,7 +71,8 @@ below that say "never run" describe the state before the first green run. Built:
   earlier ones; lists reload after rescheduling. Still open from the review: the home screen as the day's queue, one
   flow from arrival to payment, the tooth chart as the entry point, fewer record tabs, and drafts for long forms.
 
-The price list, procedure quantities, and «مراجعة» for a visit (D109, [PRICE_LIST](PRICE_LIST.md)) are on `feature/price-list`, not merged or deployed.
+The price list, procedure quantities, «مراجعة» for a visit (D109, [PRICE_LIST](PRICE_LIST.md)), and the managed lists (D110,
+[CLINIC_LISTS](CLINIC_LISTS.md)) are on `feature/manage-lists`, which contains `feature/price-list`. Not merged or deployed.
 Next in D96's order: the next-visit prompt. The queue («دور اليوم») is a proposal only.
 D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are deployed. So are D101 to D104 (international sign-up, the name «مينا», terms and privacy, shared pick lists;
 migrations V34 and V35) and D105 (fixed download links; the admin app at a private one). The doctors' Android app

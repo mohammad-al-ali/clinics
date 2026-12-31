@@ -20,4 +20,4 @@ Decision D109. The server side and the screens are built.
 The cost of a new treatment starts as the price of its procedure. An existing treatment never follows the list.
 
 ## Not built
-Raising all prices by a percentage, prices for some patients, a price history, offline sync of the list, and removing or renaming an added procedure.
+Raising all prices by a percentage, prices for some patients, a price history, offline sync of the list, and renaming an added procedure. Removing one is in [CLINIC_LISTS](CLINIC_LISTS.md) (D110).
