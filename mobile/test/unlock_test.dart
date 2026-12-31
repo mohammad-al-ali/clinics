@@ -199,6 +199,24 @@ void main() {
     await phone.close(tester);
   });
 
+  testWidgets('inside the chosen time the app opens without asking, unless it is «every opening»', (tester) async {
+    for (final (minutes, asks) in [(60, false), (0, true)]) {
+      final phone = _Phone(minutes: minutes);
+      final server = FakeServer();
+      await phone.open(tester, server);
+      await _signIn(tester, server.pin);
+      await _tap(tester, 'ليس الآن');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await settle(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await phone.close(tester);
+      await phone.open(tester, server);
+      expect(find.text(inside), asks ? findsNothing : findsOneWidget, reason: '$minutes');
+      expect(find.byKey(const ValueKey('unlock-pin')), asks ? findsOneWidget : findsNothing, reason: '$minutes');
+      await phone.close(tester);
+    }
+  });
+
   testWidgets('signing out erases the copy', (tester) async {
     final (phone, server) = await used(tester);
     await phone.open(tester, server);

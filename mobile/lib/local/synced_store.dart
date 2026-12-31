@@ -87,6 +87,10 @@ class SyncedClinicStore extends ApiClinicStore {
     } on ApiFailure catch (failure) {
       if (failure.uncertain) _lost();
       return false;
+    } on Object {
+      // Locked or signed out in the middle of it.
+      if (!_closed && !copy.closed) rethrow;
+      return false;
     }
   }().whenComplete(() => _syncing = null);
 

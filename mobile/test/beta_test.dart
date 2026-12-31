@@ -48,7 +48,7 @@ Future<void> show(WidgetTester tester, Widget home, {Brightness brightness = Bri
 
 /// The three places that carry the warning.
 final places = <String, Widget Function()>{
-  'sign-in': () => AuthForm(api: server(), onLogin: () async {}),
+  'sign-in': () => AuthForm(api: server(), onLogin: (_, _) async {}),
   'home': () => HomePage(store: DemoClinicStore(day), now: () => day),
   'new patient': () => PatientCreatePage(store: DemoClinicStore(day)),
 };

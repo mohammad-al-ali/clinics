@@ -24,7 +24,7 @@ void main() {
         supportedLocales: const [Locale('ar')],
         localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
         theme: clinicsTheme(Brightness.light),
-        home: AuthForm(api: api, onLogin: () async {}),
+        home: AuthForm(api: api, onLogin: (_, _) async {}),
       ));
       await tester.pumpAndSettle();
       expect(find.text('تسجيل الدخول'), findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: clinicsTheme(Brightness.light),
-      home: AuthForm(api: api, onLogin: () async {}),
+      home: AuthForm(api: api, onLogin: (_, _) async {}),
     ));
     await tester.ensureVisible(find.text('إنشاء حساب'));
     await tester.tap(find.text('إنشاء حساب'));
@@ -88,7 +88,7 @@ void main() {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: clinicsTheme(Brightness.light),
-      home: AuthForm(api: api, onLogin: () async {}, notice: 'انتهت الجلسة. سجّل الدخول من جديد.'),
+      home: AuthForm(api: api, onLogin: (_, _) async {}, notice: 'انتهت الجلسة. سجّل الدخول من جديد.'),
     ));
     expect(find.text('انتهت الجلسة. سجّل الدخول من جديد.'), findsOneWidget);
     await tester.tap(find.text('نسيت رمز الدخول؟'));
@@ -142,7 +142,7 @@ void main() {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [Strings.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: clinicsTheme(Brightness.light),
-      home: AuthForm(api: api, onLogin: () async {}),
+      home: AuthForm(api: api, onLogin: (_, _) async {}),
     ));
     await tester.ensureVisible(find.text('إنشاء حساب'));
     await tester.tap(find.text('إنشاء حساب'));

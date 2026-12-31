@@ -235,7 +235,8 @@ diagnosis forms, the treatment plan, and prescriptions.
    account's permissions** change, because one item holds all the lists the account may use. Every write can be repeated:
    creates by their key, and an edit of a patient, a medical history, or an appointment that is sent again unchanged is
    answered with what is stored, as teeth, forms, and the plan already were. A file upload is not covered; files stay online only.
-2. Reading offline on Android: encrypted local database, first download, sign-in without internet.
+2. Reading offline on Android: encrypted local database, first download, sign-in without internet. **Built on a branch
+   (2026-12-31, D114), not released and not tried on a real phone:** see "Reading offline, as built" below.
 3. Writing offline: appointments, payments, patients, visits, then medical history, plan, teeth, and prescriptions.
 4. The two modes, the reminders, and the notices of conflicts.
 5. A long airplane-mode test on real phones, then the browser.
@@ -248,8 +249,36 @@ Online only, as before: files, statistics, the assistant, staff, and activation.
 3. Prescriptions, teeth, and the treatment plan are in the first offline release.
 
 
-## Libraries (checked on pub.dev, GitHub, and OSV on 2026-12-31; proposed, not approved, nothing downloaded)
-| Need | Proposal | Licence | State |
+## Reading offline, as built (D114)
+Client code in `mobile/lib/local/`; the key in `VaultChannel.kt`.
+
+- **The copy.** One table holds each item of the sync feed as the server sent it, with only the columns the reads look things
+  up by; a second holds single values (cursor, account, last contact). The first download is kept page by page and goes on
+  where it stopped. It starts over when the account, its permissions, or the kinds the server opens to it change, so a
+  secretary's phone never keeps money (D33). Appointments older than 30 days are dropped.
+- **Reads** ask the server and fall back to the copy after 4 seconds or a failed connection; from then on the copy answers at
+  once until the server is back. A refusal of the server is never covered by the copy. What the copy does not hold whole
+  (older days, files, the full statistics page, staff, the assistant) fails as it does online, never as an empty list.
+- **Writes** still need the server in this step.
+- **When it pulls:** on opening, on return, two seconds after a save, when the network is back, every 5 minutes while open, and
+  every 30 seconds while looking for the server. Nothing runs with the app closed.
+- **The key** is random. It is wrapped by the PIN (PBKDF2-HMAC-SHA256, 600,000 rounds) together with a key of the Android
+  Keystore, by a fingerprint-bound Keystore key when that is on (Android 9 and later; a newly enrolled finger cancels it), and by
+  a Keystore key that expires with the time chosen in «متى نطلب الرمز؟». Android older than 8 keeps no copy.
+- **Wrong PINs** wait from the third (30 seconds, up to 30 minutes) and the tenth erases the copy, never the server's data. The
+  approved drawing says nothing is deleted; that sentence belongs to manual mode, so this step says what really happens.
+- **With a connection the server judges the PIN.** If it refuses a PIN that opens the copy, the PIN was changed or the account
+  was stopped, and the copy is erased. Signing out or signing in with another account erases it too.
+- **With the fingerprint on**, the phone keeps the 30-day sign-in token whatever time was chosen, because the copy is what is
+  locked. An ended session asks for the PIN once.
+- **After 7 days without the server** staff see the screen that asks to connect. A doctor is exempt only when the last contact
+  showed no active staff. The doctor's reminder is not built: its window was not drawn.
+- **Added without a drawing:** a thin line above every screen while it shows the copy, with the time of that copy; the
+  fingerprint switch in the security page.
+- A phone already signed in gets its copy at the next sign-in with a typed PIN.
+
+## Libraries (checked on pub.dev, GitHub, and OSV on 2026-12-31; approved and added the same day, D114)
+| Need | Choice | Licence | State |
 | --- | --- | --- | --- |
 | Local database | `drift` 2.36.0 | MIT | Released 2026-12-09, repository active, Android and web, no advisory in OSV |
 | SQLite and encryption | `sqlite3` 3.9.5 with `source: sqlite3mc` (SQLite3MultipleCiphers) | MIT | Released 2026-12-30; prebuilt binary checked by sha256 at build; arm64 library 2.3 MB before compression |
@@ -263,7 +292,7 @@ Online only, as before: files, statistics, the assistant, staff, and activation.
 - **Not `workmanager` in the first release:** with the app locked the database key is not available, so a background job could not read
   the outbox. Syncing on opening, on return, after a write, and when the network is back covers it.
 - The app must check at opening that the cipher is really there (`PRAGMA cipher`), or refuse to store anything.
-- Not verified: that the versions resolve together, the APK's real growth, and speed on an old phone. Those need the download.
+- The versions resolve together. Not verified: speed on an old phone.
 
 ## Decided by the owner (2026-12-16, D78)
 1. **Platform:** Android and the browser both work offline. (The proposal had been Android only.)

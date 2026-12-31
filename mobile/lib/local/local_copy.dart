@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -101,6 +100,14 @@ class LocalCopy {
   }
 
   Future<void>? _pulling;
+  bool _closed = false;
+  bool get closed => _closed;
+
+  Future<dynamic> _get(ClinicApi api, String path, {bool raw = false}) async {
+    final answer = await api.request('GET', path, raw: raw, timeout: const Duration(seconds: 60));
+    if (_closed) throw const ApiFailure('SESSION_CHANGED', '');
+    return answer;
+  }
 
   /// Brings the copy up to date for the account of [me]. One at a time; a second call joins the first.
   Future<void> pull(ClinicApi api, Map<String, dynamic> me) =>
@@ -138,9 +145,9 @@ class LocalCopy {
       while (true) {
         final Map page;
         try {
-          page = await api.request('GET', Uri(path: '/api/sync/snapshot', queryParameters: {
+          page = await _get(api, Uri(path: '/api/sync/snapshot', queryParameters: {
             'kind': kind, 'limit': '500', 'after': ?after,
-          }).toString(), timeout: const Duration(seconds: 60)) as Map;
+          }).toString()) as Map;
         } on ApiFailure catch (failure) {
           // Not for this account, or a server that does not know the kind yet.
           if (failure.code == 'ACCESS_DENIED' || failure.code == 'VALIDATION_FAILED') break;
@@ -165,8 +172,7 @@ class LocalCopy {
   Future<void> _changes(ClinicApi api, List<String> permissions) async {
     var again = false;
     while (true) {
-      final answer = await api.request('GET', '/api/sync/changes?after=${_facts['cursor']}&limit=500',
-          timeout: const Duration(seconds: 60)) as Map;
+      final answer = await _get(api, '/api/sync/changes?after=${_facts['cursor']}&limit=500') as Map;
       final kinds = (answer['kinds'] as List).cast<String>().join(',');
       if (_facts['kinds'] != null && _facts['kinds'] != kinds && !again) {
         // The server opened or closed a kind for this account: start over with what it may see now.
@@ -197,15 +203,15 @@ class LocalCopy {
       try {
         await read();
       } on ApiFailure catch (failure) {
-        if (failure.uncertain) rethrow;
+        if (failure.uncertain || _closed) rethrow;
       }
     }
     if (permissions.contains('VISITS_READ')) {
-      await attempt(() async => _set({'templates': jsonEncode(await api.request('GET', '/api/diagnosis/templates'))}));
+      await attempt(() async => _set({'templates': jsonEncode(await _get(api, '/api/diagnosis/templates'))}));
     }
     if (permissions.contains('STAFF_MANAGE')) {
       await attempt(() async {
-        final staff = await api.request('GET', '/api/staff') as List;
+        final staff = await _get(api, '/api/staff') as List;
         final others = staff.any((row) => (row as Map)['isClinicDoctor'] != true && row['status'] != 'DISABLED');
         await _set({'staff': others ? 'yes' : 'no'});
       });
@@ -216,7 +222,7 @@ class LocalCopy {
       if (fact('logo.id') != null) await _set({'logo.id': null, 'logo': null});
     } else if (logo != fact('logo.id')) {
       await attempt(() async {
-        final bytes = await api.request('GET', '/api/letterhead/logo', raw: true) as Uint8List;
+        final bytes = await _get(api, '/api/letterhead/logo', raw: true) as Uint8List;
         await _set({'logo': base64Encode(bytes), 'logo.id': logo});
       });
     }
@@ -299,8 +305,10 @@ class LocalCopy {
   }
 
   Future<void> close() async {
+    _closed = true;
     try {
-      await _pulling;
+      // An answer still on its way is not waited for; it finds the copy closed.
+      await _pulling?.timeout(const Duration(seconds: 1));
     } on Object {
       // It was only an update.
     }

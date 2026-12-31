@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../floating.dart';
@@ -8,7 +7,6 @@ import '../kit.dart';
 import '../l10n/strings.dart';
 import '../pickers.dart' show FieldBlock;
 import '../theme.dart';
-import '../ui.dart';
 import 'local_copy.dart';
 import 'phone_copy.dart';
 
