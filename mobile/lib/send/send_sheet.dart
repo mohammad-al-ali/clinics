@@ -9,7 +9,6 @@ import '../floating.dart';
 import '../kit.dart';
 import '../notices.dart';
 import '../theme.dart';
-import '../ui.dart';
 import 'document.dart';
 import 'pdf.dart';
 import 'sender.dart';
