@@ -5,7 +5,6 @@ import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'assistant/draft_fields.dart';
 import 'clinic.dart';
-import 'clinic_lists.dart';
 import 'codes.dart';
 import 'finance.dart';
 import 'floating.dart';

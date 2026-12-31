@@ -1,11 +1,9 @@
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
-import 'package:clinics_mobile/kit.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/patients/plan.dart';
 import 'package:clinics_mobile/price_list.dart';
 import 'package:clinics_mobile/price_list_page.dart';
-import 'package:clinics_mobile/visits.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,7 +48,7 @@ Future<void> addProcedure(WidgetTester tester, String name) async {
 }
 
 Future<void> openVisit(WidgetTester tester, DemoClinicStore store, {PlanItem? session}) async {
-  openVisitForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1') as Patient, session: session);
+  openVisitForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1'), session: session);
   await tester.pumpAndSettle();
 }
 
@@ -165,7 +163,7 @@ void main() {
     expect(find.textContaining('سجّله في مراجعة منفصلة'), findsOneWidget);
     await tapTip(tester, 'رجوع');
 
-    openPlanForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1') as Patient);
+    openPlanForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1'));
     await tester.pumpAndSettle();
     await tapText(tester, 'تاج');
     expect(field(tester, 'كلفة العلاج كاملًا'), '90');

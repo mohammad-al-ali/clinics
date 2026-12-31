@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'clinic.dart';
-import 'clinic_lists.dart';
 import 'codes.dart';
 import 'finance.dart';
 import 'floating.dart';

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'clinic.dart';
-import 'clinic_lists.dart';
 import 'kit.dart';
 import 'pickers.dart';
 

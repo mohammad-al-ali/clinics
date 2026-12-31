@@ -1,13 +1,10 @@
 import 'package:clinics_mobile/clinic.dart';
-import 'package:clinics_mobile/clinic_lists.dart';
 import 'package:clinics_mobile/codes.dart';
-import 'package:clinics_mobile/kit.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/manage_lists.dart';
 import 'package:clinics_mobile/patients/prescription_form.dart';
 import 'package:clinics_mobile/price_list.dart';
 import 'package:clinics_mobile/price_list_page.dart';
-import 'package:clinics_mobile/visits.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,7 +41,7 @@ Finder rich(String text) => find.descendant(of: find.byType(ManageListPage),
     matching: find.textContaining(text, findRichText: true));
 
 Future<void> openVisit(WidgetTester tester, DemoClinicStore store) async {
-  openVisitForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1') as Patient);
+  openVisitForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1'));
   await tester.pumpAndSettle();
 }
 
@@ -88,7 +85,7 @@ void main() {
     store.removeFromClinicList(ListKind.dose, 'مضمضة');
     store.addToClinicList(ListKind.dose, 'نصف حبة');
     await pump(tester, store);
-    openPrescriptionForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1') as Patient);
+    openPrescriptionForm(tester.element(find.byType(ShellBar)), store, store.getPatient('1'));
     await tester.pumpAndSettle();
     expect(find.text('نصف حبة'), findsOneWidget);
     expect(find.text('مضمضة'), findsNothing);

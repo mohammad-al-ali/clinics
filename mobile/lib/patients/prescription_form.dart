@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../api.dart';
 import '../clinic.dart';
-import '../clinic_lists.dart';
 import '../floating.dart';
 import '../kit.dart';
 import '../manage_lists.dart';

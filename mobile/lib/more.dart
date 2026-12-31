@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'assistant/assistant_controller.dart';
 import 'assistant/assistant_models.dart';
 import 'clinic.dart';
-import 'clinic_lists.dart';
 import 'balances.dart';
 import 'expenses_page.dart';
 import 'kit.dart';
