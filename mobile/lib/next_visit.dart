@@ -164,17 +164,20 @@ class _AfterVisitSheetState extends State<AfterVisitSheet> {
     }
     final day = this.day;
     final onDay = this.onDay;
+    final soon = [
+      (strings.nextVisitWeek, DateTime(today.year, today.month, today.day + 7)),
+      (strings.nextVisitMonth, monthsAhead(today, 1)),
+    ];
     return [
       const SizedBox(height: 18),
       // The same fields as booking from the diary; only the days offered differ.
       DayField(label: strings.nextVisitTitle, day: day, today: today, enabled: !saving && !uncertain, onChanged: choose,
-        choices: [
-          (strings.nextVisitWeek, DateTime(today.year, today.month, today.day + 7)),
-          (strings.nextVisitMonth, monthsAhead(today, 1)),
-        ],
-        // The weekday is seen before booking, so a day the clinic is closed is noticed.
+        choices: soon,
+        // The weekday is seen before booking, so a day the clinic is closed is noticed. A date from the calendar is
+        // already on its button.
         below: day == null ? null : Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 4), child: Text(
-            [fullDate(day), if (onDay != null) strings.nextVisitDayCount(onDay)].join(' · '),
+            [if (soon.any((choice) => choice.$2 == day)) fullDate(day), if (onDay != null) strings.nextVisitDayCount(onDay)]
+                .join(' · '),
             style: TextStyle(color: g.ink2, fontSize: 14.5)))),
       // Nothing more to fill until a day is chosen.
       if (day != null) ...[
