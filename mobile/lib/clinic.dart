@@ -11,9 +11,11 @@ import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'expenses.dart';
+import 'letterhead.dart';
 import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
+import 'price_list.dart';
 
 class Patient {
   const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
@@ -879,6 +881,25 @@ abstract interface class ClinicStore {
   FutureOr<List<ExpenseCategory>> addExpenseCategory(String name);
   FutureOr<List<ExpenseCategory>> removeExpenseCategory(String name);
 
+  /// What the clinic asks for each procedure (D109). Needs FINANCE_READ or FINANCE_WRITE.
+  FutureOr<PriceList> priceList();
+
+  /// Replaces the whole list, FINANCE_WRITE. A list that changed since it was read is a STALE_VERSION failure.
+  FutureOr<PriceList> savePriceList(PriceList list);
+
+  /// The clinic's letterhead (D112). Every member may read it.
+  FutureOr<Letterhead> letterhead();
+
+  /// Replaces its fields, for the clinic's doctor; the logo stays. One that changed since it was read is a STALE_VERSION
+  /// failure.
+  FutureOr<Letterhead> saveLetterhead(Letterhead letterhead);
+
+  /// The picture of [Letterhead.logoId].
+  FutureOr<Uint8List?> clinicLogo(Letterhead letterhead);
+
+  /// Replaces the logo (JPEG, PNG, or WebP, at most 1 MiB), for the clinic's doctor; null removes it.
+  FutureOr<Letterhead> setClinicLogo(Uint8List? bytes);
+
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
       String? medications, String? details, required int version, List<String> otherConditions = const [],
@@ -887,11 +908,14 @@ abstract interface class ClinicStore {
   /// The current terms of use and privacy policy (D103).
   Future<LegalDocuments> legalDocuments();
 
-  /// The names the clinic added to a pick list (D99), oldest first.
-  FutureOr<List<String>> clinicList(ListKind kind);
+  /// How the clinic's pick list differs from the built-in one (D99, D110).
+  FutureOr<ClinicList> clinicList(ListKind kind);
 
-  /// Adds a name to a pick list; one already there changes nothing. Returns the list.
-  FutureOr<List<String>> addToClinicList(ListKind kind, String name);
+  /// Adds a name to a pick list; one already there changes nothing, and a removed one comes back. Returns the list.
+  FutureOr<ClinicList> addToClinicList(ListKind kind, String name);
+
+  /// Takes a name, added or built-in, out of the choices. What was recorded with it keeps it. Returns the list.
+  FutureOr<ClinicList> removeFromClinicList(ListKind kind, String name);
 
   /// The examined teeth. A tooth that is not in the answer was never examined, which is not the same as sound.
   /// Needs VISITS_READ.
@@ -1009,7 +1033,7 @@ class DemoClinicStore implements ClinicStore {
     PermissionTemplate(id: 'SECRETARY', label: 'سكرتيرة', description: 'تدير المرضى والمواعيد، وتقرأ السجل. بلا مال',
         permissions: {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ',
           'VISITS_READ', 'FILES_READ', 'STATISTICS_READ', 'ASSISTANT_USE'}),
-    PermissionTemplate(id: 'NURSE', label: 'ممرضة', description: 'تسجل الزيارات والسجل الطبي والملفات. بلا مال',
+    PermissionTemplate(id: 'NURSE', label: 'ممرضة', description: 'تسجل المراجعات والسجل الطبي والملفات. بلا مال',
         permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'MEDICAL_READ', 'MEDICAL_WRITE', 'VISITS_READ',
           'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'ASSISTANT_USE'}),
     PermissionTemplate(id: 'ACCOUNTANT', label: 'محاسب', description: 'يدير المال والإحصاءات. لا يرى السجل الطبي',
@@ -1121,20 +1145,27 @@ class DemoClinicStore implements ClinicStore {
         version: version + 1, otherConditions: List.of(otherConditions), allergies: List.of(allergies));
   }
 
-  final _lists = <ListKind, List<String>>{};
+  final _lists = <ListKind, ClinicList>{};
 
   @override
   Future<LegalDocuments> legalDocuments() async => LegalDocuments.none;
 
   @override
-  List<String> clinicList(ListKind kind) => List.of(_lists[kind] ?? const []);
+  ClinicList clinicList(ListKind kind) => _lists[kind] ?? const ClinicList();
 
   @override
-  List<String> addToClinicList(ListKind kind, String name) {
-    final list = _lists[kind] ??= [];
-    final cleaned = name.trim();
-    if (cleaned.isNotEmpty && !list.any((item) => foldName(item) == foldName(cleaned))) list.add(cleaned);
-    return List.of(list);
+  ClinicList addToClinicList(ListKind kind, String name) => _put(kind, name, hidden: false);
+
+  @override
+  ClinicList removeFromClinicList(ListKind kind, String name) => _put(kind, name, hidden: true);
+
+  ClinicList _put(ListKind kind, String name, {required bool hidden}) {
+    final cleaned = name.trim(), key = foldName(name);
+    final list = clinicList(kind);
+    if (cleaned.isEmpty || (hidden ? list.hidden : list.added).any((each) => foldName(each) == key)) return list;
+    List<String> without(List<String> names) => [for (final each in names) if (foldName(each) != key) each];
+    return _lists[kind] = ClinicList(
+        added: [...without(list.added), if (!hidden) cleaned], hidden: [...without(list.hidden), if (hidden) cleaned]);
   }
 
   // The tooth chart (C1): the current entry of each examined tooth, and its changes, newest first.
@@ -1700,6 +1731,38 @@ class DemoClinicStore implements ClinicStore {
     if (foldName(name) == foldName(otherExpenseCategory)) _refuse('VALIDATION_FAILED');
     _removedCategories.add(foldName(name));
     return expenseCategories();
+  }
+
+  var _prices = const PriceList();
+
+  @override
+  PriceList priceList() => _prices;
+
+  @override
+  PriceList savePriceList(PriceList list) {
+    if (list.version != _prices.version) _refuse('STALE_VERSION');
+    return _prices = PriceList(currency: list.currency, items: List.unmodifiable(list.items), version: list.version + 1);
+  }
+
+  var _letterhead = const Letterhead();
+  Uint8List? _logo;
+
+  @override
+  Letterhead letterhead() => _letterhead;
+
+  @override
+  Letterhead saveLetterhead(Letterhead letterhead) {
+    if (letterhead.version != _letterhead.version) _refuse('STALE_VERSION');
+    return _letterhead = letterhead.withLogo(_letterhead.logoId, version: letterhead.version + 1);
+  }
+
+  @override
+  Uint8List? clinicLogo(Letterhead letterhead) => _logo;
+
+  @override
+  Letterhead setClinicLogo(Uint8List? bytes) {
+    _logo = bytes;
+    return _letterhead = _letterhead.withLogo(bytes == null ? null : 'logo-${identityHashCode(bytes)}');
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();

@@ -8,6 +8,8 @@ import '../clinic.dart';
 import '../floating.dart';
 import '../kit.dart';
 import '../prescriptions.dart';
+import '../send/document.dart';
+import '../send/send_sheet.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'prescription_form.dart';
@@ -336,10 +338,18 @@ class _PrescriptionSheetState extends State<PrescriptionSheet> {
             ],
           ]),
         )),
-        if (canWrite && !rx.cancelled) DecoratedBox(
+        if (!rx.cancelled) DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: g.stroke))),
           child: Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: PillButton(strings.rxCancelAction, icon: Icons.block_rounded, height: 50, onTap: cancel)),
+              child: Row(children: [
+                Expanded(flex: 3, child: PillButton(strings.sendPrescription, icon: Icons.send_rounded, filled: true, height: 50,
+                    onTap: () => openSendSheet(context, widget.store, widget.patient,
+                        prescriptionDocument(widget.store, widget.patient, rx, issuer: issuer)))),
+                if (canWrite) ...[
+                  const SizedBox(width: 10),
+                  Expanded(flex: 2, child: PillButton(strings.rxCancelAction, height: 50, onTap: cancel)),
+                ],
+              ])),
         ),
       ]))),
     );

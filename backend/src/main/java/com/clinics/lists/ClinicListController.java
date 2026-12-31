@@ -4,10 +4,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.clinics.identity.ClinicContext;
 import com.clinics.lists.ClinicListService.Items;
@@ -17,7 +19,10 @@ import com.clinics.lists.ClinicListService.Kind;
 @RestController
 @RequestMapping("/api/clinic-lists")
 public class ClinicListController {
-    public record NewItem(@NotBlank @Size(max = 80) String name) {}
+    /** The longest name of any list; each list has its own limit in {@link Kind}. */
+    private static final int MAX_NAME = 120;
+
+    public record NewItem(@NotBlank @Size(max = MAX_NAME) String name) {}
 
     private final ClinicContext clinics;
     private final ClinicListService lists;
@@ -28,7 +33,7 @@ public class ClinicListController {
     }
 
     @GetMapping("/procedures")
-    public Items procedures(Authentication auth) {
+    public Items listProcedure(Authentication auth) {
         return lists.list(clinics.current(auth), Kind.PROCEDURE);
     }
 
@@ -37,8 +42,13 @@ public class ClinicListController {
         return lists.add(clinics.current(auth), Kind.PROCEDURE, item.name());
     }
 
+    @DeleteMapping("/procedures")
+    public Items removeProcedure(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.PROCEDURE, name);
+    }
+
     @GetMapping("/diseases")
-    public Items diseases(Authentication auth) {
+    public Items listDisease(Authentication auth) {
         return lists.list(clinics.current(auth), Kind.DISEASE);
     }
 
@@ -47,8 +57,13 @@ public class ClinicListController {
         return lists.add(clinics.current(auth), Kind.DISEASE, item.name());
     }
 
+    @DeleteMapping("/diseases")
+    public Items removeDisease(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.DISEASE, name);
+    }
+
     @GetMapping("/allergies")
-    public Items allergies(Authentication auth) {
+    public Items listAllergy(Authentication auth) {
         return lists.list(clinics.current(auth), Kind.ALLERGY);
     }
 
@@ -57,8 +72,13 @@ public class ClinicListController {
         return lists.add(clinics.current(auth), Kind.ALLERGY, item.name());
     }
 
+    @DeleteMapping("/allergies")
+    public Items removeAllergy(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.ALLERGY, name);
+    }
+
     @GetMapping("/areas")
-    public Items areas(Authentication auth) {
+    public Items listArea(Authentication auth) {
         return lists.list(clinics.current(auth), Kind.AREA);
     }
 
@@ -67,13 +87,98 @@ public class ClinicListController {
         return lists.add(clinics.current(auth), Kind.AREA, item.name());
     }
 
+    @DeleteMapping("/areas")
+    public Items removeArea(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.AREA, name);
+    }
+
     @GetMapping("/occupations")
-    public Items occupations(Authentication auth) {
+    public Items listOccupation(Authentication auth) {
         return lists.list(clinics.current(auth), Kind.OCCUPATION);
     }
 
     @PostMapping("/occupations")
     public Items addOccupation(Authentication auth, @Valid @RequestBody NewItem item) {
         return lists.add(clinics.current(auth), Kind.OCCUPATION, item.name());
+    }
+
+    @DeleteMapping("/occupations")
+    public Items removeOccupation(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.OCCUPATION, name);
+    }
+
+    @GetMapping("/visit-reasons")
+    public Items listVisitReason(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.VISIT_REASON);
+    }
+
+    @PostMapping("/visit-reasons")
+    public Items addVisitReason(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.VISIT_REASON, item.name());
+    }
+
+    @DeleteMapping("/visit-reasons")
+    public Items removeVisitReason(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.VISIT_REASON, name);
+    }
+
+    @GetMapping("/medicines")
+    public Items listMedicine(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.MEDICINE);
+    }
+
+    @PostMapping("/medicines")
+    public Items addMedicine(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.MEDICINE, item.name());
+    }
+
+    @DeleteMapping("/medicines")
+    public Items removeMedicine(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.MEDICINE, name);
+    }
+
+    @GetMapping("/doses")
+    public Items listDose(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.DOSE);
+    }
+
+    @PostMapping("/doses")
+    public Items addDose(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.DOSE, item.name());
+    }
+
+    @DeleteMapping("/doses")
+    public Items removeDose(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.DOSE, name);
+    }
+
+    @GetMapping("/frequencies")
+    public Items listFrequency(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.FREQUENCY);
+    }
+
+    @PostMapping("/frequencies")
+    public Items addFrequency(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.FREQUENCY, item.name());
+    }
+
+    @DeleteMapping("/frequencies")
+    public Items removeFrequency(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.FREQUENCY, name);
+    }
+
+    @GetMapping("/durations")
+    public Items listDuration(Authentication auth) {
+        return lists.list(clinics.current(auth), Kind.DURATION);
+    }
+
+    @PostMapping("/durations")
+    public Items addDuration(Authentication auth, @Valid @RequestBody NewItem item) {
+        return lists.add(clinics.current(auth), Kind.DURATION, item.name());
+    }
+
+    @DeleteMapping("/durations")
+    public Items removeDuration(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
+        return lists.remove(clinics.current(auth), Kind.DURATION, name);
     }
 }

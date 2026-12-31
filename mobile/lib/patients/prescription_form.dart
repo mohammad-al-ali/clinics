@@ -7,11 +7,14 @@ import '../api.dart';
 import '../clinic.dart';
 import '../floating.dart';
 import '../kit.dart';
-import '../l10n/app_strings.dart';
+import '../manage_lists.dart';
 import '../pickers.dart';
 import '../prescriptions.dart';
+import '../send/document.dart';
+import '../send/send_sheet.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../visits.dart' show procedureLines;
 import 'tooth_look.dart';
 import '../notices.dart';
 
@@ -27,7 +30,11 @@ Future<Prescription?> openPrescriptionForm(BuildContext context, ClinicStore sto
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 860), child: page)))
       : await open<Prescription>(context, page);
   if (saved == null || !context.mounted) return saved;
-  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}'))));
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}')),
+      action: SnackBarAction(label: context.strings.sendAction, onPressed: () {
+        if (!context.mounted) return;
+        unawaited(openSendSheet(context, store, patient, prescriptionDocument(store, patient, saved, issuer: store.me.name)));
+      })));
   return saved;
 }
 
@@ -79,6 +86,10 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
   final String idempotencyKey = const Uuid().v4();
 
   final lines = <_Line>[];
+
+  /// The clinic's own changes to the medicines and the ready wordings (D110); the built-in ones until they are read.
+  final lists = <ListKind, ClinicList>{};
+  late Future<void> listsRead = readLists();
   int lineCount = 0;
   final note = TextEditingController();
   DentalVisit? visit;
@@ -109,6 +120,8 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
   void initState() {
     super.initState();
     lines.add(_Line(++lineCount));
+    // Read at once: the ready wordings under the fields are the clinic's own.
+    unawaited(listsRead);
   }
 
   @override
@@ -131,28 +144,39 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
 
   void addLine() => setState(() { lines.add(_Line(++lineCount)); error = null; });
 
-  /// The clinic's own names first, then common dental medicines, so a new clinic has a list to tap. Names only:
-  /// the dose stays the doctor's (D100).
-  static List<String> get commonMedicines => ['Amoxicillin 500 mg', 'Amoxicillin + Clavulanic acid 1 g', 'Metronidazole 500 mg',
-    'Clindamycin 300 mg', 'Azithromycin 500 mg', 'Ibuprofen 400 mg', 'Paracetamol 500 mg', 'Diclofenac 50 mg',
-    appStrings.rxMedChlorhexidine, 'Amoxicillin 250 mg',
-    'Doxycycline 100 mg', 'Naproxen 500 mg', 'Mefenamic acid 500 mg', 'Paracetamol 1 g', 'Prednisolone 5 mg',
-    'Tranexamic acid 500 mg', appStrings.rxMedNystatin, appStrings.rxMedMiconazole, appStrings.rxMedAcyclovir,
-    appStrings.rxMedLidocaine, appStrings.rxMedBenzydamine, appStrings.rxMedFluoride];
-
+  /// The clinic's favourites first, then the names it prescribed before, then common dental medicines, so a new
+  /// clinic has a list to tap.
   Future<List<String>> medicineNames(String typed) async {
-    final own = await widget.store.medicineSuggestions(query: typed);
-    final key = typed.toLowerCase();
-    final taken = {for (final name in own) foldMedicine(name)};
-    return [...own, for (final name in commonMedicines)
-      if (name.toLowerCase().contains(key) && !taken.contains(foldMedicine(name))) name];
+    await listsRead;
+    final list = lists[ListKind.medicine] ?? const ClinicList();
+    final used = await widget.store.medicineSuggestions(query: typed);
+    final key = foldMedicine(typed);
+    bool matches(String name) => foldMedicine(name).contains(key);
+    return list.keep([...list.added.reversed.where(matches), ...used, ...ListKind.medicine.builtIn.where(matches)]);
+  }
+
+  Future<void> readLists() async {
+    for (final kind in const [ListKind.medicine, ListKind.dose, ListKind.frequency, ListKind.duration]) {
+      try {
+        final list = await widget.store.clinicList(kind);
+        if (!mounted) return;
+        setState(() => lists[kind] = list);
+      } on Exception {
+        // The built-in names of this list work without it.
+      }
+    }
+  }
+
+  Future<void> manageMedicines() async {
+    await openManagedList(context, widget.store, ListKind.medicine);
+    if (mounted) setState(() => listsRead = readLists());
   }
 
   /// Usual wordings, tapped instead of typed. Nothing is filled in until the doctor taps.
-  Widget quickValues(TextEditingController controller, List<String> values) => Padding(
+  Widget quickValues(TextEditingController controller, ListKind kind) => Padding(
     padding: const EdgeInsets.only(top: 6),
     child: Wrap(spacing: 8, runSpacing: 4, children: [
-      for (final value in values) ActionChip(label: Text(value), onPressed: saving ? null : () {
+      for (final value in (lists[kind] ?? const ClinicList()).after(kind.builtIn)) ActionChip(label: Text(value), onPressed: saving ? null : () {
         controller.text = value;
         changed();
       }),
@@ -363,14 +387,13 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
           ),
           const SizedBox(height: 14),
           field(line.dose, strings.rxDose, maxLineFieldLength, 'dose'),
-          quickValues(line.dose, [strings.rxDoseOnePill, strings.rxDoseOneCapsule, strings.rxDoseRinse]),
+          quickValues(line.dose, ListKind.dose),
           const SizedBox(height: 12),
           field(line.frequency, strings.rxFrequency, maxLineFieldLength, 'frequency'),
-          quickValues(line.frequency,
-              [strings.rxFreqEvery8Hours, strings.rxFreqEvery12Hours, strings.rxFreqOnceDaily, strings.rxFreqAsNeeded]),
+          quickValues(line.frequency, ListKind.frequency),
           const SizedBox(height: 12),
           field(line.duration, strings.rxDuration, maxLineFieldLength, 'duration'),
-          quickValues(line.duration, [for (final days in const [3, 5, 7]) strings.rxQuickDays(days)]),
+          quickValues(line.duration, ListKind.duration),
           const SizedBox(height: 12),
           field(line.note, strings.rxLineNote, maxLineNoteLength, 'note', maxLines: 2),
           if (failedChecks.contains(line)) FieldHint(strings.rxCheckUnavailableLine, icon: Icons.info_rounded,
@@ -410,6 +433,8 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
       for (final (index, line) in lines.indexed) Padding(padding: const EdgeInsets.only(bottom: 12),
           child: lineCard(line, index)),
       PillButton(strings.rxAddMedicine, icon: Icons.add_rounded, height: 48, onTap: saving || full ? null : addLine),
+      Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: saving ? null : manageMedicines,
+          icon: const Icon(Icons.tune_rounded, size: 18), label: Text(strings.manageMedicines))),
       if (full) Padding(padding: const EdgeInsets.only(top: 6), child: Text(
           strings.rxMaxMedicines(arabicDigits(maxPrescriptionLines)), style: TextStyle(color: g.ink2, fontSize: 13.5))),
       const SizedBox(height: 16),
@@ -672,7 +697,7 @@ class _VisitChooserState extends State<_VisitChooser> {
           for (final item in found) row(context,
               title: '${fullDate(item.occurredAt)} · ${displayTime(context, item.occurredAt)}',
               detail: item.procedures.isEmpty ? item.notes
-                  : item.procedures.take(3).map((procedure) => procedure.text).join(strings.listSeparator),
+                  : procedureLines(item.procedures).take(3).join(strings.listSeparator),
               selected: item.id == widget.currentId, onTap: () => Navigator.pop(context, VisitChoice(item))),
         ]);
       })),

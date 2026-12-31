@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -12,6 +14,8 @@ import 'l10n/strings.dart';
 import 'main.dart' show clinicDataRevision, clinicNow;
 import 'money.dart';
 import 'pickers.dart';
+import 'send/document.dart';
+import 'send/send_sheet.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'notices.dart';
@@ -36,7 +40,10 @@ Future<LedgerEntry?> openPaymentForm(BuildContext context, ClinicStore store, Pa
   clinicDataRevision.value++;
   Notices.of(context).showSnackBar(SnackBar(
       content: Text(refund ? context.strings.refundAdded
-          : charge ? context.strings.chargeAdded : context.strings.paymentAdded)));
+          : charge ? context.strings.chargeAdded : context.strings.paymentAdded),
+      action: !hasReceipt(saved) ? null : SnackBarAction(label: context.strings.sendReceipt, onPressed: () {
+        if (context.mounted) unawaited(openSendSheet(context, store, patient, loadReceipt(store, patient, saved)));
+      })));
   return saved;
 }
 
@@ -479,7 +486,15 @@ class _AccountCardState extends State<AccountCard> {
           Text(formatMoney(entry.amount, entry.currency), textDirection: TextDirection.ltr,
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: settled ? g.ink2 : color,
                   decoration: entry.reversed ? TextDecoration.lineThrough : null)),
-          if (mayReverse && !entry.isReversal && !entry.reversed) IconButton(
+          if (hasReceipt(entry)) PopupMenuButton<VoidCallback>(
+            tooltip: strings.entryActions, icon: Icon(Icons.more_vert_rounded, size: 22, color: g.ink2),
+            onSelected: (run) => run(),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: () => openSendSheet(context, widget.store, widget.patient,
+                  loadReceipt(widget.store, widget.patient, entry)), child: Text(strings.sendReceipt)),
+              if (mayReverse) PopupMenuItem(value: () => reverse(entry), child: Text(strings.reverseEntry)),
+            ])
+          else if (mayReverse && !entry.isReversal && !entry.reversed) IconButton(
             tooltip: strings.reverseEntry, icon: Icon(Icons.undo_rounded, size: 20, color: g.ink2),
             onPressed: () => reverse(entry))
           else const SizedBox(width: 48),
@@ -512,10 +527,13 @@ class _AccountCardState extends State<AccountCard> {
           ]),
           // The record's header already has the one clear action, «تسجيل دفعة»; everything rarer sits behind
           // «تعديل الحساب».
-          if (widget.store.can('FINANCE_WRITE') || widget.store.can('FINANCE_REFUND')) Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: adjust, icon: const Icon(Icons.tune_rounded, size: 18),
-                label: Text(strings.accountAdjust))),
+          Wrap(spacing: 8, children: [
+            if (entries.isNotEmpty) TextButton.icon(onPressed: () => openSendSheet(context, widget.store, widget.patient,
+                    loadStatement(widget.store, widget.patient, clinicNow(widget.store))),
+                icon: const Icon(Icons.send_rounded, size: 18), label: Text(strings.sendStatement)),
+            if (widget.store.can('FINANCE_WRITE') || widget.store.can('FINANCE_REFUND')) TextButton.icon(
+                onPressed: adjust, icon: const Icon(Icons.tune_rounded, size: 18), label: Text(strings.accountAdjust)),
+          ]),
           if (entries.isEmpty) Padding(padding: const EdgeInsets.only(top: 12),
               child: StateCard(icon: Icons.receipt_long_rounded, title: strings.noEntriesYet)),
           for (final entry in shown) row(entry),

@@ -94,7 +94,7 @@ Implemented on 2026-11-27 (D42) to send fewer prompt tokens. The HTTP contract d
   | search | دوّر، ابحث، فتّش | `find_patients`, `open_patient` |
   | record | ملف، إضبارة، مريض جديد، إنشاء | `open_patient`, `find_patients`, `create_patient`, `edit_patient` |
   | change | غيّر، عدّل، صحّح، بدّل | `edit_patient`, `reschedule_appointment` |
-  | visit | زيارة، حشوة، قلع، عصب، تنظيف، سن | `record_visit`, `book_arrival`, `open_patient` |
+  | visit | زيارة، «سجّل مراجعة لـ»، حشوة، قلع، عصب، تنظيف، سن | `record_visit`, `book_arrival`, `open_patient` |
   | payment | دفع، قبض، سدّد، ليرة، دولار، باقي على | `record_payment`, `open_patient` |
   | medical | سكري، ضغط، حساسية، مميع، دواء | `fill_medical_history`, `open_patient` |
   | statistics | إحصاءات، تقرير | `open_statistics` |
@@ -171,8 +171,8 @@ Every sentence in an answer comes from the server: fixed text in `AssistantAnswe
 | --- | --- | --- |
 | `APPOINTMENTS` | Period or one day | «غدًا: موعدان.» with up to 8 rows and a button that opens the day |
 | `NEXT_APPOINTMENT` | Patient, or the whole clinic | «ليلى حسن: الموعد القادم غدًا الساعة 10:30.» |
-| `LAST_VISIT` | Patient | «ليلى حسن: آخر زيارة … (أمس) — حشوة 46.» |
-| `VISIT_COUNT` | Period, optional patient | «هذا الشهر: 12 زيارة.» |
+| `LAST_VISIT` | Patient | «ليلى حسن: آخر مراجعة … (أمس) — حشوة 46.» |
+| `VISIT_COUNT` | Period, optional patient | «هذا الشهر: 12 مراجعة.» |
 | `PATIENT_COUNT` | Period for new patients | «عدد المرضى المسجّلين: 340. المضافون هذا الشهر: 18.» |
 | `PATIENT_ALERTS` | Patient | «ليلى حسن: حساسية البنسلين، سكري.» or «لم يُسجَّل التاريخ الطبي بعد.» |
 | `PATIENT_BALANCE` | Patient | «ليلى حسن: ليرة سورية عليه 250,000 ل.س · دولار عليه 20.5 $.» or «لا رصيد.», per currency, computed from the ledger |

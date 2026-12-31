@@ -226,12 +226,12 @@ class ClinicQuestions {
 
     private Answer lastVisit(Resolution resolution, Patient patient) {
         if (patient == null) {
-            return AssistantAnswers.data("آخر زيارة", "اذكر اسم المريض، مثل: «متى آخر زيارة لليلى حسن؟»", List.of(), null);
+            return AssistantAnswers.data("آخر مراجعة", "اذكر اسم المريض، مثل: «متى آخر مراجعة لليلى حسن؟»", List.of(), null);
         }
         var action = new AnswerAction("فتح الملف", Draft.record(patient.id()));
         var visit = visits.latest(resolution.actor(), patient.id());
         if (visit.isEmpty()) {
-            return AssistantAnswers.data("آخر زيارة", patient.name() + ": لا توجد زيارات مسجّلة.", List.of(), action);
+            return AssistantAnswers.data("آخر مراجعة", patient.name() + ": لا توجد مراجعات مسجّلة.", List.of(), action);
         }
         LocalDate day = visit.get().occurredAt().atZone(zone(resolution)).toLocalDate();
         List<Procedure> done = visit.get().procedures();
@@ -241,7 +241,7 @@ class ClinicQuestions {
                 .collect(Collectors.joining("، ")) + (done.size() > 3 ? "…" : "");
         String when = ArabicFormat.date(day, resolution.today());
         String ago = ArabicFormat.relative(day, resolution.today());
-        return AssistantAnswers.data("آخر زيارة", patient.name() + ": آخر زيارة " + when + " (" + ago + ")" + work + ".",
+        return AssistantAnswers.data("آخر مراجعة", patient.name() + ": آخر مراجعة " + when + " (" + ago + ")" + work + ".",
                 List.of(), action);
     }
 
@@ -252,7 +252,7 @@ class ClinicQuestions {
         String words = question.period().label(resolution.today(), question.date());
         String text = (patient == null ? "" : patient.name() + " — ") + words + ": "
                 + ArabicFormat.count(count, ArabicFormat.VISITS) + ".";
-        return AssistantAnswers.data("عدد الزيارات", text, List.of(),
+        return AssistantAnswers.data("عدد المراجعات", text, List.of(),
                 patient == null ? null : new AnswerAction("فتح الملف", Draft.record(patient.id())));
     }
 

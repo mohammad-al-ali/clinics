@@ -290,7 +290,9 @@ class MonthCalendar extends StatefulWidget {
   const MonthCalendar({super.key, required this.selected, required this.today, required this.first,
     required this.last, required this.onChosen, this.startWithYears = false});
 
-  final DateTime selected, today, first, last;
+  /// Null when no day is chosen yet; the calendar then opens on the month of [today].
+  final DateTime? selected;
+  final DateTime today, first, last;
   final ValueChanged<DateTime> onChosen;
 
   /// Opens on the years, for a date far back such as a birth date.
@@ -301,7 +303,7 @@ class MonthCalendar extends StatefulWidget {
 }
 
 class _MonthCalendarState extends State<MonthCalendar> {
-  late DateTime month = DateTime(widget.selected.year, widget.selected.month);
+  late DateTime month = DateUtils.dateOnly(widget.selected ?? widget.today).copyWith(day: 1);
   late bool years = widget.startWithYears;
 
   bool _allowed(int by) {
@@ -491,13 +493,19 @@ Future<TimeOfDay?> askForTime(BuildContext context, {required TimeOfDay initial}
 }
 
 /// Today, tomorrow, or another day from a calendar that opens under the choices (D69, D74). Days before
-/// [today] are off.
+/// [today] are off. Other [choices] may stand before the calendar, such as «بعد أسبوع».
 class DayField extends StatefulWidget {
   const DayField({super.key, required this.label, required this.day, required this.today, required this.onChanged,
-    this.enabled = true, this.below});
+    this.enabled = true, this.below, this.choices});
 
   final String label;
-  final DateTime day, today;
+
+  /// Null until one is chosen.
+  final DateTime? day;
+  final DateTime today;
+
+  /// Today and tomorrow when null.
+  final List<(String, DateTime)>? choices;
   final ValueChanged<DateTime> onChanged;
   final bool enabled;
   final Widget? below;
@@ -525,8 +533,10 @@ class _DayFieldState extends State<DayField> {
     final g = context.glass;
     final strings = context.strings;
     final today = DateUtils.dateOnly(widget.today);
-    final tomorrow = DateTime(today.year, today.month, today.day + 1);
-    final isToday = DateUtils.isSameDay(widget.day, today), isTomorrow = DateUtils.isSameDay(widget.day, tomorrow);
+    final day = widget.day;
+    final choices = widget.choices ?? [(strings.today, today),
+      (strings.tomorrow, DateTime(today.year, today.month, today.day + 1))];
+    final offered = day == null || choices.any((choice) => DateUtils.isSameDay(choice.$2, day));
     Widget chip(String text, bool on, VoidCallback onTap, {IconData? icon}) => Pressable(
       radius: 23, selected: on, onTap: widget.enabled ? onTap : null,
       child: Container(
@@ -542,16 +552,15 @@ class _DayFieldState extends State<DayField> {
     return FieldBlock(label: widget.label, below: widget.below, child: Opacity(opacity: widget.enabled ? 1 : 0.5,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
-          chip(strings.today, isToday, () => _set(today)),
-          chip(strings.tomorrow, isTomorrow, () => _set(tomorrow)),
-          chip(isToday || isTomorrow ? strings.otherDate : fullDate(widget.day), !isToday && !isTomorrow,
+          for (final (label, value) in choices) chip(label, DateUtils.isSameDay(value, day), () => _set(value)),
+          chip(offered ? strings.otherDate : fullDate(day), !offered,
               _toggle, icon: Icons.calendar_month_rounded),
         ]),
         if (open && widget.enabled) Container(
           key: _calendar,
           margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12), decoration: floating(g),
           child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: MonthCalendar(
-              selected: widget.day, today: today, first: today, last: DateTime(2100), onChosen: _set))),
+              selected: day, today: today, first: today, last: DateTime(2100), onChosen: _set))),
         ),
       ])));
   }

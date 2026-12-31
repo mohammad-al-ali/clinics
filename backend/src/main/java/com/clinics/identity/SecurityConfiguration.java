@@ -153,6 +153,10 @@ public class SecurityConfiguration {
                     .requestMatchers("/api/appointments", "/api/appointments/**", "/api/patients/*/appointments")
                         .access(anyOf(clinics, APPOINTMENTS_READ, APPOINTMENTS_WRITE))
                     .requestMatchers("/api/clinic-lists/procedures").access(anyOf(clinics, VISITS_WRITE))
+                    .requestMatchers("/api/clinic-lists/visit-reasons").access(anyOf(clinics, APPOINTMENTS_WRITE))
+                    .requestMatchers("/api/clinic-lists/medicines", "/api/clinic-lists/doses",
+                            "/api/clinic-lists/frequencies", "/api/clinic-lists/durations")
+                        .access(anyOf(clinics, PRESCRIPTIONS_WRITE))
                     .requestMatchers("/api/clinic-lists/diseases", "/api/clinic-lists/allergies")
                         .access(anyOf(clinics, MEDICAL_WRITE))
                     .requestMatchers("/api/clinic-lists/areas", "/api/clinic-lists/occupations")

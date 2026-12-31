@@ -144,7 +144,11 @@ final class RouteWorld {
         prescription = prescribe();
         ok(json(post("/api/expenses/categories"), Map.of("name", MARK + " category")));
         expense = spend(AMOUNT);
-        for (String list : List.of("procedures", "diseases", "allergies", "areas", "occupations")) {
+        ok(json(put("/api/price-list"), Map.of("currency", "SYP", "version", 0,
+                "items", List.of(Map.of("name", MARK + " price", "price", AMOUNT)))));
+        ok(json(put("/api/letterhead"), letterhead()));
+        for (String list : List.of("procedures", "diseases", "allergies", "areas", "occupations", "visit-reasons",
+                "medicines", "doses", "frequencies", "durations")) {
             ok(json(post("/api/clinic-lists/" + list), Map.of("name", MARK + " " + list)));
         }
     }
@@ -186,6 +190,16 @@ final class RouteWorld {
     void setPhoto(Who who) throws Exception {
         MvcResult result = mvc.perform(multipart("/api/auth/photo").file(photo()).session(session(who)).with(csrf())).andReturn();
         assertThat(result.getResponse().getStatus()).as("photo of " + who).isEqualTo(204);
+    }
+
+    void setLogo() throws Exception {
+        MvcResult result = mvc.perform(multipart("/api/letterhead/logo").file(photo()).session(session(Who.DOCTOR)).with(csrf()))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).as("logo").isEqualTo(200);
+    }
+
+    static Map<String, Object> letterhead() {
+        return Map.of("doctorName", MARK + " doctor", "footer", MARK + " footer", "version", 0);
     }
 
     static MockMultipartFile photo() {

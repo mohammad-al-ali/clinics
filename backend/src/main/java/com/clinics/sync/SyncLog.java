@@ -2,6 +2,8 @@ package com.clinics.sync;
 
 import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
+import com.clinics.lists.ClinicListService;
+import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -13,23 +15,34 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 public class SyncLog {
-    /** What a device keeps, and the permission that lets an account read it (D33). */
+    /**
+     * What a device keeps, and the permissions of which any one lets an account read it (D33); a kind without one is
+     * for every member of the clinic.
+     */
     public enum Kind {
         PATIENT(Permission.PATIENTS_READ), APPOINTMENT(Permission.APPOINTMENTS_READ),
         MEDICAL_HISTORY(Permission.MEDICAL_READ), VISIT(Permission.VISITS_READ),
         LEDGER_ENTRY(Permission.FINANCE_READ), TOOTH_CHART(Permission.VISITS_READ),
         DIAGNOSIS_FORM(Permission.VISITS_READ), PRESCRIPTION(Permission.PRESCRIPTIONS_READ),
         // One item per patient holding the plan's items; the estimates are removed for a caller without FINANCE_READ.
-        TREATMENT_PLAN(Permission.VISITS_READ);
+        TREATMENT_PLAN(Permission.VISITS_READ),
+        EXPENSE(Permission.EXPENSES_READ),
+        // One item for the whole clinic, each identified by the clinic's id. They open to whoever may read them online.
+        EXPENSE_CATEGORY(Permission.EXPENSES_READ, Permission.EXPENSES_WRITE),
+        // Holds only the lists the caller may use.
+        CLINIC_LIST(ClinicListService.permissions()),
+        PRICE_LIST(Permission.FINANCE_READ, Permission.FINANCE_WRITE),
+        // The logo's id, not its picture.
+        LETTERHEAD;
 
-        private final Permission reads;
+        private final List<Permission> reads;
 
-        Kind(Permission reads) {
-            this.reads = reads;
+        Kind(Permission... reads) {
+            this.reads = List.of(reads);
         }
 
-        public Permission reads() {
-            return reads;
+        public boolean readableBy(Actor actor) {
+            return reads.isEmpty() || reads.stream().anyMatch(actor::can);
         }
     }
 
@@ -37,6 +50,12 @@ public class SyncLog {
 
     public SyncLog(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** A change to one of the kinds that are a single item for the whole clinic. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(Actor actor, Kind kind) {
+        record(actor, kind, actor.clinicId());
     }
 
     /** A medical history is identified by its patient's id. */

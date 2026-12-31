@@ -9,6 +9,9 @@ import 'balances.dart';
 import 'expenses_page.dart';
 import 'kit.dart';
 import 'legal.dart';
+import 'letterhead_page.dart';
+import 'manage_lists.dart';
+import 'price_list_page.dart';
 import 'profile.dart';
 import 'shell.dart';
 import 'staff.dart';
@@ -27,6 +30,18 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final assistant = AssistantHost.maybeOf(context);
     final updates = UpdateScope.maybeOf(context);
+    // What the clinic sets up once and every form then offers (D109, D110).
+    final lists = [
+      ...managedListRows(context, store, const [ListKind.procedure]),
+      if (store.can('FINANCE_READ') || store.can('FINANCE_WRITE')) SettingRow(icon: Icons.sell_rounded,
+          title: context.strings.pricesTitle, subtitle: context.strings.pricesRowHint,
+          onTap: () => openPriceList(context, store)),
+      ...managedListRows(context, store, const [ListKind.medicine]),
+      if (store.me.isClinicDoctor) SettingRow(icon: Icons.badge_rounded, title: context.strings.headTitle,
+          subtitle: context.strings.headRowHint, onTap: () => open<void>(context, LetterheadPage(store: store))),
+      if (managesOtherLists(store)) SettingRow(icon: Icons.tune_rounded, title: context.strings.manageOthers,
+          subtitle: context.strings.manageOthersHint, onTap: () => open<void>(context, OtherListsPage(store: store))),
+    ];
     return AssistantScope(
       screen: AssistantScreen.more,
       child: Scaffold(body: HeaderPage(
@@ -52,6 +67,7 @@ class MorePage extends StatelessWidget {
                 subtitle: context.strings.statsRowHint,
                 onTap: () => open<void>(context, StatisticsPage(store: store))),
           ]),
+          if (lists.isNotEmpty) ...[const SizedBox(height: 14), SettingCard(children: lists)],
           if (assistant != null) ListenableBuilder(listenable: assistant, builder: (context, _) =>
               !assistant.capabilities.enabled ? const SizedBox.shrink() : Padding(
                 padding: const EdgeInsets.only(top: 14),

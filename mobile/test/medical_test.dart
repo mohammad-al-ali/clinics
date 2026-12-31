@@ -97,13 +97,13 @@ void main() {
   testWidgets('«لا تغيير» marks today\'s review and keeps the answers', (tester) async {
     final store = await pumpApp(tester);
     await tapText(tester, 'نور سالم');
-    expect(find.text('آخر مراجعة: 01/09/2026'), findsOneWidget);
+    expect(find.text('آخر تأكيد: 01/09/2026'), findsOneWidget);
     await tapText(tester, 'لا تغيير');
     final history = store.medicalHistory('1');
     expect(history.version, 2);
     expect(history.conditions, [MedicalCondition.asthma, MedicalCondition.allergyPenicillin]);
-    expect(find.text('سُجّلت مراجعة التاريخ الطبي اليوم'), findsOneWidget);
-    expect(find.text('آخر مراجعة: ${longDate(DateTime.now())}'), findsOneWidget);
+    expect(find.text('سُجّل تأكيد التاريخ الطبي اليوم'), findsOneWidget);
+    expect(find.text('آخر تأكيد: ${longDate(DateTime.now())}'), findsOneWidget);
   });
 
   testWidgets('«لا توجد حالات معروفة» saves an empty answer', (tester) async {

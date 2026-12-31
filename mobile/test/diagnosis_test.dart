@@ -685,7 +685,7 @@ void main() {
     testWidgets('a caller who cannot write sees the form read only, with no way to save', (tester) async {
       final store = ReadOnlyFormsStore();
       await openExisting(tester, store, 'f2');
-      expect(find.text('للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'), findsOneWidget);
+      expect(find.text('للعرض فقط: لا تملك صلاحية تسجيل المراجعات.'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField).first).readOnly, isTrue);
       expect(find.text('حفظ كمسودة'), findsNothing);
       expect(find.text('إكمال'), findsNothing);
@@ -881,7 +881,7 @@ void main() {
         'the chosen tab into view', (tester) async {
       for (final size in const [Size(360, 640), Size(390, 844), Size(1280, 720)]) {
         await openRecord(tester, DemoClinicStore(day), size);
-        final labels = ['نظرة عامة', 'الزيارات', 'الأسنان', 'التشخيص', 'المال', 'الملفات'];
+        final labels = ['نظرة عامة', 'المراجعات', 'الأسنان', 'التشخيص', 'المال', 'الملفات'];
         final tops = <double>{};
         for (final label in labels) {
           final box = tester.getRect(find.widgetWithText(Pressable, label).first);

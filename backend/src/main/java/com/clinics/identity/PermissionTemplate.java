@@ -19,11 +19,11 @@ import java.util.Set;
 public enum PermissionTemplate {
     /** The preset of D33: no money, and the medical record, visits, and files are read-only. */
     SECRETARY("سكرتيرة",
-            "تستقبل المرضى وتحجز المواعيد وتقرأ السجل الطبي والزيارات والملفات، ولا تعدّلها ولا ترى الأمور المالية.",
+            "تستقبل المرضى وتحجز المواعيد وتقرأ السجل الطبي والمراجعات والملفات، ولا تعدّلها ولا ترى الأمور المالية.",
             EnumSet.of(PATIENTS_READ, PATIENTS_WRITE, APPOINTMENTS_READ, APPOINTMENTS_WRITE, MEDICAL_READ,
                     VISITS_READ, FILES_READ, STATISTICS_READ, ASSISTANT_USE)),
     NURSE("ممرضة",
-            "تقرأ بيانات المرضى والمواعيد والوصفات وتسجّل السجل الطبي والزيارات والملفات، ولا تحجز المواعيد ولا ترى الأمور المالية.",
+            "تقرأ بيانات المرضى والمواعيد والوصفات وتسجّل السجل الطبي والمراجعات والملفات، ولا تحجز المواعيد ولا ترى الأمور المالية.",
             EnumSet.of(PATIENTS_READ, APPOINTMENTS_READ, MEDICAL_READ, MEDICAL_WRITE, VISITS_READ, VISITS_WRITE,
                     PRESCRIPTIONS_READ, FILES_READ, FILES_WRITE, ASSISTANT_USE)),
     ACCOUNTANT("محاسب",

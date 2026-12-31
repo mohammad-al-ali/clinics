@@ -286,23 +286,64 @@ final class RouteTable {
                 (w, a) -> get_("/api/clinic-lists/procedures")));
         routes.add(member("POST", "/api/clinic-lists/procedures", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/procedures"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/procedures", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/procedures").param("name", MARK + " item")));
         routes.add(member("GET", "/api/clinic-lists/diseases", 200, D_NUR, Reach.OWN_DATA,
                 (w, a) -> get_("/api/clinic-lists/diseases")));
         routes.add(member("POST", "/api/clinic-lists/diseases", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/diseases"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/diseases", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/diseases").param("name", MARK + " item")));
         routes.add(member("GET", "/api/clinic-lists/allergies", 200, D_NUR, Reach.OWN_DATA,
                 (w, a) -> get_("/api/clinic-lists/allergies")));
         routes.add(member("POST", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/allergies"), Map.of("name", MARK + " item"))));
-        // The patient form's lists: whoever registers patients (PATIENTS_WRITE), so the secretary and not the nurse.
+        routes.add(member("DELETE", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/allergies").param("name", MARK + " item")));
+        // The patient and booking forms' lists: whoever registers and books, so the secretary and not the nurse.
         routes.add(member("GET", "/api/clinic-lists/areas", 200, D_SEC, Reach.OWN_DATA,
                 (w, a) -> get_("/api/clinic-lists/areas")));
         routes.add(member("POST", "/api/clinic-lists/areas", 200, D_SEC, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/areas"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/areas", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/areas").param("name", MARK + " item")));
         routes.add(member("GET", "/api/clinic-lists/occupations", 200, D_SEC, Reach.OWN_DATA,
                 (w, a) -> get_("/api/clinic-lists/occupations")));
         routes.add(member("POST", "/api/clinic-lists/occupations", 200, D_SEC, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/occupations"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/occupations", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/occupations").param("name", MARK + " item")));
+        routes.add(member("GET", "/api/clinic-lists/visit-reasons", 200, D_SEC, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/visit-reasons")));
+        routes.add(member("POST", "/api/clinic-lists/visit-reasons", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/visit-reasons"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/visit-reasons", 200, D_SEC, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/visit-reasons").param("name", MARK + " item")));
+        // The prescription form's lists.
+        routes.add(member("GET", "/api/clinic-lists/medicines", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/medicines")));
+        routes.add(member("POST", "/api/clinic-lists/medicines", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/medicines"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/medicines", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/medicines").param("name", MARK + " item")));
+        routes.add(member("GET", "/api/clinic-lists/doses", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/doses")));
+        routes.add(member("POST", "/api/clinic-lists/doses", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/doses"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/doses", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/doses").param("name", MARK + " item")));
+        routes.add(member("GET", "/api/clinic-lists/frequencies", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/frequencies")));
+        routes.add(member("POST", "/api/clinic-lists/frequencies", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/frequencies"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/frequencies", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/frequencies").param("name", MARK + " item")));
+        routes.add(member("GET", "/api/clinic-lists/durations", 200, DOCTOR, Reach.OWN_DATA,
+                (w, a) -> get_("/api/clinic-lists/durations")));
+        routes.add(member("POST", "/api/clinic-lists/durations", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/clinic-lists/durations"), Map.of("name", MARK + " item"))));
+        routes.add(member("DELETE", "/api/clinic-lists/durations", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/clinic-lists/durations").param("name", MARK + " item")));
 
         // ---- Money (D33: never a secretary) ----
         routes.add(member("POST", "/api/patients/{id}/refunds", 201, DOCTOR, Reach.OBJECT, (w, a) -> {
@@ -352,6 +393,30 @@ final class RouteTable {
         routes.add(member("DELETE", "/api/expenses/categories", 200, DOCTOR, Reach.NONE,
                 (w, a) -> () -> delete("/api/expenses/categories").param("name", MARK + " item")));
 
+        // ---- Price list (D109: financial data, so the finance keys open it) ----
+        // The world saved one list, so its version is 1; the same list sent again changes nothing.
+        routes.add(member("GET", "/api/price-list", 200, D_ACC, Reach.OWN_DATA, (w, a) -> get_("/api/price-list")));
+        routes.add(member("PUT", "/api/price-list", 200, D_ACC, Reach.NONE,
+                (w, a) -> () -> w.json(put("/api/price-list"), Map.of("currency", "USD", "version", 1,
+                        "items", List.of(Map.of("name", MARK + " item", "price", "5"))))));
+
+        // ---- Letterhead (D112: printed for patients, so every member reads it; only the clinic's doctor changes it) ----
+        // The world saved these very words, so sending them again changes nothing.
+        routes.add(member("GET", "/api/letterhead", 200, ALL, Reach.OWN_DATA, (w, a) -> get_("/api/letterhead")));
+        routes.add(member("PUT", "/api/letterhead", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(put("/api/letterhead"), RouteWorld.letterhead())));
+        routes.add(member("GET", "/api/letterhead/logo", 200, ALL, Reach.OBJECT, (w, a) -> {
+            w.setLogo();
+            return get_("/api/letterhead/logo");
+        }));
+        routes.add(member("POST", "/api/letterhead/logo", 200, DOCTOR, Reach.NONE, (w, a) -> () -> {
+            var upload = multipart("/api/letterhead/logo");
+            upload.file(RouteWorld.photo());
+            return upload;
+        }));
+        routes.add(member("DELETE", "/api/letterhead/logo", 204, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/letterhead/logo")));
+
         // ---- Assistant (switched off in this test: a permitted draft answers 503) ----
         routes.add(member("GET", "/api/assistant/capabilities", 200, D_SEC_NUR, Reach.NO_RECORD,
                 (w, a) -> get_("/api/assistant/capabilities")));
@@ -395,6 +460,11 @@ final class RouteTable {
         routes.add(snapshot("DIAGNOSIS_FORM", D_SEC_NUR));
         routes.add(snapshot("PRESCRIPTION", D_NUR));
         routes.add(snapshot("TREATMENT_PLAN", D_SEC_NUR));
+        routes.add(snapshot("EXPENSE", DOCTOR));
+        routes.add(snapshot("EXPENSE_CATEGORY", DOCTOR));
+        routes.add(snapshot("CLINIC_LIST", D_SEC_NUR));
+        routes.add(snapshot("PRICE_LIST", D_ACC));
+        routes.add(snapshot("LETTERHEAD", ALL));
         routes.add(member("GET", "/api/sync/changes", 200, ALL, Reach.OWN_DATA, (w, a) -> get_("/api/sync/changes")));
 
         // ---- The owner's routes ----

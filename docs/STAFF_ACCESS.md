@@ -60,8 +60,8 @@ owner confirms them (DECISIONS, pending 13). The server side is built; see
 | `PRESCRIPTIONS_WRITE` | Issue and cancel prescriptions, check them against the recorded allergies, and read the clinic's medicine suggestions |
 | `FILES_READ` | List and open attachments |
 | `FILES_WRITE` | Upload attachments |
-| `FINANCE_READ` | See fees, balances, the ledger, and money in statistics |
-| `FINANCE_WRITE` | Record payments, charges, and reversals |
+| `FINANCE_READ` | See fees, prices, balances, the ledger, and money in statistics |
+| `FINANCE_WRITE` | Record payments, charges, and reversals; set the price list (D109) |
 | `FINANCE_REFUND` | Hand money back to a patient (D95), and undo a refund. In no template |
 | `EXPENSES_READ` | See the clinic's expenses and their totals (D107); income and net need `FINANCE_READ` too. In no template |
 | `EXPENSES_WRITE` | Record expenses and manage their categories; correcting or cancelling needs `EXPENSES_READ` too. In no template |

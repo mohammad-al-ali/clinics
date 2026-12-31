@@ -9,6 +9,10 @@
         <!-- Call and WhatsApp buttons in the patient record (url_launcher). -->
         <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <!-- Whether WhatsApp is installed, and its own link for a message (D111). -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="whatsapp" /></intent>
     </queries>
     <!-- allowBackup is off: Android's automatic backup would copy the app's files, soon including the local
          patient database, to the user's Google account (docs/PLATFORM_READINESS.md, F4). The server is the backup. -->
@@ -30,6 +34,9 @@
         <meta-data android:name="flutterEmbedding" android:value="2" />
         <!-- Lends the downloaded APK to Android's installer (UpdateFileProvider.kt). -->
         <provider android:name=".UpdateFileProvider" android:authorities="${applicationId}.updates"
+            android:exported="false" android:grantUriPermissions="true" />
+        <!-- Lends a patient document to WhatsApp or a PDF viewer (ShareChannel.kt). -->
+        <provider android:name=".DocumentProvider" android:authorities="${applicationId}.documents"
             android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

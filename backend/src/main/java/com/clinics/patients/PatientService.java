@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.validation.constraints.Min;
@@ -217,6 +218,10 @@ public class PatientService implements PatientLookup {
         return patients.stream().map(patient -> visible(actor, patient)).toList();
     }
 
+    /**
+     * Replaces the record. The same request sent again is answered with what is stored, so a device that lost the
+     * answer can send it once more; a different one that carries an old version is a 409 STALE_VERSION.
+     */
     @Transactional
     public Patient update(Actor actor, String id, Update update) {
         actor.require(Permission.PATIENTS_WRITE);
@@ -237,11 +242,26 @@ public class PatientService implements PatientLookup {
                 .param("clinic", actor.clinicId()).param("id", id).param("version", update.version()).update();
         Patient patient = load(actor.clinicId(), id);
         if (changed == 0) {
+            if (saved(patient, update)) return visible(actor, patient);
             throw ApiException.conflict("STALE_VERSION", "Reload the patient before applying changes.");
         }
         sync.record(actor, SyncLog.Kind.PATIENT, id);
         audit.record(actor, AuditService.Action.PATIENT_UPDATED, id, patient.version());
         return visible(actor, patient);
+    }
+
+    /** Whether the stored record is what this very request made of the version it carries. */
+    private static boolean saved(Patient stored, Update update) {
+        PatientInput input = update.fields();
+        return stored.version() == update.version() + 1 && stored.name().equals(input.name().strip())
+                && Objects.equals(stored.phone(), optional(input.phone())) && stored.sex() == input.sex()
+                && Objects.equals(stored.birthDate(), input.birthDate())
+                && stored.birthDateEstimated()
+                        == (input.birthDate() != null && Boolean.TRUE.equals(input.birthDateEstimated()))
+                && Objects.equals(stored.address(), optional(input.address()))
+                && Objects.equals(stored.occupation(), optional(input.occupation()))
+                && stored.referralSource() == input.referralSource()
+                && Objects.equals(stored.notes(), optional(input.notes()));
     }
 
     /**

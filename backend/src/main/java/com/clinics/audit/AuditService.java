@@ -40,6 +40,10 @@ public class AuditService {
         REFUND_PAID,
         // The clinic recorded an expense, or cancelled one (D107); a correction is both. Never the amount or the category.
         EXPENSE_RECORDED, EXPENSE_CANCELLED,
+        // The clinic's price list was saved (D109): the target is the clinic, the version the list's new one. Never a price.
+        PRICE_LIST_SAVED,
+        // The clinic's doctor saved the letterhead, or changed or removed the logo (D112): the target is the clinic. Never the text.
+        LETTERHEAD_SAVED, CLINIC_LOGO_CHANGED, CLINIC_LOGO_REMOVED,
         // A person changed their own display name (the target is the account), or the clinic's doctor the clinic's
         // name (the target is the clinic). Never the old or the new name.
         ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED }

@@ -2,6 +2,7 @@ package com.clinics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -113,6 +114,46 @@ class MedicalInterviewIntegrationTest {
                 .isEqualTo(1);
     }
 
+
+    @Test
+    void aRemovedNameLeavesTheChoicesOfItsClinicAndComesBackWhenAdded() throws Exception {
+        Clinic clinic = clinic();
+        Clinic other = clinic();
+        list(clinic, true, "procedures", "زراعة", 200);
+        // A built-in name has no row until it is removed; another spelling of it is the same name.
+        JsonNode removed = list(clinic, false, "procedures", "أشعة", 200);
+        assertThat(texts(removed.path("items"))).containsExactly("زراعة");
+        assertThat(texts(removed.path("hidden"))).containsExactly("أشعة");
+        assertThat(list(clinic, false, "procedures", "اشعه", 200)).isEqualTo(removed);
+
+        JsonNode both = list(clinic, false, "procedures", "زراعة", 200);
+        assertThat(both.path("items")).isEmpty();
+        assertThat(texts(both.path("hidden"))).containsExactlyInAnyOrder("أشعة", "زراعة");
+        JsonNode elsewhere = read(get("/api/clinic-lists/procedures").session(other.doctor), 200);
+        assertThat(elsewhere.path("hidden")).isEmpty();
+
+        JsonNode back = list(clinic, true, "procedures", "زراعة", 200);
+        assertThat(texts(back.path("items"))).containsExactly("زراعة");
+        assertThat(texts(back.path("hidden"))).containsExactly("أشعة");
+    }
+
+    @Test
+    void eachListHasItsOwnLongestName() throws Exception {
+        Clinic clinic = clinic();
+        String medicine = "م".repeat(120);
+        assertThat(texts(list(clinic, true, "medicines", medicine, 200).path("items"))).containsExactly(medicine);
+        list(clinic, true, "medicines", medicine + "م", 400);
+        list(clinic, true, "doses", "ج".repeat(61), 400);
+        list(clinic, true, "procedures", "ج".repeat(81), 400);
+        list(clinic, false, "doses", " ", 400);
+    }
+
+    private JsonNode list(Clinic clinic, boolean add, String list, String name, int expected) throws Exception {
+        String url = "/api/clinic-lists/" + list;
+        return read(add ? post(url).session(clinic.doctor).with(csrf()).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("name", name)))
+                : delete(url).param("name", name).session(clinic.doctor).with(csrf()), expected);
+    }
     @Test
     void aQuestionAnsweredNoIsStoredAsNoAndAQuestionNotAskedStaysAbsent() throws Exception {
         Clinic clinic = clinic();
@@ -261,7 +302,7 @@ class MedicalInterviewIntegrationTest {
         assertThat(none.path("recorded").asBoolean()).isTrue();
         assertThat(none.path("alerts")).isEmpty();
         assertThat(none.path("answers")).isEmpty();
-        assertThat(save(clinic.doctor, other, Map.of("conditions", List.of(), "version", 0), 409).path("code").asString())
+        assertThat(save(clinic.doctor, other, Map.of("conditions", List.of("SMOKING"), "version", 0), 409).path("code").asString())
                 .isEqualTo("STALE_VERSION");
     }
 

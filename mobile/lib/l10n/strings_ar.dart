@@ -36,7 +36,7 @@ class StringsAr extends Strings {
   String get payment => 'دفعة';
 
   @override
-  String get visit => 'زيارة';
+  String get visit => 'مراجعة';
 
   @override
   String get quickAddMenu => 'إضافة سريعة';
@@ -401,13 +401,13 @@ class StringsAr extends Strings {
   String get arrivalTime => 'وقت الوصول';
 
   @override
-  String get visitReason => 'سبب الزيارة (اختياري)';
+  String get visitReason => 'سبب المراجعة (اختياري)';
 
   @override
   String get visitReasonPlaceholder => 'اكتب أو اختر من القائمة';
 
   @override
-  String get visitReasons => 'أسباب الزيارة';
+  String get visitReasons => 'أسباب المراجعة';
 
   @override
   String get newReasonHint =>
@@ -626,7 +626,7 @@ class StringsAr extends Strings {
   String get bookAppointmentAction => 'حجز موعد';
 
   @override
-  String get recordVisitAction => 'تسجيل زيارة';
+  String get recordVisitAction => 'تسجيل مراجعة';
 
   @override
   String get balanceDue => 'الرصيد المستحق';
@@ -641,7 +641,7 @@ class StringsAr extends Strings {
   String get tabOverview => 'نظرة عامة';
 
   @override
-  String get tabVisits => 'الزيارات';
+  String get tabVisits => 'المراجعات';
 
   @override
   String get tabMoney => 'المال';
@@ -869,7 +869,7 @@ class StringsAr extends Strings {
 
   @override
   String lastReview(String date) {
-    return 'آخر مراجعة: $date';
+    return 'آخر تأكيد: $date';
   }
 
   @override
@@ -883,7 +883,7 @@ class StringsAr extends Strings {
   String get saveMedical => 'حفظ التاريخ الطبي';
 
   @override
-  String get medicalReviewSaved => 'سُجّلت مراجعة التاريخ الطبي اليوم';
+  String get medicalReviewSaved => 'سُجّل تأكيد التاريخ الطبي اليوم';
 
   @override
   String get saveFailedRetry => 'تعذّر الحفظ. حاول مرة أخرى.';
@@ -941,13 +941,13 @@ class StringsAr extends Strings {
   String get visitNotes => 'ملاحظات (اختياري)';
 
   @override
-  String get visitFee => 'أجر الزيارة (اختياري)';
+  String get visitFee => 'أجر المراجعة (اختياري)';
 
   @override
-  String get saveVisit => 'حفظ الزيارة';
+  String get saveVisit => 'حفظ المراجعة';
 
   @override
-  String get visitSaved => 'تم حفظ الزيارة';
+  String get visitSaved => 'تم حفظ المراجعة';
 
   @override
   String get visitNeedsItem => 'أضف إجراءً واحدًا على الأقل أو اكتب ملاحظات.';
@@ -957,11 +957,11 @@ class StringsAr extends Strings {
       'الأجر: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
 
   @override
-  String get confirmVisitTitle => 'حفظ الزيارة؟';
+  String get confirmVisitTitle => 'حفظ المراجعة؟';
 
   @override
   String get confirmVisitBody =>
-      'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف زيارة جديدة تصحّحه.';
+      'لا تُعدَّل المراجعة بعد حفظها. أي خطأ يُصحَّح بمراجعة جديدة.';
 
   @override
   String confirmVisitFee(String amount) {
@@ -969,26 +969,26 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get reviewAction => 'مراجعة';
+  String get reviewAction => 'تعديل';
 
   @override
   String get visitMaybeSaved =>
-      'قد تكون الزيارة حُفظت. افتح قائمة زيارات المريض وتحقق قبل أن تسجّلها مرة أخرى.';
+      'قد تكون المراجعة حُفظت. افتح قائمة مراجعات المريض وتحقق قبل أن تسجّلها مرة أخرى.';
 
   @override
-  String get visitSaveFailed => 'تعذّر حفظ الزيارة. حاول مجددًا.';
+  String get visitSaveFailed => 'تعذّر حفظ المراجعة. حاول مجددًا.';
 
   @override
-  String get visitsLoadFailed => 'تعذّر تحميل الزيارات.';
+  String get visitsLoadFailed => 'تعذّر تحميل المراجعات.';
 
   @override
-  String get noVisitsYet => 'لا توجد زيارات مسجّلة بعد.';
+  String get noVisitsYet => 'لا توجد مراجعات مسجّلة بعد.';
 
   @override
-  String get noVisitsHint => 'سجّل أول زيارة بعد المعاينة.';
+  String get noVisitsHint => 'سجّل أول مراجعة بعد المعاينة.';
 
   @override
-  String get showAllVisits => 'عرض كل الزيارات';
+  String get showAllVisits => 'عرض كل المراجعات';
 
   @override
   String get addFile => 'إضافة ملف';
@@ -1093,7 +1093,7 @@ class StringsAr extends Strings {
   String get paymentNoteOptional => 'ملاحظة (اختياري)';
 
   @override
-  String get reviewAndSave => 'مراجعة وحفظ';
+  String get reviewAndSave => 'متابعة وحفظ';
 
   @override
   String get amountInvalid =>
@@ -1186,7 +1186,7 @@ class StringsAr extends Strings {
 
   @override
   String get visitPaymentFailed =>
-      'حُفظت الزيارة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.';
+      'حُفظت المراجعة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.';
 
   @override
   String get refundAction => 'إرجاع مبلغ';
@@ -1233,7 +1233,7 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get tagVisitFee => 'أجر زيارة';
+  String get tagVisitFee => 'أجر مراجعة';
 
   @override
   String get noEntriesYet => 'لا توجد قيود بعد.';
@@ -1272,7 +1272,7 @@ class StringsAr extends Strings {
   String get statsActivity => 'النشاط';
 
   @override
-  String get statVisits => 'الزيارات';
+  String get statVisits => 'المراجعات';
 
   @override
   String get statNewPatients => 'مرضى جدد';
@@ -1293,7 +1293,7 @@ class StringsAr extends Strings {
   String get addStaff => 'إضافة موظف';
 
   @override
-  String get statsRowHint => 'المواعيد والزيارات والمرضى والمقبوض';
+  String get statsRowHint => 'المواعيد والمراجعات والمرضى والمقبوض';
 
   @override
   String get assistantHelpTitle => 'ماذا يستطيع المساعد؟';
@@ -1623,7 +1623,7 @@ class StringsAr extends Strings {
   String get toothSaveFailed => 'تعذّر حفظ حالة السن. حاول مجددًا.';
 
   @override
-  String get toothReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.';
+  String get toothReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل المراجعات.';
 
   @override
   String get recordTreatment => 'تسجيل معالجة';
@@ -1733,7 +1733,7 @@ class StringsAr extends Strings {
   String get diagCorrect => 'تصحيح';
 
   @override
-  String get diagReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.';
+  String get diagReadOnly => 'للعرض فقط: لا تملك صلاحية تسجيل المراجعات.';
 
   @override
   String get diagCompletedNotice =>
@@ -1992,7 +1992,7 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get rxLinkedVisit => 'مرتبطة بزيارة';
+  String get rxLinkedVisit => 'مرتبطة بمراجعة';
 
   @override
   String get rxWarnedOnIssue =>
@@ -2082,30 +2082,30 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get rxLinkVisit => 'ربط بزيارة (اختياري)';
+  String get rxLinkVisit => 'ربط بمراجعة (اختياري)';
 
   @override
   String rxLinkedTo(String when) {
-    return 'مرتبطة بزيارة $when';
+    return 'مرتبطة بمراجعة $when';
   }
 
   @override
-  String get rxLinkClear => 'إزالة الربط بالزيارة';
+  String get rxLinkClear => 'إزالة الربط بالمراجعة';
 
   @override
-  String get rxChooseVisit => 'اختر الزيارة';
+  String get rxChooseVisit => 'اختر المراجعة';
 
   @override
-  String get rxNoLink => 'بدون ربط بزيارة';
+  String get rxNoLink => 'بدون ربط بمراجعة';
 
   @override
-  String get rxNoVisits => 'لا توجد زيارات مسجّلة لهذا المريض.';
+  String get rxNoVisits => 'لا توجد مراجعات مسجّلة لهذا المريض.';
 
   @override
-  String get rxVisitsFailed => 'تعذّر تحميل الزيارات.';
+  String get rxVisitsFailed => 'تعذّر تحميل المراجعات.';
 
   @override
-  String get rxReview => 'مراجعة وإصدار';
+  String get rxReview => 'معاينة وإصدار';
 
   @override
   String get rxChecking => 'جارٍ فحص الحساسية…';
@@ -2119,7 +2119,7 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get rxReviewTitle => 'مراجعة الوصفة';
+  String get rxReviewTitle => 'معاينة الوصفة';
 
   @override
   String rxReviewPatient(String name) {
@@ -2890,7 +2890,7 @@ class StringsAr extends Strings {
   String get apptActionRestore => 'إرجاع إلى «محجوز»';
 
   @override
-  String get apptVisitDone => 'تمت الزيارة';
+  String get apptVisitDone => 'تمت المراجعة';
 
   @override
   String get apptActionsTooltip => 'إجراءات الموعد';
@@ -3041,7 +3041,7 @@ class StringsAr extends Strings {
   }
 
   @override
-  String get bookingFieldReason => 'سبب الزيارة';
+  String get bookingFieldReason => 'سبب المراجعة';
 
   @override
   String get bookingFieldNote => 'ملاحظة الموعد';
@@ -3357,7 +3357,7 @@ class StringsAr extends Strings {
   String get staffPermAppointmentsWrite => 'الحجز والتعديل';
 
   @override
-  String get staffGroupMedical => 'السجل الطبي والزيارات';
+  String get staffGroupMedical => 'السجل الطبي والمراجعات';
 
   @override
   String get staffGroupMedicalHint => 'ما يخص صحة المريض وعلاجه';
@@ -3369,7 +3369,7 @@ class StringsAr extends Strings {
   String get staffPermMedicalWrite => 'تعديل السجل الطبي';
 
   @override
-  String get staffPermVisitsRead => 'قراءة الزيارات';
+  String get staffPermVisitsRead => 'قراءة المراجعات';
 
   @override
   String get staffGroupFilesHint => 'الصور والأشعة والمستندات';
@@ -3514,13 +3514,13 @@ class StringsAr extends Strings {
   String get planMoreVisit => 'مراجعة إضافية';
 
   @override
-  String get planMoreVisitHint => 'يحتاج العلاج جلسة أخرى؛ الكلفة لا تتغير';
+  String get planMoreVisitHint => 'يحتاج العلاج مراجعة أخرى؛ الكلفة لا تتغير';
 
   @override
   String get planFewerVisit => 'إنقاص مراجعة';
 
   @override
-  String get planFewerVisitHint => 'العلاج يحتاج جلسات أقل';
+  String get planFewerVisitHint => 'العلاج يحتاج مراجعات أقل';
 
   @override
   String get planEdit => 'تعديل العلاج';
@@ -3973,4 +3973,496 @@ class StringsAr extends Strings {
 
   @override
   String get staffPermExpensesWrite => 'تسجيل المصاريف وتصنيفاتها';
+
+  @override
+  String get manageProcedures => 'إدارة الإجراءات';
+
+  @override
+  String get manageProceduresHint => 'أضف واحذف ما يظهر عند تسجيل المراجعة';
+
+  @override
+  String get manageMedicines => 'إدارة الأدوية';
+
+  @override
+  String get manageMedicinesHint => 'أدويتك المفضلة، جاهزة عند كتابة الوصفة';
+
+  @override
+  String get manageOthers => 'قوائم أخرى';
+
+  @override
+  String get manageOthersHint => 'عبارات الوصفة والأمراض وأسباب الموعد وغيرها';
+
+  @override
+  String get manageDoses => 'عبارات الجرعة';
+
+  @override
+  String get manageFrequencies => 'عبارات التكرار';
+
+  @override
+  String get manageDurations => 'عبارات المدة';
+
+  @override
+  String get manageDiseases => 'الأمراض';
+
+  @override
+  String get manageAllergies => 'أنواع الحساسية';
+
+  @override
+  String get manageReasons => 'أسباب الموعد';
+
+  @override
+  String get manageAreas => 'المناطق والأحياء';
+
+  @override
+  String get manageOccupations => 'المهن';
+
+  @override
+  String get manageRxHint => 'تُكتب بلمسة في الوصفة';
+
+  @override
+  String get manageMedicalHint => 'تظهر في التاريخ الطبي للمريض';
+
+  @override
+  String get manageReasonsHint => 'تظهر عند حجز الموعد';
+
+  @override
+  String get managePatientHint => 'تظهر في بيانات المريض';
+
+  @override
+  String get manageCategoriesHint => 'تظهر عند تسجيل مصروف';
+
+  @override
+  String get manageSearchOrAdd => 'ابحث أو أضف';
+
+  @override
+  String manageNoMatch(String name) {
+    return '«$name» غير موجود في القائمة. اضغط «إضافة» لحفظه.';
+  }
+
+  @override
+  String get manageEmpty => 'القائمة فارغة. اكتب اسمًا واضغط «إضافة».';
+
+  @override
+  String manageAdded(String name) {
+    return 'أُضيف «$name»';
+  }
+
+  @override
+  String manageAlready(String name) {
+    return '«$name» موجود في القائمة.';
+  }
+
+  @override
+  String get manageRemoved => 'المحذوفة';
+
+  @override
+  String get manageRestore => 'إرجاع';
+
+  @override
+  String get manageFixedNote =>
+      '«ثابت» يعني حالة تُطلق تنبيهًا لسلامة المريض، فلا تُحذف من القائمة.';
+
+  @override
+  String get manageAreasNote =>
+      'هنا ما أضافته عيادتك. المناطق الجاهزة تظهر في بيانات المريض حسب المحافظة.';
+
+  @override
+  String get manageExplain =>
+      'الحذف من الاختيارات فقط. ما سُجّل للمرضى من قبل يبقى كما هو.';
+
+  @override
+  String get manageFailed => 'تعذّر تحميل القائمة.';
+
+  @override
+  String get manageSaveFailed => 'تعذّر حفظ التغيير. حاول مجددًا.';
+
+  @override
+  String get pricesTitle => 'قائمة الأسعار';
+
+  @override
+  String get pricesRowHint => 'سعر كل إجراء، يملأ أجر المراجعة وحده';
+
+  @override
+  String get pricesExplain =>
+      'تملأ هذه الأسعار أجر المراجعة وكلفة العلاج الجديد، ويمكنك تعديلهما كل مرة. ما سُجّل من قبل لا يتغير.';
+
+  @override
+  String get pricesCurrency => 'عملة القائمة';
+
+  @override
+  String get pricesCurrencyTitle => 'تغيير عملة القائمة؟';
+
+  @override
+  String get pricesCurrencyBody =>
+      'لا نحوّل بين العملات، فستُمسح الأسعار من هذه الشاشة لتكتبها بالعملة الجديدة.';
+
+  @override
+  String get pricesCurrencyClear => 'تغيير ومسح الأسعار';
+
+  @override
+  String get pricesNone => 'بلا سعر';
+
+  @override
+  String get pricesNew => 'إجراء جديد';
+
+  @override
+  String get pricesAddFailed => 'تعذّرت إضافة الإجراء. حاول مجددًا.';
+
+  @override
+  String pricesOf(String name) {
+    return 'سعر $name';
+  }
+
+  @override
+  String pricesInvalid(String name) {
+    return 'سعر $name: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+  }
+
+  @override
+  String get pricesInvalidShort =>
+      'اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.';
+
+  @override
+  String get pricesSave => 'حفظ الأسعار';
+
+  @override
+  String get pricesSaveOne => 'حفظ السعر';
+
+  @override
+  String get pricesSaved => 'حُفظت قائمة الأسعار.';
+
+  @override
+  String get pricesSaveFailed => 'تعذّر حفظ الأسعار. حاول مجددًا.';
+
+  @override
+  String get pricesLoadFailed => 'تعذّر تحميل قائمة الأسعار.';
+
+  @override
+  String get pricesNotSaved => 'لم تُحفظ الأسعار التي كتبتها.';
+
+  @override
+  String get visitMoney => 'الأجر والدفع';
+
+  @override
+  String get visitFeeFromPrices => 'من قائمة الأسعار، ويمكنك تعديله.';
+
+  @override
+  String visitFeeUsePrices(String amount) {
+    return 'مجموع القائمة: $amount';
+  }
+
+  @override
+  String visitFeeUnpriced(String names) {
+    return 'لا يشمل ما لا سعر له: $names';
+  }
+
+  @override
+  String get visitFeeSetUpPrices => 'ضع أسعارك ليُملأ الأجر وحده';
+
+  @override
+  String get visitFeeSession => 'الأجر هو حصة هذه المراجعة من كلفة العلاج.';
+
+  @override
+  String get visitFeeSessionExtra =>
+      'الإجراء الآخر لا يُضاف إلى الأجر. إن كان خارج هذا العلاج فسجّله في مراجعة منفصلة.';
+
+  @override
+  String get visitAddPrice => 'أضف سعرًا';
+
+  @override
+  String visitPriceTimes(int count, String price, String total) {
+    return '$count × $price = $total';
+  }
+
+  @override
+  String visitMore(String name) {
+    return 'زيادة $name';
+  }
+
+  @override
+  String visitLess(String name) {
+    return 'إنقاص $name';
+  }
+
+  @override
+  String get visitChooseTeeth => 'اختر الأسنان';
+
+  @override
+  String visitTeeth(String codes) {
+    return 'الأسنان $codes';
+  }
+
+  @override
+  String visitTeethLeft(String teeth, int left) {
+    return '$teeth · بقي $left';
+  }
+
+  @override
+  String get visitTooMany => 'المراجعة تتسع لخمسين إجراءً على الأكثر.';
+
+  @override
+  String get planCostFromPrices => 'الكلفة من قائمة الأسعار، ويمكنك تعديلها.';
+
+  @override
+  String get docPatient => 'المريض';
+
+  @override
+  String get docDate => 'التاريخ';
+
+  @override
+  String get docDoctor => 'الطبيب';
+
+  @override
+  String docPrescription(String number) {
+    return 'وصفة طبية رقم $number';
+  }
+
+  @override
+  String get docReceipt => 'إيصال دفع';
+
+  @override
+  String get docStatement => 'كشف حساب';
+
+  @override
+  String get docPaid => 'المبلغ المدفوع';
+
+  @override
+  String get docMethod => 'طريقة الدفع';
+
+  @override
+  String get docRemaining => 'المتبقي';
+
+  @override
+  String get docNothingLeft => 'لا شيء';
+
+  @override
+  String get docCredit => 'رصيد لك لدى العيادة';
+
+  @override
+  String docAccountIn(String currency) {
+    return 'الحساب بعملة $currency';
+  }
+
+  @override
+  String get docEarlierDue => 'متبقٍّ من قبل';
+
+  @override
+  String get docEarlierCredit => 'رصيد لك من قبل';
+
+  @override
+  String get docSignature => 'التوقيع والختم: ..............................';
+
+  @override
+  String get sendPrescription => 'إرسال الوصفة';
+
+  @override
+  String get sendReceipt => 'إرسال الإيصال';
+
+  @override
+  String get sendStatement => 'إرسال كشف الحساب';
+
+  @override
+  String get sendAction => 'إرسال';
+
+  @override
+  String sendTo(String name, String phone) {
+    return 'إلى $name · $phone';
+  }
+
+  @override
+  String sendNoNumber(String name) {
+    return 'لا رقم مكتمل في ملف $name. اختر المحادثة بنفسك.';
+  }
+
+  @override
+  String get sendAsMessage => 'رسالة نصية';
+
+  @override
+  String get sendAsPdf => 'ملف PDF';
+
+  @override
+  String get sendWhatsApp => 'إرسال عبر واتساب';
+
+  @override
+  String get sendCopy => 'نسخ النص';
+
+  @override
+  String get sendCopied => 'نُسخ النص';
+
+  @override
+  String get sendOpen => 'فتح أو طباعة';
+
+  @override
+  String get sendPasteIt => 'نُسخت الرسالة. الصقها في المحادثة ثم أرسلها.';
+
+  @override
+  String get sendAttachIt => 'نُزّل الملف. أرفقه في المحادثة ثم أرسله.';
+
+  @override
+  String get sendFailed => 'تعذّر فتح واتساب على هذا الجهاز.';
+
+  @override
+  String get sendOpenFailed => 'تعذّر فتح الملف على هذا الجهاز.';
+
+  @override
+  String get sendPdfFailed => 'تعذّر تجهيز الملف. أرسلها رسالةً نصية.';
+
+  @override
+  String get nextVisitTitle => 'الموعد القادم';
+
+  @override
+  String get nextVisitWeek => 'بعد أسبوع';
+
+  @override
+  String get nextVisitMonth => 'بعد شهر';
+
+  @override
+  String get nextVisitChoose => 'اختر اليوم';
+
+  @override
+  String get nextVisitNone => 'بلا موعد الآن';
+
+  @override
+  String get nextVisitDone => 'تم';
+
+  @override
+  String get nextVisitAnother => 'إضافة موعد آخر';
+
+  @override
+  String nextVisitAlready(String when) {
+    return 'محجوز: $when';
+  }
+
+  @override
+  String nextVisitBooked(String when) {
+    return 'حُجز الموعد: $when';
+  }
+
+  @override
+  String nextVisitDayCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count موعدًا في هذا اليوم',
+      few: '$count مواعيد في هذا اليوم',
+      two: 'موعدان في هذا اليوم',
+      one: 'موعد واحد في هذا اليوم',
+      zero: 'لا مواعيد في هذا اليوم بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String afterVisitPaid(String amount) {
+    return 'دفع $amount';
+  }
+
+  @override
+  String afterVisitSession(String treatment, int number, int total) {
+    return '$treatment: المراجعة $number من $total';
+  }
+
+  @override
+  String get entryActions => 'خيارات القيد';
+
+  @override
+  String get afterVisitPrescribe => 'كتابة وصفة';
+
+  @override
+  String get docPhone => 'هاتف';
+
+  @override
+  String get docLicense => 'رقم الترخيص';
+
+  @override
+  String get headTitle => 'معلومات الوصفة';
+
+  @override
+  String get headRowHint => 'الشعار وبيانات الطبيب والعيادة على ما ترسله';
+
+  @override
+  String get headExplain =>
+      'تظهر هذه المعلومات على الوصفة والإيصال وكشف الحساب. الحقل الفارغ لا يظهر.';
+
+  @override
+  String get headLogo => 'شعار العيادة';
+
+  @override
+  String get headLogoHint =>
+      'صورة واضحة، ويفضَّل أن تكون خلفيتها بيضاء أو شفافة.';
+
+  @override
+  String get headLogoAdd => 'إضافة الشعار';
+
+  @override
+  String get headLogoChange => 'تغيير الشعار';
+
+  @override
+  String get headLogoRemove => 'حذف الشعار';
+
+  @override
+  String get headLogoSaved => 'حُفظ الشعار';
+
+  @override
+  String get headLogoRemoved => 'حُذف الشعار';
+
+  @override
+  String get headLogoFailed => 'تعذّر حفظ الشعار. حاول مرة أخرى.';
+
+  @override
+  String get headDoctor => 'الطبيب';
+
+  @override
+  String get headDoctorName => 'اسم الطبيب';
+
+  @override
+  String get headDoctorNameHint => 'د. …';
+
+  @override
+  String get headCredentials => 'الاختصاص والشهادات';
+
+  @override
+  String get headLicense => 'رقم الترخيص أو النقابة';
+
+  @override
+  String get headClinic => 'العيادة';
+
+  @override
+  String get headPhone => 'هاتف العيادة';
+
+  @override
+  String get headAddress => 'العنوان';
+
+  @override
+  String get headHours => 'أوقات الدوام';
+
+  @override
+  String get headFooter => 'عبارة أسفل الوصفة';
+
+  @override
+  String get headFooterHint => 'مثل: يُرجى إحضار الوصفة في المراجعة القادمة';
+
+  @override
+  String get headPreview => 'هكذا تظهر الوصفة';
+
+  @override
+  String get headPreviewPatient => 'اسم المريض';
+
+  @override
+  String get headPreviewMedicine => 'اسم الدواء';
+
+  @override
+  String get headSave => 'حفظ المعلومات';
+
+  @override
+  String get headSaved => 'حُفظت معلومات الوصفة';
+
+  @override
+  String get headSaveFailed => 'تعذّر حفظ المعلومات. حاول مرة أخرى.';
+
+  @override
+  String get headLoadFailed => 'تعذّر تحميل معلومات الوصفة.';
+
+  @override
+  String get headNotSaved => 'لم تُحفظ المعلومات التي كتبتها.';
 }

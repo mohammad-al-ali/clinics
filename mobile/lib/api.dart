@@ -13,10 +13,12 @@ import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
 import 'legal.dart';
+import 'letterhead.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'expenses.dart';
 import 'prescriptions.dart';
+import 'price_list.dart';
 import 'update_policy.dart';
 import 'l10n/app_strings.dart';
 
@@ -485,14 +487,16 @@ class ApiClinicStore implements ClinicStore {
   Future<LegalDocuments> legalDocuments() => api.legal();
 
   @override
-  Future<List<String>> clinicList(ListKind kind) async =>
-      _names(await api.request('GET', '/api/clinic-lists/${kind.path}'));
+  Future<ClinicList> clinicList(ListKind kind) async =>
+      ClinicList.fromJson(await api.request('GET', '/api/clinic-lists/${kind.path}') as Map);
 
   @override
-  Future<List<String>> addToClinicList(ListKind kind, String name) async =>
-      _names(await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}));
+  Future<ClinicList> addToClinicList(ListKind kind, String name) async => ClinicList.fromJson(
+      await api.request('POST', '/api/clinic-lists/${kind.path}', body: {'name': name.trim()}) as Map);
 
-  static List<String> _names(Object? answer) => [for (final item in (answer as Map)['items'] as List) item as String];
+  @override
+  Future<ClinicList> removeFromClinicList(ListKind kind, String name) async => ClinicList.fromJson(await api.request(
+      'DELETE', '/api/clinic-lists/${kind.path}?name=${Uri.encodeQueryComponent(name.trim())}') as Map);
 
   @override
   Future<ToothChart> toothChart(String patientId) async =>
@@ -742,6 +746,49 @@ class ApiClinicStore implements ClinicStore {
   @override
   Future<List<ExpenseCategory>> removeExpenseCategory(String name) async => _categories(
       await api.request('DELETE', '/api/expenses/categories?name=${Uri.encodeQueryComponent(name)}'));
+
+  @override
+  Future<PriceList> priceList() async => PriceList.fromJson(await api.request('GET', '/api/price-list') as Map);
+
+  @override
+  Future<PriceList> savePriceList(PriceList list) async =>
+      PriceList.fromJson(await api.request('PUT', '/api/price-list', body: list.toJson()) as Map);
+
+  @override
+  Future<Letterhead> letterhead() async => Letterhead.fromJson(await api.request('GET', '/api/letterhead') as Map);
+
+  @override
+  Future<Letterhead> saveLetterhead(Letterhead letterhead) async =>
+      Letterhead.fromJson(await api.request('PUT', '/api/letterhead', body: letterhead.toJson()) as Map);
+
+  /// The last logo read, kept while its id is the same.
+  String? _logoId;
+  Uint8List? _logo;
+
+  @override
+  Future<Uint8List?> clinicLogo(Letterhead letterhead) async {
+    final id = letterhead.logoId;
+    if (id == null) return null;
+    if (id != _logoId) {
+      _logo = await api.request('GET', '/api/letterhead/logo', raw: true) as Uint8List;
+      _logoId = id;
+    }
+    return _logo;
+  }
+
+  @override
+  Future<Letterhead> setClinicLogo(Uint8List? bytes) async {
+    if (bytes == null) {
+      await api.request('DELETE', '/api/letterhead/logo');
+      return letterhead();
+    }
+    // The server reads the type from the bytes; the name and the type here are only labels.
+    final saved = Letterhead.fromJson(await api.multipart('/api/letterhead/logo',
+        [http.MultipartFile.fromBytes('file', bytes, filename: 'logo')], timeout: const Duration(seconds: 60)) as Map);
+    _logoId = saved.logoId;
+    _logo = bytes;
+    return saved;
+  }
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>

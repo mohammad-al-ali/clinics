@@ -10,6 +10,7 @@ import com.clinics.identity.Actor;
 import com.clinics.identity.Permission;
 import com.clinics.shared.ApiException;
 import com.clinics.shared.ArabicText;
+import com.clinics.sync.SyncLog;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +33,11 @@ public class ExpenseCategories {
     private record Known(String name, boolean hidden) {}
 
     private final JdbcClient jdbc;
+    private final SyncLog sync;
 
-    public ExpenseCategories(JdbcClient jdbc) {
+    public ExpenseCategories(JdbcClient jdbc, SyncLog sync) {
         this.jdbc = jdbc;
+        this.sync = sync;
     }
 
     /** The clinic's list in the order it is offered. Whoever records expenses needs it as much as whoever reads them. */
@@ -95,6 +98,7 @@ public class ExpenseCategories {
                 VALUES (:clinic, :name, :key, :hidden, :now) ON DUPLICATE KEY UPDATE hidden = :hidden
                 """).param("clinic", actor.clinicId()).param("name", name).param("key", key).param("hidden", hidden)
                 .param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        sync.record(actor, SyncLog.Kind.EXPENSE_CATEGORY);
     }
 
     /** Every category the clinic has or had, by folded name: the built-in ones first, then its own, «أخرى» last. */

@@ -473,7 +473,8 @@ paths:
       description: >-
         Requires PATIENTS_WRITE, a patient of the caller's clinic, and CSRF. Replaces the record fields with an optimistic version check,
         so sex and birth date are required here too. Keeps the same patient ID and linked records; records an
-        audit event without copying the patient's details.
+        audit event without copying the patient's details. The same request sent again after it was saved is answered with
+        what is stored; any other that carries an old version is 409 STALE_VERSION.
       requestBody:
         required: true
         content:
@@ -518,7 +519,8 @@ paths:
         Requires MEDICAL_WRITE, a patient of the caller's clinic, and CSRF. Replaces the history with an optimistic version check (send 0
         for the first save). Every save, including an unchanged one, marks the history reviewed now, keeps a copy
         of this version, and records an audit event without copying medical content. An empty conditions list
-        means the doctor confirmed no known conditions.
+        means the doctor confirmed no known conditions. The same request sent again after it was saved is answered with
+        what is stored; any other that carries an old version is 409 STALE_VERSION.
         The save REPLACES the whole history: answers, steps, medicines, and allergies that the request leaves out are cleared,
         so a client that only knows conditions, medications, and details clears the interview fields when it saves.
         The server never sets an answer or a step by itself; what is not sent is not asked. It derives the alerts from the
@@ -662,7 +664,7 @@ paths:
     put:
       operationId: rescheduleArrival
       tags: [Appointments]
-      description: Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED arrivals only; a stale version or another status gives 409. Records an audit event.
+      description: Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED arrivals only; a stale version or another status gives 409. The same request sent again is answered with what is stored. Records an audit event.
       requestBody:
         required: true
         content:
@@ -691,7 +693,7 @@ paths:
         Requires APPOINTMENTS_WRITE, CSRF, and current version. BOOKED becomes ARRIVED, CANCELLED, or NO_SHOW; NO_SHOW becomes ARRIVED
         for a late patient; BOOKED again undoes any change. ARRIVED and NO_SHOW need the arrival's clinic-local
         day to have come. Anything else gives 409 INVALID_STATUS_TRANSITION. statusNote keeps an optional reason
-        for a cancellation and is cleared by other changes. Records an audit event.
+        for a cancellation and is cleared by other changes. The same change sent again is answered with what is stored. Records an audit event.
       requestBody:
         required: true
         content:
@@ -1634,23 +1636,151 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /api/clinic-lists/procedures:
+  /api/price-list:
     get:
-      operationId: listProcedures
-      tags: [Clinic lists]
-      description: Requires VISITS_WRITE. The procedure names the clinic added to the built-in choices (D99), oldest first.
+      operationId: getPriceList
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ or FINANCE_WRITE (D109). What the clinic asks for each procedure, in one currency. The app fills a visit's fee
+        and a treatment's estimate from it; the server never charges from it. A clinic that never saved a list has version 0,
+        no items, and no currency.
       responses:
         '200':
-          description: The clinic's own entries.
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: savePriceList
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_WRITE and CSRF. Replaces the whole list; a procedure left out has no price. A name counts once, ignoring
+        hamza and similar forms (400). Another version than the stored one answers 409 STALE_VERSION, unless the list sent is the stored
+        one, so a retry is safe. Nothing already recorded changes. Audited as PRICE_LIST_SAVED, never with a price.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PriceListInput'}
+      responses:
+        '200':
+          description: The stored list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/letterhead:
+    get:
+      operationId: getLetterhead
+      tags: [Clinic lists]
+      description: >-
+        Any member (D112). What the clinic prints around a prescription, a receipt, and a statement, meant to be read by
+        patients. A clinic that never saved it has version 0 and no fields.
+      responses:
+        '200':
+          description: The details, and the id of the logo when there is one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      operationId: saveLetterhead
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Replaces every field; one that is left out or blank is not printed. The logo
+        is not touched. Another version than the stored one answers 409 STALE_VERSION, unless the fields sent are the stored
+        ones, so a retry is safe. Audited as LETTERHEAD_SAVED, never with the text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LetterheadInput'}
+      responses:
+        '200':
+          description: The stored details.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/letterhead/logo:
+    get:
+      operationId: getClinicLogo
+      tags: [Clinic lists]
+      description: Any member (D112). The clinic's logo.
+      responses:
+        '200':
+          description: The stored JPEG, PNG, or WebP bytes.
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: setClinicLogo
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Sets or replaces the logo: one JPEG, PNG, or WebP picture up to 1 MiB,
+        recognised by its signature. Audited as CLINIC_LOGO_CHANGED.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: The letterhead with the new logoId.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: PHOTO_TOO_LARGE above 1 MiB; a request above the server's upload limit is refused before that.}
+        '415': {description: UNSUPPORTED_PHOTO_TYPE for another signature.}
+    delete:
+      operationId: removeClinicLogo
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Audited as CLINIC_LOGO_REMOVED. Succeeds without an event when there is none.
+      responses:
+        '204': {description: The clinic has no logo now.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/procedures:
+    get:
+      operationId: listProcedure
+      tags: [Clinic lists]
+      description: >-
+        Requires VISITS_WRITE. How the clinic's list of procedures
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
-      operationId: addProcedures
+      operationId: addProcedure
       tags: [Clinic lists]
-      description: Requires VISITS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      description: >-
+        Requires VISITS_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
       requestBody:
         required: true
         content:
@@ -1658,7 +1788,24 @@ paths:
             schema: {$ref: '#/components/schemas/NewClinicListItem'}
       responses:
         '200':
-          description: The list with the name in it.
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeProcedure
+      tags: [Clinic lists]
+      description: >-
+        Requires VISITS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1667,21 +1814,25 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/diseases:
     get:
-      operationId: listDiseases
+      operationId: listDisease
       tags: [Clinic lists]
-      description: Requires MEDICAL_WRITE. The disease names the clinic added to the built-in choices (D99), oldest first.
+      description: >-
+        Requires MEDICAL_WRITE. How the clinic's list of diseases
+        differs from the built-in one (D99, D110).
       responses:
         '200':
-          description: The clinic's own entries.
+          description: The names it added and the names it removed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
-      operationId: addDiseases
+      operationId: addDisease
       tags: [Clinic lists]
-      description: Requires MEDICAL_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      description: >-
+        Requires MEDICAL_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
       requestBody:
         required: true
         content:
@@ -1689,7 +1840,24 @@ paths:
             schema: {$ref: '#/components/schemas/NewClinicListItem'}
       responses:
         '200':
-          description: The list with the name in it.
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeDisease
+      tags: [Clinic lists]
+      description: >-
+        Requires MEDICAL_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1698,21 +1866,25 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/allergies:
     get:
-      operationId: listAllergies
+      operationId: listAllergy
       tags: [Clinic lists]
-      description: Requires MEDICAL_WRITE. The allergy names the clinic added to the built-in choices (D99), oldest first.
+      description: >-
+        Requires MEDICAL_WRITE. How the clinic's list of allergies
+        differs from the built-in one (D99, D110).
       responses:
         '200':
-          description: The clinic's own entries.
+          description: The names it added and the names it removed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
-      operationId: addAllergies
+      operationId: addAllergy
       tags: [Clinic lists]
-      description: Requires MEDICAL_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      description: >-
+        Requires MEDICAL_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
       requestBody:
         required: true
         content:
@@ -1720,7 +1892,24 @@ paths:
             schema: {$ref: '#/components/schemas/NewClinicListItem'}
       responses:
         '200':
-          description: The list with the name in it.
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeAllergy
+      tags: [Clinic lists]
+      description: >-
+        Requires MEDICAL_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1729,12 +1918,14 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/areas:
     get:
-      operationId: listAreas
+      operationId: listArea
       tags: [Clinic lists]
-      description: Requires PATIENTS_WRITE. The neighbourhood and town names the clinic typed for its patients' addresses (D99), oldest first.
+      description: >-
+        Requires PATIENTS_WRITE. How the clinic's list of neighbourhoods and towns of its patients' addresses
+        differs from the built-in one (D99, D110).
       responses:
         '200':
-          description: The clinic's own entries.
+          description: The names it added and the names it removed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1743,7 +1934,9 @@ paths:
     post:
       operationId: addArea
       tags: [Clinic lists]
-      description: Requires PATIENTS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      description: >-
+        Requires PATIENTS_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
       requestBody:
         required: true
         content:
@@ -1751,7 +1944,24 @@ paths:
             schema: {$ref: '#/components/schemas/NewClinicListItem'}
       responses:
         '200':
-          description: The list with the name in it.
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeArea
+      tags: [Clinic lists]
+      description: >-
+        Requires PATIENTS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1760,12 +1970,14 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/occupations:
     get:
-      operationId: listOccupations
+      operationId: listOccupation
       tags: [Clinic lists]
-      description: Requires PATIENTS_WRITE. The occupations the clinic typed for its patients (D99), oldest first.
+      description: >-
+        Requires PATIENTS_WRITE. How the clinic's list of occupations of its patients
+        differs from the built-in one (D99, D110).
       responses:
         '200':
-          description: The clinic's own entries.
+          description: The names it added and the names it removed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -1774,7 +1986,9 @@ paths:
     post:
       operationId: addOccupation
       tags: [Clinic lists]
-      description: Requires PATIENTS_WRITE. Adds one name; a name already listed (ignoring hamza and similar forms) changes nothing. At most 300.
+      description: >-
+        Requires PATIENTS_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
       requestBody:
         required: true
         content:
@@ -1782,7 +1996,284 @@ paths:
             schema: {$ref: '#/components/schemas/NewClinicListItem'}
       responses:
         '200':
-          description: The list with the name in it.
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeOccupation
+      tags: [Clinic lists]
+      description: >-
+        Requires PATIENTS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/visit-reasons:
+    get:
+      operationId: listVisitReason
+      tags: [Clinic lists]
+      description: >-
+        Requires APPOINTMENTS_WRITE. How the clinic's list of reasons an appointment is booked for
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addVisitReason
+      tags: [Clinic lists]
+      description: >-
+        Requires APPOINTMENTS_WRITE and CSRF. Adds one name of at most 80 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeVisitReason
+      tags: [Clinic lists]
+      description: >-
+        Requires APPOINTMENTS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/medicines:
+    get:
+      operationId: listMedicine
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE. How the clinic's list of favourite medicines, offered first when a prescription is written
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addMedicine
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Adds one name of at most 120 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeMedicine
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/doses:
+    get:
+      operationId: listDose
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE. How the clinic's list of ready wordings of a dose
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addDose
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Adds one name of at most 60 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeDose
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/frequencies:
+    get:
+      operationId: listFrequency
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE. How the clinic's list of ready wordings of a frequency
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addFrequency
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Adds one name of at most 60 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeFrequency
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/durations:
+    get:
+      operationId: listDuration
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE. How the clinic's list of ready wordings of a duration
+        differs from the built-in one (D99, D110).
+      responses:
+        '200':
+          description: The names it added and the names it removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: addDuration
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Adds one name of at most 60 characters; a name already listed (ignoring hamza and
+        similar forms) changes nothing, and one that was removed comes back. At most 300.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewClinicListItem'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: removeDuration
+      tags: [Clinic lists]
+      description: >-
+        Requires PRESCRIPTIONS_WRITE and CSRF. Takes one name, added or built-in, out of the choices. What was recorded with it keeps
+        it. Removing it again changes nothing.
+      parameters:
+        - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClinicList'}
@@ -2065,10 +2556,12 @@ paths:
       description: >-
         The first copy of one kind of data for a device that keeps a local database (OFFLINE_SYNC.md, D34, D72), in pages
         ordered by id. Requires the permission that reads the kind (PATIENTS_READ, APPOINTMENTS_READ, MEDICAL_READ,
-        VISITS_READ, FINANCE_READ); without it the answer is 403, so a secretary never receives financial data (D33).
+        VISITS_READ, PRESCRIPTIONS_READ, FINANCE_READ, EXPENSES_READ; for EXPENSE_CATEGORY, CLINIC_LIST, and PRICE_LIST any
+        permission that opens them online; LETTERHEAD is for every member); without it the answer is 403, so a secretary never receives financial data (D33).
         Own clinic only. The cursor is read before the first row of each page: use the one of the first page of the first
         kind, read everything, then pull the changes after it. Appointments are those from 30 days back to 12 months
-        ahead; the changes carry any appointment that moved.
+        ahead; the changes carry any appointment that moved. EXPENSE_CATEGORY, CLINIC_LIST, PRICE_LIST, and LETTERHEAD are
+        one item for the clinic, so a page of one. LETTERHEAD carries the logo's id, not its picture.
       parameters:
         - {in: query, name: kind, required: true, schema: {$ref: '#/components/schemas/SyncKind'}}
         - {in: query, name: after, description: The id of the last item of the page before., schema: {type: string, maxLength: 36}}
@@ -2088,7 +2581,7 @@ paths:
       tags: [Sync]
       description: >-
         What changed in the caller's clinic after a cursor, each item in the state it has now, only for the kinds the
-        caller may read (listed in kinds; when that list changes the device takes a new snapshot). The last 100 numbers
+        caller may read (listed in kinds; when that list or the caller's permissions change the device takes a new snapshot). The last 100 numbers
         before the cursor are read again so a change that committed late is not missed, so an item may arrive more than
         once: applying it twice changes nothing. When more is true, ask again with the returned cursor. Nothing is
         deleted, so there are no deletions to send. A reversed ledger entry is the one another entry points to through
@@ -3902,7 +4395,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, PRICE_LIST_SAVED, LETTERHEAD_SAVED, CLINIC_LOGO_CHANGED, CLINIC_LOGO_REMOVED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -4341,7 +4834,17 @@ components:
         lines: {type: array, items: {$ref: '#/components/schemas/PrescriptionLine'}}
     SyncKind:
       type: string
-      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION, TREATMENT_PLAN]
+      enum: [PATIENT, APPOINTMENT, MEDICAL_HISTORY, VISIT, LEDGER_ENTRY, TOOTH_CHART, DIAGNOSIS_FORM, PRESCRIPTION, TREATMENT_PLAN, EXPENSE, EXPENSE_CATEGORY, CLINIC_LIST, PRICE_LIST, LETTERHEAD]
+    SyncClinicLists:
+      type: object
+      required: [lists]
+      description: The clinic's pick lists the caller may use (each takes the permission of its own route), and no other.
+      properties:
+        lists:
+          type: object
+          description: >-
+            By list: PROCEDURE, DISEASE, ALLERGY, AREA, OCCUPATION, VISIT_REASON, MEDICINE, DOSE, FREQUENCY, DURATION.
+          additionalProperties: {$ref: '#/components/schemas/ClinicList'}
     SyncPatient:
       type: object
       required: [id, name, birthDateEstimated, createdAt, version]
@@ -4440,7 +4943,9 @@ components:
     SyncChanges:
       type: object
       required: [cursor, more, kinds, serverTime]
-      description: A kind the caller may not read is left out, together with its list.
+      description: >-
+        A kind the caller may not read is left out, together with its list. expenseCategories, clinicLists, priceList, and
+        letterhead are one whole item for the clinic and are also absent when they did not change; kinds tells the two apart.
       properties:
         cursor: {type: integer, format: int64}
         more: {type: boolean}
@@ -4455,6 +4960,11 @@ components:
         diagnosisForms: {type: array, items: {$ref: '#/components/schemas/SyncDiagnosisForms'}}
         prescriptions: {type: array, items: {$ref: '#/components/schemas/SyncPrescription'}}
         treatmentPlans: {type: array, items: {$ref: '#/components/schemas/SyncTreatmentPlan'}}
+        expenses: {type: array, items: {$ref: '#/components/schemas/Expense'}}
+        expenseCategories: {$ref: '#/components/schemas/ExpenseCategories'}
+        clinicLists: {$ref: '#/components/schemas/SyncClinicLists'}
+        priceList: {$ref: '#/components/schemas/PriceList'}
+        letterhead: {$ref: '#/components/schemas/Letterhead'}
     Attachment:
       type: object
       required: [id, filename, mediaType, sizeBytes, createdAt]
@@ -4787,15 +5297,16 @@ components:
         note: {type: string, maxLength: 200}
     ClinicList:
       type: object
-      required: [items]
+      required: [items, hidden]
       properties:
-        items: {type: array, items: {type: string}}
+        items: {type: array, items: {type: string}, description: 'The names the clinic added, oldest first.'}
+        hidden: {type: array, items: {type: string}, description: 'The names it removed, built-in ones included. The app leaves them out of the choices.'}
     NewClinicListItem:
       type: object
       additionalProperties: false
       required: [name]
       properties:
-        name: {type: string, minLength: 1, maxLength: 80}
+        name: {type: string, minLength: 1, maxLength: 120}
     OtherConditions:
       type: array
       maxItems: 20
@@ -5040,6 +5551,57 @@ components:
             properties:
               name: {type: string}
               removable: {type: boolean}
+    PriceListItem:
+      type: object
+      required: [name, price]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        price: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: 'More than zero, in the currency of the list.'}
+    PriceList:
+      type: object
+      required: [items, version]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PriceListItem'}
+        version: {type: integer, format: int64, minimum: 0}
+    PriceListInput:
+      type: object
+      required: [currency, items, version]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        items:
+          type: array
+          maxItems: 320
+          items: {$ref: '#/components/schemas/PriceListItem'}
+        version: {type: integer, format: int64, minimum: 0, description: The version last read; 0 before the first save.}
+    LetterheadInput:
+      type: object
+      required: [version]
+      properties:
+        doctorName: {type: string, maxLength: 120}
+        credentials: {type: string, maxLength: 160, description: Specialty and degrees.}
+        licenseNumber: {type: string, maxLength: 40, description: The doctor's licence or syndicate number.}
+        phone: {type: string, maxLength: 60}
+        address: {type: string, maxLength: 160}
+        workingHours: {type: string, maxLength: 120}
+        footer: {type: string, maxLength: 200, description: A line at the bottom of prescriptions.}
+        version: {type: integer, format: int64, minimum: 0, description: The version last read; 0 before the first save.}
+    Letterhead:
+      type: object
+      required: [version]
+      description: A field the clinic did not fill is absent.
+      properties:
+        doctorName: {type: string}
+        credentials: {type: string}
+        licenseNumber: {type: string}
+        phone: {type: string}
+        address: {type: string}
+        workingHours: {type: string}
+        footer: {type: string}
+        logoId: {type: string, format: uuid, description: Absent without a logo; new for every picture.}
+        version: {type: integer, format: int64, minimum: 0}
     PatientBalance:
       type: object
       required: [patientId, name, currency, amount, lastEntry]

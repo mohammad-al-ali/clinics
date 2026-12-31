@@ -6,6 +6,7 @@ import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -233,6 +234,11 @@ public class AppointmentService implements AppointmentLookup {
         LocalDateTime arrival = arrival(request.arrivalAt());
         lockClinic(clinicId);
         Appointment current = load(clinicId, id);
+        // The same request sent again after its answer was lost: it is done, and nothing is recorded twice.
+        if (current.version() == request.version() + 1 && current.status() == ArrivalStatus.BOOKED
+                && current.arrivalAt().equals(arrival.toInstant(ZoneOffset.UTC))) {
+            return visible(actor, current);
+        }
         checkVersion(current, request.version());
         if (current.status() != ArrivalStatus.BOOKED) {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "Only booked arrivals can be rescheduled.");
@@ -254,8 +260,15 @@ public class AppointmentService implements AppointmentLookup {
         String clinicId = actor.clinicId();
         lockClinic(clinicId);
         Appointment current = load(clinicId, id);
-        checkVersion(current, request.version());
         ArrivalStatus target = request.status();
+        String note = target != ArrivalStatus.CANCELLED || request.statusNote() == null || request.statusNote().isBlank()
+                ? null : request.statusNote().strip();
+        // As for a new time: the same change sent again is already done.
+        if (current.version() == request.version() + 1 && current.status() == target
+                && Objects.equals(current.statusNote(), note)) {
+            return visible(actor, current);
+        }
+        checkVersion(current, request.version());
         Set<ArrivalStatus> allowed = switch (current.status()) {
             case BOOKED -> Set.of(ArrivalStatus.ARRIVED, ArrivalStatus.CANCELLED, ArrivalStatus.NO_SHOW);
             case NO_SHOW -> Set.of(ArrivalStatus.ARRIVED, ArrivalStatus.BOOKED);
@@ -269,8 +282,6 @@ public class AppointmentService implements AppointmentLookup {
                 && current.arrivalAt().atZone(zone).toLocalDate().isAfter(LocalDate.now(zone))) {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "This arrival has not come yet.");
         }
-        String note = target != ArrivalStatus.CANCELLED || request.statusNote() == null || request.statusNote().isBlank()
-                ? null : request.statusNote().strip();
         jdbc.sql("UPDATE appointments SET status = :status, status_note = :note, version = version + 1 "
                         + "WHERE clinic_id = :clinic AND id = :id")
                 .param("status", target.name()).param("note", note).param("clinic", clinicId).param("id", id).update();

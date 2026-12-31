@@ -28,7 +28,7 @@ Future<void> pumpApp(WidgetTester tester, {ClinicStore? store, Size size = const
 
 final addButton = find.byTooltip('موعد جديد');
 final tray = find.byKey(const Key('quick-add-tray'));
-const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'زيارة', 'مصروف'];
+const labels = ['موعد جديد', 'مريض جديد', 'دفعة', 'مراجعة', 'مصروف'];
 Finder inTray(String label) => find.descendant(of: tray, matching: find.text(label));
 
 /// Whether the action named [label] is the lit one: the choice a finger lifted now would take.
@@ -142,7 +142,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(vibrations, hasLength(1), reason: 'Staying on the same action adds nothing');
 
-    await finger.moveTo(tester.getCenter(inTray('زيارة')));
+    await finger.moveTo(tester.getCenter(inTray('مراجعة')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(vibrations, hasLength(2));
     await finger.up();
@@ -160,7 +160,7 @@ void main() {
     await finger.up();
     await tester.pumpAndSettle();
     expect(tray, findsOneWidget, reason: 'Nothing is chosen for them; the tray waits for a tap');
-    await tester.tap(inTray('زيارة'));
+    await tester.tap(inTray('مراجعة'));
     await tester.pumpAndSettle();
     expect(tray, findsNothing);
   });
@@ -202,7 +202,7 @@ void main() {
     expect(inTray('موعد جديد'), findsOneWidget);
     expect(inTray('مريض جديد'), findsOneWidget);
     expect(inTray('دفعة'), findsNothing, reason: 'D33: a secretary never starts or sees a payment');
-    expect(inTray('زيارة'), findsNothing);
+    expect(inTray('مراجعة'), findsNothing);
     expect(inTray('مصروف'), findsNothing, reason: 'D107: only whom the doctor grants it');
     await finger.up();
     await tester.pumpAndSettle();
@@ -216,7 +216,7 @@ void main() {
     await tester.tap(find.byTooltip('إضافة سريعة'));
     await tester.pumpAndSettle();
     expect(tray, findsOneWidget);
-    expect(inTray('زيارة'), findsOneWidget);
+    expect(inTray('مراجعة'), findsOneWidget);
     expect(inTray('موعد جديد'), findsNothing);
     expect(find.byType(BookingPage), findsNothing);
 

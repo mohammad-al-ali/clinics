@@ -42,6 +42,8 @@ class MainActivity : FlutterActivity() {
         SecretChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // The in-app update (D94) has its own channel and file, UpdateChannel.kt.
         updates = UpdateChannel(this, flutterEngine.dartExecutor.binaryMessenger) { onScreen }
+        // Handing a prescription, receipt, or statement to WhatsApp (D111), ShareChannel.kt.
+        ShareChannel(this, flutterEngine.dartExecutor.binaryMessenger) { onScreen }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clinics/speech")
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {

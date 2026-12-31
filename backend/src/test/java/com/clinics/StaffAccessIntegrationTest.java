@@ -258,23 +258,62 @@ class StaffAccessIntegrationTest {
                 f -> get("/api/clinic-lists/procedures").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/procedures"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/procedures", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/procedures").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
                 f -> get("/api/clinic-lists/diseases").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/diseases"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/diseases").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> get("/api/clinic-lists/allergies").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/allergies"), f, Map.of("name", "بند"))));
-        // The patient form's lists go with PATIENTS_WRITE, which the secretary's preset has.
+        matrix.put("DELETE /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/allergies").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/areas", new Operation(200, EVERYONE,
                 f -> get("/api/clinic-lists/areas").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/areas", new Operation(200, EVERYONE,
                 f -> write(post("/api/clinic-lists/areas"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/areas", new Operation(200, EVERYONE,
+                f -> delete("/api/clinic-lists/areas").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/occupations", new Operation(200, EVERYONE,
                 f -> get("/api/clinic-lists/occupations").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/occupations", new Operation(200, EVERYONE,
                 f -> write(post("/api/clinic-lists/occupations"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/occupations", new Operation(200, EVERYONE,
+                f -> delete("/api/clinic-lists/occupations").param("name", "بند").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/clinic-lists/visit-reasons", new Operation(200, EVERYONE,
+                f -> get("/api/clinic-lists/visit-reasons").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/visit-reasons", new Operation(200, EVERYONE,
+                f -> write(post("/api/clinic-lists/visit-reasons"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/visit-reasons", new Operation(200, EVERYONE,
+                f -> delete("/api/clinic-lists/visit-reasons").param("name", "بند").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/clinic-lists/medicines", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/medicines").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/medicines", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/medicines"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/medicines", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/medicines").param("name", "بند").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/clinic-lists/doses", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/doses").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/doses", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/doses"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/doses", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/doses").param("name", "بند").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/clinic-lists/frequencies", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/frequencies").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/frequencies", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/frequencies"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/frequencies", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/frequencies").param("name", "بند").session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/clinic-lists/durations", new Operation(200, DOCTOR_ONLY,
+                f -> get("/api/clinic-lists/durations").session(f.caller().session())));
+        matrix.put("POST /api/clinic-lists/durations", new Operation(200, DOCTOR_ONLY,
+                f -> write(post("/api/clinic-lists/durations"), f, Map.of("name", "بند"))));
+        matrix.put("DELETE /api/clinic-lists/durations", new Operation(200, DOCTOR_ONLY,
+                f -> delete("/api/clinic-lists/durations").param("name", "بند").session(f.caller().session()).with(csrf())));
 
         matrix.put("GET /api/appointments", new Operation(200, EVERYONE,
                 f -> get("/api/appointments").param("date", day).session(f.caller().session())));
@@ -393,6 +432,26 @@ class StaffAccessIntegrationTest {
                 f -> write(post("/api/expenses/categories"), f, Map.of("name", "ضيافة"))));
         matrix.put("DELETE /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
                 f -> delete("/api/expenses/categories").param("name", "ضيافة").session(f.caller().session()).with(csrf())));
+        // Prices are financial data (D33, D109).
+        matrix.put("GET /api/price-list", new Operation(200, WITH_FINANCE,
+                f -> get("/api/price-list").session(f.caller().session())));
+        matrix.put("PUT /api/price-list", new Operation(200, WITH_FINANCE,
+                f -> write(put("/api/price-list"), f, Map.of("currency", "USD", "version", 0,
+                        "items", List.of(Map.of("name", "حشوة", "price", "25"))))));
+        // The letterhead is printed for patients: everyone reads it, and only the clinic's doctor changes it (D112).
+        matrix.put("GET /api/letterhead", new Operation(200, EVERYONE,
+                f -> get("/api/letterhead").session(f.caller().session())));
+        matrix.put("PUT /api/letterhead", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/letterhead"), f, Map.of("doctorName", "د. تجربة", "version", 0))));
+        matrix.put("POST /api/letterhead/logo", new Operation(200, DOCTOR_ONLY, f -> multipart("/api/letterhead/logo")
+                .file(photo()).session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/letterhead/logo", new Operation(200, EVERYONE, f -> {
+            jdbc.update("INSERT IGNORE INTO clinic_logos (clinic_id, logo_id, media_type, size_bytes, content, updated_at) "
+                    + "SELECT clinic_id, UUID(), 'image/jpeg', 3, x'FFD8FF', UTC_TIMESTAMP(6) FROM patients WHERE id = ?", f.patient());
+            return get("/api/letterhead/logo").session(f.caller().session());
+        }));
+        matrix.put("DELETE /api/letterhead/logo", new Operation(204, DOCTOR_ONLY,
+                f -> delete("/api/letterhead/logo").session(f.caller().session()).with(csrf())));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));
@@ -540,9 +599,9 @@ class StaffAccessIntegrationTest {
 
         // The assistant: finance functions are not offered to the model, and asking for them is refused.
         JsonNode help = body(expect(200, get("/api/assistant/capabilities").session(secretary.session()))).path("help");
-        assertThat(titles(help)).contains("حجز موعد", "أسئلة عن العيادة").doesNotContain("تسجيل دفعة", "تسجيل زيارة");
+        assertThat(titles(help)).contains("حجز موعد", "أسئلة عن العيادة").doesNotContain("تسجيل دفعة", "تسجيل مراجعة");
         assertThat(titles(body(expect(200, get("/api/assistant/capabilities").session(doctor.session()))).path("help")))
-                .contains("تسجيل دفعة", "تسجيل زيارة");
+                .contains("تسجيل دفعة", "تسجيل مراجعة");
 
         modelCalls("record_payment", "{\"heard\": \"ليلى حسن دفعت خمسين ألف ليرة\", \"patient_name\": \"ليلى حسن\", "
                 + "\"amount\": \"50000\", \"currency\": \"SYP\"}");

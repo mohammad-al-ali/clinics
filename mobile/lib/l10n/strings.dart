@@ -150,7 +150,7 @@ abstract class Strings {
   /// No description provided for @visit.
   ///
   /// In ar, this message translates to:
-  /// **'زيارة'**
+  /// **'مراجعة'**
   String get visit;
 
   /// No description provided for @quickAddMenu.
@@ -834,7 +834,7 @@ abstract class Strings {
   /// No description provided for @visitReason.
   ///
   /// In ar, this message translates to:
-  /// **'سبب الزيارة (اختياري)'**
+  /// **'سبب المراجعة (اختياري)'**
   String get visitReason;
 
   /// No description provided for @visitReasonPlaceholder.
@@ -846,7 +846,7 @@ abstract class Strings {
   /// No description provided for @visitReasons.
   ///
   /// In ar, this message translates to:
-  /// **'أسباب الزيارة'**
+  /// **'أسباب المراجعة'**
   String get visitReasons;
 
   /// No description provided for @newReasonHint.
@@ -1272,7 +1272,7 @@ abstract class Strings {
   /// No description provided for @recordVisitAction.
   ///
   /// In ar, this message translates to:
-  /// **'تسجيل زيارة'**
+  /// **'تسجيل مراجعة'**
   String get recordVisitAction;
 
   /// No description provided for @balanceDue.
@@ -1302,7 +1302,7 @@ abstract class Strings {
   /// No description provided for @tabVisits.
   ///
   /// In ar, this message translates to:
-  /// **'الزيارات'**
+  /// **'المراجعات'**
   String get tabVisits;
 
   /// No description provided for @tabMoney.
@@ -1734,7 +1734,7 @@ abstract class Strings {
   /// No description provided for @lastReview.
   ///
   /// In ar, this message translates to:
-  /// **'آخر مراجعة: {date}'**
+  /// **'آخر تأكيد: {date}'**
   String lastReview(String date);
 
   /// No description provided for @noneKnownSub.
@@ -1758,7 +1758,7 @@ abstract class Strings {
   /// No description provided for @medicalReviewSaved.
   ///
   /// In ar, this message translates to:
-  /// **'سُجّلت مراجعة التاريخ الطبي اليوم'**
+  /// **'سُجّل تأكيد التاريخ الطبي اليوم'**
   String get medicalReviewSaved;
 
   /// No description provided for @saveFailedRetry.
@@ -1860,19 +1860,19 @@ abstract class Strings {
   /// No description provided for @visitFee.
   ///
   /// In ar, this message translates to:
-  /// **'أجر الزيارة (اختياري)'**
+  /// **'أجر المراجعة (اختياري)'**
   String get visitFee;
 
   /// No description provided for @saveVisit.
   ///
   /// In ar, this message translates to:
-  /// **'حفظ الزيارة'**
+  /// **'حفظ المراجعة'**
   String get saveVisit;
 
   /// No description provided for @visitSaved.
   ///
   /// In ar, this message translates to:
-  /// **'تم حفظ الزيارة'**
+  /// **'تم حفظ المراجعة'**
   String get visitSaved;
 
   /// No description provided for @visitNeedsItem.
@@ -1890,13 +1890,13 @@ abstract class Strings {
   /// No description provided for @confirmVisitTitle.
   ///
   /// In ar, this message translates to:
-  /// **'حفظ الزيارة؟'**
+  /// **'حفظ المراجعة؟'**
   String get confirmVisitTitle;
 
   /// No description provided for @confirmVisitBody.
   ///
   /// In ar, this message translates to:
-  /// **'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف زيارة جديدة تصحّحه.'**
+  /// **'لا تُعدَّل المراجعة بعد حفظها. أي خطأ يُصحَّح بمراجعة جديدة.'**
   String get confirmVisitBody;
 
   /// No description provided for @confirmVisitFee.
@@ -1908,43 +1908,43 @@ abstract class Strings {
   /// No description provided for @reviewAction.
   ///
   /// In ar, this message translates to:
-  /// **'مراجعة'**
+  /// **'تعديل'**
   String get reviewAction;
 
   /// No description provided for @visitMaybeSaved.
   ///
   /// In ar, this message translates to:
-  /// **'قد تكون الزيارة حُفظت. افتح قائمة زيارات المريض وتحقق قبل أن تسجّلها مرة أخرى.'**
+  /// **'قد تكون المراجعة حُفظت. افتح قائمة مراجعات المريض وتحقق قبل أن تسجّلها مرة أخرى.'**
   String get visitMaybeSaved;
 
   /// No description provided for @visitSaveFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر حفظ الزيارة. حاول مجددًا.'**
+  /// **'تعذّر حفظ المراجعة. حاول مجددًا.'**
   String get visitSaveFailed;
 
   /// No description provided for @visitsLoadFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر تحميل الزيارات.'**
+  /// **'تعذّر تحميل المراجعات.'**
   String get visitsLoadFailed;
 
   /// No description provided for @noVisitsYet.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد زيارات مسجّلة بعد.'**
+  /// **'لا توجد مراجعات مسجّلة بعد.'**
   String get noVisitsYet;
 
   /// No description provided for @noVisitsHint.
   ///
   /// In ar, this message translates to:
-  /// **'سجّل أول زيارة بعد المعاينة.'**
+  /// **'سجّل أول مراجعة بعد المعاينة.'**
   String get noVisitsHint;
 
   /// No description provided for @showAllVisits.
   ///
   /// In ar, this message translates to:
-  /// **'عرض كل الزيارات'**
+  /// **'عرض كل المراجعات'**
   String get showAllVisits;
 
   /// No description provided for @addFile.
@@ -2142,7 +2142,7 @@ abstract class Strings {
   /// No description provided for @reviewAndSave.
   ///
   /// In ar, this message translates to:
-  /// **'مراجعة وحفظ'**
+  /// **'متابعة وحفظ'**
   String get reviewAndSave;
 
   /// No description provided for @amountInvalid.
@@ -2298,7 +2298,7 @@ abstract class Strings {
   /// No description provided for @visitPaymentFailed.
   ///
   /// In ar, this message translates to:
-  /// **'حُفظت الزيارة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.'**
+  /// **'حُفظت المراجعة، لكن تعذّر تسجيل الدفعة. سجّلها من ملف المريض.'**
   String get visitPaymentFailed;
 
   /// No description provided for @refundAction.
@@ -2388,7 +2388,7 @@ abstract class Strings {
   /// No description provided for @tagVisitFee.
   ///
   /// In ar, this message translates to:
-  /// **'أجر زيارة'**
+  /// **'أجر مراجعة'**
   String get tagVisitFee;
 
   /// No description provided for @noEntriesYet.
@@ -2466,7 +2466,7 @@ abstract class Strings {
   /// No description provided for @statVisits.
   ///
   /// In ar, this message translates to:
-  /// **'الزيارات'**
+  /// **'المراجعات'**
   String get statVisits;
 
   /// No description provided for @statNewPatients.
@@ -2508,7 +2508,7 @@ abstract class Strings {
   /// No description provided for @statsRowHint.
   ///
   /// In ar, this message translates to:
-  /// **'المواعيد والزيارات والمرضى والمقبوض'**
+  /// **'المواعيد والمراجعات والمرضى والمقبوض'**
   String get statsRowHint;
 
   /// No description provided for @assistantHelpTitle.
@@ -3078,7 +3078,7 @@ abstract class Strings {
   /// No description provided for @toothReadOnly.
   ///
   /// In ar, this message translates to:
-  /// **'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'**
+  /// **'للعرض فقط: لا تملك صلاحية تسجيل المراجعات.'**
   String get toothReadOnly;
 
   /// No description provided for @recordTreatment.
@@ -3264,7 +3264,7 @@ abstract class Strings {
   /// No description provided for @diagReadOnly.
   ///
   /// In ar, this message translates to:
-  /// **'للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'**
+  /// **'للعرض فقط: لا تملك صلاحية تسجيل المراجعات.'**
   String get diagReadOnly;
 
   /// No description provided for @diagCompletedNotice.
@@ -3678,7 +3678,7 @@ abstract class Strings {
   /// No description provided for @rxLinkedVisit.
   ///
   /// In ar, this message translates to:
-  /// **'مرتبطة بزيارة'**
+  /// **'مرتبطة بمراجعة'**
   String get rxLinkedVisit;
 
   /// No description provided for @rxWarnedOnIssue.
@@ -3834,49 +3834,49 @@ abstract class Strings {
   /// No description provided for @rxLinkVisit.
   ///
   /// In ar, this message translates to:
-  /// **'ربط بزيارة (اختياري)'**
+  /// **'ربط بمراجعة (اختياري)'**
   String get rxLinkVisit;
 
   /// No description provided for @rxLinkedTo.
   ///
   /// In ar, this message translates to:
-  /// **'مرتبطة بزيارة {when}'**
+  /// **'مرتبطة بمراجعة {when}'**
   String rxLinkedTo(String when);
 
   /// No description provided for @rxLinkClear.
   ///
   /// In ar, this message translates to:
-  /// **'إزالة الربط بالزيارة'**
+  /// **'إزالة الربط بالمراجعة'**
   String get rxLinkClear;
 
   /// No description provided for @rxChooseVisit.
   ///
   /// In ar, this message translates to:
-  /// **'اختر الزيارة'**
+  /// **'اختر المراجعة'**
   String get rxChooseVisit;
 
   /// No description provided for @rxNoLink.
   ///
   /// In ar, this message translates to:
-  /// **'بدون ربط بزيارة'**
+  /// **'بدون ربط بمراجعة'**
   String get rxNoLink;
 
   /// No description provided for @rxNoVisits.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد زيارات مسجّلة لهذا المريض.'**
+  /// **'لا توجد مراجعات مسجّلة لهذا المريض.'**
   String get rxNoVisits;
 
   /// No description provided for @rxVisitsFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر تحميل الزيارات.'**
+  /// **'تعذّر تحميل المراجعات.'**
   String get rxVisitsFailed;
 
   /// No description provided for @rxReview.
   ///
   /// In ar, this message translates to:
-  /// **'مراجعة وإصدار'**
+  /// **'معاينة وإصدار'**
   String get rxReview;
 
   /// No description provided for @rxChecking.
@@ -3900,7 +3900,7 @@ abstract class Strings {
   /// No description provided for @rxReviewTitle.
   ///
   /// In ar, this message translates to:
-  /// **'مراجعة الوصفة'**
+  /// **'معاينة الوصفة'**
   String get rxReviewTitle;
 
   /// No description provided for @rxReviewPatient.
@@ -5334,7 +5334,7 @@ abstract class Strings {
   /// No description provided for @apptVisitDone.
   ///
   /// In ar, this message translates to:
-  /// **'تمت الزيارة'**
+  /// **'تمت المراجعة'**
   String get apptVisitDone;
 
   /// No description provided for @apptActionsTooltip.
@@ -5580,7 +5580,7 @@ abstract class Strings {
   /// No description provided for @bookingFieldReason.
   ///
   /// In ar, this message translates to:
-  /// **'سبب الزيارة'**
+  /// **'سبب المراجعة'**
   String get bookingFieldReason;
 
   /// No description provided for @bookingFieldNote.
@@ -6125,7 +6125,7 @@ abstract class Strings {
   /// No description provided for @staffGroupMedical.
   ///
   /// In ar, this message translates to:
-  /// **'السجل الطبي والزيارات'**
+  /// **'السجل الطبي والمراجعات'**
   String get staffGroupMedical;
 
   /// No description provided for @staffGroupMedicalHint.
@@ -6149,7 +6149,7 @@ abstract class Strings {
   /// No description provided for @staffPermVisitsRead.
   ///
   /// In ar, this message translates to:
-  /// **'قراءة الزيارات'**
+  /// **'قراءة المراجعات'**
   String get staffPermVisitsRead;
 
   /// No description provided for @staffGroupFilesHint.
@@ -6425,7 +6425,7 @@ abstract class Strings {
   /// No description provided for @planMoreVisitHint.
   ///
   /// In ar, this message translates to:
-  /// **'يحتاج العلاج جلسة أخرى؛ الكلفة لا تتغير'**
+  /// **'يحتاج العلاج مراجعة أخرى؛ الكلفة لا تتغير'**
   String get planMoreVisitHint;
 
   /// No description provided for @planFewerVisit.
@@ -6437,7 +6437,7 @@ abstract class Strings {
   /// No description provided for @planFewerVisitHint.
   ///
   /// In ar, this message translates to:
-  /// **'العلاج يحتاج جلسات أقل'**
+  /// **'العلاج يحتاج مراجعات أقل'**
   String get planFewerVisitHint;
 
   /// No description provided for @planEdit.
@@ -7261,6 +7261,870 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'تسجيل المصاريف وتصنيفاتها'**
   String get staffPermExpensesWrite;
+
+  /// No description provided for @manageProcedures.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة الإجراءات'**
+  String get manageProcedures;
+
+  /// No description provided for @manageProceduresHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف واحذف ما يظهر عند تسجيل المراجعة'**
+  String get manageProceduresHint;
+
+  /// No description provided for @manageMedicines.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة الأدوية'**
+  String get manageMedicines;
+
+  /// No description provided for @manageMedicinesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدويتك المفضلة، جاهزة عند كتابة الوصفة'**
+  String get manageMedicinesHint;
+
+  /// No description provided for @manageOthers.
+  ///
+  /// In ar, this message translates to:
+  /// **'قوائم أخرى'**
+  String get manageOthers;
+
+  /// No description provided for @manageOthersHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات الوصفة والأمراض وأسباب الموعد وغيرها'**
+  String get manageOthersHint;
+
+  /// No description provided for @manageDoses.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات الجرعة'**
+  String get manageDoses;
+
+  /// No description provided for @manageFrequencies.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات التكرار'**
+  String get manageFrequencies;
+
+  /// No description provided for @manageDurations.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارات المدة'**
+  String get manageDurations;
+
+  /// No description provided for @manageDiseases.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأمراض'**
+  String get manageDiseases;
+
+  /// No description provided for @manageAllergies.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنواع الحساسية'**
+  String get manageAllergies;
+
+  /// No description provided for @manageReasons.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسباب الموعد'**
+  String get manageReasons;
+
+  /// No description provided for @manageAreas.
+  ///
+  /// In ar, this message translates to:
+  /// **'المناطق والأحياء'**
+  String get manageAreas;
+
+  /// No description provided for @manageOccupations.
+  ///
+  /// In ar, this message translates to:
+  /// **'المهن'**
+  String get manageOccupations;
+
+  /// No description provided for @manageRxHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُكتب بلمسة في الوصفة'**
+  String get manageRxHint;
+
+  /// No description provided for @manageMedicalHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر في التاريخ الطبي للمريض'**
+  String get manageMedicalHint;
+
+  /// No description provided for @manageReasonsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر عند حجز الموعد'**
+  String get manageReasonsHint;
+
+  /// No description provided for @managePatientHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر في بيانات المريض'**
+  String get managePatientHint;
+
+  /// No description provided for @manageCategoriesHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر عند تسجيل مصروف'**
+  String get manageCategoriesHint;
+
+  /// No description provided for @manageSearchOrAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث أو أضف'**
+  String get manageSearchOrAdd;
+
+  /// No description provided for @manageNoMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'«{name}» غير موجود في القائمة. اضغط «إضافة» لحفظه.'**
+  String manageNoMatch(String name);
+
+  /// No description provided for @manageEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'القائمة فارغة. اكتب اسمًا واضغط «إضافة».'**
+  String get manageEmpty;
+
+  /// No description provided for @manageAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف «{name}»'**
+  String manageAdded(String name);
+
+  /// No description provided for @manageAlready.
+  ///
+  /// In ar, this message translates to:
+  /// **'«{name}» موجود في القائمة.'**
+  String manageAlready(String name);
+
+  /// No description provided for @manageRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحذوفة'**
+  String get manageRemoved;
+
+  /// No description provided for @manageRestore.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرجاع'**
+  String get manageRestore;
+
+  /// No description provided for @manageFixedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'«ثابت» يعني حالة تُطلق تنبيهًا لسلامة المريض، فلا تُحذف من القائمة.'**
+  String get manageFixedNote;
+
+  /// No description provided for @manageAreasNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'هنا ما أضافته عيادتك. المناطق الجاهزة تظهر في بيانات المريض حسب المحافظة.'**
+  String get manageAreasNote;
+
+  /// No description provided for @manageExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحذف من الاختيارات فقط. ما سُجّل للمرضى من قبل يبقى كما هو.'**
+  String get manageExplain;
+
+  /// No description provided for @manageFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل القائمة.'**
+  String get manageFailed;
+
+  /// No description provided for @manageSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ التغيير. حاول مجددًا.'**
+  String get manageSaveFailed;
+
+  /// No description provided for @pricesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قائمة الأسعار'**
+  String get pricesTitle;
+
+  /// No description provided for @pricesRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر كل إجراء، يملأ أجر المراجعة وحده'**
+  String get pricesRowHint;
+
+  /// No description provided for @pricesExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تملأ هذه الأسعار أجر المراجعة وكلفة العلاج الجديد، ويمكنك تعديلهما كل مرة. ما سُجّل من قبل لا يتغير.'**
+  String get pricesExplain;
+
+  /// No description provided for @pricesCurrency.
+  ///
+  /// In ar, this message translates to:
+  /// **'عملة القائمة'**
+  String get pricesCurrency;
+
+  /// No description provided for @pricesCurrencyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير عملة القائمة؟'**
+  String get pricesCurrencyTitle;
+
+  /// No description provided for @pricesCurrencyBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا نحوّل بين العملات، فستُمسح الأسعار من هذه الشاشة لتكتبها بالعملة الجديدة.'**
+  String get pricesCurrencyBody;
+
+  /// No description provided for @pricesCurrencyClear.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير ومسح الأسعار'**
+  String get pricesCurrencyClear;
+
+  /// No description provided for @pricesNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا سعر'**
+  String get pricesNone;
+
+  /// No description provided for @pricesNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجراء جديد'**
+  String get pricesNew;
+
+  /// No description provided for @pricesAddFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّرت إضافة الإجراء. حاول مجددًا.'**
+  String get pricesAddFailed;
+
+  /// No description provided for @pricesOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر {name}'**
+  String pricesOf(String name);
+
+  /// No description provided for @pricesInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر {name}: اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String pricesInvalid(String name);
+
+  /// No description provided for @pricesInvalidShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'**
+  String get pricesInvalidShort;
+
+  /// No description provided for @pricesSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الأسعار'**
+  String get pricesSave;
+
+  /// No description provided for @pricesSaveOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ السعر'**
+  String get pricesSaveOne;
+
+  /// No description provided for @pricesSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت قائمة الأسعار.'**
+  String get pricesSaved;
+
+  /// No description provided for @pricesSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الأسعار. حاول مجددًا.'**
+  String get pricesSaveFailed;
+
+  /// No description provided for @pricesLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل قائمة الأسعار.'**
+  String get pricesLoadFailed;
+
+  /// No description provided for @pricesNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُحفظ الأسعار التي كتبتها.'**
+  String get pricesNotSaved;
+
+  /// No description provided for @visitMoney.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأجر والدفع'**
+  String get visitMoney;
+
+  /// No description provided for @visitFeeFromPrices.
+  ///
+  /// In ar, this message translates to:
+  /// **'من قائمة الأسعار، ويمكنك تعديله.'**
+  String get visitFeeFromPrices;
+
+  /// No description provided for @visitFeeUsePrices.
+  ///
+  /// In ar, this message translates to:
+  /// **'مجموع القائمة: {amount}'**
+  String visitFeeUsePrices(String amount);
+
+  /// No description provided for @visitFeeUnpriced.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يشمل ما لا سعر له: {names}'**
+  String visitFeeUnpriced(String names);
+
+  /// No description provided for @visitFeeSetUpPrices.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضع أسعارك ليُملأ الأجر وحده'**
+  String get visitFeeSetUpPrices;
+
+  /// No description provided for @visitFeeSession.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأجر هو حصة هذه المراجعة من كلفة العلاج.'**
+  String get visitFeeSession;
+
+  /// No description provided for @visitFeeSessionExtra.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجراء الآخر لا يُضاف إلى الأجر. إن كان خارج هذا العلاج فسجّله في مراجعة منفصلة.'**
+  String get visitFeeSessionExtra;
+
+  /// No description provided for @visitAddPrice.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف سعرًا'**
+  String get visitAddPrice;
+
+  /// No description provided for @visitPriceTimes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} × {price} = {total}'**
+  String visitPriceTimes(int count, String price, String total);
+
+  /// No description provided for @visitMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'زيادة {name}'**
+  String visitMore(String name);
+
+  /// No description provided for @visitLess.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنقاص {name}'**
+  String visitLess(String name);
+
+  /// No description provided for @visitChooseTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الأسنان'**
+  String get visitChooseTeeth;
+
+  /// No description provided for @visitTeeth.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسنان {codes}'**
+  String visitTeeth(String codes);
+
+  /// No description provided for @visitTeethLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'{teeth} · بقي {left}'**
+  String visitTeethLeft(String teeth, int left);
+
+  /// No description provided for @visitTooMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'المراجعة تتسع لخمسين إجراءً على الأكثر.'**
+  String get visitTooMany;
+
+  /// No description provided for @planCostFromPrices.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلفة من قائمة الأسعار، ويمكنك تعديلها.'**
+  String get planCostFromPrices;
+
+  /// No description provided for @docPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'المريض'**
+  String get docPatient;
+
+  /// No description provided for @docDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ'**
+  String get docDate;
+
+  /// No description provided for @docDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب'**
+  String get docDoctor;
+
+  /// No description provided for @docPrescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصفة طبية رقم {number}'**
+  String docPrescription(String number);
+
+  /// No description provided for @docReceipt.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيصال دفع'**
+  String get docReceipt;
+
+  /// No description provided for @docStatement.
+  ///
+  /// In ar, this message translates to:
+  /// **'كشف حساب'**
+  String get docStatement;
+
+  /// No description provided for @docPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ المدفوع'**
+  String get docPaid;
+
+  /// No description provided for @docMethod.
+  ///
+  /// In ar, this message translates to:
+  /// **'طريقة الدفع'**
+  String get docMethod;
+
+  /// No description provided for @docRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتبقي'**
+  String get docRemaining;
+
+  /// No description provided for @docNothingLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء'**
+  String get docNothingLeft;
+
+  /// No description provided for @docCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد لك لدى العيادة'**
+  String get docCredit;
+
+  /// No description provided for @docAccountIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب بعملة {currency}'**
+  String docAccountIn(String currency);
+
+  /// No description provided for @docEarlierDue.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍّ من قبل'**
+  String get docEarlierDue;
+
+  /// No description provided for @docEarlierCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد لك من قبل'**
+  String get docEarlierCredit;
+
+  /// No description provided for @docSignature.
+  ///
+  /// In ar, this message translates to:
+  /// **'التوقيع والختم: ..............................'**
+  String get docSignature;
+
+  /// No description provided for @sendPrescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال الوصفة'**
+  String get sendPrescription;
+
+  /// No description provided for @sendReceipt.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال الإيصال'**
+  String get sendReceipt;
+
+  /// No description provided for @sendStatement.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال كشف الحساب'**
+  String get sendStatement;
+
+  /// No description provided for @sendAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get sendAction;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى {name} · {phone}'**
+  String sendTo(String name, String phone);
+
+  /// No description provided for @sendNoNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا رقم مكتمل في ملف {name}. اختر المحادثة بنفسك.'**
+  String sendNoNumber(String name);
+
+  /// No description provided for @sendAsMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسالة نصية'**
+  String get sendAsMessage;
+
+  /// No description provided for @sendAsPdf.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف PDF'**
+  String get sendAsPdf;
+
+  /// No description provided for @sendWhatsApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال عبر واتساب'**
+  String get sendWhatsApp;
+
+  /// No description provided for @sendCopy.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ النص'**
+  String get sendCopy;
+
+  /// No description provided for @sendCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخ النص'**
+  String get sendCopied;
+
+  /// No description provided for @sendOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح أو طباعة'**
+  String get sendOpen;
+
+  /// No description provided for @sendPasteIt.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخت الرسالة. الصقها في المحادثة ثم أرسلها.'**
+  String get sendPasteIt;
+
+  /// No description provided for @sendAttachIt.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُزّل الملف. أرفقه في المحادثة ثم أرسله.'**
+  String get sendAttachIt;
+
+  /// No description provided for @sendFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح واتساب على هذا الجهاز.'**
+  String get sendFailed;
+
+  /// No description provided for @sendOpenFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح الملف على هذا الجهاز.'**
+  String get sendOpenFailed;
+
+  /// No description provided for @sendPdfFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تجهيز الملف. أرسلها رسالةً نصية.'**
+  String get sendPdfFailed;
+
+  /// No description provided for @nextVisitTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموعد القادم'**
+  String get nextVisitTitle;
+
+  /// No description provided for @nextVisitWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد أسبوع'**
+  String get nextVisitWeek;
+
+  /// No description provided for @nextVisitMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد شهر'**
+  String get nextVisitMonth;
+
+  /// No description provided for @nextVisitChoose.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر اليوم'**
+  String get nextVisitChoose;
+
+  /// No description provided for @nextVisitNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا موعد الآن'**
+  String get nextVisitNone;
+
+  /// No description provided for @nextVisitDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم'**
+  String get nextVisitDone;
+
+  /// No description provided for @nextVisitAnother.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة موعد آخر'**
+  String get nextVisitAnother;
+
+  /// No description provided for @nextVisitAlready.
+  ///
+  /// In ar, this message translates to:
+  /// **'محجوز: {when}'**
+  String nextVisitAlready(String when);
+
+  /// No description provided for @nextVisitBooked.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُجز الموعد: {when}'**
+  String nextVisitBooked(String when);
+
+  /// No description provided for @nextVisitDayCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{لا مواعيد في هذا اليوم بعد} =1{موعد واحد في هذا اليوم} =2{موعدان في هذا اليوم} few{{count} مواعيد في هذا اليوم} other{{count} موعدًا في هذا اليوم}}'**
+  String nextVisitDayCount(int count);
+
+  /// No description provided for @afterVisitPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفع {amount}'**
+  String afterVisitPaid(String amount);
+
+  /// No description provided for @afterVisitSession.
+  ///
+  /// In ar, this message translates to:
+  /// **'{treatment}: المراجعة {number} من {total}'**
+  String afterVisitSession(String treatment, int number, int total);
+
+  /// No description provided for @entryActions.
+  ///
+  /// In ar, this message translates to:
+  /// **'خيارات القيد'**
+  String get entryActions;
+
+  /// No description provided for @afterVisitPrescribe.
+  ///
+  /// In ar, this message translates to:
+  /// **'كتابة وصفة'**
+  String get afterVisitPrescribe;
+
+  /// No description provided for @docPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف'**
+  String get docPhone;
+
+  /// No description provided for @docLicense.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الترخيص'**
+  String get docLicense;
+
+  /// No description provided for @headTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'معلومات الوصفة'**
+  String get headTitle;
+
+  /// No description provided for @headRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشعار وبيانات الطبيب والعيادة على ما ترسله'**
+  String get headRowHint;
+
+  /// No description provided for @headExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر هذه المعلومات على الوصفة والإيصال وكشف الحساب. الحقل الفارغ لا يظهر.'**
+  String get headExplain;
+
+  /// No description provided for @headLogo.
+  ///
+  /// In ar, this message translates to:
+  /// **'شعار العيادة'**
+  String get headLogo;
+
+  /// No description provided for @headLogoHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة واضحة، ويفضَّل أن تكون خلفيتها بيضاء أو شفافة.'**
+  String get headLogoHint;
+
+  /// No description provided for @headLogoAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة الشعار'**
+  String get headLogoAdd;
+
+  /// No description provided for @headLogoChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الشعار'**
+  String get headLogoChange;
+
+  /// No description provided for @headLogoRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الشعار'**
+  String get headLogoRemove;
+
+  /// No description provided for @headLogoSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظ الشعار'**
+  String get headLogoSaved;
+
+  /// No description provided for @headLogoRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُذف الشعار'**
+  String get headLogoRemoved;
+
+  /// No description provided for @headLogoFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الشعار. حاول مرة أخرى.'**
+  String get headLogoFailed;
+
+  /// No description provided for @headDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب'**
+  String get headDoctor;
+
+  /// No description provided for @headDoctorName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الطبيب'**
+  String get headDoctorName;
+
+  /// No description provided for @headDoctorNameHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'د. …'**
+  String get headDoctorNameHint;
+
+  /// No description provided for @headCredentials.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاختصاص والشهادات'**
+  String get headCredentials;
+
+  /// No description provided for @headLicense.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الترخيص أو النقابة'**
+  String get headLicense;
+
+  /// No description provided for @headClinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'العيادة'**
+  String get headClinic;
+
+  /// No description provided for @headPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف العيادة'**
+  String get headPhone;
+
+  /// No description provided for @headAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنوان'**
+  String get headAddress;
+
+  /// No description provided for @headHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوقات الدوام'**
+  String get headHours;
+
+  /// No description provided for @headFooter.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارة أسفل الوصفة'**
+  String get headFooter;
+
+  /// No description provided for @headFooterHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل: يُرجى إحضار الوصفة في المراجعة القادمة'**
+  String get headFooterHint;
+
+  /// No description provided for @headPreview.
+  ///
+  /// In ar, this message translates to:
+  /// **'هكذا تظهر الوصفة'**
+  String get headPreview;
+
+  /// No description provided for @headPreviewPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المريض'**
+  String get headPreviewPatient;
+
+  /// No description provided for @headPreviewMedicine.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الدواء'**
+  String get headPreviewMedicine;
+
+  /// No description provided for @headSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ المعلومات'**
+  String get headSave;
+
+  /// No description provided for @headSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت معلومات الوصفة'**
+  String get headSaved;
+
+  /// No description provided for @headSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ المعلومات. حاول مرة أخرى.'**
+  String get headSaveFailed;
+
+  /// No description provided for @headLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل معلومات الوصفة.'**
+  String get headLoadFailed;
+
+  /// No description provided for @headNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُحفظ المعلومات التي كتبتها.'**
+  String get headNotSaved;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

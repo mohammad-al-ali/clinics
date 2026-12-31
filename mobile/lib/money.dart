@@ -54,3 +54,7 @@ String balanceText(String amount, Currency currency) {
   final shown = formatMoney(fromCents(cents.abs()), currency);
   return cents > 0 ? appStrings.balanceOwes(shown) : appStrings.balanceCredit(shown);
 }
+
+/// «100.00» as «100», so a field shows what was typed; nothing for no amount.
+String plainAmount(String? amount) =>
+    amount == null ? '' : amount.endsWith('.00') ? amount.substring(0, amount.length - 3) : amount;

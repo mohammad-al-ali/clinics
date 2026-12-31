@@ -101,8 +101,8 @@ tooth findings added from the chart's own tooth picker, a save as draft, a compl
 The diagnosis forms screens were approved on 2026-12-20 (D90); they are a prototype on demo data and not yet connected to the server.
 
 **Chosen (owner, D90).** A visit offers the patient's pending plan items to pick: a tap links the visit to the item and marks it in
-progress or done, and suggests the charge from the estimate; nothing changes or is charged without that tap. No clinic price list for now:
-the doctor types each estimate.
+progress or done, and suggests the charge from the estimate; nothing changes or is charged without that tap. The clinic price list came later (D109):
+the estimate starts from the price of the procedure and the doctor may change it.
 
 **Model.** One plan per patient, made of ordered items (no separate plan row). An item has: a tooth (FDI) or none for a general scope, an
 optional procedure code (the `VisitProcedure` codes), a required description in Arabic, a status (`PROPOSED`, `ACCEPTED`, `IN_PROGRESS`,

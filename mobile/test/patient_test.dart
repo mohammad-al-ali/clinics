@@ -79,7 +79,7 @@ void main() {
         await tester.tap(find.text('نور سالم'));
         await tester.pumpAndSettle();
         expect(find.text('ملف المريض'), findsOneWidget);
-        for (final tab in const ['نظرة عامة', 'الزيارات', 'المال', 'الملفات']) {
+        for (final tab in const ['نظرة عامة', 'المراجعات', 'المال', 'الملفات']) {
           await tester.ensureVisible(find.text(tab));
           await tester.pumpAndSettle();
           await tester.tap(find.text(tab));
@@ -130,9 +130,9 @@ void main() {
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('الرصيد المستحق'), findsNothing);
     expect(find.text('المال'), findsNothing);
-    expect(find.text('الزيارات'), findsNothing);
+    expect(find.text('المراجعات'), findsNothing);
     expect(find.text('الملفات'), findsOneWidget);
-    expect(find.text('تسجيل زيارة'), findsNothing, reason: 'No VISITS_WRITE');
+    expect(find.text('تسجيل مراجعة'), findsNothing, reason: 'No VISITS_WRITE');
   });
 
   testWidgets('the full patient form requires only the name, starts male, and saves the rest', (tester) async {
@@ -161,7 +161,7 @@ void main() {
     expect(saved.sex, Sex.female);
     expect(saved.birthDateEstimated, isTrue);
     expect(saved.address, 'الحسكة، المزة');
-    expect(store.clinicList(ListKind.area), ['المزة'], reason: 'A typed area is offered next time');
+    expect(store.clinicList(ListKind.area).added, ['المزة'], reason: 'A typed area is offered next time');
     expect(find.text('ملف المريض'), findsOneWidget);
     expect(find.text('34 سنة تقريبًا · أنثى'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('الحسكة، المزة'), 200, scrollable: find.byType(Scrollable).first);

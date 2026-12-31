@@ -713,7 +713,7 @@ void main() {
       await write(tester, field('duration', 1), 'أسبوع');
       await write(tester, field('note', 1), 'مع الماء');
       await write(tester, find.byKey(const ValueKey('rx-note')), 'مراجعة بعد أسبوع');
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       expect(find.text('المريض: نور سالم'), findsOneWidget);
       expect(find.text('دواء لم يُوصف من قبل'), findsOneWidget);
       expect(find.text('نصف حبة · صباحًا ومساءً · أسبوع'), findsOneWidget);
@@ -763,7 +763,7 @@ void main() {
       await blur(tester);
       expect(find.text('تنبيه حساسية محتمل'), findsOneWidget);
 
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       expect(find.text('تنبيه حساسية محتمل'), findsOneWidget, reason: 'The review shows it again');
       expect(find.text(caveat), findsOneWidget);
       expect(buttonAction(tester, 'إصدار الوصفة'), isNull, reason: 'Issuing waits for the doctor\'s own confirmation');
@@ -785,7 +785,7 @@ void main() {
       expect(find.text(caveat), findsOneWidget);
 
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       expect(find.text('لم يظهر تنبيه حساسية. هذا لا يعني أن الأدوية آمنة، فالفحص مطابقة نصية فقط. راجع السجل الطبي.'), findsOneWidget);
       expect(buttonAction(tester, 'إصدار الوصفة'), isNotNull, reason: 'Nothing to confirm');
     });
@@ -796,7 +796,7 @@ void main() {
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
       await blur(tester);
       expect(find.text('تعذّر فحص الحساسية لهذا الدواء. راجع السجل الطبي.'), findsOneWidget);
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       expect(find.text('تعذّر فحص الحساسية الآن. راجع السجل الطبي قبل الإصدار.'), findsOneWidget);
       expect(find.textContaining('لم يظهر تنبيه حساسية'), findsNothing);
       await tapText(tester, 'إصدار الوصفة');
@@ -808,7 +808,7 @@ void main() {
       await openForm(tester, store);
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
       await write(tester, field('dose', 1), 'كبسولة');
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       await tapText(tester, 'إصدار الوصفة');
       expect(find.textContaining('لم يصل رد الخادم، فقد تكون الوصفة صدرت.'), findsOneWidget);
       expect(find.textContaining('الطلب نفسه لا يُنشئ وصفتين'), findsOneWidget);
@@ -819,7 +819,7 @@ void main() {
       await tapText(tester, 'رجوع للتعديل');
       expect(find.text('Amoxicillin 500 mg'), findsOneWidget);
       expect(find.text('كبسولة'), findsOneWidget);
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       expect(find.text('إصدار الوصفة'), findsOneWidget, reason: 'A fresh review asks to issue, not to retry');
       await tapText(tester, 'إصدار الوصفة');
       expect(store.issues, hasLength(2));
@@ -833,13 +833,13 @@ void main() {
       final store = RxStore()..failIssue = const ApiFailure('VALIDATION_FAILED', 'راجع الحقول المطلوبة وصيغتها.');
       await openForm(tester, store);
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       await tapText(tester, 'إصدار الوصفة');
       expect(find.text('راجع الحقول المطلوبة وصيغتها. ما كتبته ما زال هنا.'), findsOneWidget);
       expect(store.prescriptions('1'), hasLength(3));
       await tapText(tester, 'رجوع للتعديل');
       expect(find.text('Amoxicillin 500 mg'), findsOneWidget);
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       await tapText(tester, 'إصدار الوصفة');
       expect(store.issues.map((sent) => sent.id).toSet(), hasLength(1));
       expect(results.single!.number, 4);
@@ -849,7 +849,7 @@ void main() {
       final store = RxStore()..failIssue = const ApiFailure('IDEMPOTENCY_CONFLICT', 'x');
       await openForm(tester, store);
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tapVisible(tester, 'مراجعة وإصدار');
+      await tapVisible(tester, 'معاينة وإصدار');
       await tapText(tester, 'إصدار الوصفة');
       expect(find.textContaining('ربما صدرت هذه الوصفة فعلًا'), findsOneWidget);
       expect(store.prescriptions('1'), hasLength(3));
@@ -858,17 +858,17 @@ void main() {
     testWidgets('an empty form, a line with no medicine and a line with a dose only are not reviewed', (tester) async {
       final store = RxStore();
       await openForm(tester, store);
-      await tapText(tester, 'مراجعة وإصدار');
+      await tapText(tester, 'معاينة وإصدار');
       expect(find.text('أضف دواءً واحدًا على الأقل.'), findsOneWidget);
       await write(tester, field('dose', 1), 'حبة');
-      await tapText(tester, 'مراجعة وإصدار');
+      await tapText(tester, 'معاينة وإصدار');
       expect(find.text('الدواء ١: اكتب اسم الدواء أو احذف هذا السطر.'), findsOneWidget);
       expect(find.text('المريض: نور سالم'), findsNothing);
       expect(store.checks, isEmpty);
 
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
       await tapVisible(tester, 'إضافة دواء');
-      await tapText(tester, 'مراجعة وإصدار');
+      await tapText(tester, 'معاينة وإصدار');
       await tapText(tester, 'إصدار الوصفة');
       expect(store.issues.single.medicines, ['Amoxicillin 500 mg'], reason: 'The empty second line is left out');
     });
@@ -879,19 +879,19 @@ void main() {
           procedures: const [VisitItem('حشوة', '46')], notes: 'فحص');
       await openForm(tester, store);
       await write(tester, medicineField(1), 'Amoxicillin 500 mg');
-      await tapVisible(tester, 'ربط بزيارة (اختياري)');
-      expect(find.text('اختر الزيارة'), findsOneWidget);
-      expect(find.text('بدون ربط بزيارة'), findsOneWidget);
+      await tapVisible(tester, 'ربط بمراجعة (اختياري)');
+      expect(find.text('اختر المراجعة'), findsOneWidget);
+      expect(find.text('بدون ربط بمراجعة'), findsOneWidget);
       await tapText(tester, '${fullDate(visit.occurredAt)} · 9:30 صباحًا');
-      expect(find.text('مرتبطة بزيارة ${fullDate(visit.occurredAt)}'), findsOneWidget);
-      await tapVisible(tester, 'مراجعة وإصدار');
-      expect(find.text('مرتبطة بزيارة ${fullDate(visit.occurredAt)}'), findsOneWidget, reason: 'The review says it too');
+      expect(find.text('مرتبطة بمراجعة ${fullDate(visit.occurredAt)}'), findsOneWidget);
+      await tapVisible(tester, 'معاينة وإصدار');
+      expect(find.text('مرتبطة بمراجعة ${fullDate(visit.occurredAt)}'), findsOneWidget, reason: 'The review says it too');
       await tapText(tester, 'إصدار الوصفة');
       expect(store.issues.single.visitId, visit.id);
       expect(results.single!.visitId, visit.id);
 
       await openForm(tester, Denied({'VISITS_READ'}));
-      expect(find.text('ربط بزيارة (اختياري)'), findsNothing);
+      expect(find.text('ربط بمراجعة (اختياري)'), findsNothing);
     });
 
     testWidgets('leaving with something written asks first, and an empty form closes at once', (tester) async {
@@ -949,7 +949,7 @@ void main() {
 
       await openRecord(tester, Denied({'PRESCRIPTIONS_READ', 'PRESCRIPTIONS_WRITE'}), const Size(390, 844));
       expect(find.text('الوصفات'), findsNothing, reason: 'A secretary has no such tab');
-      expect(find.text('الزيارات'), findsWidgets, reason: 'The other tabs are still there');
+      expect(find.text('المراجعات'), findsWidgets, reason: 'The other tabs are still there');
     });
 
     testWidgets('the tab, a prescription, the form and its review fit phone, tablet and desktop in both themes', (tester) async {
@@ -974,7 +974,7 @@ void main() {
           await write(tester, field('dose', 1), 'حبة');
           expect(find.text('تنبيه حساسية محتمل'), findsOneWidget);
           expect(tester.takeException(), isNull, reason: '$size $mode form');
-          await tapVisible(tester, 'مراجعة وإصدار');
+          await tapVisible(tester, 'معاينة وإصدار');
           expect(find.text('المريض: نور سالم'), findsOneWidget);
           expect(tester.takeException(), isNull, reason: '$size $mode review');
         }

@@ -71,7 +71,11 @@ below that say "never run" describe the state before the first green run. Built:
   earlier ones; lists reload after rescheduling. Still open from the review: the home screen as the day's queue, one
   flow from arrival to payment, the tooth chart as the entry point, fewer record tabs, and drafts for long forms.
 
-Next in D96's order: the procedure price list, then the next-visit prompt. The queue («دور اليوم») is a proposal only.
+The price list, procedure quantities, «مراجعة» for a visit (D109, [PRICE_LIST](PRICE_LIST.md)), and the managed lists (D110,
+[CLINIC_LISTS](CLINIC_LISTS.md)), the next appointment after a visit, sending documents, and the clinic's letterhead (D111, D112,
+[AFTER_VISIT](AFTER_VISIT.md), migration V41) are on `feature/next-visit-and-sending`, which contains `feature/price-list` and
+`feature/manage-lists`. Not merged or deployed. `ShareChannel.kt` has not been compiled or tried on a phone.
+Next: offline work in two modes (D113, [OFFLINE_SYNC](OFFLINE_SYNC.md)). Its server side is built on `feature/offline-sync`; reading offline on Android comes next and needs the owner's approval of the libraries. The queue («دور اليوم») is a proposal only.
 D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are deployed. So are D101 to D104 (international sign-up, the name «مينا», terms and privacy, shared pick lists;
 migrations V34 and V35) and D105 (fixed download links; the admin app at a private one). The doctors' Android app
 released is 0.1.11.
