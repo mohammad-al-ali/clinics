@@ -423,7 +423,7 @@ void main() {
       await pumpChart(tester, store);
       await tapCell(tester, '36');
       expect(find.text('السن 36'), findsOneWidget);
-      expect(find.text('للعرض فقط: لا تملك صلاحية تسجيل الزيارات.'), findsOneWidget);
+      expect(find.text('للعرض فقط: لا تملك صلاحية تسجيل المراجعات.'), findsOneWidget);
       expect(find.text('حفظ حالة السن'), findsNothing);
       expect(find.text('تسجيل معالجة'), findsNothing);
       expect(tester.widget<Pressable>(chip('نخر')).selected, isTrue, reason: 'The state is still shown');
@@ -527,9 +527,9 @@ void main() {
       await tester.tap(find.widgetWithText(Pressable, 'حشوة'));
       await tester.pumpAndSettle();
       expect(find.text('السن 36'), findsOneWidget, reason: 'The new row starts on the tooth');
-      await tester.tap(find.text('حفظ الزيارة'));
+      await tester.tap(find.text('حفظ المراجعة'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة'));
+      await tester.tap(find.widgetWithText(FilledButton, 'حفظ المراجعة'));
       await tester.pumpAndSettle();
       final visit = store.visits('1').single;
       expect([for (final item in visit.procedures) (item.description, item.toothCode)], [('حشوة', '36')]);
@@ -618,7 +618,7 @@ void main() {
       expect(find.text('٢ نخور'), findsOneWidget);
 
       await openTeethTab(tester, NoVisitsStore(), const Size(390, 844));
-      expect(find.text('الزيارات'), findsNothing);
+      expect(find.text('المراجعات'), findsNothing);
       expect(find.text('الأسنان'), findsNothing);
     });
 

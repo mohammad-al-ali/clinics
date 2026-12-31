@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../l10n/app_strings.dart';
 import '../main.dart' show clinicDataRevision;
 import '../money.dart';
+import '../price_list.dart';
 import '../theme.dart';
 import '../tooth_picker.dart';
 import '../ui.dart';
@@ -235,7 +236,7 @@ class PlanForm extends StatefulWidget {
 
 class _PlanFormState extends State<PlanForm> {
   late final description = TextEditingController(text: widget.item?.description ?? '');
-  late final cost = TextEditingController(text: _plain(widget.item?.estimate?.amount));
+  late final cost = TextEditingController(text: plainAmount(widget.item?.estimate?.amount));
   late Currency currency = widget.item?.estimate?.currency ?? lastCurrency;
   late String? tooth = widget.item?.tooth;
   late String? procedure = widget.item?.procedure;
@@ -246,6 +247,32 @@ class _PlanFormState extends State<PlanForm> {
 
   bool get canPrice => widget.store.can('FINANCE_WRITE');
 
+  /// The clinic's price list (D109); null until read.
+  PriceList? prices;
+
+  /// An agreed cost never follows the prices, nor does one the doctor typed or gave another currency.
+  late bool costTouched = widget.item != null;
+
+  bool get costFromPrices => !costTouched && prices?.priceOf(description.text) != null;
+
+  /// Until the doctor changes it, a new treatment's cost is the price of its procedure.
+  void followPrices() {
+    final list = prices;
+    if (costTouched || list == null || list.isEmpty) return;
+    final price = list.priceOf(description.text);
+    cost.text = plainAmount(price);
+    if (price != null) currency = list.currency!;
+  }
+
+  Future<void> loadPrices() async {
+    try {
+      final loaded = await widget.store.priceList();
+      if (mounted) setState(() { prices = loaded; followPrices(); });
+    } on Exception {
+      // The cost is then typed.
+    }
+  }
+
   /// The procedures the clinic added before (D99).
   List<String> added = const [];
 
@@ -253,6 +280,7 @@ class _PlanFormState extends State<PlanForm> {
   void initState() {
     super.initState();
     loadAdded();
+    if (canPrice && widget.item == null) loadPrices();
   }
 
   Future<void> loadAdded() async {
@@ -291,9 +319,6 @@ class _PlanFormState extends State<PlanForm> {
   /// The fewest sessions the treatment may have: the ones already done, and at least one.
   int get least => (widget.item?.visitsDone ?? 0) < 1 ? 1 : widget.item!.visitsDone;
 
-  /// «100.00» as «100», so the field shows what the doctor typed.
-  static String _plain(String? amount) =>
-      amount == null ? '' : amount.endsWith('.00') ? amount.substring(0, amount.length - 3) : amount;
 
   @override
   void dispose() { description.dispose(); cost.dispose(); super.dispose(); }
@@ -377,7 +402,7 @@ class _PlanFormState extends State<PlanForm> {
               Expanded(child: TextField(controller: description, enabled: !saving, maxLength: 120,
                   decoration: InputDecoration(labelText: strings.planDescription, counterText: '',
                       prefixIcon: const Icon(Icons.search_rounded)),
-                  onChanged: (_) => setState(() => error = null))),
+                  onChanged: (_) => setState(() { error = null; followPrices(); }))),
               if (isNew) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(icon: const Icon(Icons.add_rounded, size: 18), label: Text(context.strings.addShort),
@@ -392,7 +417,7 @@ class _PlanFormState extends State<PlanForm> {
                   selected: description.text.trim() == name,
                   onSelected: saving ? null : (_) => setState(() {
                     procedure = VisitProcedure.values.where((choice) => choice.label == name).firstOrNull?.wire;
-                    description.text = name; error = null;
+                    description.text = name; error = null; followPrices();
                   })),
             ]),
             const SizedBox(height: 12),
@@ -410,10 +435,17 @@ class _PlanFormState extends State<PlanForm> {
               const SizedBox(height: 12),
               TextField(controller: cost, enabled: !saving, textDirection: TextDirection.ltr,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (_) => setState(() => error = null),
+                  onChanged: (_) => setState(() { error = null; costTouched = true; }),
                   decoration: InputDecoration(labelText: strings.planTotalCost, suffixText: currency.symbol)),
+              if (costFromPrices) Padding(padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
+                  child: Text(strings.planCostFromPrices, style: TextStyle(color: g.ink2, fontSize: 14))),
               const SizedBox(height: 10),
-              CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() => currency = value)),
+              CurrencyChoice(value: currency, enabled: !saving, onChanged: (value) => setState(() {
+                if (value == currency) return;
+                // The number of a listed price means nothing in another currency.
+                if (costFromPrices) { cost.clear(); costTouched = true; }
+                currency = value;
+              })),
             ],
             const SizedBox(height: 16),
             Row(children: [

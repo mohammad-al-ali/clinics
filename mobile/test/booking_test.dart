@@ -159,7 +159,7 @@ void main() {
     await reveal(tester, reasonField);
     await tester.tap(reasonField);
     await tester.pumpAndSettle();
-    expect(find.text('أسباب الزيارة'), findsOneWidget);
+    expect(find.text('أسباب المراجعة'), findsOneWidget);
     await type(tester, reasonField, 'تلبيسه');
     await tapText(tester, 'تلبيسة مؤقتة');
     expect(find.textContaining('سبب جديد'), findsNothing);

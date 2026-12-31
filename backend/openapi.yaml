@@ -1634,6 +1634,44 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/price-list:
+    get:
+      operationId: getPriceList
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_READ or FINANCE_WRITE (D109). What the clinic asks for each procedure, in one currency. The app fills a visit's fee
+        and a treatment's estimate from it; the server never charges from it. A clinic that never saved a list has version 0,
+        no items, and no currency.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: savePriceList
+      tags: [Finance]
+      description: >-
+        Requires FINANCE_WRITE and CSRF. Replaces the whole list; a procedure left out has no price. A name counts once, ignoring
+        hamza and similar forms (400). Another version than the stored one answers 409 STALE_VERSION, unless the list sent is the stored
+        one, so a retry is safe. Nothing already recorded changes. Audited as PRICE_LIST_SAVED, never with a price.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PriceListInput'}
+      responses:
+        '200':
+          description: The stored list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/clinic-lists/procedures:
     get:
       operationId: listProcedures
@@ -3902,7 +3940,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, PRICE_LIST_SAVED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -5040,6 +5078,31 @@ components:
             properties:
               name: {type: string}
               removable: {type: boolean}
+    PriceListItem:
+      type: object
+      required: [name, price]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        price: {type: string, pattern: '^\d{1,12}(\.\d{1,2})?$', description: 'More than zero, in the currency of the list.'}
+    PriceList:
+      type: object
+      required: [items, version]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PriceListItem'}
+        version: {type: integer, format: int64, minimum: 0}
+    PriceListInput:
+      type: object
+      required: [currency, items, version]
+      properties:
+        currency: {$ref: '#/components/schemas/Currency'}
+        items:
+          type: array
+          maxItems: 320
+          items: {$ref: '#/components/schemas/PriceListItem'}
+        version: {type: integer, format: int64, minimum: 0, description: The version last read; 0 before the first save.}
     PatientBalance:
       type: object
       required: [patientId, name, currency, amount, lastEntry]

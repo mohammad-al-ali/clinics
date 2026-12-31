@@ -14,6 +14,7 @@ import 'expenses.dart';
 import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
+import 'price_list.dart';
 
 class Patient {
   const Patient(this.id, this.name, this.phone, {this.version = 0, this.sex, this.birthDate,
@@ -879,6 +880,12 @@ abstract interface class ClinicStore {
   FutureOr<List<ExpenseCategory>> addExpenseCategory(String name);
   FutureOr<List<ExpenseCategory>> removeExpenseCategory(String name);
 
+  /// What the clinic asks for each procedure (D109). Needs FINANCE_READ or FINANCE_WRITE.
+  FutureOr<PriceList> priceList();
+
+  /// Replaces the whole list, FINANCE_WRITE. A list that changed since it was read is a STALE_VERSION failure.
+  FutureOr<PriceList> savePriceList(PriceList list);
+
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
       String? medications, String? details, required int version, List<String> otherConditions = const [],
@@ -1009,7 +1016,7 @@ class DemoClinicStore implements ClinicStore {
     PermissionTemplate(id: 'SECRETARY', label: 'سكرتيرة', description: 'تدير المرضى والمواعيد، وتقرأ السجل. بلا مال',
         permissions: {'PATIENTS_READ', 'PATIENTS_WRITE', 'APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'MEDICAL_READ',
           'VISITS_READ', 'FILES_READ', 'STATISTICS_READ', 'ASSISTANT_USE'}),
-    PermissionTemplate(id: 'NURSE', label: 'ممرضة', description: 'تسجل الزيارات والسجل الطبي والملفات. بلا مال',
+    PermissionTemplate(id: 'NURSE', label: 'ممرضة', description: 'تسجل المراجعات والسجل الطبي والملفات. بلا مال',
         permissions: {'PATIENTS_READ', 'APPOINTMENTS_READ', 'MEDICAL_READ', 'MEDICAL_WRITE', 'VISITS_READ',
           'VISITS_WRITE', 'FILES_READ', 'FILES_WRITE', 'ASSISTANT_USE'}),
     PermissionTemplate(id: 'ACCOUNTANT', label: 'محاسب', description: 'يدير المال والإحصاءات. لا يرى السجل الطبي',
@@ -1700,6 +1707,17 @@ class DemoClinicStore implements ClinicStore {
     if (foldName(name) == foldName(otherExpenseCategory)) _refuse('VALIDATION_FAILED');
     _removedCategories.add(foldName(name));
     return expenseCategories();
+  }
+
+  var _prices = const PriceList();
+
+  @override
+  PriceList priceList() => _prices;
+
+  @override
+  PriceList savePriceList(PriceList list) {
+    if (list.version != _prices.version) _refuse('STALE_VERSION');
+    return _prices = PriceList(currency: list.currency, items: List.unmodifiable(list.items), version: list.version + 1);
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();

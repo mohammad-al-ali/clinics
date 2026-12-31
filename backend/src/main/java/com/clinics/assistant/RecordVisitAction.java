@@ -33,7 +33,7 @@ class RecordVisitAction implements AssistantAction {
     }
 
     @Override public String name() { return "record_visit"; }
-    @Override public String label() { return "تسجيل زيارة"; }
+    @Override public String label() { return "تسجيل مراجعة"; }
     @Override public AssistantScreen target() { return AssistantScreen.VISIT_CREATE; }
     @Override public Set<Permission> permissions() { return Set.of(Permission.VISITS_WRITE, Permission.PATIENTS_READ); }
 
@@ -44,14 +44,14 @@ class RecordVisitAction implements AssistantAction {
 
     @Override
     public Help help() {
-        return new Help(17, "تسجيل زيارة", "يعبّئ الإجراءات وأرقام الأسنان والملاحظات، وتراجعها أنت وتحفظ.",
-                List.of("سجّل زيارة لليلى حسن: حشوة على ستة وأربعين"));
+        return new Help(17, "تسجيل مراجعة", "يعبّئ الإجراءات وأرقام الأسنان والملاحظات، وتراجعها أنت وتحفظ.",
+                List.of("سجّل مراجعة لليلى حسن: حشوة على ستة وأربعين"));
     }
 
     @Override
     public String description() {
         return "Fill the visit form with the procedures done, their teeth, and notes; the dentist reviews and saves "
-                + "it. Examples: «سجّل زيارة لسامر خليل: حشوة على ستة وأربعين وتنظيف»، "
+                + "it. Examples: «سجّل مراجعة لسامر خليل: حشوة على ستة وأربعين وتنظيف»، "
                 + "«عملتله سحب عصب على أربعة ستة» (record open)، «سويت لزينب جاسم قلع ثمانية خمسة».";
     }
 

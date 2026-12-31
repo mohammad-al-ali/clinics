@@ -17,6 +17,7 @@ import 'codes.dart';
 import 'diagnosis.dart';
 import 'expenses.dart';
 import 'prescriptions.dart';
+import 'price_list.dart';
 import 'update_policy.dart';
 import 'l10n/app_strings.dart';
 
@@ -742,6 +743,13 @@ class ApiClinicStore implements ClinicStore {
   @override
   Future<List<ExpenseCategory>> removeExpenseCategory(String name) async => _categories(
       await api.request('DELETE', '/api/expenses/categories?name=${Uri.encodeQueryComponent(name)}'));
+
+  @override
+  Future<PriceList> priceList() async => PriceList.fromJson(await api.request('GET', '/api/price-list') as Map);
+
+  @override
+  Future<PriceList> savePriceList(PriceList list) async =>
+      PriceList.fromJson(await api.request('PUT', '/api/price-list', body: list.toJson()) as Map);
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>

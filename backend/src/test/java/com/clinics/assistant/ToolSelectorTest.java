@@ -71,6 +71,9 @@ class ToolSelectorTest {
             TODAY          | أجّل موعد ليلى حسن للساعة خمسة المسا | reschedule_appointment
             TODAY          | سجّل زيارة لليلى حسن: حشوة على ستة وأربعين | record_visit
             TODAY          | فرجيني زيارات ليلى حسن | open_patient
+            TODAY          | سجّل مراجعة لليلى حسن: حشوة على ستة وأربعين | record_visit
+            TODAY          | فرجيني مراجعات ليلى حسن | open_patient
+            TODAY          | متى آخر مراجعة لوفاء ناصر | answer_clinic_question
             TODAY          | سجّل دفعة لليلى حسن | record_payment
             TODAY          | كم باقي على ليلى حسن | answer_clinic_question
             TODAY          | فرجيني إحصاءات الشهر الماضي | open_statistics

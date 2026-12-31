@@ -83,7 +83,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '٥٠٠٠٠');
     await tester.pumpAndSettle();
     expect(find.textContaining('الرصيد بعد الدفعة: له 50,000 ل.س'), findsOneWidget);
-    await tester.tap(find.text('مراجعة وحفظ'));
+    await tester.tap(find.text('متابعة وحفظ'));
     await tester.pumpAndSettle();
     expect(find.text('تسجيل الدفعة؟'), findsOneWidget);
     expect(store.ledger('1'), isEmpty, reason: 'nothing is saved before confirming');
@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.text('إضافة مستحق'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '1.234');
-    await tester.tap(find.text('مراجعة وحفظ'));
+    await tester.tap(find.text('متابعة وحفظ'));
     await tester.pumpAndSettle();
     expect(find.text('اكتب مبلغًا أكبر من صفر، بخانتين عشريتين على الأكثر.'), findsOneWidget);
     expect(store.ledger('1'), isEmpty);
@@ -204,12 +204,12 @@ void main() {
   testWidgets('a visit fee becomes a charge on the account', (tester) async {
     final store = await pumpApp(tester);
     await openRecord(tester);
-    await scrollTo(tester, find.text('تسجيل زيارة'));
-    await tester.tap(find.text('تسجيل زيارة'));
+    await scrollTo(tester, find.text('تسجيل مراجعة'));
+    await tester.tap(find.text('تسجيل مراجعة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('فحص'));
     await tester.pumpAndSettle();
-    final fee = find.widgetWithText(TextField, 'أجر الزيارة (اختياري)');
+    final fee = find.widgetWithText(TextField, 'أجر المراجعة (اختياري)');
     await tester.ensureVisible(fee);
     await tester.enterText(fee, '75');
     await tester.tap(find.text('دولار'));
@@ -219,10 +219,10 @@ void main() {
     await tester.ensureVisible(find.text('لم يدفع الآن'));
     await tester.tap(find.text('لم يدفع الآن'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حفظ الزيارة'));
+    await tester.tap(find.text('حفظ المراجعة'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'سيُضاف أجر 75 $'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ المراجعة').last);
     await tester.pumpAndSettle();
     expect(store.balances('1')[Currency.usd], '75.00');
     expect(store.ledger('1').single.visitId, store.visits('1').single.id);
@@ -231,20 +231,20 @@ void main() {
   testWidgets('a visit fee is paid in the same visit unless the doctor says otherwise', (tester) async {
     final store = await pumpApp(tester);
     await openRecord(tester);
-    await scrollTo(tester, find.text('تسجيل زيارة'));
-    await tester.tap(find.text('تسجيل زيارة'));
+    await scrollTo(tester, find.text('تسجيل مراجعة'));
+    await tester.tap(find.text('تسجيل مراجعة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('فحص'));
     await tester.pumpAndSettle();
-    final fee = find.widgetWithText(TextField, 'أجر الزيارة (اختياري)');
+    final fee = find.widgetWithText(TextField, 'أجر المراجعة (اختياري)');
     await tester.ensureVisible(fee);
     await tester.enterText(fee, '75');
     await tester.tap(find.text('دولار'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حفظ الزيارة'));
+    await tester.tap(find.text('حفظ المراجعة'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'وستُسجَّل دفعة 75 $'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'حفظ الزيارة').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ المراجعة').last);
     await tester.pumpAndSettle();
     expect(store.balances('1')[Currency.usd], '0.00');
     expect(store.ledger('1').map((entry) => entry.kind), unorderedEquals([LedgerKind.charge, LedgerKind.payment]));

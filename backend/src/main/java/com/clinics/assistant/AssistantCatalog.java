@@ -41,8 +41,8 @@ public class AssistantCatalog {
     private static final Pattern NAME = Pattern.compile("[a-z][a-z_]{2,39}");
     private static final Set<Permission> EVERYTHING = Collections.unmodifiableSet(EnumSet.allOf(Permission.class));
     private static final AssistantAction.Help QUESTION_HELP = new AssistantAction.Help(90, "أسئلة عن العيادة",
-            "يجيب عن عدد المواعيد، والموعد القادم، وآخر زيارة لمريض، وتنبيهاته الطبية، وعدد الزيارات والمرضى، من بيانات عيادتك.",
-            List.of("كم موعد عندي بكرا؟", "كم زيارة هذا الشهر؟", "كم مريض عندي؟"));
+            "يجيب عن عدد المواعيد، والموعد القادم، وآخر مراجعة لمريض، وتنبيهاته الطبية، وعدد المراجعات والمرضى، من بيانات عيادتك.",
+            List.of("كم موعد عندي بكرا؟", "كم مراجعة هذا الشهر؟", "كم مريض عندي؟"));
 
     /** What the {@code reply} function can say. The server writes every reply's text. */
     enum ReplyKind { HELP, GREETING, THANKS, MEDICAL_QUESTION, OUT_OF_SCOPE, NOT_UNDERSTOOD, NO_SPEECH }
@@ -286,7 +286,7 @@ public class AssistantCatalog {
             case APPOINTMENTS -> "«كم موعد عندي بكرا؟» APPOINTMENTS TOMORROW";
             case NEXT_APPOINTMENT -> "«متى موعد ليلى حسن الجاي؟» NEXT_APPOINTMENT";
             case LAST_VISIT -> "«إيمتى آخر مرة إجا علي كاظم؟» LAST_VISIT";
-            case VISIT_COUNT -> "«كم زيارة صار هالشهر؟» VISIT_COUNT THIS_MONTH";
+            case VISIT_COUNT -> "«كم مراجعة صار هالشهر؟» VISIT_COUNT THIS_MONTH";
             case PATIENT_COUNT -> "«قديش مريض عندي؟» PATIENT_COUNT";
             case PATIENT_ALERTS -> "«هل عند ليلى حسن حساسية؟» PATIENT_ALERTS";
             case PATIENT_BALANCE -> "«كم باقي على زينب جاسم؟» PATIENT_BALANCE";

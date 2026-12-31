@@ -9,6 +9,7 @@ import 'balances.dart';
 import 'expenses_page.dart';
 import 'kit.dart';
 import 'legal.dart';
+import 'price_list_page.dart';
 import 'profile.dart';
 import 'shell.dart';
 import 'staff.dart';
@@ -43,6 +44,9 @@ class MorePage extends StatelessWidget {
                 icon: Icons.account_balance_wallet_rounded, tone: GlassTone.warn, title: context.strings.balancesTitle,
                 subtitle: context.strings.balancesRowHint,
                 onTap: () => open<void>(context, BalancesPage(store: store))),
+            if (store.can('FINANCE_READ') || store.can('FINANCE_WRITE')) SettingRow(icon: Icons.sell_rounded,
+                title: context.strings.pricesTitle, subtitle: context.strings.pricesRowHint,
+                onTap: () => openPriceList(context, store)),
             if (store.can('EXPENSES_READ')) SettingRow(icon: Icons.receipt_long_rounded,
                 title: store.can('FINANCE_READ') ? context.strings.expensesTitle : context.strings.expensesOnlyTitle,
                 subtitle: store.can('FINANCE_READ') ? context.strings.expensesRowHint

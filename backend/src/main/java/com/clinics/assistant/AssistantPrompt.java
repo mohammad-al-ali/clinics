@@ -78,7 +78,7 @@ final class AssistantPrompt {
                 «كم زيارة صار هالشهر؟» → answer_clinic_question metric VISIT_COUNT, period THIS_MONTH
                 «هل عند ليلى حسن حساسية؟» → answer_clinic_question metric PATIENT_ALERTS, patient_name ليلى حسن
                 «عندها سكري وبتاخد مميع» (record open) → fill_medical_history conditions DIABETES, ANTICOAGULANT
-                «سجّل زيارة لسامر خليل: حشوة على ستة وأربعين وتنظيف» → record_visit procedures FILLING:46, CLEANING
+                «سجّل مراجعة لسامر خليل: حشوة على ستة وأربعين وتنظيف» → record_visit procedures FILLING:46, CLEANING
                 «علي كاظم ما إجا» → change_appointment_status NO_SHOW
                 «ليلى حسن دفعت خمسين ألف ليرة» → record_payment amount 50000, currency SYP
                 «كم باقي على زينب جاسم؟» → answer_clinic_question metric PATIENT_BALANCE, patient_name زينب جاسم

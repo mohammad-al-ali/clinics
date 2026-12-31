@@ -22,7 +22,7 @@ public final class ArabicFormat {
     public record Noun(String one, String two, String few, String many, String hundred) {}
 
     public static final Noun APPOINTMENTS = new Noun("موعد واحد", "موعدان", "مواعيد", "موعدًا", "موعد");
-    public static final Noun VISITS = new Noun("زيارة واحدة", "زيارتان", "زيارات", "زيارة", "زيارة");
+    public static final Noun VISITS = new Noun("مراجعة واحدة", "مراجعتان", "مراجعات", "مراجعة", "مراجعة");
     public static final Noun PATIENTS = new Noun("مريض واحد", "مريضان", "مرضى", "مريضًا", "مريض");
     public static final Noun DAYS_NOUN = new Noun("يوم واحد", "يومان", "أيام", "يومًا", "يوم");
 

@@ -576,12 +576,12 @@ class AssistantIntegrationTest {
         JsonNode question = body(ask(doctor, "متى آخر زيارة لوفاء ناصر", on("TODAY"))
                 .andExpect(jsonPath("$.status").value("NEEDS_CLARIFICATION")).andReturn());
         answers(doctor, question.path("question"), question.path("choices").path(0).path("patientId").asString())
-                .andExpect(jsonPath("$.answer.text").value("وفاء ناصر: لا توجد زيارات مسجّلة."));
+                .andExpect(jsonPath("$.answer.text").value("وفاء ناصر: لا توجد مراجعات مسجّلة."));
         ask(doctor, "بماذا تستطيع مساعدتي", on("TODAY")).andExpect(jsonPath("$.answer.kind").value("HELP"));
 
         assertThat(checksums()).as("The assistant must not change any table").isEqualTo(before);
         assertThat(output.getAll()).contains("Assistant request", "Assistant answer")
-                .doesNotContain("وفاء", "0944777", "احجز", "سجل", "زيارة", "مساعدتي");
+                .doesNotContain("وفاء", "0944777", "احجز", "سجل", "مراجعة", "مساعدتي");
     }
 
     @Test
@@ -671,7 +671,7 @@ class AssistantIntegrationTest {
                 + "\"about_open_record\": true}");
         ask(doctor, "إيمتى آخر مرة إجت؟", Map.of("screen", "PATIENT_RECORD", "patientId", leila))
                 .andExpect(jsonPath("$.answer.text", org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.startsWith("ليلى حسن: آخر زيارة "),
+                        org.hamcrest.Matchers.startsWith("ليلى حسن: آخر مراجعة "),
                         org.hamcrest.Matchers.endsWith(" (أمس) — حشوة 46."))))
                 .andExpect(jsonPath("$.answer.action.draft.target").value("PATIENT_RECORD"))
                 .andExpect(jsonPath("$.answer.action.draft.patientId").value(leila));
@@ -679,7 +679,7 @@ class AssistantIntegrationTest {
         modelCalls("answer_clinic_question", "{\"heard\": \"كم زيارة مبارح\", \"metric\": \"VISIT_COUNT\", "
                 + "\"period\": \"DAY\", \"date\": \"" + today().minusDays(1) + "\"}");
         ask(doctor, "كم زيارة صار مبارح؟", on("TODAY"))
-                .andExpect(jsonPath("$.answer.text").value("أمس: زيارة واحدة."));
+                .andExpect(jsonPath("$.answer.text").value("أمس: مراجعة واحدة."));
 
         modelCalls("answer_clinic_question", "{\"heard\": \"كم مريض عندي\", \"metric\": \"PATIENT_COUNT\"}");
         ask(doctor, "قديش مريض عندي؟", on("TODAY"))

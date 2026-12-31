@@ -393,6 +393,12 @@ class StaffAccessIntegrationTest {
                 f -> write(post("/api/expenses/categories"), f, Map.of("name", "ضيافة"))));
         matrix.put("DELETE /api/expenses/categories", new Operation(200, DOCTOR_ONLY,
                 f -> delete("/api/expenses/categories").param("name", "ضيافة").session(f.caller().session()).with(csrf())));
+        // Prices are financial data (D33, D109).
+        matrix.put("GET /api/price-list", new Operation(200, WITH_FINANCE,
+                f -> get("/api/price-list").session(f.caller().session())));
+        matrix.put("PUT /api/price-list", new Operation(200, WITH_FINANCE,
+                f -> write(put("/api/price-list"), f, Map.of("currency", "USD", "version", 0,
+                        "items", List.of(Map.of("name", "حشوة", "price", "25"))))));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));
@@ -540,9 +546,9 @@ class StaffAccessIntegrationTest {
 
         // The assistant: finance functions are not offered to the model, and asking for them is refused.
         JsonNode help = body(expect(200, get("/api/assistant/capabilities").session(secretary.session()))).path("help");
-        assertThat(titles(help)).contains("حجز موعد", "أسئلة عن العيادة").doesNotContain("تسجيل دفعة", "تسجيل زيارة");
+        assertThat(titles(help)).contains("حجز موعد", "أسئلة عن العيادة").doesNotContain("تسجيل دفعة", "تسجيل مراجعة");
         assertThat(titles(body(expect(200, get("/api/assistant/capabilities").session(doctor.session()))).path("help")))
-                .contains("تسجيل دفعة", "تسجيل زيارة");
+                .contains("تسجيل دفعة", "تسجيل مراجعة");
 
         modelCalls("record_payment", "{\"heard\": \"ليلى حسن دفعت خمسين ألف ليرة\", \"patient_name\": \"ليلى حسن\", "
                 + "\"amount\": \"50000\", \"currency\": \"SYP\"}");

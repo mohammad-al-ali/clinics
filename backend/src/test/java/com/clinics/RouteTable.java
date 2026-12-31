@@ -352,6 +352,12 @@ final class RouteTable {
         routes.add(member("DELETE", "/api/expenses/categories", 200, DOCTOR, Reach.NONE,
                 (w, a) -> () -> delete("/api/expenses/categories").param("name", MARK + " item")));
 
+        // ---- Price list (D109: financial data, so the finance keys open it) ----
+        routes.add(member("GET", "/api/price-list", 200, D_ACC, Reach.OWN_DATA, (w, a) -> get_("/api/price-list")));
+        routes.add(member("PUT", "/api/price-list", 200, D_ACC, Reach.NONE,
+                (w, a) -> () -> w.json(put("/api/price-list"), Map.of("currency", "USD", "version", 0,
+                        "items", List.of(Map.of("name", MARK + " item", "price", "5"))))));
+
         // ---- Assistant (switched off in this test: a permitted draft answers 503) ----
         routes.add(member("GET", "/api/assistant/capabilities", 200, D_SEC_NUR, Reach.NO_RECORD,
                 (w, a) -> get_("/api/assistant/capabilities")));

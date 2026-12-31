@@ -12,6 +12,7 @@ import '../pickers.dart';
 import '../prescriptions.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../visits.dart' show procedureLines;
 import 'tooth_look.dart';
 import '../notices.dart';
 
@@ -672,7 +673,7 @@ class _VisitChooserState extends State<_VisitChooser> {
           for (final item in found) row(context,
               title: '${fullDate(item.occurredAt)} · ${displayTime(context, item.occurredAt)}',
               detail: item.procedures.isEmpty ? item.notes
-                  : item.procedures.take(3).map((procedure) => procedure.text).join(strings.listSeparator),
+                  : procedureLines(item.procedures).take(3).join(strings.listSeparator),
               selected: item.id == widget.currentId, onTap: () => Navigator.pop(context, VisitChoice(item))),
         ]);
       })),
