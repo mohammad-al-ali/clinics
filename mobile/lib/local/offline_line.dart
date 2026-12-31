@@ -13,7 +13,9 @@ class OfflineLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<DateTime?>(valueListenable: readingCopy, child: child,
-    builder: (context, at, child) => Column(children: [
+    builder: (context, at, child) => Column(
+      // Stretched: the screens must have the whole width, not one of their choosing.
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (at == null) const SizedBox.shrink() else _line(context, at.toLocal()),
       // Always here, so the screens keep their state when the line comes and goes.
       Expanded(key: const ValueKey('app'), child: MediaQuery.removePadding(context: context, removeTop: at != null,

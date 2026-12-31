@@ -122,9 +122,9 @@ class LocalCopy {
     if (!ready) await _download(api, permissions);
     await _changes(api, permissions);
     await _extras(api, permissions);
-    final now = '${_now().millisecondsSinceEpoch}';
-    await _set({'synced': now, 'seen': now});
-    synced.value = _now();
+    final now = _now().millisecondsSinceEpoch;
+    await _set({'synced': '$now', 'seen': '$now'});
+    synced.value = DateTime.fromMillisecondsSinceEpoch(now);
   }
 
   Future<void> _clear(String access) => db.transaction(() async {

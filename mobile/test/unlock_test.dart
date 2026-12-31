@@ -5,6 +5,7 @@ import 'package:clinics_mobile/local/phone_copy.dart';
 import 'package:clinics_mobile/local/synced_store.dart';
 import 'package:clinics_mobile/session_gate.dart';
 import 'package:clinics_mobile/theme.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,6 +81,7 @@ Future<void> _unlock(WidgetTester tester, String pin) async {
 }
 
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   const inside = 'داخل التطبيق';
 
   Future<(_Phone, FakeServer)> used(WidgetTester tester, {bool finger = false}) async {

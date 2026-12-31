@@ -564,7 +564,8 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
         tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
         action: context.strings.retry, onAction: restore));
     if (locked && !otherAccount && owner != null) {
-      return UnlockPage(phone: phone!, owner: owner, onPin: _unlockWithPin, onBiometric: _unlockWithBiometric,
+      // Another reason is another page: it opens on the PIN and says why.
+      return UnlockPage(key: ValueKey((pinOnly, notice)), phone: phone!, owner: owner, onPin: _unlockWithPin, onBiometric: _unlockWithBiometric,
           notice: notice, pinOnly: pinOnly, onForgot: () => showForgotPin(context),
           onOther: () => setState(() { otherAccount = true; notice = null; }));
     }
