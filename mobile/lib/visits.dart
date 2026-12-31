@@ -160,7 +160,7 @@ class _VisitPageState extends State<VisitPage> {
     if (list != null && !list.isEmpty && !feeTouched && widget.session == null) {
       final sum = _priced;
       fee.text = sum == 0 ? '' : plainAmount(fromCents(sum));
-      if (sum > 0) feeCurrency = list.currency!;
+      feeCurrency = list.currency!;
     }
     _followFee();
   }
@@ -168,11 +168,10 @@ class _VisitPageState extends State<VisitPage> {
   /// The number of a fee that came from the prices means nothing in another currency, so it is cleared.
   void _changeCurrency(Currency value) => setState(() {
     if (value == feeCurrency) return;
-    if (!feeTouched && _priced > 0) {
-      feeTouched = true;
-      fee.clear();
-    } else if (value == prices?.currency && fee.text.trim().isEmpty) {
-      feeTouched = false;
+    if (prices case final list? when !list.isEmpty) {
+      if (!feeTouched) fee.clear();
+      // An empty fee back in the list's currency follows the prices again.
+      feeTouched = value != list.currency || fee.text.trim().isNotEmpty;
     }
     feeCurrency = value;
     _followPrices();
@@ -398,9 +397,12 @@ class _VisitPageState extends State<VisitPage> {
     }
     final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: Text(dialog.strings.confirmVisitTitle),
-      content: Text(dialog.strings.confirmVisitBody
-          + (feeAmount == null ? '' : '\n${dialog.strings.confirmVisitFee(formatMoney(feeAmount, feeCurrency))}')
-          + (paidAmount == null ? '' : '\n${dialog.strings.confirmVisitPaid(formatMoney(paidAmount, feeCurrency))}')),
+      content: Text([
+        for (final line in procedureLines([for (final row in rows) ...row.items])) '• $line',
+        if (feeAmount != null) dialog.strings.confirmVisitFee(formatMoney(feeAmount, feeCurrency)),
+        if (paidAmount != null) dialog.strings.confirmVisitPaid(formatMoney(paidAmount, feeCurrency)),
+        dialog.strings.confirmVisitBody,
+      ].join('\n')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: Text(dialog.strings.reviewAction)),
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.saveVisit)),

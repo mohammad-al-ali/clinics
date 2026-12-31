@@ -39,7 +39,7 @@ public registration (L). 1.5 subscription, super admin, read-only enforcement,
 run-time assistant settings, admin app (L + M). 1.6 off-site backups, restore,
 export, monitoring (M).
 
-**Phase 2, clinical.** 2.1 procedure catalogue and price list (M). 2.2 tooth
+**Phase 2, clinical.** 2.1 procedure price list (M), built (D109, [PRICE_LIST](PRICE_LIST.md)). 2.2 tooth
 states and chart API (M). 2.3 interactive 2D chart (L). 2.4 treatment plans (L).
 2.5 diagnosis template engine with the dental set (L). 2.6 prescriptions (M).
 

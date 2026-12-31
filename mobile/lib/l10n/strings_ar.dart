@@ -961,7 +961,7 @@ class StringsAr extends Strings {
 
   @override
   String get confirmVisitBody =>
-      'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف مراجعة جديدة تصحّحه.';
+      'لا تُعدَّل المراجعة بعد حفظها. أي خطأ يُصحَّح بمراجعة جديدة.';
 
   @override
   String confirmVisitFee(String amount) {
@@ -3982,7 +3982,7 @@ class StringsAr extends Strings {
 
   @override
   String get pricesExplain =>
-      'ضع سعر كل إجراء مرة واحدة، فيُملأ أجر المراجعة وكلفة العلاج الجديد وحدهما ويبقى تعديلهما بيدك. تغيير السعر لا يمسّ ما سُجّل من قبل.';
+      'تملأ هذه الأسعار أجر المراجعة وكلفة العلاج الجديد، ويمكنك تعديلهما كل مرة. ما سُجّل من قبل لا يتغير.';
 
   @override
   String get pricesCurrency => 'عملة القائمة';

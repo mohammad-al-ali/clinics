@@ -1896,7 +1896,7 @@ abstract class Strings {
   /// No description provided for @confirmVisitBody.
   ///
   /// In ar, this message translates to:
-  /// **'راجِع الإجراءات وأرقام الأسنان. إن ظهر خطأ لاحقًا فأضِف مراجعة جديدة تصحّحه.'**
+  /// **'لا تُعدَّل المراجعة بعد حفظها. أي خطأ يُصحَّح بمراجعة جديدة.'**
   String get confirmVisitBody;
 
   /// No description provided for @confirmVisitFee.
@@ -7277,7 +7277,7 @@ abstract class Strings {
   /// No description provided for @pricesExplain.
   ///
   /// In ar, this message translates to:
-  /// **'ضع سعر كل إجراء مرة واحدة، فيُملأ أجر المراجعة وكلفة العلاج الجديد وحدهما ويبقى تعديلهما بيدك. تغيير السعر لا يمسّ ما سُجّل من قبل.'**
+  /// **'تملأ هذه الأسعار أجر المراجعة وكلفة العلاج الجديد، ويمكنك تعديلهما كل مرة. ما سُجّل من قبل لا يتغير.'**
   String get pricesExplain;
 
   /// No description provided for @pricesCurrency.
