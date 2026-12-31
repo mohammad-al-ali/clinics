@@ -27,7 +27,7 @@ class OfflineLine extends StatelessWidget {
     final now = DateTime.now();
     final today = at.year == now.year && at.month == now.month && at.day == now.day;
     final when = today ? displayTime(context, at) : longDate(at);
-    return Material(color: g.warnSoft, child: SafeArea(bottom: false, child: Semantics(liveRegion: true,
+    return Material(color: Color.alphaBlend(g.warnSoft, g.background), child: SafeArea(bottom: false, child: Semantics(liveRegion: true,
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: Row(
         mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.cloud_off_rounded, size: 18, color: g.warn),

@@ -272,7 +272,11 @@ class _UnlockPageState extends State<UnlockPage> {
           }),
           const SizedBox(height: 10),
         ],
-        PillButton(strings.otherAccount, onTap: busy ? null : widget.onOther),
+        PillButton(strings.otherAccount, onTap: busy && typing ? null : () {
+          // The fingerprint window may still be waiting.
+          if (!typing) unawaited(widget.phone.stopBiometric());
+          widget.onOther();
+        }),
         if (typing) Padding(padding: const EdgeInsets.only(top: 6),
             child: TextButton(onPressed: widget.onForgot, child: Text(strings.forgotPin))),
       ],

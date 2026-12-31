@@ -292,7 +292,7 @@ Client code in `mobile/lib/local/`; the key in `VaultChannel.kt`.
 - **Not `workmanager` in the first release:** with the app locked the database key is not available, so a background job could not read
   the outbox. Syncing on opening, on return, after a write, and when the network is back covers it.
 - The app must check at opening that the cipher is really there (`PRAGMA cipher`), or refuse to store anything.
-- The versions resolve together. Not verified: speed on an old phone.
+- The versions resolve together. The trial APK grew from 20.9 to 23.6 MB, 2.2 MB of it the encrypted SQLite. Not verified: speed on an old phone.
 
 ## Decided by the owner (2026-12-16, D78)
 1. **Platform:** Android and the browser both work offline. (The proposal had been Android only.)
