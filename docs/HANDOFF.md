@@ -17,7 +17,7 @@ The owner is answered in Arabic. Tests run on GitHub only (no local `flutter tes
 | Branch | What it holds |
 | --- | --- |
 | `feature/beta-phase5` | **Continue here.** Beta content, in-app update download, alerts, second-copy script, security workflow and route tests, Tomcat 11.0.30 |
-| `feature/device-trust-biometric` | Another session's admin work (D92: several administrators, trusted phones; its migration is V38). Brought up to date with `main` on 2026-12-29. Not in the beta build, not deployed. Left: the owner's review of the screens and the Android native side (increment 3) |
+| `feature/device-trust-biometric` | Merged into `main` on 2026-12-30 with the admin app's own update (D92, D108). Left: the Android native side of the fingerprint (increment 3, `ADMIN_ACCESS.md`) |
 | `feature/beta-phase3`, `feature/update-installer` | Earlier steps, contained in `feature/beta-phase5` |
 
 ## State

@@ -1,7 +1,7 @@
 # Administrators and trusted phones (D92)
 
-Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written; increment 2 (the admin app screens and Dart client, a prototype on demo data with a demo fingerprint) is written and waits for the owner's review of the screens; increment 3 (the Android native side) is not built.** Work is on the branch `feature/device-trust-biometric`, brought up to date with
-`main` on 2026-12-29 and not merged into it. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
+Status: **decided by the owner on 2026-12-22. Increment 1 (server) is written; increment 2 (the admin app screens and Dart client, a prototype on demo data with a demo fingerprint) is written; increment 3 (the Android native side) is not built.** Increments 1 and 2 were merged into
+`main` on 2026-12-30. It covers the administration app only (the doctors' app keeps its eight-digit PIN, D60 and D61).
 
 ## What the eight codes are
 When an administrator links an authenticator app, the server issues **eight single-use recovery codes**, shown once
