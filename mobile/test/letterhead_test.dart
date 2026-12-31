@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
@@ -9,6 +8,7 @@ import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/prescriptions.dart';
 import 'package:clinics_mobile/send/document.dart';
 import 'package:clinics_mobile/send/pdf.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +57,10 @@ void main() {
   });
 
   testWidgets('a page with a logo and every detail is still one page', (tester) async {
+    // The real letters: the square ones of the test font are twice as wide.
+    await tester.runAsync(() => (FontLoader('Tajawal')
+      ..addFont(rootBundle.load('assets/fonts/tajawal/Tajawal-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/tajawal/Tajawal-Bold.ttf'))).load());
     final store = DemoClinicStore(day)
       ..saveLetterhead(Letterhead(doctorName: 'د. تجربة', credentials: 'اختصاص ' * 20, licenseNumber: '12', phone: '0933000111',
           address: 'دمشق ' * 30, workingHours: 'يوميًا ' * 15, footer: 'عبارة ' * 30))
@@ -93,8 +97,7 @@ void main() {
 
   testWidgets('a logo is saved at once and keeps what is being typed', (tester) async {
     final store = DemoClinicStore(day);
-    await tester.pumpWidget(ClinicsApp(now: () => day, store: store));
-    await tester.pumpAndSettle();
+    await pump(tester, store);
     Navigator.of(tester.element(find.byType(ShellBar))).push(MaterialPageRoute<void>(
         builder: (_) => LetterheadPage(store: store, pick: () async => Uint8List.fromList(png))));
     await tester.pumpAndSettle();
