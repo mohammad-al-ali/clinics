@@ -179,6 +179,7 @@ void main() {
     await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('المظهر والألوان'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('المظهر والألوان'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('زمردي'));

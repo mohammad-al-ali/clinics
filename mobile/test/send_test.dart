@@ -132,7 +132,7 @@ void main() {
         patientName: store.getPatient('1').name, date: day, signature: true,
         lines: [for (var i = 0; i < lines; i++) DocItem('دواء $i', details: ['الجرعة: حبة', 'المدة: 5 أيام'])]);
     await tester.runAsync(() async {
-      for (final (lines, pages) in [(1, 1), (16, 2)]) {
+      for (final (lines, pages) in [(1, 1), (8, 2)]) {
         final pdf = await renderPdf(prescription(lines), const Color(0xFF3355CC));
         expect(pdf.pages, hasLength(pages));
         final file = latin1.decode(pdf.bytes);

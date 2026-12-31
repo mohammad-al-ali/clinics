@@ -120,6 +120,8 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
   void initState() {
     super.initState();
     lines.add(_Line(++lineCount));
+    // Read at once: the ready wordings under the fields are the clinic's own.
+    unawaited(listsRead);
   }
 
   @override

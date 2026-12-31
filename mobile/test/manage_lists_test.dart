@@ -62,6 +62,9 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'إضافة');
     expect(store.clinicList(ListKind.procedure).added, ['زراعة']);
+    // The notice lies over the header until its time is up.
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();

@@ -9,12 +9,13 @@ import '../l10n/app_strings.dart';
 import 'deflate_native.dart' if (dart.library.js_interop) 'deflate_web.dart';
 import 'document.dart';
 
-// The PDF of a [PatientDocument] (D111). Each A4 page is drawn by Flutter and stored in the file as a picture: the
+// The PDF of a [PatientDocument] (D111). Each page is drawn by Flutter and stored in the file as a picture: the
 // letters are joined and ordered exactly as on the screen, which PDF libraries do not get right for Arabic, and no
 // library is added. The price is that the text cannot be selected or searched.
 
-/// An A4 page in points, and the pixels per point it is drawn at: about 200 per inch.
-const _width = 595.0, _height = 842.0, _scale = 2.75, _margin = 48.0;
+/// An A5 page in points, the usual size of a prescription and readable on a phone, and the pixels per point it is drawn
+/// at: about 215 per inch.
+const _width = 420.0, _height = 595.0, _scale = 3.0, _margin = 34.0;
 
 class DocumentPdf {
   const DocumentPdf(this.pages, this.bytes);

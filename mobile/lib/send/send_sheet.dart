@@ -81,7 +81,9 @@ class _SendSheetState extends State<SendSheet> {
     if (document == null || pdf != null || drawing) return;
     setState(() { drawing = true; pdfFailed = false; });
     try {
-      final drawn = await renderPdf(document, context.glass.brandStrong);
+      // The paper is white in the dark theme too, so the colour stays dark enough to read.
+      final brand = HSLColor.fromColor(context.glass.brandStrong);
+      final drawn = await renderPdf(document, brand.withLightness(brand.lightness.clamp(0.0, 0.38)).toColor());
       if (!mounted) return drawn.dispose();
       setState(() { pdf = drawn; drawing = false; });
     } on Exception {

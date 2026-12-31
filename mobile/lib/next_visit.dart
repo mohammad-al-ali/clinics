@@ -244,7 +244,7 @@ class _AfterVisitSheetState extends State<AfterVisitSheet> {
         ]),
         if (onDay != null) Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 4), child: Text(
             strings.nextVisitDayCount(onDay), style: TextStyle(color: g.ink2, fontSize: 14))),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         TextField(key: const ValueKey('next-visit-reason'), controller: reason, enabled: !saving && !uncertain, maxLength: 80,
             decoration: InputDecoration(labelText: strings.visitReason, counterText: '')),
       ],
