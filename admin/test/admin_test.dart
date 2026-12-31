@@ -1012,6 +1012,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final soon = DateTime.now().add(const Duration(days: 2));
+    // The calendar opens on this month; in its last two days the chosen day is in the next one.
+    final opened = find.text('${'${soon.month}'.padLeft(2, '0')} / ${soon.year}');
+    if (opened.evaluate().isEmpty) {
+      await tester.tap(find.byKey(const ValueKey('pick-month-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(opened, findsOneWidget);
     await tester.tap(find.byKey(ValueKey('pick-day-${soon.day}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pick-pm')));
