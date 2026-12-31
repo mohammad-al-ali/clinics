@@ -9,6 +9,7 @@ import 'balances.dart';
 import 'expenses_page.dart';
 import 'kit.dart';
 import 'legal.dart';
+import 'letterhead_page.dart';
 import 'manage_lists.dart';
 import 'price_list_page.dart';
 import 'profile.dart';
@@ -36,6 +37,8 @@ class MorePage extends StatelessWidget {
           title: context.strings.pricesTitle, subtitle: context.strings.pricesRowHint,
           onTap: () => openPriceList(context, store)),
       ...managedListRows(context, store, const [ListKind.medicine]),
+      if (store.me.isClinicDoctor) SettingRow(icon: Icons.badge_rounded, title: context.strings.headTitle,
+          subtitle: context.strings.headRowHint, onTap: () => open<void>(context, LetterheadPage(store: store))),
       if (managesOtherLists(store)) SettingRow(icon: Icons.tune_rounded, title: context.strings.manageOthers,
           subtitle: context.strings.manageOthersHint, onTap: () => open<void>(context, OtherListsPage(store: store))),
     ];

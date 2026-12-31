@@ -438,6 +438,20 @@ class StaffAccessIntegrationTest {
         matrix.put("PUT /api/price-list", new Operation(200, WITH_FINANCE,
                 f -> write(put("/api/price-list"), f, Map.of("currency", "USD", "version", 0,
                         "items", List.of(Map.of("name", "حشوة", "price", "25"))))));
+        // The letterhead is printed for patients: everyone reads it, and only the clinic's doctor changes it (D112).
+        matrix.put("GET /api/letterhead", new Operation(200, EVERYONE,
+                f -> get("/api/letterhead").session(f.caller().session())));
+        matrix.put("PUT /api/letterhead", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/letterhead"), f, Map.of("doctorName", "د. تجربة", "version", 0))));
+        matrix.put("POST /api/letterhead/logo", new Operation(200, DOCTOR_ONLY, f -> multipart("/api/letterhead/logo")
+                .file(photo()).session(f.caller().session()).with(csrf())));
+        matrix.put("GET /api/letterhead/logo", new Operation(200, EVERYONE, f -> {
+            jdbc.update("INSERT IGNORE INTO clinic_logos (clinic_id, logo_id, media_type, size_bytes, content, updated_at) "
+                    + "SELECT clinic_id, UUID(), 'image/jpeg', 3, x'FFD8FF', UTC_TIMESTAMP(6) FROM patients WHERE id = ?", f.patient());
+            return get("/api/letterhead/logo").session(f.caller().session());
+        }));
+        matrix.put("DELETE /api/letterhead/logo", new Operation(204, DOCTOR_ONLY,
+                f -> delete("/api/letterhead/logo").session(f.caller().session()).with(csrf())));
         // The changes are open to everyone but carry only the kinds the caller may read; a page of money is not.
         matrix.put("GET /api/sync/changes", new Operation(200, EVERYONE,
                 f -> get("/api/sync/changes").session(f.caller().session())));

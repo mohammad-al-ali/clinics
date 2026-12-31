@@ -1,6 +1,7 @@
 import '../clinic.dart';
 import '../codes.dart';
 import '../l10n/app_strings.dart';
+import '../letterhead.dart';
 import '../money.dart';
 import '../prescriptions.dart';
 import '../ui.dart';
@@ -42,7 +43,7 @@ class DocNote extends DocLine {
 
 class PatientDocument {
   const PatientDocument({required this.title, required this.sendTitle, required this.clinicName,
-    required this.patientName, required this.date, required this.lines, this.signature = false});
+    required this.patientName, required this.date, required this.lines, this.signature = false, this.issuer, this.head});
 
   /// «وصفة طبية رقم 5»; also the name of the file.
   final String title;
@@ -57,17 +58,40 @@ class PatientDocument {
   /// A place to sign and stamp, on the page only.
   final bool signature;
 
+  /// Who wrote it, on a prescription when this account knows the name.
+  final String? issuer;
+
+  /// The clinic's letterhead (D112); null prints the clinic's name alone.
+  final PrintedHead? head;
+
+  Letterhead? get details => head?.details;
+
+  /// How to reach the clinic, on every document.
+  List<String> get contacts => [
+    // Left to right, or a number with a plus is shown backwards.
+    if (details?.phone case final phone?) '${appStrings.docPhone}: \u2066$phone\u2069',
+    ?details?.address,
+    ?details?.workingHours,
+  ];
+
+  /// The clinic's own line, which is advice to who was prescribed something.
+  String? get footer => signature ? details?.footer : null;
+
+  PatientDocument withHead(PrintedHead head) => PatientDocument(title: title, sendTitle: sendTitle, clinicName: clinicName,
+      patientName: patientName, date: date, lines: lines, signature: signature, issuer: issuer, head: head);
+
   String get filename => '${title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-')}.pdf';
 
-  List<DocPair> get head => [
+  List<DocPair> get about => [
     DocPair(appStrings.docPatient, patientName),
     DocPair(appStrings.docDate, longDate(date)),
+    if (issuer != null) DocPair(appStrings.docDoctor, issuer!),
   ];
 
   /// The WhatsApp message; stars make a word bold there.
   String get text {
     final out = StringBuffer('*$clinicName*\n$title\n');
-    for (final pair in head) {
+    for (final pair in about) {
       out.write('\n${pair.label}: ${pair.value}');
     }
     out.write('\n');
@@ -83,6 +107,8 @@ class PatientDocument {
         case DocNote(:final text): out.write('\n\n$text');
       }
     }
+    if (footer != null) out.write('\n\n$footer');
+    if (contacts.isNotEmpty) out.write('\n\n${contacts.join('\n')}');
     return out.toString();
   }
 }
@@ -97,8 +123,8 @@ PatientDocument prescriptionDocument(ClinicStore store, Patient patient, Prescri
     patientName: patient.name,
     date: prescription.issuedAt,
     signature: true,
+    issuer: issuer,
     lines: [
-      if (issuer != null) DocPair(strings.docDoctor, issuer),
       for (final (index, line) in prescription.lines.indexed) DocItem('${index + 1}. ${line.medicine}', details: [
         if (line.dose != null) '${strings.rxDose}: ${line.dose}',
         if (line.frequency != null) '${strings.rxFrequency}: ${line.frequency}',
@@ -190,4 +216,10 @@ Future<PatientDocument> loadReceipt(ClinicStore store, Patient patient, LedgerEn
     // The receipt is about the payment; what is left is a help.
   }
   return receiptDocument(store, patient, payment, balance: balance);
+}
+
+/// Puts the clinic's letterhead around [document].
+Future<PatientDocument> withLetterhead(ClinicStore store, PatientDocument document) async {
+  final details = await store.letterhead();
+  return document.withHead((details: details, logo: details.logoId == null ? null : await store.clinicLogo(details)));
 }

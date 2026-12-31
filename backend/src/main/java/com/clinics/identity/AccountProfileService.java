@@ -4,12 +4,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.clinics.audit.AuditService;
 import com.clinics.shared.ApiException;
+import com.clinics.shared.Picture;
 
 /**
  * What «حسابي» shows of the caller's own account: the name, the phone, and the photo (D65). Everything
@@ -17,7 +17,6 @@ import com.clinics.shared.ApiException;
  */
 @Service
 public class AccountProfileService {
-    static final int MAX_PHOTO_BYTES = 1024 * 1024;
     /** The same limit as at registration. */
     static final int CLINIC_NAME_MAX = 160;
 
@@ -89,19 +88,15 @@ public class AccountProfileService {
     /** Sets or replaces the caller's photo. The type comes from the bytes, not from what the client claims. */
     @Transactional
     public void setPhoto(Actor actor, InputStream stream) throws IOException {
-        byte[] content = stream.readNBytes(MAX_PHOTO_BYTES + 1);
-        if (content.length == 0) throw ApiException.invalid("Choose a non-empty file.");
-        if (content.length > MAX_PHOTO_BYTES) {
-            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "PHOTO_TOO_LARGE", "Photo exceeds 1 MiB.");
-        }
-        String type = mediaType(content);
+        Picture picture = Picture.read(stream);
+        byte[] content = picture.content();
         jdbc.sql("""
                 INSERT INTO account_photos (account_id, media_type, size_bytes, content, updated_at)
                 VALUES (:account, :type, :size, :content, :at) AS fresh
                 ON DUPLICATE KEY UPDATE media_type = fresh.media_type, size_bytes = fresh.size_bytes,
                     content = fresh.content, updated_at = fresh.updated_at
                 """)
-                .param("account", actor.accountId()).param("type", type).param("size", content.length)
+                .param("account", actor.accountId()).param("type", picture.mediaType()).param("size", content.length)
                 .param("content", content).param("at", LocalDateTime.now(ZoneOffset.UTC)).update();
         audit.record(actor, AuditService.Action.ACCOUNT_PHOTO_CHANGED, actor.accountId(), 0);
     }
@@ -113,20 +108,4 @@ public class AccountProfileService {
                 .param("account", actor.accountId()).update();
         if (removed > 0) audit.record(actor, AuditService.Action.ACCOUNT_PHOTO_REMOVED, actor.accountId(), 0);
     }
-
-    private static String mediaType(byte[] bytes) {
-        if (has(bytes, 0, 0xff, 0xd8, 0xff)) return "image/jpeg";
-        if (has(bytes, 0, 0x89, 'P', 'N', 'G', 13, 10, 26, 10)) return "image/png";
-        if (has(bytes, 0, 'R', 'I', 'F', 'F') && has(bytes, 8, 'W', 'E', 'B', 'P')) return "image/webp";
-        throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_PHOTO_TYPE",
-                "Choose a JPEG, PNG, or WebP picture.");
-    }
-
-    private static boolean has(byte[] bytes, int from, int... signature) {
-        if (bytes.length < from + signature.length) return false;
-        for (int i = 0; i < signature.length; i++) {
-            if (Byte.toUnsignedInt(bytes[from + i]) != signature[i]) return false;
-        }
-        return true;
-    }
-}
+}

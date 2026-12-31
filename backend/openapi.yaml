@@ -1672,6 +1672,92 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/letterhead:
+    get:
+      operationId: getLetterhead
+      tags: [Clinic lists]
+      description: >-
+        Any member (D112). What the clinic prints around a prescription, a receipt, and a statement, meant to be read by
+        patients. A clinic that never saved it has version 0 and no fields.
+      responses:
+        '200':
+          description: The details, and the id of the logo when there is one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      operationId: saveLetterhead
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Replaces every field; one that is left out or blank is not printed. The logo
+        is not touched. Another version than the stored one answers 409 STALE_VERSION, unless the fields sent are the stored
+        ones, so a retry is safe. Audited as LETTERHEAD_SAVED, never with the text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LetterheadInput'}
+      responses:
+        '200':
+          description: The stored details.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/letterhead/logo:
+    get:
+      operationId: getClinicLogo
+      tags: [Clinic lists]
+      description: Any member (D112). The clinic's logo.
+      responses:
+        '200':
+          description: The stored JPEG, PNG, or WebP bytes.
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: setClinicLogo
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Sets or replaces the logo: one JPEG, PNG, or WebP picture up to 1 MiB,
+        recognised by its signature. Audited as CLINIC_LOGO_CHANGED.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: The letterhead with the new logoId.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letterhead'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: PHOTO_TOO_LARGE above 1 MiB; a request above the server's upload limit is refused before that.}
+        '415': {description: UNSUPPORTED_PHOTO_TYPE for another signature.}
+    delete:
+      operationId: removeClinicLogo
+      tags: [Clinic lists]
+      description: >-
+        The clinic's doctor only; requires CSRF. Audited as CLINIC_LOGO_REMOVED. Succeeds without an event when there is none.
+      responses:
+        '204': {description: The clinic has no logo now.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/procedures:
     get:
       operationId: listProcedure
@@ -4305,7 +4391,7 @@ components:
         voidReason: {type: string}
     AuditAction:
       type: string
-      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, PRICE_LIST_SAVED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
+      enum: [PATIENT_UPDATED, MEDICAL_HISTORY_SAVED, APPOINTMENT_STATUS_CHANGED, APPOINTMENT_RESCHEDULED, PAYMENT_RECORDED, CHARGE_ADDED, LEDGER_ENTRY_REVERSED, STAFF_ADDED, STAFF_UPDATED, STAFF_DISABLED, STAFF_ENABLED, STAFF_PASSWORD_SET, LOGIN, LOGOUT, PATIENT_CREATED, APPOINTMENT_BOOKED, VISIT_RECORDED, ATTACHMENT_UPLOADED, ATTACHMENT_DOWNLOADED, PATIENT_VIEWED, PASSWORD_CHANGED, ACCOUNT_PHOTO_CHANGED, ACCOUNT_PHOTO_REMOVED, TOOTH_CHART_SAVED, LICENSE_ACTIVATED, DIAGNOSIS_FORM_SAVED, PRESCRIPTION_ISSUED, PRESCRIPTION_CANCELLED, TREATMENT_PLAN_SAVED, REFUND_PAID, EXPENSE_RECORDED, EXPENSE_CANCELLED, PRICE_LIST_SAVED, LETTERHEAD_SAVED, CLINIC_LOGO_CHANGED, CLINIC_LOGO_REMOVED, ACCOUNT_PROFILE_CHANGED, CLINIC_RENAMED]
     AuditEvent:
       type: object
       required: [action, actorAccountId, actorName, actorPhone, actorEmail, targetId, occurredAt]
@@ -5469,6 +5555,32 @@ components:
           maxItems: 320
           items: {$ref: '#/components/schemas/PriceListItem'}
         version: {type: integer, format: int64, minimum: 0, description: The version last read; 0 before the first save.}
+    LetterheadInput:
+      type: object
+      required: [version]
+      properties:
+        doctorName: {type: string, maxLength: 120}
+        credentials: {type: string, maxLength: 160, description: Specialty and degrees.}
+        licenseNumber: {type: string, maxLength: 40, description: The doctor's licence or syndicate number.}
+        phone: {type: string, maxLength: 60}
+        address: {type: string, maxLength: 160}
+        workingHours: {type: string, maxLength: 120}
+        footer: {type: string, maxLength: 200, description: A line at the bottom of prescriptions.}
+        version: {type: integer, format: int64, minimum: 0, description: The version last read; 0 before the first save.}
+    Letterhead:
+      type: object
+      required: [version]
+      description: A field the clinic did not fill is absent.
+      properties:
+        doctorName: {type: string}
+        credentials: {type: string}
+        licenseNumber: {type: string}
+        phone: {type: string}
+        address: {type: string}
+        workingHours: {type: string}
+        footer: {type: string}
+        logoId: {type: string, format: uuid, description: Absent without a logo; new for every picture.}
+        version: {type: integer, format: int64, minimum: 0}
     PatientBalance:
       type: object
       required: [patientId, name, currency, amount, lastEntry]

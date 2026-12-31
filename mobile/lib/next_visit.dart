@@ -110,16 +110,6 @@ class _AfterVisitSheetState extends State<AfterVisitSheet> {
     }
   }
 
-  Future<void> otherDay() async {
-    final picked = await askForDay(context, initial: day ?? today.add(const Duration(days: 1)), today: today, first: today);
-    if (picked != null && mounted) await choose(DateUtils.dateOnly(picked));
-  }
-
-  Future<void> otherTime() async {
-    final picked = await askForTime(context, initial: time);
-    if (picked != null && mounted) setState(() { time = picked; error = null; });
-  }
-
   Future<void> book() async {
     final day = this.day;
     if (saving || day == null) return;
@@ -154,36 +144,6 @@ class _AfterVisitSheetState extends State<AfterVisitSheet> {
     }
   }
 
-  Widget dayChoice(String label, DateTime value) {
-    final g = context.glass;
-    final selected = day == value;
-    return Pressable(radius: 18, selected: selected, onTap: saving || uncertain ? null : () => choose(value), child: Container(
-      constraints: const BoxConstraints(minHeight: 60), alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      decoration: floating(g, radius: 18, selected: selected, color: selected ? g.brandSoft : null),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, textAlign: TextAlign.center, style: TextStyle(color: selected ? g.brandStrong : g.ink, fontSize: 15.5,
-            fontWeight: FontWeight.w700, height: 1.3)),
-        // The weekday first: a day the clinic is closed is seen before it is chosen.
-        Text(fullDate(value).replaceFirst('/${value.year}', ''), textAlign: TextAlign.center,
-            style: TextStyle(color: selected ? g.brandStrong : g.ink2, fontSize: 13, height: 1.3)),
-      ]),
-    ));
-  }
-
-  Widget line(IconData icon, String text, VoidCallback onTap, String label) {
-    final g = context.glass;
-    return Semantics(button: true, label: label, child: Pressable(radius: 24, onTap: saving || uncertain ? null : onTap,
-      child: Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: floating(g, radius: 24),
-        child: Row(children: [
-          Icon(icon, size: 19, color: g.brandStrong),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: g.ink, fontSize: 14.5, fontWeight: FontWeight.w700))),
-        ]),
-      )));
-  }
-
   List<Widget> booking() {
     final g = context.glass;
     final strings = context.strings;
@@ -202,51 +162,28 @@ class _AfterVisitSheetState extends State<AfterVisitSheet> {
         PillButton(strings.nextVisitDone, filled: true, icon: Icons.check_rounded, onTap: () => Navigator.maybePop(context)),
       ];
     }
-    DateTime after(int days) => DateTime(today.year, today.month, today.day + days);
-    final offered = [
-      (strings.nextVisitDays, after(3)),
-      (strings.nextVisitWeek, after(7)),
-      (strings.nextVisitTwoWeeks, after(14)),
-      (strings.nextVisitMonth, monthsAhead(today, 1)),
-      (strings.nextVisitHalfYear, monthsAhead(today, 6)),
-    ];
     final day = this.day;
-    final own = day != null && !offered.any((choice) => choice.$2 == day);
     final onDay = this.onDay;
-    final choices = [
-      for (final (label, value) in offered) dayChoice(label, value),
-      Pressable(radius: 18, selected: own, onTap: saving || uncertain ? null : otherDay, child: Container(
-        constraints: const BoxConstraints(minHeight: 60), alignment: Alignment.center, padding: const EdgeInsets.all(6),
-        decoration: floating(g, radius: 18, selected: own, color: own ? g.brandSoft : null),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.calendar_month_rounded, size: 22, color: g.brandStrong),
-          Text(strings.nextVisitOtherDay, style: TextStyle(color: own ? g.brandStrong : g.ink, fontSize: 14,
-              fontWeight: FontWeight.w700, height: 1.3)),
-        ]),
-      )),
-    ];
     return [
-      heading,
-      for (var row = 0; row < choices.length; row += 3) Padding(padding: const EdgeInsets.only(bottom: 8),
-        child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = row; i < row + 3; i++) ...[
-            if (i > row) const SizedBox(width: 8),
-            Expanded(child: choices[i]),
-          ],
-        ]))),
+      const SizedBox(height: 18),
+      // The same fields as booking from the diary; only the days offered differ.
+      DayField(label: strings.nextVisitTitle, day: day, today: today, enabled: !saving && !uncertain, onChanged: choose,
+        choices: [
+          (strings.nextVisitWeek, DateTime(today.year, today.month, today.day + 7)),
+          (strings.nextVisitMonth, monthsAhead(today, 1)),
+        ],
+        // The weekday is seen before booking, so a day the clinic is closed is noticed.
+        below: day == null ? null : Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 4), child: Text(
+            [fullDate(day), if (onDay != null) strings.nextVisitDayCount(onDay)].join(' · '),
+            style: TextStyle(color: g.ink2, fontSize: 14.5)))),
       // Nothing more to fill until a day is chosen.
       if (day != null) ...[
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(flex: 3, child: line(Icons.event_rounded, fullDate(day), otherDay, strings.nextVisitOtherDay)),
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: line(Icons.schedule_rounded, clockText(context, time), otherTime, strings.arrivalTime)),
-        ]),
-        if (onDay != null) Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 4), child: Text(
-            strings.nextVisitDayCount(onDay), style: TextStyle(color: g.ink2, fontSize: 14))),
-        const SizedBox(height: 18),
-        TextField(key: const ValueKey('next-visit-reason'), controller: reason, enabled: !saving && !uncertain, maxLength: 80,
-            decoration: InputDecoration(labelText: strings.visitReason, counterText: '')),
+        const SizedBox(height: 16),
+        FieldBlock(label: strings.arrivalTime, child: TimeWheel(value: time, enabled: !saving && !uncertain,
+            onChanged: (picked) => setState(() { time = picked; error = null; }))),
+        const SizedBox(height: 16),
+        FieldBlock(label: strings.visitReason, child: TextField(key: const ValueKey('next-visit-reason'), controller: reason,
+            enabled: !saving && !uncertain, maxLength: 80, decoration: const InputDecoration(counterText: ''))),
       ],
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Notice(error!, error: true)),
       const SizedBox(height: 14),

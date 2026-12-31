@@ -11,6 +11,7 @@ import 'api.dart' show ApiFailure, apiMessage;
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'expenses.dart';
+import 'letterhead.dart';
 import 'l10n/app_strings.dart';
 import 'money.dart';
 import 'prescriptions.dart';
@@ -886,6 +887,19 @@ abstract interface class ClinicStore {
   /// Replaces the whole list, FINANCE_WRITE. A list that changed since it was read is a STALE_VERSION failure.
   FutureOr<PriceList> savePriceList(PriceList list);
 
+  /// The clinic's letterhead (D112). Every member may read it.
+  FutureOr<Letterhead> letterhead();
+
+  /// Replaces its fields, for the clinic's doctor; the logo stays. One that changed since it was read is a STALE_VERSION
+  /// failure.
+  FutureOr<Letterhead> saveLetterhead(Letterhead letterhead);
+
+  /// The picture of [Letterhead.logoId].
+  FutureOr<Uint8List?> clinicLogo(Letterhead letterhead);
+
+  /// Replaces the logo (JPEG, PNG, or WebP, at most 1 MiB), for the clinic's doctor; null removes it.
+  FutureOr<Letterhead> setClinicLogo(Uint8List? bytes);
+
   /// An empty [conditions] list means the doctor confirmed no known conditions.
   FutureOr<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
       String? medications, String? details, required int version, List<String> otherConditions = const [],
@@ -1728,6 +1742,27 @@ class DemoClinicStore implements ClinicStore {
   PriceList savePriceList(PriceList list) {
     if (list.version != _prices.version) _refuse('STALE_VERSION');
     return _prices = PriceList(currency: list.currency, items: List.unmodifiable(list.items), version: list.version + 1);
+  }
+
+  var _letterhead = const Letterhead();
+  Uint8List? _logo;
+
+  @override
+  Letterhead letterhead() => _letterhead;
+
+  @override
+  Letterhead saveLetterhead(Letterhead letterhead) {
+    if (letterhead.version != _letterhead.version) _refuse('STALE_VERSION');
+    return _letterhead = letterhead.withLogo(_letterhead.logoId, version: letterhead.version + 1);
+  }
+
+  @override
+  Uint8List? clinicLogo(Letterhead letterhead) => _logo;
+
+  @override
+  Letterhead setClinicLogo(Uint8List? bytes) {
+    _logo = bytes;
+    return _letterhead = _letterhead.withLogo(bytes == null ? null : 'logo-${identityHashCode(bytes)}');
   }
 
   static String? _clean(String? text) => text == null || text.trim().isEmpty ? null : text.trim();

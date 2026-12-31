@@ -4311,22 +4311,10 @@ class StringsAr extends Strings {
   String get nextVisitTitle => 'الموعد القادم';
 
   @override
-  String get nextVisitDays => 'بعد 3 أيام';
-
-  @override
   String get nextVisitWeek => 'بعد أسبوع';
 
   @override
-  String get nextVisitTwoWeeks => 'بعد أسبوعين';
-
-  @override
   String get nextVisitMonth => 'بعد شهر';
-
-  @override
-  String get nextVisitHalfYear => 'بعد 6 أشهر';
-
-  @override
-  String get nextVisitOtherDay => 'يوم آخر';
 
   @override
   String get nextVisitChoose => 'اختر اليوم';
@@ -4379,4 +4367,102 @@ class StringsAr extends Strings {
 
   @override
   String get afterVisitPrescribe => 'كتابة وصفة';
+
+  @override
+  String get docPhone => 'هاتف';
+
+  @override
+  String get docLicense => 'رقم الترخيص';
+
+  @override
+  String get headTitle => 'معلومات الوصفة';
+
+  @override
+  String get headRowHint => 'الشعار وبيانات الطبيب والعيادة على ما ترسله';
+
+  @override
+  String get headExplain =>
+      'تظهر هذه المعلومات على الوصفة والإيصال وكشف الحساب. الحقل الفارغ لا يظهر.';
+
+  @override
+  String get headLogo => 'شعار العيادة';
+
+  @override
+  String get headLogoHint =>
+      'صورة واضحة، ويفضَّل أن تكون خلفيتها بيضاء أو شفافة.';
+
+  @override
+  String get headLogoAdd => 'إضافة الشعار';
+
+  @override
+  String get headLogoChange => 'تغيير الشعار';
+
+  @override
+  String get headLogoRemove => 'حذف الشعار';
+
+  @override
+  String get headLogoSaved => 'حُفظ الشعار';
+
+  @override
+  String get headLogoRemoved => 'حُذف الشعار';
+
+  @override
+  String get headLogoFailed => 'تعذّر حفظ الشعار. حاول مرة أخرى.';
+
+  @override
+  String get headDoctor => 'الطبيب';
+
+  @override
+  String get headDoctorName => 'اسم الطبيب';
+
+  @override
+  String get headDoctorNameHint => 'د. …';
+
+  @override
+  String get headCredentials => 'الاختصاص والشهادات';
+
+  @override
+  String get headLicense => 'رقم الترخيص أو النقابة';
+
+  @override
+  String get headClinic => 'العيادة';
+
+  @override
+  String get headPhone => 'هاتف العيادة';
+
+  @override
+  String get headAddress => 'العنوان';
+
+  @override
+  String get headHours => 'أوقات الدوام';
+
+  @override
+  String get headFooter => 'عبارة أسفل الوصفة';
+
+  @override
+  String get headFooterHint => 'مثل: يُرجى إحضار الوصفة في المراجعة القادمة';
+
+  @override
+  String get headPreview => 'هكذا تظهر الوصفة';
+
+  @override
+  String get headPreviewPatient => 'اسم المريض';
+
+  @override
+  String get headPreviewMedicine => 'اسم الدواء';
+
+  @override
+  String get headSave => 'حفظ المعلومات';
+
+  @override
+  String get headSaved => 'حُفظت معلومات الوصفة';
+
+  @override
+  String get headSaveFailed => 'تعذّر حفظ المعلومات. حاول مرة أخرى.';
+
+  @override
+  String get headLoadFailed => 'تعذّر تحميل معلومات الوصفة.';
+
+  @override
+  String get headNotSaved => 'لم تُحفظ المعلومات التي كتبتها.';
 }

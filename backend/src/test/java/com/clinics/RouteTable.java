@@ -400,6 +400,23 @@ final class RouteTable {
                 (w, a) -> () -> w.json(put("/api/price-list"), Map.of("currency", "USD", "version", 1,
                         "items", List.of(Map.of("name", MARK + " item", "price", "5"))))));
 
+        // ---- Letterhead (D112: printed for patients, so every member reads it; only the clinic's doctor changes it) ----
+        // The world saved these very words, so sending them again changes nothing.
+        routes.add(member("GET", "/api/letterhead", 200, ALL, Reach.OWN_DATA, (w, a) -> get_("/api/letterhead")));
+        routes.add(member("PUT", "/api/letterhead", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(put("/api/letterhead"), RouteWorld.letterhead())));
+        routes.add(member("GET", "/api/letterhead/logo", 200, ALL, Reach.OBJECT, (w, a) -> {
+            w.setLogo();
+            return get_("/api/letterhead/logo");
+        }));
+        routes.add(member("POST", "/api/letterhead/logo", 200, DOCTOR, Reach.NONE, (w, a) -> () -> {
+            var upload = multipart("/api/letterhead/logo");
+            upload.file(RouteWorld.photo());
+            return upload;
+        }));
+        routes.add(member("DELETE", "/api/letterhead/logo", 204, DOCTOR, Reach.NONE,
+                (w, a) -> () -> delete("/api/letterhead/logo")));
+
         // ---- Assistant (switched off in this test: a permitted draft answers 503) ----
         routes.add(member("GET", "/api/assistant/capabilities", 200, D_SEC_NUR, Reach.NO_RECORD,
                 (w, a) -> get_("/api/assistant/capabilities")));

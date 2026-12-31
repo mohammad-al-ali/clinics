@@ -7856,41 +7856,17 @@ abstract class Strings {
   /// **'الموعد القادم'**
   String get nextVisitTitle;
 
-  /// No description provided for @nextVisitDays.
-  ///
-  /// In ar, this message translates to:
-  /// **'بعد 3 أيام'**
-  String get nextVisitDays;
-
   /// No description provided for @nextVisitWeek.
   ///
   /// In ar, this message translates to:
   /// **'بعد أسبوع'**
   String get nextVisitWeek;
 
-  /// No description provided for @nextVisitTwoWeeks.
-  ///
-  /// In ar, this message translates to:
-  /// **'بعد أسبوعين'**
-  String get nextVisitTwoWeeks;
-
   /// No description provided for @nextVisitMonth.
   ///
   /// In ar, this message translates to:
   /// **'بعد شهر'**
   String get nextVisitMonth;
-
-  /// No description provided for @nextVisitHalfYear.
-  ///
-  /// In ar, this message translates to:
-  /// **'بعد 6 أشهر'**
-  String get nextVisitHalfYear;
-
-  /// No description provided for @nextVisitOtherDay.
-  ///
-  /// In ar, this message translates to:
-  /// **'يوم آخر'**
-  String get nextVisitOtherDay;
 
   /// No description provided for @nextVisitChoose.
   ///
@@ -7957,6 +7933,198 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'كتابة وصفة'**
   String get afterVisitPrescribe;
+
+  /// No description provided for @docPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف'**
+  String get docPhone;
+
+  /// No description provided for @docLicense.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الترخيص'**
+  String get docLicense;
+
+  /// No description provided for @headTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'معلومات الوصفة'**
+  String get headTitle;
+
+  /// No description provided for @headRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشعار وبيانات الطبيب والعيادة على ما ترسله'**
+  String get headRowHint;
+
+  /// No description provided for @headExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر هذه المعلومات على الوصفة والإيصال وكشف الحساب. الحقل الفارغ لا يظهر.'**
+  String get headExplain;
+
+  /// No description provided for @headLogo.
+  ///
+  /// In ar, this message translates to:
+  /// **'شعار العيادة'**
+  String get headLogo;
+
+  /// No description provided for @headLogoHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة واضحة، ويفضَّل أن تكون خلفيتها بيضاء أو شفافة.'**
+  String get headLogoHint;
+
+  /// No description provided for @headLogoAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة الشعار'**
+  String get headLogoAdd;
+
+  /// No description provided for @headLogoChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الشعار'**
+  String get headLogoChange;
+
+  /// No description provided for @headLogoRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الشعار'**
+  String get headLogoRemove;
+
+  /// No description provided for @headLogoSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظ الشعار'**
+  String get headLogoSaved;
+
+  /// No description provided for @headLogoRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُذف الشعار'**
+  String get headLogoRemoved;
+
+  /// No description provided for @headLogoFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ الشعار. حاول مرة أخرى.'**
+  String get headLogoFailed;
+
+  /// No description provided for @headDoctor.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطبيب'**
+  String get headDoctor;
+
+  /// No description provided for @headDoctorName.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الطبيب'**
+  String get headDoctorName;
+
+  /// No description provided for @headDoctorNameHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'د. …'**
+  String get headDoctorNameHint;
+
+  /// No description provided for @headCredentials.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاختصاص والشهادات'**
+  String get headCredentials;
+
+  /// No description provided for @headLicense.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الترخيص أو النقابة'**
+  String get headLicense;
+
+  /// No description provided for @headClinic.
+  ///
+  /// In ar, this message translates to:
+  /// **'العيادة'**
+  String get headClinic;
+
+  /// No description provided for @headPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتف العيادة'**
+  String get headPhone;
+
+  /// No description provided for @headAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنوان'**
+  String get headAddress;
+
+  /// No description provided for @headHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوقات الدوام'**
+  String get headHours;
+
+  /// No description provided for @headFooter.
+  ///
+  /// In ar, this message translates to:
+  /// **'عبارة أسفل الوصفة'**
+  String get headFooter;
+
+  /// No description provided for @headFooterHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل: يُرجى إحضار الوصفة في المراجعة القادمة'**
+  String get headFooterHint;
+
+  /// No description provided for @headPreview.
+  ///
+  /// In ar, this message translates to:
+  /// **'هكذا تظهر الوصفة'**
+  String get headPreview;
+
+  /// No description provided for @headPreviewPatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المريض'**
+  String get headPreviewPatient;
+
+  /// No description provided for @headPreviewMedicine.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الدواء'**
+  String get headPreviewMedicine;
+
+  /// No description provided for @headSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ المعلومات'**
+  String get headSave;
+
+  /// No description provided for @headSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت معلومات الوصفة'**
+  String get headSaved;
+
+  /// No description provided for @headSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ المعلومات. حاول مرة أخرى.'**
+  String get headSaveFailed;
+
+  /// No description provided for @headLoadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل معلومات الوصفة.'**
+  String get headLoadFailed;
+
+  /// No description provided for @headNotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تُحفظ المعلومات التي كتبتها.'**
+  String get headNotSaved;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

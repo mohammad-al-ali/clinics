@@ -5,6 +5,7 @@ import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/main.dart';
 import 'package:clinics_mobile/next_visit.dart';
+import 'package:clinics_mobile/pickers.dart';
 import 'package:clinics_mobile/prescriptions.dart';
 import 'package:clinics_mobile/send/document.dart';
 import 'package:clinics_mobile/send/pdf.dart';
@@ -162,7 +163,7 @@ void main() {
     expect(find.textContaining('علاج عصب: المراجعة 1 من 3'), findsOneWidget);
     expect(find.text('إرسال الإيصال'), findsNothing, reason: 'Nothing was paid');
     await tapText(tester, 'بعد أسبوع');
-    expect(find.text('لا مواعيد في هذا اليوم بعد'), findsOneWidget);
+    expect(find.textContaining('لا مواعيد في هذا اليوم بعد'), findsOneWidget);
     await tapText(tester, 'حجز الموعد');
 
     final next = store.patientAppointments('2', upcoming: true).single;
@@ -170,6 +171,20 @@ void main() {
     expect(next.reason, 'علاج عصب');
     expect(find.byType(AfterVisitSheet), findsNothing);
     expect(find.textContaining('حُجز الموعد: الجمعة 13/11/2026'), findsOneWidget);
+  });
+
+  testWidgets('another date is chosen from the same calendar as booking, and the time on the same wheel', (tester) async {
+    final store = DemoClinicStore(day);
+    await pump(tester, store);
+    await saveVisit(tester, store, store.getPatient('2'));
+    expect(find.byType(TimeWheel), findsNothing, reason: 'Nothing more to fill until a day is chosen');
+    await tapText(tester, 'تاريخ آخر');
+    await tester.tap(find.descendant(of: find.byType(MonthCalendar), matching: find.text('20')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthCalendar), findsNothing);
+    expect(find.byType(TimeWheel), findsOneWidget);
+    await tapText(tester, 'حجز الموعد');
+    expect(store.patientAppointments('2', upcoming: true).single.at, DateTime(2026, 11, 20, 9, 30));
   });
 
   testWidgets('an appointment already booked is shown instead of asking again', (tester) async {

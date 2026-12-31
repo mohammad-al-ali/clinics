@@ -13,6 +13,7 @@ import 'transport_native.dart'
     if (dart.library.js_interop) 'transport_web.dart';
 import 'clinic.dart';
 import 'legal.dart';
+import 'letterhead.dart';
 import 'codes.dart';
 import 'diagnosis.dart';
 import 'expenses.dart';
@@ -752,6 +753,42 @@ class ApiClinicStore implements ClinicStore {
   @override
   Future<PriceList> savePriceList(PriceList list) async =>
       PriceList.fromJson(await api.request('PUT', '/api/price-list', body: list.toJson()) as Map);
+
+  @override
+  Future<Letterhead> letterhead() async => Letterhead.fromJson(await api.request('GET', '/api/letterhead') as Map);
+
+  @override
+  Future<Letterhead> saveLetterhead(Letterhead letterhead) async =>
+      Letterhead.fromJson(await api.request('PUT', '/api/letterhead', body: letterhead.toJson()) as Map);
+
+  /// The last logo read, kept while its id is the same.
+  String? _logoId;
+  Uint8List? _logo;
+
+  @override
+  Future<Uint8List?> clinicLogo(Letterhead letterhead) async {
+    final id = letterhead.logoId;
+    if (id == null) return null;
+    if (id != _logoId) {
+      _logo = await api.request('GET', '/api/letterhead/logo', raw: true) as Uint8List;
+      _logoId = id;
+    }
+    return _logo;
+  }
+
+  @override
+  Future<Letterhead> setClinicLogo(Uint8List? bytes) async {
+    if (bytes == null) {
+      await api.request('DELETE', '/api/letterhead/logo');
+      return letterhead();
+    }
+    // The server reads the type from the bytes; the name and the type here are only labels.
+    final saved = Letterhead.fromJson(await api.multipart('/api/letterhead/logo',
+        [http.MultipartFile.fromBytes('file', bytes, filename: 'logo')], timeout: const Duration(seconds: 60)) as Map);
+    _logoId = saved.logoId;
+    _logo = bytes;
+    return saved;
+  }
 
   @override
   Future<LedgerEntry> reverseEntry(String patientId, String entryId, {String? reason}) async =>
