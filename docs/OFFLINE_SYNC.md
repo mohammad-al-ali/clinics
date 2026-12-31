@@ -248,14 +248,22 @@ Online only, as before: files, statistics, the assistant, staff, and activation.
 3. Prescriptions, teeth, and the treatment plan are in the first offline release.
 
 
-## Libraries to check before choosing (nothing has been verified or downloaded)
-- Local database: `drift` over `sqlite3` (types and migrations; it also runs on the web with
-  WebAssembly), or `sqflite` (no web). Encryption on Android needs SQLCipher's build of the
-  native library.
-- Biometric or screen lock: `local_auth`; on the web, WebAuthn.
-- Connectivity: `connectivity_plus`. Background work: `workmanager`.
-- For each: maintenance, licence and fit are checked, and the download is approved by the owner
-  first (the machine is slow and the connection is limited).
+## Libraries (checked on pub.dev, GitHub, and OSV on 2026-12-31; proposed, not approved, nothing downloaded)
+| Need | Proposal | Licence | State |
+| --- | --- | --- | --- |
+| Local database | `drift` 2.36.0 | MIT | Released 2026-12-09, repository active, Android and web, no advisory in OSV |
+| SQLite and encryption | `sqlite3` 3.9.5 with `source: sqlite3mc` (SQLite3MultipleCiphers) | MIT | Released 2026-12-30; prebuilt binary checked by sha256 at build; arm64 library 2.3 MB before compression |
+| Is there a network | `connectivity_plus` 7.3.2 | BSD-3 | Released 2026-10-01; a hint only, the server's answer decides |
+| Build time only | `drift_dev`, `build_runner` | MIT, BSD-3 | Not in the app |
+
+- **Changed from the first idea:** `sqlcipher_flutter_libs` and `sqlite3_flutter_libs` are end of life. SQLCipher is still available
+  through `sqlite3`, but its arm64 library is 5.6 MB because it carries OpenSSL.
+- **Not `local_auth`:** it answers yes or no and does not release a key. A small Kotlin channel with Android's own `BiometricPrompt`
+  (Android 9 and later) can bind the fingerprint to a Keystore key that unwraps the database key, with no library. Older phones use the PIN.
+- **Not `workmanager` in the first release:** with the app locked the database key is not available, so a background job could not read
+  the outbox. Syncing on opening, on return, after a write, and when the network is back covers it.
+- The app must check at opening that the cipher is really there (`PRAGMA cipher`), or refuse to store anything.
+- Not verified: that the versions resolve together, the APK's real growth, and speed on an old phone. Those need the download.
 
 ## Decided by the owner (2026-12-16, D78)
 1. **Platform:** Android and the browser both work offline. (The proposal had been Android only.)
