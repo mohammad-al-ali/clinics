@@ -7,6 +7,7 @@ import 'package:clinics_mobile/local/database.dart';
 import 'package:clinics_mobile/local/local_copy.dart';
 import 'package:clinics_mobile/local/open_native.dart';
 import 'package:clinics_mobile/local/synced_store.dart';
+import 'package:clinics_mobile/prescriptions.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';

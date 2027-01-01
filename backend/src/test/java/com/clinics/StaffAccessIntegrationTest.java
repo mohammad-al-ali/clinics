@@ -376,6 +376,8 @@ class StaffAccessIntegrationTest {
         matrix.put("POST /api/patients/{id}/prescriptions", new Operation(201, DOCTOR_ONLY,
                 f -> write(post("/api/patients/" + f.patient() + "/prescriptions"), f, prescriptionBody())
                         .header("Idempotency-Key", UUID.randomUUID().toString())));
+        matrix.put("POST /api/phones", new Operation(200, DOCTOR_ONLY, f -> write(post("/api/phones"), f,
+                Map.of("deviceId", UUID.randomUUID().toString()))));
         matrix.put("GET /api/patients/{id}/prescriptions", new Operation(200, DOCTOR_ONLY,
                 f -> get("/api/patients/" + f.patient() + "/prescriptions").session(f.caller().session())));
         matrix.put("POST /api/patients/{id}/prescriptions/check", new Operation(200, DOCTOR_ONLY,

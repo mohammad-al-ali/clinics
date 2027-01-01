@@ -281,7 +281,7 @@ Client code in `mobile/lib/local/`; the key in `VaultChannel.kt`.
 
 - **What is saved without a connection:** a new patient, editing a patient, booking, changing an appointment's status or
   time, a payment, a charge, a visit with its fee, the medical history, a tooth, and a treatment plan item.
-- **What still needs the server:** prescriptions (the safety check is the server's), diagnosis forms, refunds and
+- **What still needs the server:** diagnosis forms, cancelling a prescription, refunds and
   reversals, expenses, lists, prices, the letterhead, staff, files, and PINs.
 - **One path.** Each change is the request the server already takes. With a server it is sent at once; without one it
   waits in an `outbox` table in the encrypted file, with what it changed on the copy. Ids are chosen on the phone
@@ -295,6 +295,17 @@ Client code in `mobile/lib/local/`; the key in `VaultChannel.kt`.
   line's count, and the three messages above.
 - **Later:** showing both values in a conflict (screen 8), the manual mode, reminders (screens 5 to 7), and background
   sending while the app is closed. Not verified on a real phone.
+
+## Prescriptions without a connection (D116)
+
+- **Number.** Each phone gets a short code in the clinic (`POST /api/phones`, table `clinic_phones`) and counts its own
+  prescriptions, so the paper says «ب-3» at once, connected or not. The clinic's gapless number stays on the server.
+  A browser has no code and keeps the clinic's number. A phone whose copy was erased registers again with a new code.
+- **Allergy check on the phone.** The server's text match, ported with the same test cases, against the history in the
+  copy. The form says how old the copy is. When the server, on receiving it, finds a warning the phone did not show,
+  the prescription is listed in «المزامنة» for the doctor to look again.
+- **Needs** PRESCRIPTIONS_WRITE, PRESCRIPTIONS_READ, and MEDICAL_READ; without them the server is needed.
+- **Not a drug-class check.** [ALLERGY_CLASSES](ALLERGY_CLASSES.md) is a draft list waiting for a dentist.
 
 ## Libraries (checked on pub.dev, GitHub, and OSV on 2026-12-31; approved and added the same day, D114)
 | Need | Choice | Licence | State |
