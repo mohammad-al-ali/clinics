@@ -1533,7 +1533,7 @@
   "refusedBlocked": "يعتمد على تغيير سابق لم يُقبل.",
   "refusedAccess": "لم تعد لديك صلاحية هذا التغيير.",
   "refusedOther": "رفضه الخادم. أدخله من جديد.",
-  "discard": "حذف",
+  "discardQueued": "حذف",
   "discardChange": "حذف هذا التغيير؟",
   "discardChangeHint": "لن يُرسل إلى الخادم، ولا يمكن استرجاعه.",
   "changePatient": "مريض جديد",

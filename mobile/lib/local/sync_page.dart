@@ -55,7 +55,7 @@ class _SyncPageState extends State<SyncPage> {
       content: Text(dialog.strings.discardChangeHint),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.strings.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.discard)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(dialog.strings.discardQueued)),
       ],
     ));
     if (sure == true) await widget.store.copy.discard(change.seq);
@@ -98,7 +98,7 @@ class _SyncPageState extends State<SyncPage> {
                   icon: Icons.error_outline_rounded, tone: GlassTone.danger,
                   title: [_what(strings, change.what), ?change.who].join(' · '),
                   subtitle: _why(strings, change.refused!),
-                  trailing: IconButton(tooltip: strings.discard, icon: const Icon(Icons.delete_outline_rounded),
+                  trailing: IconButton(tooltip: strings.discardQueued, icon: const Icon(Icons.delete_outline_rounded),
                       onPressed: () => _discard(change)),
                 ),
               ]),

@@ -186,7 +186,7 @@ class SyncedClinicStore extends ApiClinicStore {
     for (final MapEntry(:key, :value) in item.entries) if (value != null) key: value,
   };
 
-  
+  @override
   Future<Patient> createPatient(PatientDetails details) async {
     if (!_mayQueue('PATIENTS_WRITE')) return super.createPatient(details);
     final id = _uuid.v4();
@@ -197,7 +197,7 @@ class SyncedClinicStore extends ApiClinicStore {
     return Patient.fromJson(answer as Map<String, dynamic>? ?? _patient(item, null));
   }
 
-  
+  @override
   Future<Patient> updatePatient(Patient patient, PatientDetails details) async {
     final before = _mayQueue('PATIENTS_WRITE') ? await copy.one('PATIENT', patient.id) : null;
     if (before == null) return super.updatePatient(patient, details);
@@ -208,13 +208,13 @@ class SyncedClinicStore extends ApiClinicStore {
       for (final MapEntry(:key, :value) in before.entries) if (!edited.contains(key)) key: value,
       ...body, 'version': patient.version + 1,
     });
-    final answer = await _write(Change(ChangeKind.patientEdit, 'PUT', '/api/patients/', body,
+    final answer = await _write(Change(ChangeKind.patientEdit, 'PUT', '/api/patients/${patient.id}', body,
         [Effect('PATIENT', patient.id, before, after)], who: details.name.trim()));
     return Patient.fromJson(answer as Map<String, dynamic>?
         ?? _patient(after, await copy.one('MEDICAL_HISTORY', patient.id)));
   }
 
-  
+  @override
   Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, String? reason,
       String? note}) async {
     if (!_mayQueue('APPOINTMENTS_WRITE') || patient == null && !can('PATIENTS_WRITE')) {
@@ -252,16 +252,16 @@ class SyncedClinicStore extends ApiClinicStore {
       'patientProfileIncomplete': arrival.profileIncomplete, 'visitRecorded': arrival.visitRecorded}, local);
   }
 
-  
+  @override
   Future<Arrival> changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote}) => _edit(arrival,
-      ChangeKind.status, 'PATCH', '/api/appointments//status',
+      ChangeKind.status, 'PATCH', '/api/appointments/${arrival.id}/status',
       {'status': status.wire, 'version': arrival.version, 'statusNote': ?_text(statusNote)},
       {'status': status.wire, 'statusNote': _text(statusNote)},
       () => super.changeStatus(arrival, status, statusNote: statusNote));
 
-  
+  @override
   Future<Arrival> reschedule(Arrival arrival, DateTime at) => _edit(arrival, ChangeKind.schedule, 'PUT',
-      '/api/appointments//schedule',
+      '/api/appointments/${arrival.id}/schedule',
       {'arrivalAt': at.toUtc().toIso8601String(), 'version': arrival.version},
       {'arrivalAt': at.toUtc().toIso8601String()}, () => super.reschedule(arrival, at));
 
@@ -278,23 +278,23 @@ class SyncedClinicStore extends ApiClinicStore {
     return LedgerEntry.fromJson(answer as Map? ?? {...item, 'reversed': false});
   }
 
-  
+  @override
   Future<LedgerEntry> recordPayment(String patientId, {required String amount, required Currency currency,
       PaymentMethod method = PaymentMethod.cash, DateTime? date, String? note}) {
     if (!_mayQueue('FINANCE_WRITE')) {
       return super.recordPayment(patientId, amount: amount, currency: currency, method: method, date: date, note: note);
     }
-    return _money(ChangeKind.payment, 'PAYMENT', patientId, '/api/patients//payments', amount, currency, date,
+    return _money(ChangeKind.payment, 'PAYMENT', patientId, '/api/patients/$patientId/payments', amount, currency, date,
         {'method': method.wire, 'note': ?_text(note)});
   }
 
-  
+  @override
   Future<LedgerEntry> addCharge(String patientId, {required String amount, required Currency currency, DateTime? date,
       String? note}) {
     if (!_mayQueue('FINANCE_WRITE')) {
       return super.addCharge(patientId, amount: amount, currency: currency, date: date, note: note);
     }
-    return _money(ChangeKind.charge, 'CHARGE', patientId, '/api/patients//charges', amount, currency, date,
+    return _money(ChangeKind.charge, 'CHARGE', patientId, '/api/patients/$patientId/charges', amount, currency, date,
         {'note': ?_text(note)});
   }
 

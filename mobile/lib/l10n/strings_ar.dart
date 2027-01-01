@@ -819,7 +819,7 @@ class StringsAr extends Strings {
   String get keepEditing => 'متابعة التعديل';
 
   @override
-  String get discard => 'حذف';
+  String get discard => 'تجاهل';
 
   @override
   String get saveEdit => 'حفظ التعديل';
@@ -4655,6 +4655,9 @@ class StringsAr extends Strings {
 
   @override
   String get refusedOther => 'رفضه الخادم. أدخله من جديد.';
+
+  @override
+  String get discardQueued => 'حذف';
 
   @override
   String get discardChange => 'حذف هذا التغيير؟';

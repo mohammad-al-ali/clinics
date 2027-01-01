@@ -1644,7 +1644,7 @@ abstract class Strings {
   /// No description provided for @discard.
   ///
   /// In ar, this message translates to:
-  /// **'حذف'**
+  /// **'تجاهل'**
   String get discard;
 
   /// No description provided for @saveEdit.
@@ -8395,6 +8395,12 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'رفضه الخادم. أدخله من جديد.'**
   String get refusedOther;
+
+  /// No description provided for @discardQueued.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف'**
+  String get discardQueued;
 
   /// No description provided for @discardChange.
   ///
