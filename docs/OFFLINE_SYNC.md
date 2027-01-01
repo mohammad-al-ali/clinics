@@ -277,6 +277,25 @@ Client code in `mobile/lib/local/`; the key in `VaultChannel.kt`.
   fingerprint switch in the security page.
 - A phone already signed in gets its copy at the next sign-in with a typed PIN.
 
+## Writing offline, as built (D115)
+
+- **What is saved without a connection:** a new patient, editing a patient, booking, changing an appointment's status or
+  time, a payment, a charge, a visit with its fee, the medical history, a tooth, and a treatment plan item.
+- **What still needs the server:** prescriptions (the safety check is the server's), diagnosis forms, refunds and
+  reversals, expenses, lists, prices, the letterhead, staff, files, and PINs.
+- **One path.** Each change is the request the server already takes. With a server it is sent at once; without one it
+  waits in an `outbox` table in the encrypted file, with what it changed on the copy. Ids are chosen on the phone
+  (`newPatient.id` was added to booking). Waiting changes are sent in the order made, before any pull.
+- **Refusals.** A change the server refuses comes off the copy, with what was built on a record it would have made, and
+  is listed in «المزامنة» until the person removes it. Nothing is merged: an edit made on an older version is refused.
+- **Not losing changes.** Signing out is blocked while any are listed. Another account cannot replace the phone's copy
+  while some wait. After a PIN change elsewhere the old PIN is asked once, to open the copy. Ten wrong PINs still erase
+  the copy, and the screen then says the unsent changes go with it.
+- **Not drawn yet, for the owner to approve:** the page «المزامنة» (without the manual mode), the refused list, the
+  line's count, and the three messages above.
+- **Later:** showing both values in a conflict (screen 8), the manual mode, reminders (screens 5 to 7), and background
+  sending while the app is closed. Not verified on a real phone.
+
 ## Libraries (checked on pub.dev, GitHub, and OSV on 2026-12-31; approved and added the same day, D114)
 | Need | Choice | Licence | State |
 | --- | --- | --- | --- |

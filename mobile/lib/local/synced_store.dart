@@ -11,15 +11,20 @@ import '../codes.dart';
 import '../diagnosis.dart';
 import '../expenses.dart';
 import '../l10n/app_strings.dart';
+import 'package:uuid/uuid.dart';
 import '../letterhead.dart';
 import '../money.dart';
 import '../prescriptions.dart';
 import '../price_list.dart';
+import 'changes.dart';
 import 'local_copy.dart';
 
 /// Set while the screens show the phone's own copy: when that copy last heard from the server. The app draws a line
 /// that says so, because a reader must know that a newer change may be missing.
 final readingCopy = ValueNotifier<DateTime?>(null);
+
+/// How many changes wait on this phone, and how many the server refused.
+final phoneChanges = ValueNotifier<({int waiting, int refused})>((waiting: 0, refused: 0));
 
 /// The clinic of the signed-in account with a copy on this phone (OFFLINE_SYNC.md). A read asks the server and falls
 /// back to the copy when there is no answer; without a connection the copy answers at once. Writes still need the
@@ -27,7 +32,15 @@ final readingCopy = ValueNotifier<DateTime?>(null);
 class SyncedClinicStore extends ApiClinicStore {
   SyncedClinicStore(ClinicApi api, this.clinic, this.copy, {bool offline = false, this.reconnect,
     this.onPinChanged}) : super(api, clinic) {
+    copy.changes.addListener(_count);
+    _count();
     if (offline) _lost();
+  }
+
+  void _count() {
+    if (_closed) return;
+    final waiting = copy.waiting;
+    phoneChanges.value = (waiting: waiting, refused: copy.changes.value.length - waiting);
   }
 
   final Map<String, dynamic> clinic;
@@ -80,8 +93,9 @@ class SyncedClinicStore extends ApiClinicStore {
       await reconnect?.call();
       if (_closed) return false;
       reconnect = null;
+      final sent = copy.waiting > 0;
       await copy.pull(api, clinic);
-      final was = _offline;
+      final was = _offline || sent;
       _found();
       return was;
     } on ApiFailure catch (failure) {
@@ -94,15 +108,26 @@ class SyncedClinicStore extends ApiClinicStore {
     }
   }().whenComplete(() => _syncing = null);
 
+  /// Asked for by the person: like [sync], and the screens are told to read again.
+  Future<void> syncNow() async {
+    if (await sync()) onSynced?.call();
+  }
+
+  /// Set by the app, to refresh what is on screen.
+  void Function()? onSynced;
+
   /// The session is over: nothing here speaks for the screens any more.
   void close() {
     _closed = true;
+    copy.changes.removeListener(_count);
     readingCopy.value = null;
+    phoneChanges.value = (waiting: 0, refused: 0);
   }
 
   Future<T> _read<T>(Future<T> Function() ask, Future<T?> Function() local) async {
     if (!_usable) return ask();
-    if (_offline) {
+    // While a change waits, the server does not know all that the phone does.
+    if (_offline || copy.waiting > 0) {
       final kept = await local();
       return kept ?? await ask();
     }
@@ -126,6 +151,255 @@ class SyncedClinicStore extends ApiClinicStore {
       '${day.day.toString().padLeft(2, '0')}';
 
   tz.TZDateTime _start(DateTime day, [int days = 0]) => tz.TZDateTime(location, day.year, day.month, day.day + days);
+
+  // Changes. The server is tried first, as always; without an answer the change waits on the phone.
+
+  /// Whether a change of this kind may wait: the copy must stand in for the server, and the account may make it.
+  bool _mayQueue(String permission) => _usable && can(permission);
+
+  /// Sends [change], or keeps it. A refusal of the server is thrown to the form, as without a copy.
+  /// Answers with what the server said, or null when the change waits.
+  Future<Object?> _write(Change change) async {
+    if (!_offline && copy.waiting == 0) {
+      try {
+        final answer = await api.request(change.method, change.path, body: change.body, headers: change.headers,
+            timeout: const Duration(seconds: 8));
+        await copy.show(change);
+        return answer;
+      } on ApiFailure catch (failure) {
+        if (!failure.uncertain) rethrow;
+        _lost();
+      }
+    }
+    await copy.queue(change);
+    if (!_offline) unawaited(sync());
+    return null;
+  }
+
+  static const _uuid = Uuid();
+
+  static String _stamp() => DateTime.now().toUtc().toIso8601String();
+
+  static String? _text(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
+
+  static Map<String, dynamic> _without(Map<String, dynamic> item) => {
+    for (final MapEntry(:key, :value) in item.entries) if (value != null) key: value,
+  };
+
+  
+  Future<Patient> createPatient(PatientDetails details) async {
+    if (!_mayQueue('PATIENTS_WRITE')) return super.createPatient(details);
+    final id = _uuid.v4();
+    final body = details.toJson();
+    final item = _without({...body, 'id': id, 'createdAt': _stamp(), 'version': 0});
+    final answer = await _write(Change(ChangeKind.patient, 'POST', '/api/patients', body,
+        [Effect('PATIENT', id, null, item)], key: id, who: details.name.trim()));
+    return Patient.fromJson(answer as Map<String, dynamic>? ?? _patient(item, null));
+  }
+
+  
+  Future<Patient> updatePatient(Patient patient, PatientDetails details) async {
+    final before = _mayQueue('PATIENTS_WRITE') ? await copy.one('PATIENT', patient.id) : null;
+    if (before == null) return super.updatePatient(patient, details);
+    final body = {...details.toJson(), 'version': patient.version};
+    const edited = {'name', 'phone', 'sex', 'birthDate', 'birthDateEstimated', 'address', 'occupation',
+      'referralSource', 'notes'};
+    final after = _without({
+      for (final MapEntry(:key, :value) in before.entries) if (!edited.contains(key)) key: value,
+      ...body, 'version': patient.version + 1,
+    });
+    final answer = await _write(Change(ChangeKind.patientEdit, 'PUT', '/api/patients/', body,
+        [Effect('PATIENT', patient.id, before, after)], who: details.name.trim()));
+    return Patient.fromJson(answer as Map<String, dynamic>?
+        ?? _patient(after, await copy.one('MEDICAL_HISTORY', patient.id)));
+  }
+
+  
+  Future<Arrival> book(DateTime at, {Patient? patient, String? name, String? phone, String? reason,
+      String? note}) async {
+    if (!_mayQueue('APPOINTMENTS_WRITE') || patient == null && !can('PATIENTS_WRITE')) {
+      return super.book(at, patient: patient, name: name, phone: phone, reason: reason, note: note);
+    }
+    final id = _uuid.v4();
+    final patientId = patient?.id ?? _uuid.v4();
+    final who = patient?.name ?? name!.trim();
+    final body = {
+      if (patient != null) 'patientId': patient.id
+      else 'newPatient': {'id': patientId, 'name': who, 'phone': ?_text(phone)},
+      'arrivalAt': at.toUtc().toIso8601String(), 'reason': ?_text(reason), 'note': ?_text(note),
+    };
+    final item = _without({'id': id, 'patientId': patientId, 'arrivalAt': body['arrivalAt'], 'status': 'BOOKED',
+      'version': 0, 'reason': _text(reason), 'note': _text(note), 'createdAt': _stamp()});
+    final answer = await _write(Change(ChangeKind.booking, 'POST', '/api/appointments', body, [
+      if (patient == null) Effect('PATIENT', patientId, null,
+          _without({'id': patientId, 'name': who, 'phone': _text(phone), 'createdAt': _stamp(), 'version': 0})),
+      Effect('APPOINTMENT', id, null, item),
+    ], key: id, who: who));
+    if (answer is Map) return Arrival.fromJson(answer, local);
+    return Arrival.fromJson({...item, 'patientName': who, 'patientPhone': patient?.phone ?? _text(phone),
+      'patientProfileIncomplete': patient == null}, local);
+  }
+
+  Future<Arrival> _edit(Arrival arrival, ChangeKind what, String method, String path, Map<String, Object?> body,
+      Map<String, dynamic> changes, Future<Arrival> Function() online) async {
+    final before = _mayQueue('APPOINTMENTS_WRITE') ? await copy.one('APPOINTMENT', arrival.id) : null;
+    if (before == null) return online();
+    final after = _without({...before, ...changes, 'version': arrival.version + 1});
+    final answer = await _write(Change(what, method, path, body, [Effect('APPOINTMENT', arrival.id, before, after)],
+        who: arrival.patient.name));
+    if (answer is Map) return Arrival.fromJson(answer, local);
+    return Arrival.fromJson({...after, 'patientName': arrival.patient.name, 'patientPhone': arrival.patient.phone,
+      'patientProfileIncomplete': arrival.profileIncomplete, 'visitRecorded': arrival.visitRecorded}, local);
+  }
+
+  
+  Future<Arrival> changeStatus(Arrival arrival, ArrivalStatus status, {String? statusNote}) => _edit(arrival,
+      ChangeKind.status, 'PATCH', '/api/appointments//status',
+      {'status': status.wire, 'version': arrival.version, 'statusNote': ?_text(statusNote)},
+      {'status': status.wire, 'statusNote': _text(statusNote)},
+      () => super.changeStatus(arrival, status, statusNote: statusNote));
+
+  
+  Future<Arrival> reschedule(Arrival arrival, DateTime at) => _edit(arrival, ChangeKind.schedule, 'PUT',
+      '/api/appointments//schedule',
+      {'arrivalAt': at.toUtc().toIso8601String(), 'version': arrival.version},
+      {'arrivalAt': at.toUtc().toIso8601String()}, () => super.reschedule(arrival, at));
+
+  Future<LedgerEntry> _money(ChangeKind what, String kind, String patientId, String path, String amount,
+      Currency currency, DateTime? date, Map<String, Object?> more) async {
+    final id = _uuid.v4();
+    final body = {'amount': amount, 'currency': currency.wire, ...more, if (date != null) 'date': _date(date)};
+    final item = _without({'id': id, 'patientId': patientId, 'kind': kind, 'amount': fromCents(toCents(amount)),
+      'currency': currency.wire, 'date': _date(date ?? now()), 'method': more['method'], 'note': more['note'],
+      'createdAt': _stamp()});
+    final patient = await copy.one('PATIENT', patientId);
+    final answer = await _write(Change(what, 'POST', path, body, [Effect('LEDGER_ENTRY', id, null, item)], key: id,
+        who: patient?['name'] as String?));
+    return LedgerEntry.fromJson(answer as Map? ?? {...item, 'reversed': false});
+  }
+
+  
+  Future<LedgerEntry> recordPayment(String patientId, {required String amount, required Currency currency,
+      PaymentMethod method = PaymentMethod.cash, DateTime? date, String? note}) {
+    if (!_mayQueue('FINANCE_WRITE')) {
+      return super.recordPayment(patientId, amount: amount, currency: currency, method: method, date: date, note: note);
+    }
+    return _money(ChangeKind.payment, 'PAYMENT', patientId, '/api/patients//payments', amount, currency, date,
+        {'method': method.wire, 'note': ?_text(note)});
+  }
+
+  
+  Future<LedgerEntry> addCharge(String patientId, {required String amount, required Currency currency, DateTime? date,
+      String? note}) {
+    if (!_mayQueue('FINANCE_WRITE')) {
+      return super.addCharge(patientId, amount: amount, currency: currency, date: date, note: note);
+    }
+    return _money(ChangeKind.charge, 'CHARGE', patientId, '/api/patients//charges', amount, currency, date,
+        {'note': ?_text(note)});
+  }
+
+  Future<String?> _nameOf(String patientId) async => (await copy.one('PATIENT', patientId))?['name'] as String?;
+
+  /// A visit and its fee go together. The tooth chart and the plan it touches are read again once the server has it.
+  @override
+  Future<DentalVisit> recordVisit(String patientId, {required DateTime occurredAt,
+      List<VisitItem> procedures = const [], String? notes, Money? fee, String? planItemId}) async {
+    if (!_mayQueue('VISITS_WRITE') || fee != null && !can('FINANCE_WRITE')) {
+      return super.recordVisit(patientId, occurredAt: occurredAt, procedures: procedures, notes: notes, fee: fee,
+          planItemId: planItemId);
+    }
+    final id = _uuid.v4();
+    final feeId = _uuid.v4();
+    final at = occurredAt.toUtc().toIso8601String();
+    final body = {
+      'planItemId': ?planItemId,
+      'occurredAt': at,
+      'notes': ?_text(notes),
+      if (procedures.isNotEmpty) 'procedures': [for (final item in procedures) item.toJson()],
+      if (fee != null) ...{'fee': fee.toJson(), 'feeEntryId': feeId},
+    };
+    final item = _without({'id': id, 'patientId': patientId, 'occurredAt': at, 'createdAt': _stamp(),
+      'notes': _text(notes), 'procedures': [for (final each in procedures) each.toJson()], 'planItemId': planItemId});
+    final answer = await _write(Change(ChangeKind.visit, 'POST', '/api/patients/$patientId/visits', body, [
+      Effect('VISIT', id, null, item),
+      if (fee != null) Effect('LEDGER_ENTRY', feeId, null, {'id': feeId, 'patientId': patientId, 'kind': 'CHARGE',
+        'amount': fromCents(toCents('${fee.toJson()['amount']}')), 'currency': '${fee.toJson()['currency']}',
+        'date': _date(occurredAt), 'visitId': id, 'createdAt': _stamp()}),
+    ], key: id, who: await _nameOf(patientId)));
+    return DentalVisit.fromJson(answer as Map? ?? item, local);
+  }
+
+  @override
+  Future<MedicalHistory> saveMedicalHistory(String patientId, {required List<MedicalCondition> conditions,
+      String? medications, String? details, required int version, List<String> otherConditions = const [],
+      List<Map<String, dynamic>> allergies = const []}) async {
+    if (!_mayQueue('MEDICAL_WRITE') || !can('MEDICAL_READ')) {
+      return super.saveMedicalHistory(patientId, conditions: conditions, medications: medications, details: details,
+          version: version, otherConditions: otherConditions, allergies: allergies);
+    }
+    final ticked = [for (final condition in conditions) condition.wire];
+    final body = {
+      'conditions': ticked,
+      'medications': ?_text(medications),
+      'details': ?_text(details),
+      if (otherConditions.isNotEmpty) 'otherConditions': otherConditions,
+      if (allergies.isNotEmpty) 'allergies': allergies,
+      'version': version,
+    };
+    final before = await copy.one('MEDICAL_HISTORY', patientId);
+    // What the interview raised stays raised until the server works the alerts out again.
+    final raised = {
+      for (final code in before?['alerts'] as List? ?? const [])
+        if (!(before?['conditions'] as List? ?? const []).contains(code)) code,
+    };
+    final after = _without({
+      'answers': before?['answers'] ?? {}, 'steps': before?['steps'] ?? {}, 'medicines': before?['medicines'] ?? [],
+      'patientId': patientId, 'conditions': ticked, 'alerts': [...ticked, ...raised.where((c) => !ticked.contains(c))],
+      'allergies': allergies, 'medications': _text(medications), 'details': _text(details),
+      'otherConditions': otherConditions, 'reviewedAt': _stamp(), 'version': version + 1,
+    });
+    final answer = await _write(Change(ChangeKind.medical, 'PUT', '/api/patients/$patientId/medical-history', body,
+        [Effect('MEDICAL_HISTORY', patientId, before, after)], who: await _nameOf(patientId)));
+    return MedicalHistory.fromJson(answer as Map<String, dynamic>? ?? {...after, 'recorded': true});
+  }
+
+  @override
+  Future<Tooth> saveTooth(String patientId, String tooth, {required ToothState state,
+      List<ToothSurface> surfaces = const [], String? note, required int version}) async {
+    if (!_mayQueue('VISITS_WRITE') || !can('VISITS_READ')) {
+      return super.saveTooth(patientId, tooth, state: state, surfaces: surfaces, note: note, version: version);
+    }
+    final marked = [for (final surface in ToothSurface.values) if (surfaces.contains(surface)) surface.wire];
+    final body = {'state': state.wire, 'surfaces': marked, 'note': ?_text(note), 'version': version};
+    final before = await copy.one('TOOTH_CHART', patientId);
+    final saved = _without({'tooth': tooth, 'state': state.wire, 'surfaces': marked, 'note': _text(note),
+      'updatedAt': _stamp(), 'version': version + 1});
+    final after = {'patientId': patientId, 'teeth': [
+      for (final each in before?['teeth'] as List? ?? const []) if ((each as Map)['tooth'] != tooth) each,
+      saved,
+    ]};
+    final answer = await _write(Change(ChangeKind.tooth, 'PUT', '/api/patients/$patientId/tooth-chart/$tooth', body,
+        [Effect('TOOTH_CHART', patientId, before, after)], who: await _nameOf(patientId)));
+    final result = Tooth.tryParse(answer as Map? ?? saved, local);
+    if (result == null) throw ApiFailure('RESPONSE', appStrings.apiUnexpectedResponse, uncertain: true);
+    return result;
+  }
+
+  @override
+  Future<PlanItem> savePlanItem(String patientId, PlanItem item) async {
+    if (!_mayQueue('VISITS_WRITE') || !can('VISITS_READ')) return super.savePlanItem(patientId, item);
+    final body = item.toJson();
+    final before = await copy.one('TREATMENT_PLAN', patientId);
+    final saved = _without({...body, 'id': item.id, 'version': item.version + 1});
+    final items = [...before?['items'] as List? ?? const []];
+    final index = items.indexWhere((each) => (each as Map)['id'] == item.id);
+    index < 0 ? items.add(saved) : items[index] = saved;
+    final answer = await _write(Change(ChangeKind.plan, 'PUT',
+        '/api/patients/$patientId/treatment-plan/items/${item.id}', body,
+        [Effect('TREATMENT_PLAN', patientId, before, {'patientId': patientId, 'items': items})],
+        who: await _nameOf(patientId)));
+    return pricedPlanItem(PlanItem.fromJson(answer as Map? ?? {...saved, 'visitsDone': item.visitsDone}));
+  }
 
   // Patients and appointments.
 

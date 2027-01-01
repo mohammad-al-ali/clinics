@@ -550,6 +550,26 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void aDeviceMayChooseTheIdOfThePatientItBooks() throws Exception {
+        Doctor doctor = doctor("one@example.test");
+        Doctor other = doctor("two@example.test");
+        String patient = UUID.randomUUID().toString();
+        String key = UUID.randomUUID().toString();
+        var request = Map.of("newPatient", Map.of("name", "مريض تجريبي", "id", patient),
+                "arrivalAt", "2026-11-10T10:00:00+03:00");
+        JsonNode booked = body(book(doctor, key, request).andExpect(status().isCreated()).andReturn());
+        assertThat(booked.path("patientId").asString()).isEqualTo(patient);
+        book(doctor, key, request).andExpect(status().isCreated());
+        assertThat(count("patients")).isEqualTo(1);
+        // Taken, whoever holds it: one answer, which reveals nothing.
+        for (Doctor each : List.of(doctor, other)) {
+            book(each, UUID.randomUUID().toString(), request).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        }
+        assertThat(count("appointments")).isEqualTo(1);
+    }
+
+    @Test
     void storedBookingFingerprintsKeepTheirFormat() throws Exception {
         // Hashes are stored with each key. If a JSON library upgrade changed property order or escaping,
         // retries of keys stored before the upgrade would be rejected as IDEMPOTENCY_CONFLICT.

@@ -41,6 +41,10 @@ class FakeServer {
   final List<(int, String, Map<String, Object?>)> later = [];
   final List<String> asked = [];
 
+  /// What was changed here, and the paths the server answers with a refusal instead.
+  final List<({String method, String path, Map body, String? key})> writes = [];
+  final Map<String, String> refuses = {};
+
   late final api = ClinicApi(client: MockClient(_answer), origin: Uri.parse('https://clinic.example.test/'));
 
   Map<String, dynamic> get me => {
@@ -96,6 +100,12 @@ class FakeServer {
               final found => found,
             },
         });
+    }
+    if (request.method != 'GET') {
+      if (refuses[path] case final code?) return _json({'code': code}, 409);
+      writes.add((method: request.method, path: path, body: jsonDecode(request.body) as Map,
+          key: request.headers['Idempotency-Key']));
+      return _json({}, 201);
     }
     return _json({'code': 'ACCESS_DENIED'}, 403);
   }

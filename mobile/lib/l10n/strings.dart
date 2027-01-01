@@ -1644,7 +1644,7 @@ abstract class Strings {
   /// No description provided for @discard.
   ///
   /// In ar, this message translates to:
-  /// **'تجاهل'**
+  /// **'حذف'**
   String get discard;
 
   /// No description provided for @saveEdit.
@@ -8282,6 +8282,12 @@ abstract class Strings {
   /// **'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، وتبقى بياناتك على الخادم.'**
   String get pinWrongNote;
 
+  /// No description provided for @pinWrongUnsentNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، ومعها التغييرات التي لم تُرسل بعد.'**
+  String get pinWrongUnsentNote;
+
   /// No description provided for @phoneCopyErased.
   ///
   /// In ar, this message translates to:
@@ -8317,6 +8323,180 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'لم يتصل هذا الهاتف منذ 7 أيام. اتصال واحد يكفي لفتح التطبيق، وهو يحمي بيانات المرضى إذا ضاع الهاتف.'**
   String get connectToContinueHint;
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزامنة'**
+  String get syncTitle;
+
+  /// No description provided for @syncRowHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما لم يُرسل بعد، وآخر تحديث'**
+  String get syncRowHint;
+
+  /// No description provided for @syncAllSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل شيء محفوظ على الخادم'**
+  String get syncAllSaved;
+
+  /// No description provided for @syncWaiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, one{تغيير واحد على هذا الهاتف فقط} two{تغييران على هذا الهاتف فقط} few{{count} تغييرات على هذا الهاتف فقط} other{{count} تغييرًا على هذا الهاتف فقط}}'**
+  String syncWaiting(int count);
+
+  /// No description provided for @syncLast.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر مزامنة: {when}'**
+  String syncLast(String when);
+
+  /// No description provided for @syncNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة الآن'**
+  String get syncNow;
+
+  /// No description provided for @refusedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغييرات لم يقبلها الخادم. راجعها ثم احذفها من هنا.'**
+  String get refusedTitle;
+
+  /// No description provided for @refusedLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغييرات لم يقبلها الخادم. افتح المزيد ثم المزامنة.'**
+  String get refusedLine;
+
+  /// No description provided for @refusedStale.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدّله شخص آخر قبل وصول تعديلك. افتحه وعدّله من جديد إن لزم.'**
+  String get refusedStale;
+
+  /// No description provided for @refusedBlocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'يعتمد على تغيير سابق لم يُقبل.'**
+  String get refusedBlocked;
+
+  /// No description provided for @refusedAccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تعد لديك صلاحية هذا التغيير.'**
+  String get refusedAccess;
+
+  /// No description provided for @refusedOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفضه الخادم. أدخله من جديد.'**
+  String get refusedOther;
+
+  /// No description provided for @discardChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف هذا التغيير؟'**
+  String get discardChange;
+
+  /// No description provided for @discardChangeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يُرسل إلى الخادم، ولا يمكن استرجاعه.'**
+  String get discardChangeHint;
+
+  /// No description provided for @changePatient.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريض جديد'**
+  String get changePatient;
+
+  /// No description provided for @changePatientEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل مريض'**
+  String get changePatientEdit;
+
+  /// No description provided for @changeBooking.
+  ///
+  /// In ar, this message translates to:
+  /// **'موعد جديد'**
+  String get changeBooking;
+
+  /// No description provided for @changeStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'حالة موعد'**
+  String get changeStatus;
+
+  /// No description provided for @changeSchedule.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت موعد'**
+  String get changeSchedule;
+
+  /// No description provided for @changePayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفعة'**
+  String get changePayment;
+
+  /// No description provided for @changeCharge.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسم'**
+  String get changeCharge;
+
+  /// No description provided for @changeVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة'**
+  String get changeVisit;
+
+  /// No description provided for @changeMedical.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ المرضي'**
+  String get changeMedical;
+
+  /// No description provided for @changeTooth.
+  ///
+  /// In ar, this message translates to:
+  /// **'مخطط الأسنان'**
+  String get changeTooth;
+
+  /// No description provided for @changePlan.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطة العلاج'**
+  String get changePlan;
+
+  /// No description provided for @signOutUnsent.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن تسجيل الخروج: لديك تغييرات لم تُرسل. اتصل بالإنترنت، أو راجعها في صفحة المزامنة.'**
+  String get signOutUnsent;
+
+  /// No description provided for @otherAccountUnsent.
+  ///
+  /// In ar, this message translates to:
+  /// **'على هذا الهاتف تغييرات لم تُرسل لحساب آخر. ادخل بذلك الحساب أولًا ليرسلها.'**
+  String get otherAccountUnsent;
+
+  /// No description provided for @oldPinNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر رمزك. اكتب رمزك القديم مرة واحدة لإرسال ما حفظه هذا الهاتف.'**
+  String get oldPinNeeded;
+
+  /// No description provided for @unsentKept.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيّر رمز هذا الحساب أو توقّف. ادخل بالرمز الجديد كي لا تضيع التغييرات المحفوظة.'**
+  String get unsentKept;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

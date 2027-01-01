@@ -86,6 +86,8 @@ class VaultChannel(private val activity: Activity, messenger: BinaryMessenger) {
         "open" -> open(call.argument<String>("pin")!!, call.argument<Boolean>("trusted") == true)
         "hold" -> { hold(call.argument<String>("key"), (call.argument<Number>("minutes") ?: 0).toLong()); null }
         "openHeld" -> openHeld()
+        // How many changes exist only here, so nothing erases them unasked while the copy is closed. Not a secret.
+        "note" -> { store.edit().putInt("unsent", (call.argument<Number>("unsent") ?: 0).toInt()).commit(); null }
         "biometricOff" -> { dropBiometric(); null }
         "wipe" -> { wipe(); null }
         else -> MISSING
@@ -108,6 +110,7 @@ class VaultChannel(private val activity: Activity, messenger: BinaryMessenger) {
             "canBiometric" to canUseBiometric(),
             "wait" to waiting(),
             "wrong" to store.getInt("wrong", 0),
+            "unsent" to store.getInt("unsent", 0),
         )
     }
 

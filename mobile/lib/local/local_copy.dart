@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../api.dart';
 import '../clinic.dart' show foldName;
+import 'changes.dart';
 import 'database.dart';
 
 /// The kinds of the sync feed (SyncKind in openapi.yaml) and the name of each in the answer of the changes.
@@ -44,12 +45,26 @@ class LocalCopy {
   /// When the server last answered a pull.
   final ValueNotifier<DateTime?> synced = ValueNotifier(null);
 
+  /// The changes still to be sent, and those the server refused, oldest first.
+  final ValueNotifier<List<QueuedChange>> changes = ValueNotifier(const []);
+
+  int get waiting => changes.value.where((each) => each.refused == null).length;
+
+  /// Told how many changes exist only on this phone, whenever that number may have changed.
+  void Function(int unsent)? onUnsent;
+
   Future<void> load() async {
     _facts
       ..clear()
       ..addEntries([for (final fact in await db.select(db.facts).get()) MapEntry(fact.name, fact.value)]);
     final at = int.tryParse(_facts['synced'] ?? '');
     synced.value = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+    await _reread();
+  }
+
+  Future<void> _reread() async {
+    changes.value = await (db.select(db.outbox)..orderBy([(row) => OrderingTerm(expression: row.seq)])).get();
+    onUnsent?.call(changes.value.length);
   }
 
   String? fact(String name) => _facts[name];
@@ -119,15 +134,24 @@ class LocalCopy {
     // Another account, or other permissions: what this one may not see goes first (D33).
     if (_facts['access'] != access) await _clear(access);
     await _set({'me': jsonEncode(me)});
+    // Our own changes first, so what is read back already has them.
+    await push(api);
     if (!ready) await _download(api, permissions);
     await _changes(api, permissions);
     await _extras(api, permissions);
+    // A change made while this pull ran must not be painted over by what the server said before it arrived.
+    await db.transaction(() async {
+      for (final row in changes.value) {
+        if (row.refused == null) await _apply(Effect.decode(row.effects), forward: true);
+      }
+    });
     final now = _now().millisecondsSinceEpoch;
     await _set({'synced': '$now', 'seen': '$now'});
     synced.value = DateTime.fromMillisecondsSinceEpoch(now);
   }
 
   Future<void> _clear(String access) => db.transaction(() async {
+    // The changes made here stay: they are sent, or refused, whatever the copy holds.
     await db.delete(db.items).go();
     await db.delete(db.facts).go();
     _facts.clear();
@@ -249,6 +273,96 @@ class LocalCopy {
       ),
     ]);
   });
+
+  // Changes made on this phone.
+
+  /// Which permission lets this account hold a kind; what it may not read is never written here.
+  static const _readBy = {'PATIENT': 'PATIENTS_READ', 'APPOINTMENT': 'APPOINTMENTS_READ', 'LEDGER_ENTRY': 'FINANCE_READ',
+    'VISIT': 'VISITS_READ', 'TOOTH_CHART': 'VISITS_READ', 'TREATMENT_PLAN': 'VISITS_READ', 'MEDICAL_HISTORY': 'MEDICAL_READ'};
+
+  Future<void> _apply(List<Effect> effects, {required bool forward}) async {
+    final held = me?['permissions'] as List? ?? const [];
+    for (final effect in forward ? effects : effects.reversed) {
+      if (!held.contains(_readBy[effect.kind])) continue;
+      final item = forward ? effect.after : effect.before;
+      if (item == null) {
+        await (db.delete(db.items)..where((row) => row.kind.equals(effect.kind) & row.id.equals(effect.id))).go();
+      } else {
+        await _store(effect.kind, [item]);
+      }
+    }
+  }
+
+  /// Shows what a change the server already took did, without waiting for the next pull.
+  Future<void> show(Change change) => db.transaction(() => _apply(change.effects, forward: true));
+
+  /// Keeps a change to be sent later, and shows it at once.
+  Future<void> queue(Change change) async {
+    await db.transaction(() async {
+      await db.into(db.outbox).insert(OutboxCompanion.insert(method: change.method, path: change.path,
+          body: jsonEncode(change.body), key: Value(change.key), effects: Effect.encode(change.effects),
+          what: change.what.name, who: Value(change.who)));
+      await _apply(change.effects, forward: true);
+    });
+    await _reread();
+  }
+
+  Future<void>? _pushing;
+
+  /// Sends the waiting changes in the order they were made, and stops at the first that finds no server.
+  Future<void> push(ClinicApi api) => _pushing ??= _push(api).whenComplete(() => _pushing = null);
+
+  /// Not about this change: it is tried again later.
+  static const _later = {'AUTHENTICATION_REQUIRED', 'HTTP_401', 'SESSION_CHANGED', 'LICENSE_BLOCKED', 'LICENSE_READ_ONLY',
+    'UPGRADE_REQUIRED', 'TOO_MANY_ATTEMPTS', 'HTTP_429', 'CONFIG', 'LEGAL_ACCEPTANCE_REQUIRED'};
+
+  Future<void> _push(ClinicApi api) async {
+    while (!_closed) {
+      final row = await (db.select(db.outbox)
+            ..where((row) => row.refused.isNull())
+            ..orderBy([(row) => OrderingTerm(expression: row.seq)])
+            ..limit(1))
+          .getSingleOrNull();
+      if (row == null) return;
+      try {
+        await api.request(row.method, row.path, body: jsonDecode(row.body),
+            headers: {'Idempotency-Key': ?row.key});
+        if (_closed) return;
+        await (db.delete(db.outbox)..where((each) => each.seq.equals(row.seq))).go();
+      } on ApiFailure catch (failure) {
+        if (failure.uncertain || _closed || _later.contains(failure.code)) rethrow;
+        await _refuse(row, failure.code);
+      }
+      await _reread();
+    }
+  }
+
+  /// The server will not take [first]. It, and what was built on what it would have created, come off the copy.
+  Future<void> _refuse(QueuedChange first, String code) => db.transaction(() async {
+    final rows = await (db.select(db.outbox)
+          ..where((row) => row.refused.isNull() & row.seq.isBiggerOrEqualValue(first.seq))
+          ..orderBy([(row) => OrderingTerm(expression: row.seq)]))
+        .get();
+    final lost = <String>{};
+    final refused = <QueuedChange>[];
+    for (final row in rows) {
+      final blocked = lost.any((id) => row.path.contains(id) || row.body.contains(id));
+      if (row.seq != first.seq && !blocked) continue;
+      refused.add(row);
+      lost.addAll([for (final effect in Effect.decode(row.effects)) if (effect.before == null) effect.id]);
+    }
+    for (final row in refused.reversed) {
+      await _apply(Effect.decode(row.effects), forward: false);
+      await (db.update(db.outbox)..where((each) => each.seq.equals(row.seq)))
+          .write(OutboxCompanion(refused: Value(row.seq == first.seq ? code : 'BLOCKED')));
+    }
+  });
+
+  /// The person read why, and lets the change go.
+  Future<void> discard(int seq) async {
+    await (db.delete(db.outbox)..where((row) => row.seq.equals(seq))).go();
+    await _reread();
+  }
 
   // What the reads are made of.
 

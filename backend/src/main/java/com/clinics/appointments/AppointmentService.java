@@ -106,7 +106,8 @@ public class AppointmentService implements AppointmentLookup {
         String clinicId = actor.clinicId();
         LocalDateTime arrival = arrival(request.arrivalAt());
         var normalized = request.newPatient() == null ? null
-                : new PatientService.NewPatient(request.newPatient().name().strip(), stripped(request.newPatient().phone()));
+                : new PatientService.NewPatient(request.newPatient().name().strip(), stripped(request.newPatient().phone()),
+                        request.newPatient().id());
         String note = stripped(request.note());
         String hash = fingerprint(new RequestFingerprint(request.patientId(), normalized,
                 arrival.toInstant(ZoneOffset.UTC).toString(),

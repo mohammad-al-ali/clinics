@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clinics_mobile/api.dart';
+import 'package:clinics_mobile/clinic.dart';
 import 'package:clinics_mobile/codes.dart';
 import 'package:clinics_mobile/local/database.dart';
 import 'package:clinics_mobile/local/local_copy.dart';
@@ -207,6 +208,68 @@ void main() {
       expect(readingCopy.value, isNull);
       expect(await rows('PATIENT'), 4);
     });
+  });
+
+  group('changes made without a connection', () {
+    late SyncedClinicStore store;
+    setUp(() async {
+      await copy.pull(server.api, server.me);
+      store = SyncedClinicStore(server.api, server.me, copy);
+      server.down = true;
+    });
+    tearDown(() => store.close());
+
+    test('are shown at once, and sent in order with the ids chosen here', () async {
+      final patient = await store.createPatient(const PatientDetails(name: 'رنا الجديدة', sex: Sex.female));
+      await store.book(store.now(), patient: patient, reason: 'فحص');
+      await store.recordVisit('1', occurredAt: store.now(), notes: 'مراجعة', fee: const Money('1000', Currency.syp));
+      await store.recordPayment(patient.id, amount: '500', currency: Currency.syp);
+      expect(copy.waiting, 4);
+      expect((await store.getPatient(patient.id)).name, 'رنا الجديدة');
+      expect((await store.today(store.now())).length, 3);
+      expect(await store.balances('1'), containsPair(Currency.syp, '31000.00'));
+      expect(await store.balances(patient.id), containsPair(Currency.syp, '-500.00'));
+
+      server.down = false;
+      expect(await store.sync(), isTrue);
+      expect(copy.waiting, 0);
+      expect([for (final each in server.writes) each.path], ['/api/patients', '/api/appointments',
+        '/api/patients/1/visits', '/api/patients/${patient.id}/payments']);
+      expect(server.writes.first.key, patient.id);
+      expect(server.writes[1].body['patientId'], patient.id);
+    });
+
+    test('that are refused come off the phone, with what was built on them, and the rest is sent', () async {
+      final patient = await store.createPatient(const PatientDetails(name: 'رنا الجديدة', sex: Sex.female));
+      await store.book(store.now(), patient: patient);
+      await store.recordPayment('1', amount: '500', currency: Currency.syp);
+      server..down = false..refuses['/api/patients'] = 'IDEMPOTENCY_CONFLICT';
+      await store.sync();
+      expect([for (final each in copy.changes.value) each.refused], ['IDEMPOTENCY_CONFLICT', 'BLOCKED']);
+      expect(await copy.one('PATIENT', patient.id), isNull);
+      expect(await rows('APPOINTMENT'), 2);
+      expect(server.writes.single.path, '/api/patients/1/payments');
+      await copy.discard(copy.changes.value.first.seq);
+      expect(copy.changes.value, hasLength(1));
+    });
+
+    test('keep an edit of the history and a tooth over what the phone had', () async {
+      await store.saveMedicalHistory('1', conditions: const [], details: 'ملاحظة', version: 1);
+      await store.saveTooth('1', '36', state: ToothState.crown, version: 0);
+      expect((await store.medicalHistory('1')).details, 'ملاحظة');
+      expect((await store.toothChart('1')).teeth.single.version, 1);
+    });
+  });
+
+  test('a secretary books without a connection, and takes no money', () async {
+    server..role = 'STAFF'..permissions = secretaryKeys;
+    await copy.pull(server.api, server.me);
+    server.down = true;
+    final store = SyncedClinicStore(server.api, server.me, copy);
+    addTearDown(store.close);
+    await store.book(store.now(), name: 'مريض جديد');
+    expect(copy.waiting, 1);
+    await expectLater(store.recordPayment('1', amount: '5', currency: Currency.syp), throwsA(isA<ApiFailure>()));
   });
 
   test('a refusal of the server is shown, not covered by the copy', () async {

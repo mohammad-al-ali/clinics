@@ -5369,6 +5369,7 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 160, example: 'مريض تجريبي'}
         phone: {type: string, maxLength: 40, example: '+9640000000000', description: Optional (D73). Blank means none.}
+        id: {type: string, format: uuid, description: "Chosen by a device that booked offline, so later changes can name the patient. A used id is 409 IDEMPOTENCY_CONFLICT."}
     PatientUpdate:
       type: object
       additionalProperties: false

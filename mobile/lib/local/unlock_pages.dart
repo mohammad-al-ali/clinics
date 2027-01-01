@@ -300,14 +300,16 @@ class _UnlockPageState extends State<UnlockPage> {
       ))),
       if (problem case final text?) Padding(padding: const EdgeInsets.only(top: 14), child: Notice(text, error: failed)),
       if (widget.phone.wrong > 0) Padding(padding: const EdgeInsets.only(top: 12),
-          child: Text(strings.pinWrongNote, style: _body(context).copyWith(fontSize: 14))),
+          child: Text(widget.phone.unsent > 0 ? strings.pinWrongUnsentNote : strings.pinWrongNote, style: _body(context).copyWith(fontSize: 14))),
     ]);
   }
 }
 
 /// Someone who is not alone in the clinic, on a phone that has not reached the server for seven days (D113).
 class ConnectPage extends StatelessWidget {
-  const ConnectPage({super.key, required this.owner, required this.onRetry});
+  const ConnectPage({super.key, required this.owner, required this.onRetry, this.unsent = 0});
+
+  final int unsent;
 
   final CopyOwner owner;
   final VoidCallback onRetry;
@@ -321,6 +323,8 @@ class ConnectPage extends StatelessWidget {
       Text(context.strings.connectToContinue, textAlign: TextAlign.center, style: _title(context)),
       const SizedBox(height: 6),
       Text(context.strings.connectToContinueHint, textAlign: TextAlign.center, style: _body(context)),
+      if (unsent > 0) Padding(padding: const EdgeInsets.only(top: 14),
+          child: Notice(context.strings.syncWaiting(unsent))),
     ]),
     children: [
       const SizedBox(height: 18),

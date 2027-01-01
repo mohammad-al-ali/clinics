@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show QueryExecutor;
@@ -45,6 +46,9 @@ class PhoneCopy {
   int wrong = 0;
   CopyOwner? owner;
 
+  /// Changes that exist only on this phone; known while the copy is closed too.
+  int unsent = 0;
+
   LocalCopy? copy;
   String? _key;
 
@@ -71,6 +75,7 @@ class PhoneCopy {
       biometric = status['biometric'] == true;
       wait = (status['wait'] as num? ?? 0).toInt();
       wrong = (status['wrong'] as num? ?? 0).toInt();
+      unsent = (status['unsent'] as num? ?? 0).toInt();
       final text = status['owner'];
       if (text is String) {
         final Map read = jsonDecode(text) as Map;
@@ -102,6 +107,19 @@ class PhoneCopy {
     }
     _key = key;
     copy = opened;
+    opened.onUnsent = _note;
+    _note(opened.changes.value.length);
+  }
+
+  void _note(int count) {
+    unsent = count;
+    unawaited(() async {
+      try {
+        await _ask<void>('note', {'unsent': count});
+      } on VaultRefusal {
+        // Asked again at the next change.
+      }
+    }());
   }
 
   /// A new copy for the account that just signed in with [pin]; an older one is erased first.
@@ -220,6 +238,6 @@ class PhoneCopy {
     await deleteFile();
     exists = biometric = false;
     owner = null;
-    wait = wrong = 0;
+    wait = wrong = unsent = 0;
   }
 }

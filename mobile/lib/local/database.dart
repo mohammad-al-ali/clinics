@@ -41,7 +41,29 @@ class Facts extends Table {
   Set<Column<Object>> get primaryKey => {name};
 }
 
-@DriftDatabase(tables: [Items, Facts])
+/// A change made on this phone that the server has not taken yet, or refused (OFFLINE_SYNC.md).
+@DataClassName('QueuedChange')
+class Outbox extends Table {
+  IntColumn get seq => integer().autoIncrement()();
+  TextColumn get method => text()();
+  TextColumn get path => text()();
+  TextColumn get body => text()();
+
+  /// The Idempotency-Key, for a change that creates something.
+  TextColumn get key => text().nullable()();
+
+  /// What the change did to the copy: a JSON list of kind, id, before, and after.
+  TextColumn get effects => text()();
+
+  /// What the list of refused changes calls it, and the patient it is about.
+  TextColumn get what => text()();
+  TextColumn get who => text().nullable()();
+
+  /// Null while it waits; else the code the server refused it with.
+  TextColumn get refused => text().nullable()();
+}
+
+@DriftDatabase(tables: [Items, Facts, Outbox])
 class LocalDatabase extends _$LocalDatabase {
   LocalDatabase(super.executor);
 

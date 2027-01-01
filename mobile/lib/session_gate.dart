@@ -79,6 +79,9 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
 
   /// Typed while the server could not be reached; signs in when it can. In memory only.
   String? _pin;
+
+  /// A new PIN the server took, while the copy with unsent changes still opens with the old one.
+  String? _newPin;
   StreamSubscription<bool>? _network;
   Timer? _saved;
   int _ticks = 0;
@@ -184,6 +187,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   /// The PIN opens the copy and the server refuses it: it was changed, or the account was stopped. The copy goes.
   Future<void> _refused() async {
     _pin = null;
+    if ((phone?.unsent ?? 0) > 0) return _keep(context.strings.unsentKept);
     await phone?.wipe();
     if (!mounted) return;
     final reason = context.strings.pinChangedElsewhere;
@@ -201,6 +205,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
       final (clinic, pending) = await (usable
           ? asked.timeout(const Duration(seconds: 8), onTimeout: () => throw _noServer) : asked);
       if (copy != null && copy.me != null && !copy.belongsTo(clinic)) {
+        if (phone!.unsent > 0) return _turnAway();
         await phone!.wipe();
         copy = null;
       }
@@ -236,6 +241,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
         : SyncedClinicStore(api, clinic, copy, offline: offline, reconnect: offline ? _reconnect : null,
             onPinChanged: phone?.changePin))
       ..trialEndsAt = found.trialEndsAt;
+    if (signedIn case final SyncedClinicStore synced) synced.onSynced = _refresh;
     setState(() {
       store = signedIn; loading = false; expired = false; browsing = false;
       locked = pinOnly = otherAccount = false;
@@ -279,9 +285,33 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     final open = store;
     if (open is! SyncedClinicStore || !await open.sync() || !mounted || store != open) return;
     // Back from the copy: the screens read the server again.
+    _refresh();
+  }
+
+  void _refresh() {
     _refreshing = true;
     clinicDataRevision.value++;
     _refreshing = false;
+  }
+
+  /// Closes the copy and asks for the PIN again, keeping what only this phone has.
+  Future<void> _keep(String reason) async {
+    _close();
+    await phone?.lock();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() { store = null; loading = false; locked = pinOnly = true; otherAccount = settingUp = false; notice = reason; });
+  }
+
+  /// Another account may not take the place of changes that were never sent.
+  Future<void> _turnAway() async {
+    final reason = context.strings.otherAccountUnsent;
+    try {
+      await api.logout();
+    } on ApiFailure {
+      // The session ends by itself.
+    }
+    await _keep(reason);
   }
 
   void _networkChanged(bool connected) {
@@ -376,27 +406,40 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     final lock = widget.lock;
     if (lock != null) {
       lock.touch();
-      await _keepCopy(identifier, pin);
+      if (!await _keepCopy(identifier, pin)) return;
       await _remember();
     }
     await restore();
   }
 
-  Future<void> _keepCopy(String identifier, String pin) async {
+  static String _account(String identifier) =>
+      normalizePhone(identifier) ?? identifier.trim().toLowerCase();
+
+  /// False when the sign-in has to stop here.
+  Future<bool> _keepCopy(String identifier, String pin) async {
     final phone = this.phone;
-    if (phone == null || !phone.supported) return;
+    if (phone == null || !phone.supported) return true;
     final Map<String, dynamic> clinic;
     try {
       clinic = await api.current();
     } on ApiFailure {
       // restore() shows what is wrong; the copy is made at the next sign-in.
-      return;
+      return true;
     }
     try {
       if (phone.exists) await phone.open(pin, trusted: true);
-      if (phone.copy?.belongsTo(clinic) ?? false) return;
+      if (phone.copy?.belongsTo(clinic) ?? false) return true;
     } on VaultRefusal {
       // Made with another PIN, by another account for example.
+    }
+    if (phone.exists && phone.unsent > 0 && mounted) {
+      if (_account(identifier) == _account(phone.owner?.identifier ?? '')) {
+        _newPin = pin;
+        await _keep(context.strings.oldPinNeeded);
+      } else {
+        await _turnAway();
+      }
+      return false;
     }
     try {
       await phone.create(pin, (identifier: identifier, name: clinic['accountName'] as String? ?? clinic['name'] as String,
@@ -405,6 +448,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     } on Object {
       // Without a copy the app works as before, with the server.
     }
+    return true;
   }
 
   /// With the fingerprint on, the copy does the locking and the session waits behind it.
@@ -435,6 +479,10 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
         try {
           await phone.open(pin, trusted: true);
         } on VaultRefusal {
+          if (phone.unsent > 0) {
+            _newPin = pin;
+            return strings.oldPinNeeded;
+          }
           // The PIN was changed on another device, so the copy starts again under the new one.
           try {
             await phone.create(pin, owner);
@@ -451,8 +499,22 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
         if (!failure.uncertain) {
           if (failure.code != 'INVALID_CREDENTIALS') return failure.message;
           final wrong = await _openCopy(pin, strings);
-          if (wrong == null && phone.isOpen) await _refused();
-          return wrong;
+          if (wrong != null || !phone.isOpen) return wrong;
+          if (_newPin case final next?) {
+            // The old PIN opened the copy; the new one takes its place.
+            try {
+              await api.login(owner.identifier, next);
+              await phone.changePin(next);
+              _newPin = null;
+              await _remember();
+              if (mounted) await restore();
+              return null;
+            } on ApiFailure catch (again) {
+              return again.message;
+            }
+          }
+          await _refused();
+          return null;
         }
       }
     }
@@ -498,6 +560,14 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   }
 
   Future<void> logout() async {
+    if (store case final SyncedClinicStore open) {
+      await open.sync();
+      if (!mounted) return;
+      if (open.copy.changes.value.isNotEmpty) {
+        Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.signOutUnsent)));
+        return;
+      }
+    }
     try {
       await api.logout();
       if (phone?.exists ?? false) await phone!.wipe();
@@ -559,7 +629,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
           onBrowse: license.readOnly ? () { setState(() => browsing = true); _attachAssistant(); } : null);
     }
     final owner = phone?.owner;
-    if (overdue && owner != null) return ConnectPage(owner: owner, onRetry: restore);
+    if (overdue && owner != null) return ConnectPage(owner: owner, onRetry: restore, unsent: phone!.unsent);
     if (error case final message?) return _BrandPage(card: StateCard(icon: Icons.wifi_off_rounded,
         tone: GlassTone.warn, title: context.strings.connectionFailed, hint: message,
         action: context.strings.retry, onAction: restore));

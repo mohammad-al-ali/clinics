@@ -819,7 +819,7 @@ class StringsAr extends Strings {
   String get keepEditing => 'متابعة التعديل';
 
   @override
-  String get discard => 'تجاهل';
+  String get discard => 'حذف';
 
   @override
   String get saveEdit => 'حفظ التعديل';
@@ -4580,6 +4580,10 @@ class StringsAr extends Strings {
       'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، وتبقى بياناتك على الخادم.';
 
   @override
+  String get pinWrongUnsentNote =>
+      'بعد 10 محاولات خاطئة تُمسح نسخة هذا الهاتف، ومعها التغييرات التي لم تُرسل بعد.';
+
+  @override
   String get phoneCopyErased =>
       'مُسحت نسخة هذا الهاتف بعد محاولات خاطئة كثيرة. بياناتك محفوظة على الخادم؛ سجّل الدخول من جديد.';
 
@@ -4600,4 +4604,110 @@ class StringsAr extends Strings {
   @override
   String get connectToContinueHint =>
       'لم يتصل هذا الهاتف منذ 7 أيام. اتصال واحد يكفي لفتح التطبيق، وهو يحمي بيانات المرضى إذا ضاع الهاتف.';
+
+  @override
+  String get syncTitle => 'المزامنة';
+
+  @override
+  String get syncRowHint => 'ما لم يُرسل بعد، وآخر تحديث';
+
+  @override
+  String get syncAllSaved => 'كل شيء محفوظ على الخادم';
+
+  @override
+  String syncWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تغييرًا على هذا الهاتف فقط',
+      few: '$count تغييرات على هذا الهاتف فقط',
+      two: 'تغييران على هذا الهاتف فقط',
+      one: 'تغيير واحد على هذا الهاتف فقط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncLast(String when) {
+    return 'آخر مزامنة: $when';
+  }
+
+  @override
+  String get syncNow => 'مزامنة الآن';
+
+  @override
+  String get refusedTitle =>
+      'تغييرات لم يقبلها الخادم. راجعها ثم احذفها من هنا.';
+
+  @override
+  String get refusedLine =>
+      'تغييرات لم يقبلها الخادم. افتح المزيد ثم المزامنة.';
+
+  @override
+  String get refusedStale =>
+      'عدّله شخص آخر قبل وصول تعديلك. افتحه وعدّله من جديد إن لزم.';
+
+  @override
+  String get refusedBlocked => 'يعتمد على تغيير سابق لم يُقبل.';
+
+  @override
+  String get refusedAccess => 'لم تعد لديك صلاحية هذا التغيير.';
+
+  @override
+  String get refusedOther => 'رفضه الخادم. أدخله من جديد.';
+
+  @override
+  String get discardChange => 'حذف هذا التغيير؟';
+
+  @override
+  String get discardChangeHint => 'لن يُرسل إلى الخادم، ولا يمكن استرجاعه.';
+
+  @override
+  String get changePatient => 'مريض جديد';
+
+  @override
+  String get changePatientEdit => 'تعديل مريض';
+
+  @override
+  String get changeBooking => 'موعد جديد';
+
+  @override
+  String get changeStatus => 'حالة موعد';
+
+  @override
+  String get changeSchedule => 'وقت موعد';
+
+  @override
+  String get changePayment => 'دفعة';
+
+  @override
+  String get changeCharge => 'رسم';
+
+  @override
+  String get changeVisit => 'مراجعة';
+
+  @override
+  String get changeMedical => 'التاريخ المرضي';
+
+  @override
+  String get changeTooth => 'مخطط الأسنان';
+
+  @override
+  String get changePlan => 'خطة العلاج';
+
+  @override
+  String get signOutUnsent =>
+      'لا يمكن تسجيل الخروج: لديك تغييرات لم تُرسل. اتصل بالإنترنت، أو راجعها في صفحة المزامنة.';
+
+  @override
+  String get otherAccountUnsent =>
+      'على هذا الهاتف تغييرات لم تُرسل لحساب آخر. ادخل بذلك الحساب أولًا ليرسلها.';
+
+  @override
+  String get oldPinNeeded =>
+      'تغيّر رمزك. اكتب رمزك القديم مرة واحدة لإرسال ما حفظه هذا الهاتف.';
+
+  @override
+  String get unsentKept =>
+      'تغيّر رمز هذا الحساب أو توقّف. ادخل بالرمز الجديد كي لا تضيع التغييرات المحفوظة.';
 }

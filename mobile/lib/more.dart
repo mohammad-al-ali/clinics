@@ -1,4 +1,6 @@
 import 'device_lock.dart';
+import 'local/sync_page.dart';
+import 'local/synced_store.dart';
 import 'lock_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,6 +82,9 @@ class MorePage extends StatelessWidget {
               )),
           const SizedBox(height: 14),
           SettingCard(children: [
+            if (store case final SyncedClinicStore synced) SettingRow(icon: Icons.sync_rounded,
+                title: context.strings.syncTitle, subtitle: context.strings.syncRowHint,
+                onTap: () => open<void>(context, SyncPage(store: synced))),
             if (updates != null && updates.active) _UpdateRow(service: updates),
             if (DeviceLockScope.maybeOf(context) case final lock?) SettingRow(icon: Icons.lock_clock_rounded,
                 title: context.strings.securityTitle,

@@ -59,7 +59,9 @@ public class PatientService implements PatientLookup {
                                ReferralSource referralSource, @Size(max=1000) String notes) {}
 
     /** A name, and a phone when it is known (D73), for booking a new patient quickly; the record stays incomplete. */
-    public record NewPatient(@NotBlank @Size(max=160) String name, @Size(max=40) String phone) {}
+    /** {@code id} is chosen by a device that may be offline, so what it books next can point at the patient. */
+    public record NewPatient(@NotBlank @Size(max=160) String name, @Size(max=40) String phone,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID id) {}
 
     public record Update(@NotBlank @Size(max=160) String name, @Size(max=40) String phone,
                          @NotNull Sex sex, LocalDate birthDate, Boolean birthDateEstimated,
@@ -163,10 +165,14 @@ public class PatientService implements PatientLookup {
     @Transactional
     public Patient createQuick(Actor actor, NewPatient input) {
         actor.require(Permission.PATIENTS_WRITE);
-        String id = UUID.randomUUID().toString();
-        jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
-                .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
-                .param("phone", optional(input.phone())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        String id = input.id() == null ? UUID.randomUUID().toString() : input.id().toString();
+        try {
+            jdbc.sql("INSERT INTO patients (id, clinic_id, name, phone, created_at) VALUES (:id, :clinic, :name, :phone, :now)")
+                    .param("id", id).param("clinic", actor.clinicId()).param("name", input.name().strip())
+                    .param("phone", optional(input.phone())).param("now", LocalDateTime.now(ZoneOffset.UTC)).update();
+        } catch (DuplicateKeyException taken) {
+            throw Fingerprints.idInUse();
+        }
         sync.record(actor, SyncLog.Kind.PATIENT, id);
         audit.record(actor, AuditService.Action.PATIENT_CREATED, id, 0);
         return visible(actor, load(actor.clinicId(), id));
