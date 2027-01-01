@@ -205,7 +205,10 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
       final (clinic, pending) = await (usable
           ? asked.timeout(const Duration(seconds: 8), onTimeout: () => throw _noServer) : asked);
       if (copy != null && copy.me != null && !copy.belongsTo(clinic)) {
-        if (phone!.unsent > 0) return _turnAway();
+        if (phone!.unsent > 0) {
+          await _turnAway();
+          return;
+        }
         await phone!.wipe();
         copy = null;
       }

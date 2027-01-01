@@ -763,7 +763,7 @@ class BackendIntegrationTest {
                 "arrivalAt", "2026-11-10T10:00:00"))
                 .andExpect(status().isBadRequest());
         assertThat(count("patients")).isZero();
-        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Synthetic", "000"),
+        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Synthetic", "000", null),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
         assertThatThrownBy(() -> new TransactionTemplate(transactions).execute(status -> {
             bookings.book(actor(doctor), UUID.randomUUID(), request);
@@ -777,7 +777,7 @@ class BackendIntegrationTest {
     void concurrentRetriesCreateOnlyOnePatientAndBooking() throws Exception {
         Doctor doctor = doctor("one@example.test");
         UUID key = UUID.randomUUID();
-        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Concurrent synthetic", "000"),
+        var request = new AppointmentService.Booking(null, new PatientService.NewPatient("Concurrent synthetic", "000", null),
                 java.time.OffsetDateTime.parse("2026-11-10T10:00:00+03:00"), null, null);
         Actor actor = actor(doctor);
         CountDownLatch start = new CountDownLatch(1);
