@@ -16,6 +16,7 @@ import '../letterhead.dart';
 import '../money.dart';
 import '../prescriptions.dart';
 import '../price_list.dart';
+import 'allergy_check.dart';
 import 'changes.dart';
 import 'local_copy.dart';
 
@@ -298,6 +299,51 @@ class SyncedClinicStore extends ApiClinicStore {
         {'note': ?_text(note)});
   }
 
+  // Prescriptions.
+
+  /// The body of each prescription tried, by its id and words, so that trying again sends the same number.
+  final _written = <String, Change>{};
+
+  @override
+  Future<List<PrescriptionWarning>> checkPrescription(String patientId, List<PrescriptionLine> lines) =>
+      _read(() => super.checkPrescription(patientId, lines), () async {
+        if (!can('MEDICAL_READ')) return null;
+        final found = allergyWarnings([for (final line in lines) line.medicine],
+            await copy.one('MEDICAL_HISTORY', patientId));
+        return [for (final each in found) ?PrescriptionWarning.tryParse(each)];
+      });
+
+  /// A phone numbers what it writes with its own code, connected or not, and checks allergies against its copy.
+  @override
+  Future<Prescription> issuePrescription(String patientId, String id, {required List<PrescriptionLine> lines,
+      String? note, String? visitId}) async {
+    final code = copy.phoneCode;
+    if (code == null || !_mayQueue('PRESCRIPTIONS_WRITE') || !can('MEDICAL_READ') || !can('PRESCRIPTIONS_READ')) {
+      return super.issuePrescription(patientId, id, lines: lines, note: note, visitId: visitId);
+    }
+    final words = {
+      'visitId': ?visitId,
+      'lines': [for (final line in lines) line.toJson()],
+      'note': ?_text(note),
+    };
+    final found = allergyWarnings([for (final line in lines) line.medicine],
+        await copy.one('MEDICAL_HISTORY', patientId));
+    final fingerprint = '$id ${jsonEncode(words)}';
+    var change = _written[fingerprint];
+    if (change == null) {
+      final number = await copy.takePrescriptionNumber();
+      final at = _stamp();
+      final item = _without({'id': id, 'patientId': patientId, 'visitId': visitId, 'number': 0, 'phoneCode': code,
+        'phoneNumber': number, 'status': 'ISSUED', 'issuedAt': at, 'note': _text(note), 'warningCount': found.length,
+        'lines': words['lines']});
+      change = _written[fingerprint] = Change(ChangeKind.prescription, 'POST', '/api/patients/$patientId/prescriptions',
+          {...words, 'phone': {'code': code, 'number': number}, 'issuedAt': at},
+          [Effect('PRESCRIPTION', id, null, item)], key: id, who: await _nameOf(patientId));
+    }
+    final answer = await _write(change);
+    return Prescription.fromJson(answer as Map? ?? {...change.effects.single.after!, 'warnings': found}, local);
+  }
+
   Future<String?> _nameOf(String patientId) async => (await copy.one('PATIENT', patientId))?['name'] as String?;
 
   /// A visit and its fee go together. The tooth chart and the plan it touches are read again once the server has it.
@@ -557,7 +603,7 @@ class SyncedClinicStore extends ApiClinicStore {
   Future<List<Prescription>> prescriptions(String patientId, {int page = 0}) =>
       _read(() => super.prescriptions(patientId, page: page), () async {
         final all = [for (final row in await copy.list('PRESCRIPTION', patient: patientId)) Prescription.fromJson(row, local)]
-          ..sort((a, b) => b.number.compareTo(a.number));
+          ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
         return all.skip(page * 20).take(20).toList();
       });
 

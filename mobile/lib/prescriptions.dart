@@ -157,11 +157,17 @@ class PrescriptionLine {
   PrescriptionLine get cleaned => PrescriptionLine.fromJson(toJson());
 }
 
+// i18n-ignore-start: the letters a phone's code is written with
+const _letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع', 'ف', 'ص', 'ق', 'ر'];
+// i18n-ignore-end
+
+String _phoneLetter(int code) => code >= 1 && code <= _letters.length ? _letters[code - 1] : '$code';
+
 /// A prescription as the list and the detail return it. A read has [warningCount] only; the issue answer also carries
 /// [warnings], matched against the allergies recorded at that moment.
 class Prescription {
   const Prescription({required this.id, required this.patientId, this.visitId, required this.number, required this.status,
-    required this.issuedAt, required this.issuedBy, this.cancelledAt, this.cancelledBy, this.cancelReason, this.note,
+    this.phoneCode, this.phoneNumber, required this.issuedAt, required this.issuedBy, this.cancelledAt, this.cancelledBy, this.cancelReason, this.note,
     this.warningCount = 0, this.lines = const [], this.warnings = const []});
 
   /// [local] turns the server's instant into clinic-local time.
@@ -174,6 +180,8 @@ class Prescription {
       patientId: json['patientId'] as String,
       visitId: json['visitId'] as String?,
       number: (json['number'] as num).toInt(),
+      phoneCode: (json['phoneCode'] as num?)?.toInt(),
+      phoneNumber: (json['phoneNumber'] as num?)?.toInt(),
       status: PrescriptionStatus.parse(json['status']) ?? PrescriptionStatus.issued,
       issuedAt: local(DateTime.parse(json['issuedAt'] as String)),
       issuedBy: json['issuedBy'] as String? ?? '',
@@ -193,6 +201,13 @@ class Prescription {
 
   /// The clinic's own number, 1, 2, 3 ... with no gaps; cancelling keeps it.
   final int number;
+
+  /// The phone that wrote it and that phone's own count; null for one written in a browser.
+  final int? phoneCode;
+  final int? phoneNumber;
+
+  /// What the paper says: «ب-3» from a phone, else the clinic's number.
+  String get label => phoneCode == null || phoneNumber == null ? '$number' : '${_phoneLetter(phoneCode!)}-$phoneNumber';
   final PrescriptionStatus status;
   final DateTime issuedAt;
 

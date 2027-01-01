@@ -8363,13 +8363,13 @@ abstract class Strings {
   /// No description provided for @refusedTitle.
   ///
   /// In ar, this message translates to:
-  /// **'تغييرات لم يقبلها الخادم. راجعها ثم احذفها من هنا.'**
+  /// **'تغييرات تحتاج مراجعتك'**
   String get refusedTitle;
 
   /// No description provided for @refusedLine.
   ///
   /// In ar, this message translates to:
-  /// **'تغييرات لم يقبلها الخادم. افتح المزيد ثم المزامنة.'**
+  /// **'تغييرات تحتاج مراجعتك. افتح المزيد ثم المزامنة.'**
   String get refusedLine;
 
   /// No description provided for @refusedStale.
@@ -8479,6 +8479,30 @@ abstract class Strings {
   /// In ar, this message translates to:
   /// **'خطة العلاج'**
   String get changePlan;
+
+  /// No description provided for @changePrescription.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصفة'**
+  String get changePrescription;
+
+  /// No description provided for @refusedNewWarning.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُرسلت، لكن ظهر عليها تنبيه حساسية لم تره عند كتابتها. افتح الوصفة وراجعها.'**
+  String get refusedNewWarning;
+
+  /// No description provided for @markSeen.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجعتها'**
+  String get markSeen;
+
+  /// No description provided for @rxCheckedHere.
+  ///
+  /// In ar, this message translates to:
+  /// **'فُحصت الحساسية بمعلومات هذا الهاتف، آخر تحديث {when}. ما سُجّل بعده على جهاز آخر لا يظهر هنا.'**
+  String rxCheckedHere(String when);
 
   /// No description provided for @signOutUnsent.
   ///

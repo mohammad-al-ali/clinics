@@ -117,7 +117,7 @@ class PatientDocument {
 PatientDocument prescriptionDocument(ClinicStore store, Patient patient, Prescription prescription, {String? issuer}) {
   final strings = appStrings;
   return PatientDocument(
-    title: strings.docPrescription('${prescription.number}'),
+    title: strings.docPrescription(prescription.label),
     sendTitle: strings.sendPrescription,
     clinicName: store.me.clinicName,
     patientName: patient.name,

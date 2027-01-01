@@ -4636,12 +4636,10 @@ class StringsAr extends Strings {
   String get syncNow => 'مزامنة الآن';
 
   @override
-  String get refusedTitle =>
-      'تغييرات لم يقبلها الخادم. راجعها ثم احذفها من هنا.';
+  String get refusedTitle => 'تغييرات تحتاج مراجعتك';
 
   @override
-  String get refusedLine =>
-      'تغييرات لم يقبلها الخادم. افتح المزيد ثم المزامنة.';
+  String get refusedLine => 'تغييرات تحتاج مراجعتك. افتح المزيد ثم المزامنة.';
 
   @override
   String get refusedStale =>
@@ -4697,6 +4695,21 @@ class StringsAr extends Strings {
 
   @override
   String get changePlan => 'خطة العلاج';
+
+  @override
+  String get changePrescription => 'وصفة';
+
+  @override
+  String get refusedNewWarning =>
+      'أُرسلت، لكن ظهر عليها تنبيه حساسية لم تره عند كتابتها. افتح الوصفة وراجعها.';
+
+  @override
+  String get markSeen => 'راجعتها';
+
+  @override
+  String rxCheckedHere(String when) {
+    return 'فُحصت الحساسية بمعلومات هذا الهاتف، آخر تحديث $when. ما سُجّل بعده على جهاز آخر لا يظهر هنا.';
+  }
 
   @override
   String get signOutUnsent =>

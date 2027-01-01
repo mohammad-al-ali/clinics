@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'changes.dart';
 import 'database.dart';
+import 'local_copy.dart';
 import 'synced_store.dart';
 
 String _what(Strings strings, String name) => switch (ChangeKind.values.asNameMap()[name]) {
@@ -21,11 +22,13 @@ String _what(Strings strings, String name) => switch (ChangeKind.values.asNameMa
   ChangeKind.medical => strings.changeMedical,
   ChangeKind.tooth => strings.changeTooth,
   ChangeKind.plan => strings.changePlan,
+  ChangeKind.prescription => strings.changePrescription,
   null => name,
 };
 
 String _why(Strings strings, String code) => switch (code) {
   'STALE_VERSION' => strings.refusedStale,
+  LocalCopy.newWarning => strings.refusedNewWarning,
   'BLOCKED' => strings.refusedBlocked,
   'ACCESS_DENIED' => strings.refusedAccess,
   _ => strings.refusedOther,
@@ -50,6 +53,8 @@ class _SyncPageState extends State<SyncPage> {
   }
 
   Future<void> _discard(QueuedChange change) async {
+    // It was sent; there is nothing to lose by marking it as seen.
+    if (change.refused == LocalCopy.newWarning) return widget.store.copy.discard(change.seq);
     final sure = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: Text(dialog.strings.discardChange),
       content: Text(dialog.strings.discardChangeHint),
@@ -98,7 +103,10 @@ class _SyncPageState extends State<SyncPage> {
                   icon: Icons.error_outline_rounded, tone: GlassTone.danger,
                   title: [_what(strings, change.what), ?change.who].join(' · '),
                   subtitle: _why(strings, change.refused!),
-                  trailing: IconButton(tooltip: strings.discardQueued, icon: const Icon(Icons.delete_outline_rounded),
+                  trailing: IconButton(
+                      tooltip: change.refused == LocalCopy.newWarning ? strings.markSeen : strings.discardQueued,
+                      icon: Icon(change.refused == LocalCopy.newWarning
+                          ? Icons.check_rounded : Icons.delete_outline_rounded),
                       onPressed: () => _discard(change)),
                 ),
               ]),

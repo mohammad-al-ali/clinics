@@ -1231,6 +1231,35 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/phones:
+    post:
+      operationId: registerPhone
+      tags: [Prescriptions]
+      description: >-
+        Needs PRESCRIPTIONS_WRITE and CSRF. Gives the phone a short code in the clinic, the same one each time, for
+        numbering the prescriptions it writes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The phone's code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code]
+                properties:
+                  code: {type: integer, minimum: 1}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/prescriptions/medicines:
     get:
       operationId: suggestMedicines
@@ -4767,6 +4796,14 @@ components:
         visitId: {type: string, format: uuid, description: 'A visit of the same patient in the same clinic.'}
         lines: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/PrescriptionLineInput'}}
         note: {type: string, maxLength: 1000}
+        phone:
+          type: object
+          required: [code, number]
+          description: 'The number a phone gave it: its code in the clinic (POST /api/phones) and its own count.'
+          properties:
+            code: {type: integer, minimum: 1}
+            number: {type: integer, minimum: 1}
+        issuedAt: {type: string, format: date-time, description: 'When the phone wrote it. Used only with phone, and only within the last 60 days.'}
     PrescriptionCheckInput:
       type: object
       required: [lines]
@@ -4808,6 +4845,8 @@ components:
         patientId: {type: string, format: uuid}
         visitId: {type: string, format: uuid, nullable: true}
         number: {type: integer, format: int64, minimum: 1, description: 'The clinic''s own number, 1, 2, 3 ... with no gaps; cancelling keeps it.'}
+        phoneCode: {type: integer, nullable: true, description: The code of the phone that wrote it.}
+        phoneNumber: {type: integer, nullable: true, description: That phone's own number for it.}
         status: {type: string, enum: [ISSUED, CANCELLED]}
         issuedAt: {type: string, format: date-time}
         issuedBy: {type: string, format: uuid, description: The account that issued it.}
@@ -4827,6 +4866,8 @@ components:
         patientId: {type: string, format: uuid}
         visitId: {type: string, format: uuid}
         number: {type: integer, format: int64}
+        phoneCode: {type: integer}
+        phoneNumber: {type: integer}
         status: {type: string, enum: [ISSUED, CANCELLED]}
         issuedAt: {type: string, format: date-time}
         cancelledAt: {type: string, format: date-time}

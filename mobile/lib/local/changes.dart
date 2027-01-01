@@ -21,7 +21,7 @@ class Effect {
 }
 
 /// What the list of refused changes calls a change.
-enum ChangeKind { patient, patientEdit, booking, status, schedule, payment, charge, visit, medical, tooth, plan }
+enum ChangeKind { patient, patientEdit, booking, status, schedule, payment, charge, visit, medical, tooth, plan, prescription }
 
 class Change {
   const Change(this.what, this.method, this.path, this.body, this.effects, {this.key, this.who});

@@ -61,6 +61,12 @@ public class PrescriptionController {
         return prescriptions.cancel(clinics.current(auth), id, prescriptionId, request);
     }
 
+    @PostMapping("/api/phones")
+    public PrescriptionService.PhoneCode phone(Authentication auth,
+            @Valid @RequestBody PrescriptionService.PhoneInput request) {
+        return prescriptions.phoneCode(clinics.current(auth), request);
+    }
+
     @GetMapping("/api/prescriptions/medicines")
     public List<String> medicines(Authentication auth, @RequestParam(required = false) @Size(max = 80) String q,
             @RequestParam(defaultValue = "" + PrescriptionService.DEFAULT_SUGGESTIONS) @Min(1)

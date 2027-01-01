@@ -253,6 +253,17 @@ void main() {
       expect(copy.changes.value, hasLength(1));
     });
 
+    test('number a prescription with the phone code and warn from the history on the phone', () async {
+      await store.saveMedicalHistory('1', conditions: const [], version: 1,
+          allergies: const [{'class': 'ALLERGY_OTHER', 'note': 'ibuprofen'}]);
+      const lines = [PrescriptionLine(medicine: 'Ibuprofen 400')];
+      expect((await store.checkPrescription('1', lines)).single.line, 0);
+      final written = await store.issuePrescription('1', 'rx1', lines: lines);
+      expect((written.phoneCode, written.phoneNumber, written.warnings.length), (2, 1, 1));
+      expect((await store.issuePrescription('1', 'rx1', lines: lines)).phoneNumber, 1);
+      expect((await store.issuePrescription('1', 'rx2', lines: lines)).phoneNumber, 2);
+    });
+
     test('keep an edit of the history and a tooth over what the phone had', () async {
       await store.saveMedicalHistory('1', conditions: const [], details: 'ملاحظة', version: 1);
       await store.saveTooth('1', '36', state: ToothState.crown, version: 0);

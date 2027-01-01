@@ -86,8 +86,8 @@ public class SyncService {
 
     /** A prescription with its lines; a cancelled one stays, with its reason. One item for each prescription. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record SyncPrescription(String id, String patientId, String visitId, long number, String status,
-            Instant issuedAt, Instant cancelledAt, String cancelReason, String note, int warningCount,
+    public record SyncPrescription(String id, String patientId, String visitId, long number, Integer phoneCode,
+            Integer phoneNumber, String status, Instant issuedAt, Instant cancelledAt, String cancelReason, String note, int warningCount,
             List<PrescriptionService.Line> lines) {}
 
     /** An estimate; present only when the caller holds FINANCE_READ (D33). */
@@ -385,10 +385,12 @@ public class SyncService {
     }
 
     private List<SyncPrescription> prescriptions(String clinic, String where, List<String> ids, String after, int limit) {
-        List<SyncPrescription> heads = run("SELECT id, patient_id, visit_id, number, status, issued_at, cancelled_at, "
+        List<SyncPrescription> heads = run("SELECT id, patient_id, visit_id, number, phone_code, phone_number, status, issued_at, cancelled_at, "
                 + "cancel_reason, note, warning_count FROM prescriptions " + where, clinic, ids, after, limit,
                 (rs, row) -> new SyncPrescription(rs.getString("id"), rs.getString("patient_id"), rs.getString("visit_id"),
-                        rs.getLong("number"), rs.getString("status"), utc(rs.getObject("issued_at", LocalDateTime.class)),
+                        rs.getLong("number"),
+                        rs.getObject("phone_code", Integer.class), rs.getObject("phone_number", Integer.class),
+                        rs.getString("status"), utc(rs.getObject("issued_at", LocalDateTime.class)),
                         utc(rs.getObject("cancelled_at", LocalDateTime.class)), rs.getString("cancel_reason"),
                         rs.getString("note"), rs.getInt("warning_count"), List.of()));
         if (heads.isEmpty()) return heads;
@@ -400,7 +402,7 @@ public class SyncService {
                         .add(new PrescriptionService.Line(rs.getString("medicine"), rs.getString("dose"),
                                 rs.getString("frequency"), rs.getString("duration"), rs.getString("note"))));
         return heads.stream().map(item -> new SyncPrescription(item.id(), item.patientId(), item.visitId(), item.number(),
-                item.status(), item.issuedAt(), item.cancelledAt(), item.cancelReason(), item.note(),
+                item.phoneCode(), item.phoneNumber(), item.status(), item.issuedAt(), item.cancelledAt(), item.cancelReason(), item.note(),
                 item.warningCount(), List.copyOf(lines.getOrDefault(item.id(), List.of())))).toList();
     }
 

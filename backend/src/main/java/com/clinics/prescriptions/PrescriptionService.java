@@ -1,5 +1,6 @@
 package com.clinics.prescriptions;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -24,6 +25,7 @@ import com.clinics.shared.Fingerprints;
 import com.clinics.sync.SyncLog;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DuplicateKeyException;
@@ -74,8 +76,19 @@ public class PrescriptionService {
                             @Size(max = 60) String frequency, @Size(max = 60) String duration,
                             @Size(max = 200) String note) {}
 
+    /** The phone's number of a prescription: its code in the clinic and its own count. */
+    public record PhoneNumber(@Min(1) int code, @Min(1) int number) {}
+
+    /** {@code issuedAt} is when a phone wrote it, which may be before the server hears of it. */
     public record Input(UUID visitId, @NotNull @Size(min = 1, max = MAX_LINES) List<@NotNull @Valid LineInput> lines,
-                        @Size(max = 1000) String note) {}
+                        @Size(max = 1000) String note, @Valid PhoneNumber phone, Instant issuedAt) {}
+
+    public record PhoneInput(@NotNull UUID deviceId) {}
+
+    public record PhoneCode(int code) {}
+
+    /** How long a phone may keep a prescription before sending it, for its own time to be believed. */
+    private static final Duration OLDEST_UNSENT = Duration.ofDays(60);
 
     public record CheckInput(@NotNull @Size(min = 1, max = MAX_LINES) List<@NotNull @Valid LineInput> lines) {}
 
@@ -96,19 +109,23 @@ public class PrescriptionService {
      * {@code warnings} are present only in the answer to an issue (and its repeat), computed against the allergies
      * recorded now; a read carries {@code warningCount}, how many were shown when it was issued.
      */
-    public record Prescription(String id, String patientId, String visitId, long number, String status, Instant issuedAt,
+    public record Prescription(String id, String patientId, String visitId, long number, Integer phoneCode,
+                               Integer phoneNumber, String status, Instant issuedAt,
                                String issuedBy, Instant cancelledAt, String cancelledBy, String cancelReason, String note,
                                int warningCount, List<Line> lines,
                                @JsonInclude(JsonInclude.Include.NON_NULL) List<Warning> warnings) {}
 
-    private record Row(String id, String patientId, String visitId, long number, String status, LocalDateTime issuedAt,
+    private record Row(String id, String patientId, String visitId, long number, Integer phoneCode,
+                       Integer phoneNumber, String status, LocalDateTime issuedAt,
                        String issuedBy, LocalDateTime cancelledAt, String cancelledBy, String cancelReason, String note,
                        int warningCount, String requestHash) {}
 
     /** What an exact repeat of an issue must be: the same patient, visit, note, and lines, once stripped. */
-    private record Canonical(String patientId, String visitId, String note, List<Line> lines) {}
+    private record Canonical(String patientId, String visitId, String note, List<Line> lines,
+            @JsonInclude(JsonInclude.Include.NON_NULL) PhoneNumber phone,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String issuedAt) {}
 
-    private static final String COLUMNS = "SELECT id, patient_id, visit_id, number, status, issued_at, issued_by, "
+    private static final String COLUMNS = "SELECT id, patient_id, visit_id, number, phone_code, phone_number, status, issued_at, issued_by, "
             + "cancelled_at, cancelled_by, cancel_reason, note, warning_count, request_hash FROM prescriptions ";
 
     /**
@@ -125,7 +142,8 @@ public class PrescriptionService {
         List<Line> lines = request.lines().stream().map(PrescriptionService::line).toList();
         String note = text(request.note());
         String visit = visit(clinic, patientId, request.visitId());
-        String hash = Fingerprints.of(json, new Canonical(patientId, visit, note, lines));
+        String hash = Fingerprints.of(json, new Canonical(patientId, visit, note, lines, request.phone(),
+                request.issuedAt() == null ? null : request.issuedAt().toString()));
 
         // Every issue of a clinic goes through its counter row, so a repeat is found and a number is taken in turn.
         long last = lockCounter(clinic);
@@ -142,13 +160,21 @@ public class PrescriptionService {
 
         List<Warning> warnings = warnings(actor, patientId, names(lines));
         long number = last + 1;
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+        PhoneNumber phone = request.phone();
+        if (phone != null && jdbc.sql("SELECT 1 FROM clinic_phones WHERE clinic_id = :clinic AND code = :code")
+                .param("clinic", clinic).param("code", phone.code()).query(Integer.class).optional().isEmpty()) {
+            throw ApiException.invalid("This phone is not registered in the clinic.");
+        }
+        LocalDateTime now = issuedAt(request);
         try {
             jdbc.sql("""
-                    INSERT INTO prescriptions (id, clinic_id, patient_id, visit_id, number, status, note, issued_at,
-                        issued_by, warning_count, request_hash)
-                    VALUES (:id, :clinic, :patient, :visit, :number, 'ISSUED', :note, :now, :account, :warnings, :hash)
+                    INSERT INTO prescriptions (id, clinic_id, patient_id, visit_id, number, phone_code, phone_number,
+                        status, note, issued_at, issued_by, warning_count, request_hash)
+                    VALUES (:id, :clinic, :patient, :visit, :number, :phoneCode, :phoneNumber, 'ISSUED', :note, :now,
+                        :account, :warnings, :hash)
                     """)
+                    .param("phoneCode", phone == null ? null : phone.code())
+                    .param("phoneNumber", phone == null ? null : phone.number())
                     .param("id", id).param("clinic", clinic).param("patient", patientId).param("visit", visit)
                     .param("number", number).param("note", note).param("now", now).param("account", actor.accountId())
                     .param("warnings", warnings.size()).param("hash", hash).update();
@@ -173,6 +199,33 @@ public class PrescriptionService {
         // The event names the prescription and how many warnings the doctor saw, never what was prescribed.
         audit.record(actor, AuditService.Action.PRESCRIPTION_ISSUED, id, warnings.size());
         return toPrescription(load(clinic, id).orElseThrow(), lines, warnings);
+    }
+
+    /** The phone's time when it is believable, else the server's. */
+    private static LocalDateTime issuedAt(Input request) {
+        Instant now = Instant.now();
+        Instant written = request.issuedAt();
+        boolean believed = request.phone() != null && written != null && written.isBefore(now.plusSeconds(300))
+                && written.isAfter(now.minus(OLDEST_UNSENT));
+        return LocalDateTime.ofInstant(believed ? written : now, ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /** The short code of a phone in the clinic: the next free one the first time, the same one after. */
+    @Transactional
+    public PhoneCode phoneCode(Actor actor, PhoneInput request) {
+        actor.require(Permission.PRESCRIPTIONS_WRITE);
+        String clinic = actor.clinicId();
+        String device = request.deviceId().toString();
+        // The counter's lock also serialises the codes of a clinic.
+        lockCounter(clinic);
+        var known = jdbc.sql("SELECT code FROM clinic_phones WHERE clinic_id = :clinic AND device_id = :device")
+                .param("clinic", clinic).param("device", device).query(Integer.class).optional();
+        if (known.isPresent()) return new PhoneCode(known.get());
+        int code = jdbc.sql("SELECT COALESCE(MAX(code), 0) + 1 FROM clinic_phones WHERE clinic_id = :clinic FOR UPDATE")
+                .param("clinic", clinic).query(Integer.class).single();
+        jdbc.sql("INSERT INTO clinic_phones (clinic_id, device_id, code) VALUES (:clinic, :device, :code)")
+                .param("clinic", clinic).param("device", device).param("code", code).update();
+        return new PhoneCode(code);
     }
 
     /**
@@ -341,6 +394,7 @@ public class PrescriptionService {
 
     private static Row row(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
         return new Row(rs.getString("id"), rs.getString("patient_id"), rs.getString("visit_id"), rs.getLong("number"),
+                rs.getObject("phone_code", Integer.class), rs.getObject("phone_number", Integer.class),
                 rs.getString("status"), rs.getObject("issued_at", LocalDateTime.class), rs.getString("issued_by"),
                 rs.getObject("cancelled_at", LocalDateTime.class), rs.getString("cancelled_by"),
                 rs.getString("cancel_reason"), rs.getString("note"), rs.getInt("warning_count"),
@@ -362,7 +416,8 @@ public class PrescriptionService {
     }
 
     private static Prescription toPrescription(Row row, List<Line> lines, List<Warning> warnings) {
-        return new Prescription(row.id(), row.patientId(), row.visitId(), row.number(), row.status(),
+        return new Prescription(row.id(), row.patientId(), row.visitId(), row.number(), row.phoneCode(),
+                row.phoneNumber(), row.status(),
                 utc(row.issuedAt()), row.issuedBy(), utc(row.cancelledAt()), row.cancelledBy(), row.cancelReason(),
                 row.note(), row.warningCount(), List.copyOf(lines), warnings);
     }

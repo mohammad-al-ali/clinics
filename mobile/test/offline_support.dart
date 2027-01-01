@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const doctorKeys = ['APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'EXPENSES_READ', 'FINANCE_READ', 'FINANCE_WRITE',
-  'MEDICAL_READ', 'MEDICAL_WRITE', 'PATIENTS_READ', 'PATIENTS_WRITE', 'PRESCRIPTIONS_READ', 'STAFF_MANAGE', 'STATISTICS_READ',
+  'MEDICAL_READ', 'MEDICAL_WRITE', 'PATIENTS_READ', 'PATIENTS_WRITE', 'PRESCRIPTIONS_READ', 'PRESCRIPTIONS_WRITE', 'STAFF_MANAGE', 'STATISTICS_READ',
   'VISITS_READ', 'VISITS_WRITE'];
 const secretaryKeys = ['APPOINTMENTS_READ', 'APPOINTMENTS_WRITE', 'PATIENTS_READ', 'PATIENTS_WRITE'];
 
@@ -75,6 +75,7 @@ class FakeServer {
     }
     if (!signedIn) return _json({'code': 'AUTHENTICATION_REQUIRED'}, 401);
     switch (path) {
+      case '/api/phones': return _json({'code': 2});
       case '/api/auth/me': return _json(me);
       case '/api/auth/remember': return http.Response('', 204);
       case '/api/diagnosis/templates': return _json([]);

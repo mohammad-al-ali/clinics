@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import java.time.temporal.ChronoUnit;
+import java.time.Instant;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -65,7 +68,7 @@ class PrescriptionIntegrationTest {
         assertThat(database).as("Tests must never target an application database").startsWith("clinics_test_");
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
         for (String table : List.of("sync_log", "login_throttle", "prescription_lines", "prescriptions",
-                "prescription_counters", "diagnosis_form_history", "diagnosis_forms", "tooth_state_history",
+                "prescription_counters", "clinic_phones", "diagnosis_form_history", "diagnosis_forms", "tooth_state_history",
                 "tooth_states", "ledger_entries", "appointments", "audit_events", "patient_attachments",
                 "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
                 "patient_medical_histories", "patients", "membership_permissions", "clinic_memberships", "clinics",
@@ -498,6 +501,38 @@ class PrescriptionIntegrationTest {
 
     private long count(String tableAndWhere) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + tableAndWhere, Long.class);
+    }
+
+    @Test
+    void aPhoneNumbersWhatItWritesWithItsOwnCodeAndItsTimeIsKept() throws Exception {
+        Clinic clinic = clinic();
+        Clinic other = clinic();
+        String patient = patient(clinic);
+        String device = UUID.randomUUID().toString();
+        assertThat(phone(clinic, device)).isEqualTo(1);
+        assertThat(phone(clinic, UUID.randomUUID().toString())).isEqualTo(2);
+        assertThat(phone(clinic, device)).isEqualTo(1);
+        assertThat(phone(other, device)).as("a code belongs to one clinic").isEqualTo(1);
+
+        String written = Instant.now().minus(Duration.ofDays(2)).truncatedTo(ChronoUnit.SECONDS).toString();
+        var request = Map.<String, Object>of("lines", List.of(line("Paracetamol", null, null, null, null)),
+                "phone", Map.of("code", 2, "number", 1), "issuedAt", written);
+        String key = UUID.randomUUID().toString();
+        JsonNode issued = issue(clinic.doctor(), patient, key, request, 201);
+        assertThat(issued.path("phoneCode").asInt()).isEqualTo(2);
+        assertThat(issued.path("phoneNumber").asInt()).isEqualTo(1);
+        assertThat(issued.path("number").asLong()).isEqualTo(1);
+        assertThat(issued.path("issuedAt").asString()).isEqualTo(written);
+        assertThat(issue(clinic.doctor(), patient, key, request, 201).path("number").asLong()).isEqualTo(1);
+        // The phone's number is taken once, and only by a phone of the clinic.
+        issue(clinic.doctor(), patient, UUID.randomUUID().toString(), request, 409);
+        issue(clinic.doctor(), patient, UUID.randomUUID().toString(), Map.of("lines", request.get("lines"),
+                "phone", Map.of("code", 9, "number", 1)), 400);
+    }
+
+    private int phone(Clinic clinic, String device) throws Exception {
+        return read(post("/api/phones").session(clinic.doctor()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("deviceId", device))), 200).path("code").asInt();
     }
 
     private static Map<String, Object> line(String medicine, String dose, String frequency, String duration, String note) {

@@ -127,7 +127,7 @@ class _PrescriptionsCardState extends State<PrescriptionsCard> {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(strings.rxNumber('${item.number}'),
+            Expanded(child: Text(strings.rxNumber(item.label),
                 style: TextStyle(color: g.ink, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
             const SizedBox(width: 8),
             item.cancelled
@@ -243,7 +243,7 @@ class _PrescriptionSheetState extends State<PrescriptionSheet> {
         builder: (_) => _CancelDialog(store: widget.store, patient: widget.patient, prescription: current));
     if (cancelled == null) return;
     widget.onChanged?.call();
-    messenger.showSnackBar(SnackBar(content: Text(strings.rxCancelDone('${cancelled.number}'))));
+    messenger.showSnackBar(SnackBar(content: Text(strings.rxCancelDone(cancelled.label))));
     if (mounted) setState(() => current = cancelled);
   }
 
@@ -298,7 +298,7 @@ class _PrescriptionSheetState extends State<PrescriptionSheet> {
         Padding(padding: EdgeInsetsDirectional.fromSTEB(20,
             windowClass(MediaQuery.sizeOf(context).width) == WindowClass.compact ? 4 : 18, 8, 0), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Semantics(header: true, child: Text(strings.rxNumber('${rx.number}'),
+            Semantics(header: true, child: Text(strings.rxNumber(rx.label),
                 style: TextStyle(color: g.ink, fontSize: 21, fontWeight: FontWeight.w700))),
             const SizedBox(height: 4),
             rx.cancelled
@@ -428,7 +428,7 @@ class _CancelDialogState extends State<_CancelDialog> {
     final strings = context.strings;
     return AlertDialog(
       scrollable: true,
-      title: Text(strings.rxCancelTitle('${widget.prescription.number}')),
+      title: Text(strings.rxCancelTitle(widget.prescription.label)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(strings.rxCancelWarning, style: TextStyle(color: g.ink, fontSize: 14.5, height: 1.5)),
         const SizedBox(height: 14),

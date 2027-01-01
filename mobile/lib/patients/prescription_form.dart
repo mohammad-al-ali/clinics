@@ -7,6 +7,7 @@ import '../api.dart';
 import '../clinic.dart';
 import '../floating.dart';
 import '../kit.dart';
+import '../local/synced_store.dart' show readingCopy;
 import '../manage_lists.dart';
 import '../pickers.dart';
 import '../prescriptions.dart';
@@ -30,7 +31,7 @@ Future<Prescription?> openPrescriptionForm(BuildContext context, ClinicStore sto
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 860), child: page)))
       : await open<Prescription>(context, page);
   if (saved == null || !context.mounted) return saved;
-  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued('${saved.number}')),
+  Notices.of(context).showSnackBar(SnackBar(content: Text(context.strings.rxIssued(saved.label)),
       action: SnackBarAction(label: context.strings.sendAction, onPressed: () {
         if (!context.mounted) return;
         unawaited(openSendSheet(context, store, patient, prescriptionDocument(store, patient, saved, issuer: store.me.name)));
@@ -507,6 +508,9 @@ class _PrescriptionFormPageState extends State<PrescriptionFormPage> {
         const SizedBox(width: 6),
         Expanded(child: Text(strings.rxLinkedTo(fullDate(linked.occurredAt)), style: TextStyle(color: g.ink2, fontSize: 14.5))),
       ])),
+      if (readingCopy.value?.toLocal() case final at?) Padding(padding: const EdgeInsets.only(bottom: 8),
+          child: FieldHint(strings.rxCheckedHere('${longDate(at)} ${displayTime(context, at)}'),
+              icon: Icons.cloud_off_rounded, tone: GlassTone.warn)),
       if (unchecked) FieldHint(strings.rxCheckUnavailable, icon: Icons.warning_amber_rounded, tone: GlassTone.warn)
       else if (!anyWarning) FieldHint(strings.rxNoWarnings, icon: Icons.info_rounded),
       if (anyWarning) Padding(padding: const EdgeInsets.only(top: 8), child: Pressable(

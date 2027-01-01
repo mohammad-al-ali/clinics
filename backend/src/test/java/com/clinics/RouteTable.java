@@ -278,6 +278,8 @@ final class RouteTable {
                     return () -> w.json(post("/api/patients/" + w.patient + "/prescriptions/" + issued + "/cancel"),
                             Map.of("reason", MARK + " reason"));
                 }));
+        routes.add(member("POST", "/api/phones", 200, DOCTOR, Reach.NONE,
+                (w, a) -> () -> w.json(post("/api/phones"), Map.of("deviceId", UUID.randomUUID().toString()))));
         routes.add(member("GET", "/api/prescriptions/medicines", 200, DOCTOR, Reach.OWN_DATA,
                 (w, a) -> get_("/api/prescriptions/medicines")));
 

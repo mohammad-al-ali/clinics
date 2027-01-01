@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../api.dart';
+import 'package:uuid/uuid.dart';
+
 import '../clinic.dart' show foldName;
 import 'changes.dart';
 import 'database.dart';
@@ -240,6 +242,7 @@ class LocalCopy {
         await _set({'staff': others ? 'yes' : 'no'});
       });
     }
+    if (permissions.contains('PRESCRIPTIONS_WRITE')) await attempt(() => _register(api));
     final head = await one('LETTERHEAD', 'clinic');
     final logo = head?['logoId'] as String?;
     if (logo == null) {
@@ -278,7 +281,25 @@ class LocalCopy {
 
   /// Which permission lets this account hold a kind; what it may not read is never written here.
   static const _readBy = {'PATIENT': 'PATIENTS_READ', 'APPOINTMENT': 'APPOINTMENTS_READ', 'LEDGER_ENTRY': 'FINANCE_READ',
-    'VISIT': 'VISITS_READ', 'TOOTH_CHART': 'VISITS_READ', 'TREATMENT_PLAN': 'VISITS_READ', 'MEDICAL_HISTORY': 'MEDICAL_READ'};
+    'VISIT': 'VISITS_READ', 'TOOTH_CHART': 'VISITS_READ', 'TREATMENT_PLAN': 'VISITS_READ', 'MEDICAL_HISTORY': 'MEDICAL_READ',
+    'PRESCRIPTION': 'PRESCRIPTIONS_READ'};
+
+  /// This phone's short code in the clinic, for the prescriptions it numbers; null until the server gave one.
+  int? get phoneCode => int.tryParse(_facts['phone.code'] ?? '');
+
+  /// The next number of this phone. It is taken before the prescription is sent, so one is never given twice.
+  Future<int> takePrescriptionNumber() async {
+    final number = int.parse(_facts['phone.seq'] ?? '0') + 1;
+    await _set({'phone.seq': '$number'});
+    return number;
+  }
+
+  /// A copy that was erased forgot its count too, so it registers as a new phone and gets a new code.
+  Future<void> _register(ClinicApi api) async {
+    if (phoneCode != null) return;
+    final answer = await api.request('POST', '/api/phones', body: {'deviceId': const Uuid().v4()}) as Map;
+    if (!_closed) await _set({'phone.code': '${answer['code']}', 'phone.seq': '0'});
+  }
 
   Future<void> _apply(List<Effect> effects, {required bool forward}) async {
     final held = me?['permissions'] as List? ?? const [];
@@ -325,16 +346,31 @@ class LocalCopy {
           .getSingleOrNull();
       if (row == null) return;
       try {
-        await api.request(row.method, row.path, body: jsonDecode(row.body),
+        final answer = await api.request(row.method, row.path, body: jsonDecode(row.body),
             headers: {'Idempotency-Key': ?row.key});
         if (_closed) return;
-        await (db.delete(db.outbox)..where((each) => each.seq.equals(row.seq))).go();
+        if (_unseenWarning(row, answer)) {
+          // It is stored: nothing comes off the phone, and the doctor is asked to look again.
+          await (db.update(db.outbox)..where((each) => each.seq.equals(row.seq)))
+              .write(const OutboxCompanion(refused: Value(newWarning)));
+        } else {
+          await (db.delete(db.outbox)..where((each) => each.seq.equals(row.seq))).go();
+        }
       } on ApiFailure catch (failure) {
         if (failure.uncertain || _closed || _later.contains(failure.code)) rethrow;
         await _refuse(row, failure.code);
       }
       await _reread();
     }
+  }
+
+  static const newWarning = 'NEW_WARNING';
+
+  /// The server knows an allergy the phone did not, when the prescription was written.
+  bool _unseenWarning(QueuedChange row, Object? answer) {
+    if (row.what != ChangeKind.prescription.name || answer is! Map) return false;
+    final seen = Effect.decode(row.effects).first.after?['warningCount'] as int? ?? 0;
+    return (answer['warnings'] as List? ?? const []).length > seen;
   }
 
   /// The server will not take [first]. It, and what was built on what it would have created, come off the copy.
