@@ -1,87 +1,116 @@
-# Handoff (2026-12-28)
+# Handoff (2027-01-02)
 
-For continuing on another computer. Read `AGENTS.md`, then `docs/LAUNCH_READINESS.md` (the full log).
+For continuing on another computer. Read `AGENTS.md`, then this file. `docs/LAUNCH_READINESS.md` is the full log.
 
 ## Start
 
 ```powershell
 git clone https://github.com/mohammad-al-ali/clinics.git
-cd clinics
-git switch feature/beta-phase5
 ```
 
-The owner is answered in Arabic. Tests run on GitHub only (no local `flutter test`/`analyze` or Maven tests).
+```powershell
+cd clinics
+```
 
-## Branches
+```powershell
+git switch feature/offline-read
+```
 
-| Branch | What it holds |
+Already cloned: `git fetch`, `git switch feature/offline-read`, `git pull`.
+
+Then say to the assistant: «اقرأ docs/HANDOFF.md وتابع».
+
+## Rules the owner set
+
+- Answer the owner in Arabic. They often speak by voice; ask when a word is unclear, do not guess.
+- Best UI/UX; show a design and wait for approval before building a screen.
+- Tests run on GitHub only: no local `flutter test`, `flutter analyze` or Maven tests. Compile checks are fine:
+  `mvn -o -q test-compile` in `backend/`, and `flutter build web --no-pub -o build/zz_check` in `mobile/`
+  (delete `build/zz_check` afterwards).
+- **No merge to `main`, no deploy, no release** of this branch without a new explicit yes.
+- The repository is public: no secrets, real records or personal data in it.
+
+## Where the work stands
+
+Branch `feature/offline-read`, not merged, not released, not tried on a real phone.
+
+| Part | State |
 | --- | --- |
-| `feature/beta-phase5` | **Continue here.** Beta content, in-app update download, alerts, second-copy script, security workflow and route tests, Tomcat 11.0.30 |
-| `feature/device-trust-biometric` | Merged into `main` on 2026-12-30 with the admin app's own update (D92, D108). Left: the Android native side of the fingerprint (increment 3, `ADMIN_ACCESS.md`) |
-| `feature/beta-phase3`, `feature/update-installer` | Earlier steps, contained in `feature/beta-phase5` |
+| Reading offline, unlock screens (D114) | Built; checks passed |
+| Saving offline and sending later (D115) | Built; checks passed |
+| Prescriptions offline, a number per phone (D116) | Built; one check failed (a missing i18n mark), fixed in the latest commit, **result not yet seen** |
+| «الأمراض والتنبيهات» (D117) | **In progress**: server written and compiling, its tests never run; phone and screens not started |
 
-## State
+First thing to do: look at the latest `pilot` run of the branch on GitHub and fix what fails.
 
-- `feature/i18n` (2026-12-28) is merged into `main`, which deploys the web client: every interface text of the doctors' app
-  is a translation key, guarded by `mobile/test/i18n_test.dart`. The Arabic is unchanged. What was left on purpose and
-  what a second language still needs: [I18N](I18N.md).
+## D117: what the owner asked and approved
 
-- D106 (2026-12-28): open registration, one notice system (`mobile/lib/notices.dart`), the test-version warning only
-  during a trial, and «متى نطلب الرمز؟» (migration V36, `/api/auth/remember` and `/api/auth/resume`; the phone keeps the
-  token encrypted by `SecretChannel.kt`). Fingerprint unlock is for later.
-- Phases 1 to 5 done (2026-12-24); criteria 1 to 8 passed. Permanent download link serves the doctors' app build 9 (0.1.9).
-- `feature/beta-phase5` is merged into `main` and deployed from it. The `security` workflow is green since 2026-12-28:
-  the pilot runs its own images with the system updates applied (`deploy/pilot/images/`). It also runs weekly.
-- The pilot instance is running. Stopping it takes the apps down and skips the nightly backup.
-- Next: phase 6 (load and memory) then phase 7 (phone pass), see [STAGES_6_7](STAGES_6_7.md); phase 6 waits for the
-  owner's go-ahead. Also open: the app container runs as root.
-- D93 (archive/delete patients, delete appointments and visits) is for after the beta starts.
+Asked (2027-01-01): full management of diseases and alerts from «المزيد», with the best UI/UX. The design was shown and
+approved («اعتمدته، نفّذه»). It replaces the fixed medicine-family dictionary of [ALLERGY_CLASSES](ALLERGY_CLASSES.md).
 
-## Work of the second session (2026-12-24 and 25): deployed
+The approved design:
 
-The owner reviewed the running app and set the next scope by voice (D95, D96). Deployed to the pilot server on
-2026-12-25 by the manual `pilot` run 51810282101 (6bac62e, deploy ticked), on the owner's instruction **without a new
-backup or restore drill**. After it: health 200, anonymous `/api/auth/me` 401, app policy 200, and the served web
-client contains the new screens' routes. **Not checked:** the Flyway rows on the host (V31, V32), a sign-in, the
-monitoring check, and a phone. The Android build was not rebuilt: phones still run the previous APK.
+- A row «الأمراض والتنبيهات» in «المزيد», opening one page with two tabs: «الأمراض» and «الحساسيات».
+- One field that searches and adds, then «إضافة مرض» / «إضافة حساسية».
+- Diseases are grouped by body system, then «أضافتها العيادة». Each row has a level badge: «خطر» (red), «انتباه»
+  (amber), «تسجيل فقط» (grey). Built-in conditions that raise an alert show a lock: never removed, level fixed.
+- Each allergy row says how many medicines it warns about, or «لا أدوية مرتبطة».
+- An entry's page: the level (three choices), and for an allergy «تنبّه عند كتابة هذه الأدوية» as removable chips, a
+  field «أضف دواءً أو اسمًا تجاريًا», and «مقترحة، لا تعمل حتى تضيفها» as dashed chips; then «حفظ».
+- A suggestion never warns until the doctor adds it.
 
-The same day the owner asked for the repository to be **public** (GitHub refused to start workflows on the private one:
-billing or spending limit). No key or password was found by a pattern scan of all branches and history first. Lines
-below that say "never run" describe the state before the first green run. Built:
+### Done (server)
 
-- Refunds: the `REFUND` ledger entry, migration `V31`, the permission `FINANCE_REFUND`,
-  `POST /api/patients/{id}/refunds`, and «إرجاع مبلغ» behind «تعديل الحساب» in the record's money tab. A discount entry
-  was built first and removed the same day on the owner's instruction (D95).
-- Paying during the visit: «المدفوع الآن» in the visit form, and «كامل المتبقي» in the payment form (app only).
-- Balances: `GET /api/finance/balances` and the screen «المزيد ← الأرصدة».
-- Tests were written (`BackendIntegrationTest.refundsHandMoneyBackAndTheClinicSeesWhoOwesWhom`, two rows in
-  `RouteTable`) but **never run**: tests run on GitHub only. Checked here by compiling the server with its tests, building
-  the web app, and using both features in the browser against a local MySQL with fictional data.
-- No Flutter widget test covers the new screens yet.
-- Pay by session and the flexible plan (D97): migration `V32` (`planned_visits` on plan items, `plan_item_id` on
-  visits), `plannedVisits`/`visitsDone`/`charged`/`nextShare` on plan items, `planItemId` on the visit input, and in
-  the app `mobile/lib/patients/plan.dart` («خطة العلاج» in the record's overview) with the session prefill in
-  `visits.dart`. Test written, not run: `TreatmentPlanIntegrationTest.theSessionsOfAnItemAreCountedFromItsVisitsAndTheNextShareSpreadsWhatIsLeft`.
-  Checked in the browser at phone size with fictional data: a 100 $ treatment over 2 sessions, paid per session, an
-  extra session added (share 25 $, cost unchanged), a session with no payment, then everything left paid at once.
-  Open: the sync export does not carry `plannedVisits`; closed treatments are only counted, not listed; no widget test.
-- First design pass after the owner's review (app only): a one-line beta warning; the home screen lists the day before
-  the quick actions and shows the trial line only in its last days; a compact header and one scrolling row of tabs
-  in the patient record; the search buttons focus the search field; a cancelled appointment is listed with the
-  earlier ones; lists reload after rescheduling. Still open from the review: the home screen as the day's queue, one
-  flow from arrival to payment, the tooth chart as the entry point, fewer record tabs, and drafts for long forms.
+- `V43__clinic_list_settings.sql`; `ClinicListService.set`, `Items.settings` (reaches phones through the sync
+  export's `clinicLists`); `PUT /api/clinic-lists/diseases/settings` and `.../allergies/settings` with
+  `{name, level?, medicines[]}`. `name` is the clinic's own name, or the wire code of a built-in condition.
+- A level is accepted only for a name the clinic added; medicines only for an allergy; neither removes the row.
+- `AllergyCheck.match` takes the linked medicines, keyed by folded class code or folded added name.
+- `openapi.yaml`, `RouteTable`, `StaffAccessIntegrationTest`, `RouteIsolationIntegrationTest`, `AllergyCheckTest`.
+- Not written yet: an integration test of saving a setting and of the warning on an issued prescription.
 
-The price list, procedure quantities, «مراجعة» for a visit (D109, [PRICE_LIST](PRICE_LIST.md)), and the managed lists (D110,
-[CLINIC_LISTS](CLINIC_LISTS.md)), the next appointment after a visit, sending documents, and the clinic's letterhead (D111, D112,
-[AFTER_VISIT](AFTER_VISIT.md), migration V41) were merged, deployed, and released as Android 0.1.18 on 2026-12-31 (staged until the owner publishes it in the admin app).
-`ShareChannel.kt` compiles in the release build but has not been tried on a phone.
-Next: offline work in two modes (D113, [OFFLINE_SYNC](OFFLINE_SYNC.md)). Its server side is deployed. Reading offline on Android with the fingerprint and PIN screens (D114) is on the branch `feature/offline-read`: not merged, not released, not tried on a phone. Merge its server part before a phone gets it (`plannedVisits`, `planItemId`, `warningCount` in the sync export, and `newPatient.id` in booking). Writing offline (D115) and offline prescriptions (D116, migration V42) are on the same branch, also unmerged; its undrawn screens wait for the owner. The queue («دور اليوم») is a proposal only.
-D98 to D100 (2026-12-27: optional patient fields, male by default, birth-date calendar, searchable lists with added entries, migration V33, and D100: the walk-through fixes) are deployed. So are D101 to D104 (international sign-up, the name «مينا», terms and privacy, shared pick lists;
-migrations V34 and V35) and D105 (fixed download links; the admin app at a private one). The doctors' Android app
-released is 0.1.18 (0.1.14 is the one offered to phones until it is published).
+### Left (app, `mobile/lib`)
 
-## Not in git (needed for server and release work)
+1. `clinic_lists.dart`: read `settings` into `ClinicList` (keyed by `foldName(name)`); `codes.dart` has `AlertLevel`.
+2. `ClinicStore.setClinicListEntry` in `clinic.dart` (demo store keeps settings in `_put`) and `api.dart`.
+   Saving it needs a connection.
+3. `local/allergy_check.dart`: the same linked medicines as the server, with the same test cases;
+   `local/synced_store.dart` passes them from the copy in `checkPrescription` and `issuePrescription`.
+4. New screen as above (pattern: `manage_lists.dart`); move disease and allergy out of `OtherListsPage` (`_others`),
+   update `manageOthersHint` and `test/manage_lists_test.dart`. Texts go in `l10n/app_ar.arb`, then `flutter gen-l10n`.
+   - Allergies shown: penicillin, local anaesthetic, NSAID, latex, then sulfa, iodine, codeine (these come from the
+     interview, so the old list did not show them), then the clinic's own. Not «حساسية أخرى».
+   - Without a setting, an added allergy counts as «انتباه» and an added disease as «تسجيل فقط».
+5. Show added names marked «خطر» or «انتباه» as chips in the record (`patients/medical.dart`, `patients/profile.dart`).
+   The home and booking lists show only built-in alerts; tell the owner that.
+6. Suggestions offered (never applied by themselves):
+   penicillin: Amoxicillin, Augmentin, Ampicillin, Penicillin V, Cloxacillin, Cephalexin.
+   sulfa: Co-trimoxazole, Sulfamethoxazole, Sulfadiazine.
+   NSAID: Ibuprofen, Diclofenac, Naproxen, Ketoprofen, Mefenamic acid, Aspirin, Celecoxib.
+   local anaesthetic: Lidocaine, Articaine, Mepivacaine, Prilocaine, Bupivacaine.
+   iodine: Povidone-iodine. codeine: Codeine.
+7. Add D117 to `DECISIONS.md`, update `CLINIC_LISTS.md`.
 
-`.local\` (backup key, signing keys, release token), the server SSH key, the pinned host key and the host `.env` are in the
-owner's encrypted file `clinics-secrets-*.tar.gz.gpg` (see `deploy/pilot/README.md`, "Second copy of the secrets"). Never
-commit any of them. The JDK, Maven, MySQL, and the Flutter SDK are per computer; on this one they are in `C:\dev-tools` and on the user PATH.
+## Waiting for the owner, before any merge
+
+- See the screens that were never drawn: «المزامنة» and its refused list, the count in the offline line, the sign-out
+  block, other-account and old-PIN messages, the fingerprint switch, «فُحصت بمعلومات هذا الهاتف», the new-warning item.
+- Try on a real phone in airplane mode. Deploy the server **before** any phone gets this app version.
+
+## Elsewhere
+
+- `main` is deployed and released as Android 0.1.18 (staged until the owner publishes it in the admin app). It holds
+  the price list (D109), managed lists (D110), next appointment and sending documents, letterhead (D111, D112) and the
+  server side of offline work (D113). Untried on a phone: sending a PDF to WhatsApp, the logo from the gallery.
+- Later: offline manual mode, reminders and conflict screens; lab orders, X-rays per tooth, «دور اليوم», printing.
+- Before real patients: publish terms and privacy (their text still says «الزيارات»), paid hosting, domain, lawyer,
+  load test. The `security` workflow was failing on `main` (proxy image CVEs); not rechecked.
+
+## Not in git
+
+- `.local\` (backup, signing and release keys), the server SSH key, the pinned host key and the host `.env` are in the
+  owner's encrypted file `clinics-secrets-*.tar.gz.gpg` (`deploy/pilot/README.md`). Needed only for server and release
+  work. Never commit them.
+- Per computer: JDK 21, Maven, MySQL 8.4, Flutter 3.47.5, `gh` signed in. The local test database and its fictional
+  data do not move.
+- The chat history and the assistant's memory stay on the old computer; this file stands in for them.

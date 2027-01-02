@@ -16,6 +16,9 @@ import com.clinics.shared.ArabicText;
  * which family) is medical content that needs the dentists' review and is deliberately not built. The server gives no
  * dosing advice and never blocks an issue because of a warning; the doctor decides.
  *
+ * <p>A clinic may link medicines to an allergy itself (D117); those names are compared the same way. The app never links
+ * one on its own.
+ *
  * <p>What is compared, after folding both sides (case, diacritics, hamza and alef forms, punctuation, Arabic-Indic
  * digits): the medicine name against the words of the allergy's free note (the whole note and each part between commas,
  * slashes, semicolons, and plus signs), and against the substance the allergy class itself names (penicillin, sulfa,
@@ -41,9 +44,9 @@ final class AllergyCheck {
     record Match(int line, Allergy allergy) {}
 
     /** Every (line, allergy) pair that matches, in line order and then in the order of {@code allergies}. */
-    static List<Match> match(List<String> medicines, List<Allergy> allergies) {
+    static List<Match> match(List<String> medicines, List<Allergy> allergies, Map<String, List<String>> linked) {
         var found = new ArrayList<Match>();
-        var termsOfAllergy = allergies.stream().map(AllergyCheck::terms).toList();
+        var termsOfAllergy = allergies.stream().map(allergy -> terms(allergy, linked)).toList();
         for (int line = 0; line < medicines.size(); line++) {
             String name = normalise(medicines.get(line));
             for (int index = 0; index < allergies.size(); index++) {
@@ -61,12 +64,17 @@ final class AllergyCheck {
         return false;
     }
 
-    private static Set<String> terms(Allergy allergy) {
+    private static Set<String> terms(Allergy allergy, Map<String, List<String>> linked) {
         var terms = new LinkedHashSet<String>();
         for (String own : OWN_NAMES.getOrDefault(allergy.kind(), List.of())) add(terms, own);
         if (allergy.note() != null) {
             add(terms, allergy.note());
             for (String part : allergy.note().split("[,،;؛/+\\n]")) add(terms, part);
+        }
+        // What the clinic's doctor linked: to the class, or for one added by name to that name (D117).
+        String named = allergy.kind() == AllergyClass.ALLERGY_OTHER ? allergy.note() : allergy.kind().name();
+        if (named != null) {
+            for (String medicine : linked.getOrDefault(ArabicText.foldName(named), List.of())) add(terms, medicine);
         }
         return terms;
     }

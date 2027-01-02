@@ -1841,6 +1841,26 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/diseases/settings:
+    put:
+      operationId: setDisease
+      tags: [Clinic lists]
+      summary: Set the warning level of a disease the clinic added
+      description: Replaces what is set for one name (D117); sending neither takes it away. A repeat changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClinicListSetting'}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/clinic-lists/diseases:
     get:
       operationId: listDisease
@@ -1884,6 +1904,28 @@ paths:
         it. Removing it again changes nothing.
       parameters:
         - {in: query, name: name, required: true, schema: {type: string, minLength: 1, maxLength: 120}}
+      responses:
+        '200':
+          description: The list afterwards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/clinic-lists/allergies/settings:
+    put:
+      operationId: setAllergy
+      tags: [Clinic lists]
+      summary: Set an allergy's warning level and the medicines that warn for it
+      description: >-
+        Replaces what is set for one name (D117); sending neither takes it away. A level is only for a name the clinic
+        added. A repeat changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClinicListSetting'}
       responses:
         '200':
           description: The list afterwards.
@@ -5345,6 +5387,15 @@ components:
       properties:
         items: {type: array, items: {type: string}, description: 'The names the clinic added, oldest first.'}
         hidden: {type: array, items: {type: string}, description: 'The names it removed, built-in ones included. The app leaves them out of the choices.'}
+        settings: {type: array, items: {$ref: '#/components/schemas/ClinicListSetting'}, description: 'Diseases and allergies only (D117); empty for other lists.'}
+    ClinicListSetting:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120, description: "The clinic's own name, or the code of a built-in condition."}
+        level: {type: string, nullable: true, enum: [HIGH, CAUTION, RECORD]}
+        medicines: {type: array, maxItems: 50, items: {type: string, minLength: 1, maxLength: 120}}
     NewClinicListItem:
       type: object
       additionalProperties: false

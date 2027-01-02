@@ -59,7 +59,7 @@ class MedicalInterviewIntegrationTest {
         jdbc.update("UPDATE ledger_entries SET reverses_id = NULL");
         for (String table : List.of("sync_log", "login_throttle", "ledger_entries", "appointments", "audit_events",
                 "patient_attachments", "dental_visit_procedures", "dental_visits", "patient_medical_history_revisions",
-                "patient_medical_histories", "clinic_list_items", "patients", "membership_permissions", "clinic_memberships", "clinics",
+                "patient_medical_histories", "clinic_list_items", "clinic_list_settings", "patients", "membership_permissions", "clinic_memberships", "clinics",
                 "accounts")) {
             jdbc.update("DELETE FROM " + table);
         }

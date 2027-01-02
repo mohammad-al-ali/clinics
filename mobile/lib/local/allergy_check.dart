@@ -30,9 +30,11 @@ String _words(String value) => foldName(value)
 Set<String> _terms(Map<dynamic, dynamic> allergy) {
   final note = allergy['note'] as String?;
   return {
+    // i18n-ignore-start: separators a doctor types
     for (final text in [
       ...?_ownNames[allergy['class']],
-      if (note != null) ...[note, ...note.split(RegExp('[,،;؛/+\\n]'))], // i18n-ignore
+      if (note != null) ...[note, ...note.split(RegExp('[,،;؛/+\\n]'))],
+    // i18n-ignore-end
     ])
       if (_words(text) case final term when term.length >= _shortest) term,
   };

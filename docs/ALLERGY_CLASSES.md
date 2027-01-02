@@ -1,5 +1,7 @@
 # Medicine families for the allergy warning — DRAFT, not approved, not used by the app
 
+> Superseded by D117: there is no fixed dictionary. The doctor links medicines to an allergy; these are only suggestions.
+
 The warning today matches written names only: a penicillin allergy does not warn about «Amoxicillin». This draft lists
 which names would also warn, by allergy class. It is medical content: **a dentist must review it before it is built**.
 It is not complete, and no list of names makes a prescription safe.

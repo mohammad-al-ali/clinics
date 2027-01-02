@@ -264,12 +264,16 @@ class StaffAccessIntegrationTest {
                 f -> get("/api/clinic-lists/diseases").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/diseases"), f, Map.of("name", "بند"))));
+        matrix.put("PUT /api/clinic-lists/diseases/settings", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/clinic-lists/diseases/settings"), f, Map.of("name", "بند", "level", "HIGH"))));
         matrix.put("DELETE /api/clinic-lists/diseases", new Operation(200, DOCTOR_ONLY,
                 f -> delete("/api/clinic-lists/diseases").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> get("/api/clinic-lists/allergies").session(f.caller().session())));
         matrix.put("POST /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> write(post("/api/clinic-lists/allergies"), f, Map.of("name", "بند"))));
+        matrix.put("PUT /api/clinic-lists/allergies/settings", new Operation(200, DOCTOR_ONLY,
+                f -> write(put("/api/clinic-lists/allergies/settings"), f, Map.of("name", "بند", "level", "HIGH"))));
         matrix.put("DELETE /api/clinic-lists/allergies", new Operation(200, DOCTOR_ONLY,
                 f -> delete("/api/clinic-lists/allergies").param("name", "بند").session(f.caller().session()).with(csrf())));
         matrix.put("GET /api/clinic-lists/areas", new Operation(200, EVERYONE,

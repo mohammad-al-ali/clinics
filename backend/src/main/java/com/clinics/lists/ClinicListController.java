@@ -1,5 +1,6 @@
 package com.clinics.lists;
 
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -7,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.clinics.identity.ClinicContext;
 import com.clinics.lists.ClinicListService.Items;
 import com.clinics.lists.ClinicListService.Kind;
+import com.clinics.lists.ClinicListService.Level;
 
 /** One path per list, so each has its own permission. */
 @RestController
@@ -23,6 +26,9 @@ public class ClinicListController {
     private static final int MAX_NAME = 120;
 
     public record NewItem(@NotBlank @Size(max = MAX_NAME) String name) {}
+
+    public record NewSetting(@NotBlank @Size(max = MAX_NAME) String name, Level level,
+            @Size(max = ClinicListService.MAX_LINKED) List<@NotBlank @Size(max = MAX_NAME) String> medicines) {}
 
     private final ClinicContext clinics;
     private final ClinicListService lists;
@@ -57,6 +63,11 @@ public class ClinicListController {
         return lists.add(clinics.current(auth), Kind.DISEASE, item.name());
     }
 
+    @PutMapping("/diseases/settings")
+    public Items setDisease(Authentication auth, @Valid @RequestBody NewSetting setting) {
+        return lists.set(clinics.current(auth), Kind.DISEASE, setting.name(), setting.level(), setting.medicines());
+    }
+
     @DeleteMapping("/diseases")
     public Items removeDisease(Authentication auth, @RequestParam @NotBlank @Size(max = MAX_NAME) String name) {
         return lists.remove(clinics.current(auth), Kind.DISEASE, name);
@@ -70,6 +81,11 @@ public class ClinicListController {
     @PostMapping("/allergies")
     public Items addAllergy(Authentication auth, @Valid @RequestBody NewItem item) {
         return lists.add(clinics.current(auth), Kind.ALLERGY, item.name());
+    }
+
+    @PutMapping("/allergies/settings")
+    public Items setAllergy(Authentication auth, @Valid @RequestBody NewSetting setting) {
+        return lists.set(clinics.current(auth), Kind.ALLERGY, setting.name(), setting.level(), setting.medicines());
     }
 
     @DeleteMapping("/allergies")

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -360,7 +361,12 @@ public class PrescriptionService {
         }
         // The details of an allergy are medical history: a caller who may not read it only learns which line matched.
         boolean detail = actor.can(Permission.MEDICAL_READ);
-        return AllergyCheck.match(names, allergies).stream()
+        var linked = new HashMap<String, List<String>>();
+        jdbc.sql("SELECT name_key, medicines FROM clinic_list_settings WHERE clinic_id = :clinic AND kind = 'ALLERGY'")
+                .param("clinic", actor.clinicId())
+                .query((rs, row) -> linked.put(rs.getString("name_key"),
+                        List.of(rs.getString("medicines").split("\n")))).list();
+        return AllergyCheck.match(names, allergies, linked).stream()
                 .map(match -> new Warning(match.line(), detail ? match.allergy() : null)).toList();
     }
 

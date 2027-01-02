@@ -294,12 +294,16 @@ final class RouteTable {
                 (w, a) -> get_("/api/clinic-lists/diseases")));
         routes.add(member("POST", "/api/clinic-lists/diseases", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/diseases"), Map.of("name", MARK + " item"))));
+        routes.add(member("PUT", "/api/clinic-lists/diseases/settings", 200, D_NUR, Reach.NONE, (w, a) -> () ->
+                w.json(put("/api/clinic-lists/diseases/settings"), Map.of("name", MARK + " item", "level", "HIGH"))));
         routes.add(member("DELETE", "/api/clinic-lists/diseases", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> delete("/api/clinic-lists/diseases").param("name", MARK + " item")));
         routes.add(member("GET", "/api/clinic-lists/allergies", 200, D_NUR, Reach.OWN_DATA,
                 (w, a) -> get_("/api/clinic-lists/allergies")));
         routes.add(member("POST", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> w.json(post("/api/clinic-lists/allergies"), Map.of("name", MARK + " item"))));
+        routes.add(member("PUT", "/api/clinic-lists/allergies/settings", 200, D_NUR, Reach.NONE, (w, a) -> () ->
+                w.json(put("/api/clinic-lists/allergies/settings"), Map.of("name", MARK + " item", "level", "HIGH"))));
         routes.add(member("DELETE", "/api/clinic-lists/allergies", 200, D_NUR, Reach.NONE,
                 (w, a) -> () -> delete("/api/clinic-lists/allergies").param("name", MARK + " item")));
         // The patient and booking forms' lists: whoever registers and books, so the secretary and not the nurse.
